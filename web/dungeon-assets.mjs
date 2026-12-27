@@ -1,6 +1,6 @@
 /** Original atlases, loaded from bundled same-origin WebP. Map icons remain intentionally schematic. */
 export const DUNGEON_ATLASES=Object.freeze({
- early:{columns:3,rows:3},late:{columns:3,rows:3},boss:{columns:3,rows:2},props:{columns:3,rows:3},openchests:{columns:1,rows:2},elite:{columns:3,rows:3},poses:{columns:3,rows:3},items:{columns:3,rows:3},equipment:{columns:4,rows:4}
+ early:{columns:3,rows:3},late:{columns:3,rows:3},boss:{columns:3,rows:2},props:{columns:3,rows:3},openchests:{columns:1,rows:2},elite:{columns:3,rows:3},poses:{columns:3,rows:3},items:{columns:3,rows:3},equipment:{columns:4,rows:4},remedies:{columns:3,rows:1}
 });
 const loaded=new Map(),cells=new Map();let loading;
 export function dungeonAsset(o,depth){
@@ -52,6 +52,7 @@ export function equipmentArtwork(id){
  return typeof id==='string'&&Object.hasOwn(EQUIPMENT_SPRITES,id)?{atlas:'equipment',index:EQUIPMENT_SPRITES[id]}:null;
 }
 export function itemImage(id,type){
+ const remedy={antidote:0,bandage:1,neutralizer:2};if(Object.hasOwn(remedy,id)){const image=atlasCell({atlas:'remedies',index:remedy[id]});if(image)return image}
  const art=atlasCell(equipmentArtwork(id));if(art)return art;
  const index=id==='gold'?8:['potion','greater','elixir','tonic','aurora_tonic'].includes(id)?0:id==='ether'||id==='ward'||id==='greater_ether'?1:id==='herb'?2:['ore','sunsteel','frostcore'].includes(id)?3:type==='weapon'?4:type==='armor'?5:['essence','crystal','key'].includes(id)?6:type==='charm'?7:6;
  return atlasCell({atlas:'items',index});

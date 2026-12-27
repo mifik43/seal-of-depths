@@ -178,3 +178,32 @@ body{background:radial-gradient(ellipse at 42% 0,#22312b 0,transparent 58%),line
 @media(max-width:480px){.contract-board{grid-template-columns:1fr}}
 #tactics-dialog,#contracts-dialog{max-width:calc(100vw - 24px)}
 .contract-head{position:sticky;top:0;background:#1a2930;z-index:2;padding:4px 0 8px;border-bottom:1px solid var(--line);margin-bottom:8px}
+
+/* v0.18: enemy warnings and decisions are visible without moving the combat
+   actions below the viewport. Long reference screens use scrollable dialogs. */
+#bestiary-dialog,#story-dialog{width:min(820px,calc(100vw - 24px));max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);overflow:auto}
+.bestiary-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:9px 0}
+.bestiary-card{display:grid;grid-template-columns:76px minmax(0,1fr);gap:10px;border:1px solid var(--line);background:#19262c;border-radius:10px;padding:8px}
+.bestiary-media{display:grid;align-content:center;justify-content:center;min-height:84px;background:#102027;border-radius:7px;overflow:hidden}
+.bestiary-media canvas{width:72px;height:72px;object-fit:contain}
+.bestiary-card h3,.bestiary-card p{margin:4px 0}.bestiary-card h3{font-size:16px}
+.bestiary-card p,.bestiary-card small{font-size:12px;line-height:1.35}
+.condition-guide-entry{border-bottom:1px solid var(--line);padding:6px 0}
+.condition-guide-entry p{margin:4px 0}
+.condition-list{display:grid;gap:4px;margin:8px 0}
+.condition-chip{padding:5px 8px;border:1px solid #718478;border-radius:7px;background:#233630;display:grid;gap:3px}
+.condition-chip small{color:#d2ded0}
+.condition-summary{color:#f5c27b;font-weight:650;font-size:12px;line-height:1.2}
+.scene-wrap[data-condition]:not([data-condition=""])::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:1;box-shadow:inset 0 0 42px 10px rgba(132,163,91,.18)}
+.scene-wrap[data-condition="bleed"]::after{box-shadow:inset 0 0 42px 10px #8e3b3b40}
+.scene-wrap[data-condition="burn"]::after{box-shadow:inset 0 0 45px 10px #ed8b2f3f}
+.scene-wrap[data-condition="chill"]::after{box-shadow:inset 0 0 45px 10px #77c8f559}
+.scene-wrap[data-condition="shaken"]::after{box-shadow:inset 0 0 45px 10px #b58ced40}
+.story-ranks,.story-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0}
+.story-rank,.story-choice,.story-history{border:1px solid var(--line);background:#19272c;padding:10px;border-radius:9px}
+.story-rank h3,.story-rank p,.story-choice h3,.story-choice p{margin:4px 0}
+.story-rank p,.story-choice p{font-size:13px}.story-rank .active,.story-confirmed{color:#9ce3b3}
+.story-choice{display:grid;gap:6px;align-content:start}.story-choice button{min-height:44px;width:100%}
+.story-history{display:grid;gap:4px;margin-top:12px}.story-history p{font-size:13px;margin:0 0 6px}
+@media(max-width:620px){.bestiary-grid,.story-options{grid-template-columns:1fr}.story-ranks{grid-template-columns:1fr}}
+#mobile-battle .condition-summary{font-size:11px;line-height:1.1;margin:1px 0}

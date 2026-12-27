@@ -34,3 +34,10 @@ test('state observation sounds exactly once after real transition, including lev
  s.observe({...hero,level:18});assert.equal(calls.length,3);
  s.reset(hero);hero.depth=3;hero.floor.objects=[{kind:'trap',id:'u',opened:true}];hero.hp=3;s.observe(hero);assert.equal(calls.length,3);
 });
+test('new combat conditions and actual story choices produce one distinct sound; save import never replays',()=>{
+ const s=fake(),calls=[];s.interaction=kind=>calls.push(kind);s.monster=()=>{};
+ const hero={level:1,hp:20,depth:1,combat:'a',floor:{objects:[]},conditions:{},storyPath:{}};
+ s.observe(hero);hero.conditions.poison=2;s.observe(hero);s.observe(hero);assert.deepEqual(calls,['status-poison']);
+ hero.conditions.poison=1;s.observe(hero);assert.equal(calls.length,1);hero.conditions={};hero.combat=null;hero.storyPath[1]='guard';s.observe(hero);assert.deepEqual(calls,['status-poison','quest']);
+ s.observe({...hero,conditions:{burn:2}});assert.equal(calls.length,2);
+});

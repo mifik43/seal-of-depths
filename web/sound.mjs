@@ -98,6 +98,12 @@ export class Soundscape {
    case 'buy':case 'sell':case 'haggle':this.pickup();this.burst({duration:.12,freq:3100,q:4,level:.12,high:true,delay:.12});break;
    case 'craft':case 'upgrade':case 'repair':this.burst({duration:.22,freq:2500,q:2.8,level:.22,high:true});this.tone(600,485,.21,.07);this.thud(118,.12,.17,.22);this.burst({duration:.22,freq:1750,q:2,level:.17,high:true,delay:.23});break;
    case 'disarm':this.burst({duration:.08,freq:1800,q:2.5,level:.18,high:true});this.burst({duration:.18,freq:520,q:1.1,level:.12,delay:.1});break;
+   case 'status-poison':this.burst({duration:.38,freq:850,q:1.9,level:.18,high:true});break;
+   case 'status-bleed':this.burst({duration:.17,freq:380,level:.14});this.thud(58,.21,.11,.08);break;
+   case 'status-burn':this.burst({duration:.44,freq:2200,q:.7,level:.19,high:true});break;
+   case 'status-chill':this.burst({duration:.36,freq:2800,q:2.4,level:.14,high:true});break;
+   case 'status-shaken':this.thud(90,.32,.20);this.burst({duration:.26,freq:280,level:.12});break;
+   case 'cleanse':this.burst({duration:.25,freq:1600,q:2.6,level:.12,high:true});this.burst({duration:.32,freq:700,q:1.3,level:.10,delay:.1});break;
    case 'trap':this.burst({duration:.18,freq:2300,q:1.6,level:.26,high:true});this.thud(92,.27,.25,.06);this.burst({duration:.32,freq:600,level:.18,delay:.10});break;
    case 'bless':case 'rest':case 'use':case 'secret':this.burst({duration:.58,freq:850,q:1.9,level:.12,high:true});this.tone(620,880,.48,.08,{type:'sine'});break;
    case 'level':this.burst({duration:.7,freq:1900,q:1.6,level:.17,high:true});this.tone(300,820,.54,.11,{type:'triangle'});break;
@@ -107,12 +113,14 @@ export class Soundscape {
  }
  // Keep observing while muted; enabling, import and reload cannot replay old rewards.
  reset(hero){this.hero=hero;this.snapshot=hero?this.capture(hero):null;this.nextStep=0}
- capture(hero){return {level:hero.level,hp:hero.hp,combat:hero.combat,depth:hero.depth,opened:new Set((hero.floor?.objects||[]).filter(o=>o.kind==='trap'&&o.opened).map(o=>o.id))}}
+ capture(hero){return {level:hero.level,hp:hero.hp,combat:hero.combat,depth:hero.depth,conditions:new Set(Object.keys(hero.conditions||{})),story:new Set(Object.keys(hero.storyPath||{})),opened:new Set((hero.floor?.objects||[]).filter(o=>o.kind==='trap'&&o.opened).map(o=>o.id))}}
  observe(hero){
   if(!hero||this.hero!==hero||!this.snapshot){this.reset(hero);return}
   const old=this.snapshot,now=this.capture(hero);this.snapshot=now;
   if(now.level>old.level)this.interaction('level');
   if(now.combat&&now.combat!==old.combat)this.monster(hero.floor?.objects?.find(o=>o.id===now.combat));
+  if(now.combat&&now.combat===old.combat)for(const id of now.conditions)if(!old.conditions.has(id)&&['poison','bleed','burn','chill','shaken'].includes(id))this.interaction('status-'+id);
+  if([...now.story].some(id=>!old.story.has(id)))this.interaction('quest');
   if(now.depth===old.depth&&[...now.opened].some(id=>!old.opened.has(id)))this.interaction(now.hp<old.hp||hero.log?.[0]?.startsWith('Ловушка!')?'trap':'disarm');
  }
  loop(freq,level,type='lowpass'){
