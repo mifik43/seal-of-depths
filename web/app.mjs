@@ -9,13 +9,14 @@ import {battleMotion,battleFrameAt,BATTLE_MS} from './combat-motion.mjs';
 import {PATROL_INTERVAL,PATROL_GLIDE,patrolPose,temperament,temperamentLabel} from './patrol.mjs';
 import {createInteractionPlayer,interactionSnapshot,interactionOutcome} from './interaction-effects.mjs';
 import {createPace,planPace,finishPace,restPace} from './motion.mjs';
-import {Soundscape} from './sound.mjs';
+import {Soundscape,soundScene} from './sound.mjs';
 import {initInventory} from './inventory.mjs';
 import {initLevelProgress} from './level-progress.mjs';
 import {initMobilePlay,combineMovement} from './mobile-play.mjs';
+import {readDesktopPrefs,saveDesktopPrefs,DEFAULT_DESKTOP_PREFS,adjustedLook,COMBAT_KEYS,COMBAT_LABELS,desktopLayout,editableTarget,requestLookLock} from './desktop-controls.mjs';
 const $=id=>document.getElementById(id), storageKey='seal-depths-save-v1';
 const sound=new Soundscape();let pace=createPace(),combatAnim=null,combatFrame=null,lastIdle=performance.now();
-let mobileUI=null,mobileAnalog={forward:0,strafe:0},desktopMode=null;
+let mobileUI=null,mobileAnalog={forward:0,strafe:0},desktopMode=null,desktopPrefs=readDesktopPrefs(),lockFailed=false,desktopBattle=false;
 let s=null, choice={race:'human',classId:'warrior',talent:'fury',background:'wanderer',rules:'d20'}, walking=null, offsetX=0,offsetY=0,lastSave=false, overview=false,pendingNew=false,pendingImport=null;
 const create=(tag,text='',cls='')=>{let el=document.createElement(tag);if(text)el.textContent=text;if(cls)el.className=cls;return el};
 const btn=(text,fn,cls='',disabled=false)=>{let b=create('button',text,cls);b.type='button';b.disabled=disabled;b.addEventListener('click',fn);return b};
@@ -37,10 +38,10 @@ function toast(msg){$('toast').textContent=msg;clearTimeout(toast.timer);toast.t
 function read(){try{return E.decodeSave(localStorage.getItem(storageKey))}catch{return null}}
 function save(notify=false){if(!s)return;try{const prior=localStorage.getItem(storageKey);if(prior&&prior.length<=200000){try{const v=JSON.parse(prior).version;if(([1,2,3].includes(v)||v===4&&s.version===5)&&!localStorage.getItem(storageKey+'-backup-v'+v))localStorage.setItem(storageKey+'-backup-v'+v,prior)}catch{/* a failed optional backup must not prevent the current save */}}localStorage.setItem(storageKey,JSON.stringify(s));lastSave=true;$('save-status').textContent='Прогресс сохранён в этом браузере';if(notify)toast('Поход сохранён.')}catch{lastSave=false;$('save-status').textContent='Сохранение недоступно: не закрывай вкладку';if(notify)toast('Браузер заблокировал сохранение.')}}
 function choose(){for(let [id,data,prop] of [['races',E.RACES,'race'],['classes',E.CLASSES,'classId'],['talents',E.TALENTS,'talent'],['backgrounds',E.BACKGROUNDS,'background'],['rules',E.RULE_MODES,'rules']]){replace($(id),...Object.entries(data).map(([k,v])=>{let b=btn('',()=>{choice[prop]=k;choose()},'choice');b.setAttribute('aria-pressed',String(choice[prop]===k));b.append(span(v.icon||'◇','ico'),create('strong',v.name),create('small',v.desc));return b}))}let sample=E.createHero({...choice,name:'Герой',seed:123}),t=E.stats(sample);replace($('preview-stats'),...['♥ '+t.hp+' HP','♦ '+t.mp+' MP','⚔ '+t.atk+' Атака','⬟ '+t.def+' Защита'].map(x=>span(x)));$('preview-stats').append(span('◉ '+sample.gold+' золота'));if(E.isD20(sample))$('preview-stats').append(...Object.entries(E.abilities(sample)).map(([k,n])=>span(E.ABILITIES[k]+' '+n)));$('continue').hidden=!read()}
-function launch(hero){town.close(false);finishBattle(false);patrolResumeAt=0;clearPatrolVisuals();interactionFX.stop();stopWalk();stopInput();cancelCamera();s=hero;inventoryUI.reset();levelUI.reset(s);pace=createPace(s.stamina??100);freePose=centered(s);overview=false;$('map-details').open=false;$('creation').hidden=true;$('game').hidden=false;$('save').hidden=false;render();window.scrollTo(0,0)}
+function launch(hero){town.close(false);finishBattle(false);patrolResumeAt=0;clearPatrolVisuals();interactionFX.stop();stopWalk();stopInput();cancelCamera();s=hero;sound.reset(s);inventoryUI.reset();levelUI.reset(s);pace=createPace(s.stamina??100);freePose=centered(s);overview=false;$('map-details').open=false;$('creation').hidden=true;$('game').hidden=false;$('save').hidden=false;render();window.scrollTo(0,0)}
 function newHero(){pendingNew=false;launch(E.createHero({...choice,name:$('hero-name').value}));openTown()}
 $('start').addEventListener('click',()=>{if(read()){pendingNew=true;$('confirm-new').textContent='Начать новый поход';$('reset-dialog').showModal()}else newHero()});
-const town=initTown(()=>s,()=>{if(s){if(s.stamina!==Math.round(pace.stamina))pace=createPace(s.stamina);render()}},kind=>sound.interaction(kind));
+const town=initTown(()=>s,()=>{if(s){if(s.stamina!==Math.round(pace.stamina))pace=createPace(s.stamina);render()}},kind=>sound.interaction(kind),{prefs:()=>desktopPrefs,settings:openDesktopSettings},(running,surface)=>sound.step(running,surface));
 function openTown(){if(town.isOpen()){town.close();return}if(combatAnim)return;if(!E.townVisitAllowed(s)){toast('Во внешний мир можно выйти у костра или открытой лестницы.');return}stopWalk();releaseLook();clearPatrolVisuals();interactionFX.stop();cancelCamera();town.open()}
 $('town-open').addEventListener('click',openTown);
 $('contracts-open').addEventListener('click',openContracts);$('meet-guide').addEventListener('click',openContracts);
@@ -60,7 +61,7 @@ $('continue').addEventListener('click',()=>{let hero=read();if(hero)launch(hero)
 $('save').addEventListener('click',()=>save(true));
 $('help').addEventListener('click',()=>{releaseLook();$('help-dialog').showModal()});
 $('new').addEventListener('click',()=>{pendingNew=false;$('confirm-new').textContent='Выбрать героя';$('reset-dialog').showModal();stopWalk()});
-$('confirm-new').addEventListener('click',()=>{$('reset-dialog').close();if(pendingNew){newHero();return}save();town.close(false);releaseLook();cancelCamera();s=null;$('creation').hidden=false;$('game').hidden=true;$('save').hidden=true;choose();window.scrollTo(0,0)});
+$('confirm-new').addEventListener('click',()=>{$('reset-dialog').close();if(pendingNew){newHero();return}save();town.close(false);releaseLook();cancelCamera();s=null;sound.reset(null);sound.ambient(null);$('creation').hidden=false;$('game').hidden=true;$('save').hidden=true;choose();window.scrollTo(0,0)});
 document.querySelectorAll('[data-close]').forEach(x=>x.addEventListener('click',()=>x.closest('dialog').close()));
 function act(fn,battleAction=null,interaction=null){
  stopWalk();if(!s||combatAnim)return false;
@@ -76,11 +77,11 @@ function act(fn,battleAction=null,interaction=null){
    const anim=battleMotion(events,battleAction,s.classId,target,performance.now());
    if(s.deaths>death)anim.target=null;
    if(!reduced.matches&&!document.hidden)combatAnim=anim;
-   else {if(anim.hero)sound.attack(anim.hero.damage>0,['mage','cleric'].includes(s.classId));if(anim.counter?.damage)sound.hurt()}
+   else {if(anim.hero)sound.attack(anim.hero.damage>0,['mage','cleric'].includes(s.classId));if(anim.counter){if(anim.counter.damage)sound.hurt();else sound.attack(false)}}
  }else if(hurt)sound.hurt();
  transitionCamera(old);render();
  if(s.combat||battleAction)interactionFX.stop();
- else if(interaction||s.chests>oldChests){const kind=interaction?.kind||'loot',outcome=interactionOutcome(kind,interaction?.item??null,visualBefore,s);if(outcome){interactionFX.play(outcome);sound.interaction(kind)}else if(kind==='loot')toast(s.log?.[0]||'Тайник остаётся закрытым.');}
+ else if(interaction||s.chests>oldChests){const kind=interaction?.kind||'loot',outcome=interactionOutcome(kind,interaction?.item??null,visualBefore,s);if(outcome){interactionFX.play(outcome);if(kind!=='disarm')sound.interaction(kind)}else if(kind==='loot')toast(s.log?.[0]||'Тайник остаётся закрытым.');}
  if(combatAnim){$('context').inert=true;$('context').setAttribute('aria-busy','true');animateCombat()}
  const effect=s.deaths>death?'Поражение':events.find(e=>e.side==='hero')?.damage?'−'+events.find(e=>e.side==='hero').damage+' HP врага':events.some(e=>e.side==='hero')?'Промах':events.find(e=>e.side==='enemy')?.damage?'−'+events.find(e=>e.side==='enemy').damage+' HP':hurt?'−'+Math.max(0,hp-s.hp)+' HP':!battleAction&&E.isD20(s)&&s.d20.rolls.length&&s.d20.rolls[0].label&&!s.d20.rolls[0].success?'Неудача':'';
  if(effect&&(!combatAnim||s.deaths>death)){const el=$('combat-effect');clearTimeout(act.effectTimer);el.textContent=effect;el.className='';void el.offsetWidth;el.className=hurt?'impact hurt':'impact';act.effectTimer=setTimeout(()=>{el.className='';el.textContent=''},850)}
@@ -109,7 +110,7 @@ function animatePatrols(){
 }
 function patrolLabel(){$('patrol-toggle').textContent='Живой мир: '+(patrolEnabled?'вкл.':'выкл.');$('patrol-toggle').setAttribute('aria-pressed',String(patrolEnabled));$('patrol-toggle').title='○ спокойный · ▲ агрессивный · ◇ территориальный · ! обнаружил героя. При выключении патрули и автоматические нападения приостанавливаются.'}
 function tickPatrol(){
- if(!patrolEnabled||performance.now()<patrolResumeAt||!s||s.combat||s.won||combatAnim||interactionFX.active||document.hidden||$('game').hidden||town.isOpen()||document.querySelector('dialog[open]')||(mobileUI?.active()&&!$('inventory-workbench').hidden)||document.activeElement?.matches('input, textarea, select'))return;
+ if(!patrolEnabled||performance.now()<patrolResumeAt||!s||s.combat||s.won||combatAnim||interactionFX.active||document.hidden||$('game').hidden||town.isOpen()||document.querySelector('dialog[open]')||!$('inventory-workbench').hidden||document.activeElement?.matches('input, textarea, select'))return;
  const before=cameraSnapshot(),r=E.advancePatrols(s);if(!r.moving.length&&!r.engage&&!r.updates?.length)return;
  if(r.engage){clearPatrolVisuals();interactionFX.stop();releaseLook();stopWalk();transitionCamera(before);render();return}
  const now=performance.now();for(const m of r.moving)patrolVisuals.set(m.id,{...m,start:now});
@@ -133,16 +134,16 @@ function animateCombat(){
   combatFrame=requestAnimationFrame(tick);
  };combatFrame=requestAnimationFrame(tick);
 }
-try{const mode=localStorage.getItem('seal-depths-controls');if(['classic','grid','free'].includes(mode))controlMode=mode;controlClassic=controlMode==='classic'}catch{}
+controlMode=desktopPrefs.mode==='steps'?'grid':'free';controlClassic=false;
 function cameraSnapshot(){return s?{...(isFree()&&freePose?freePose:cameraPose(s)),gx:s.x,gy:s.y,depth:s.depth,heading:s.heading}:null}
 function cancelCamera(){if(frame!==null)cancelAnimationFrame(frame);frame=null;transition=null}
 function transitionCamera(old){cancelCamera();if(isFree()){if(!s)return;if(!old||old.depth!==s.depth||old.gx!==s.x||old.gy!==s.y||s.combat||s.won||old.heading!==s.heading)freePose=centered(s);return}if(!old||!s||reduced.matches||old.depth!==s.depth||Math.abs(old.gx-s.x)+Math.abs(old.gy-s.y)>1)return;const to=cameraPose(s);if(old.x!==to.x||old.y!==to.y||old.angle!==to.angle)transition={from:old,to,start:performance.now()}}
-function inputAllowed(){return !!s&&!$('game').hidden&&!town.isOpen()&&!document.querySelector('dialog[open]')&&!s.combat&&!combatAnim&&!s.won&&!document.hidden&&(!mobileUI?.active()||$('inventory-workbench').hidden)}
+function inputAllowed(){return !!s&&!$('game').hidden&&!town.isOpen()&&!document.querySelector('dialog[open]')&&!s.combat&&!combatAnim&&!s.won&&!document.hidden&&$('inventory-workbench').hidden}
 function relative(n,explicit=true){if(!inputAllowed())return false;const h=E.HEADINGS[(s.heading+n)%4],o=E.visibleAt(s,s.x+h.dx,s.y+h.dy),raw=E.at(s,s.x+h.dx,s.y+h.dy);if(!explicit&&o?.kind==='trap'){act(()=>E.face(s,(s.heading+n)%4));toast('Ловушка впереди. Выбери действие или нажми E, чтобы рискнуть.');stopInput();return false}const moved=act(()=>E.relativeStep(s,n));if(moved&&raw?.kind==='trap'&&raw.opened){stopInput();toast(s.log[0]);return false}return moved}
 function rotate(n){if(!inputAllowed())return false;if(!isFree())return act(()=>E.turn(s,n));turnByDelta(n*70,0);return true}
 function inspect(){if(!inputAllowed())return;stopInput();if(act(()=>E.inspectAhead(s)))toast(s.log[0])}
 function carefulStep(){if(!inputAllowed())return;stopInput();const prior=s.log[0],x=s.x,y=s.y;if(act(()=>E.carefulStep(s))&&(s.x===x&&s.y===y||s.log[0]!==prior))toast(s.log[0])}
-function interactHere(){if(!inputAllowed())return;stopInput();if(E.secretAt(s)){document.exitPointerLock?.();if(!mobileUI?.openContext())$('context').scrollIntoView({block:'nearest',behavior:'instant'});return}if(controlClassic)return relative(0,true);const o=E.at(s);if(o?.kind==='shrine')return perform(()=>E.interact(s,'shrine'),'bless');if(o?.kind==='cache'&&E.quantity(s,'key'))return perform(()=>E.interact(s,'cache'),'loot');if(o?.kind==='exit')return act(()=>E.descend(s));if(['shop','altar','cache'].includes(o?.kind)){ if(!mobileUI?.openContext())$('context').scrollIntoView({block:'nearest',behavior:'instant'});return}return relative(0,true)}
+function interactHere(){if(!inputAllowed())return;stopInput();if(E.secretAt(s)){document.exitPointerLock?.();if(!mobileUI?.openContext()){releaseLook();$('context').scrollIntoView({block:'nearest',behavior:'instant'});}return}if(controlClassic)return relative(0,true);const o=E.at(s);if(o?.kind==='shrine')return perform(()=>E.interact(s,'shrine'),'bless');if(o?.kind==='cache'&&E.quantity(s,'key'))return perform(()=>E.interact(s,'cache'),'loot');if(o?.kind==='exit')return act(()=>E.descend(s));if(['shop','altar','cache'].includes(o?.kind)){ if(!mobileUI?.openContext()){releaseLook();$('context').scrollIntoView({block:'nearest',behavior:'instant'});}return}return relative(0,true)}
 $('front-interact').addEventListener('click',interactHere);
 $('inspect').addEventListener('click',inspect);
 $('careful-step').addEventListener('click',carefulStep);
@@ -199,32 +200,94 @@ function mobileVector(forward,strafe){
  stopWalk();mobileAnalog={forward,strafe};if(navFrame===null){lastTick=performance.now();navFrame=requestAnimationFrame(freeTick)}
 }
 function mobileRun(active){if(town.isOpen()){town.mobileRun?.(active);return}if(active&&isFree())freeInput('mobile-run',6);else releaseInput('mobile-run')}
-$('control-style').addEventListener('click',()=>{releaseLook();controlMode=({free:'grid',grid:'classic',classic:'free'})[controlMode];controlClassic=controlMode==='classic';if(s)freePose=centered(s);try{localStorage.setItem('seal-depths-controls',controlMode)}catch{}controlsLabel();if(s){frontControls();draw()}});
-for(let b of document.querySelectorAll('[data-relative],[data-turn]')){const step=b.hasAttribute('data-relative')?()=>relative(Number(b.dataset.relative),controlClassic):()=>rotate(Number(b.dataset.turn));b.addEventListener('pointerdown',e=>{if(e.button!==0)return;e.preventDefault();b.setPointerCapture?.(e.pointerId);if(mobileUI?.stepTap()){step();return}if(isFree())freeInput('pointer'+e.pointerId,b.hasAttribute('data-relative')?Number(b.dataset.relative):Number(b.dataset.turn)<0?4:5);else holdInput('pointer'+e.pointerId,step)});for(let event of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(event,e=>{releaseInput('pointer'+e.pointerId);if(held==='pointer'+e.pointerId)stopInput()});b.addEventListener('click',e=>{if(e.detail===0)step()})}
-function turnByDelta(delta,dy=0){if(!inputAllowed())return;if(isFree()){if(!freePose)freePose=centered(s);freePose=cameraLook(freePose,delta,dy);let h=headingFor(freePose.angle);if(h!==s.heading){s.heading=h;frontControls()}if(navFrame===null)draw();return}mouseDelta+=delta;if(Math.abs(mouseDelta)>=58){rotate(Math.sign(mouseDelta));mouseDelta=0}}
+function updateDesktopGuide(){
+ const locked=document.pointerLockElement===lookCanvas,enabled=inputAllowed();
+ const health=$('desktop-combat-health');health.hidden=!s?.combat;if(s?.combat){const stats=E.stats(s);health.textContent='♥ '+s.hp+'/'+stats.hp+' · ♦ '+s.mp+'/'+stats.mp;}
+ $('desktop-capture').disabled=!enabled;
+ $('desktop-capture').textContent=locked?'Esc — курсор':desktopPrefs.mode==='fps'&&!lockFailed?'Играть мышью':'Обзор мышью';
+ $('desktop-guide-text').textContent=s?.combat?'1–7 действия · Space атака · I рюкзак':locked?'WASD · E действие · Esc курсор':desktopPrefs.mode==='steps'?'WASD шаг · ← → поворот · E действие':desktopPrefs.mode==='drag'||lockFailed?'WASD · держи левую кнопку для обзора · E': 'Клик по сцене · WASD · E · Esc';
+ $('control-style').textContent='Настроить управление';
+ $('desktop-mode').value=desktopPrefs.mode;
+ $('desktop-sensitivity').value=desktopPrefs.sensitivity;
+ $('desktop-sensitivity-value').textContent=desktopPrefs.sensitivity.toFixed(2)+'×';
+ $('desktop-invert-y').checked=desktopPrefs.invertY;
+ $('desktop-mode-description').textContent=desktopPrefs.mode==='fps'?'Клик по сцене включает непрерывный обзор. Esc возвращает курсор.':desktopPrefs.mode==='drag'?'Удерживай левую кнопку и веди мышь. Курсор не захватывается.':'Одна клавиша — один шаг. Стрелки влево/вправо поворачивают на 90°.';
+}
+function openDesktopSettings(){
+ if(!desktopLayout())return;stopWalk();releaseLook();town.stop?.();updateDesktopGuide();$('desktop-controls-dialog').showModal();
+}
+function applyDesktopPrefs(value){
+ desktopPrefs=saveDesktopPrefs(undefined,value);lockFailed=false;
+ if(!mobileUI?.active()){releaseLook();controlMode=desktopPrefs.mode==='steps'?'grid':'free';controlClassic=false;if(s)freePose=centered(s);controlsLabel();if(s){frontControls();draw()}}
+ town.desktopPrefsChanged?.();updateDesktopGuide();
+}
+$('control-style').addEventListener('click',openDesktopSettings);
+$('desktop-settings-open').addEventListener('click',openDesktopSettings);
+$('town-desktop-settings').addEventListener('click',openDesktopSettings);
+$('desktop-mode').addEventListener('change',()=>applyDesktopPrefs({...desktopPrefs,mode:$('desktop-mode').value}));
+$('desktop-sensitivity').addEventListener('input',()=>applyDesktopPrefs({...desktopPrefs,sensitivity:Number($('desktop-sensitivity').value)}));
+$('desktop-invert-y').addEventListener('change',()=>applyDesktopPrefs({...desktopPrefs,invertY:$('desktop-invert-y').checked}));
+$('desktop-controls-reset').addEventListener('click',()=>applyDesktopPrefs(DEFAULT_DESKTOP_PREFS));
+$('desktop-controls-form').addEventListener('submit',e=>{e.preventDefault();$('desktop-controls-dialog').close()});
+$('desktop-controls-dialog').addEventListener('close',updateDesktopGuide);
+
+for(let b of document.querySelectorAll('[data-relative],[data-turn]')){const step=b.hasAttribute('data-relative')?()=>relative(Number(b.dataset.relative),controlClassic):()=>rotate(Number(b.dataset.turn));b.addEventListener('pointerdown',e=>{if(e.button!==0)return;e.preventDefault();b.setPointerCapture?.(e.pointerId);if(mobileUI?.stepTap()||desktopLayout()&&desktopPrefs.mode==='steps'){step();return}if(isFree())freeInput('pointer'+e.pointerId,b.hasAttribute('data-relative')?Number(b.dataset.relative):Number(b.dataset.turn)<0?4:5);else holdInput('pointer'+e.pointerId,step)});for(let event of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(event,e=>{releaseInput('pointer'+e.pointerId);if(held==='pointer'+e.pointerId)stopInput()});b.addEventListener('click',e=>{if(e.detail===0)step()})}
+function turnByDelta(delta,dy=0,desktopLook=false){if(!inputAllowed())return;if(desktopLook){const v=adjustedLook(delta,dy,desktopPrefs);delta=v.dx;dy=v.dy}if(isFree()){if(!freePose)freePose=centered(s);freePose=cameraLook(freePose,delta,dy);let h=headingFor(freePose.angle);if(h!==s.heading){s.heading=h;frontControls()}if(navFrame===null)draw();return}mouseDelta+=delta;if(Math.abs(mouseDelta)>=58){rotate(Math.sign(mouseDelta));mouseDelta=0}}
 const lookCanvas=$('scene');
-lookCanvas.addEventListener('pointerdown',e=>{if(e.button!==0||!inputAllowed()||document.pointerLockElement===lookCanvas)return;lookCanvas.focus({preventScroll:true});drag={id:e.pointerId,x:e.clientX,y:e.clientY};mouseDelta=0;lookCanvas.setPointerCapture?.(e.pointerId)});
-lookCanvas.addEventListener('pointermove',e=>{if(drag?.id===e.pointerId){const delta=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;turnByDelta(delta,dy)}});
-for(let ev of ['pointerup','pointercancel','lostpointercapture'])lookCanvas.addEventListener(ev,()=>{drag=null;mouseDelta=0});
-$('mouse-look').addEventListener('click',async()=>{if(document.pointerLockElement===lookCanvas){document.exitPointerLock();return}if(!inputAllowed())return;try{if(!lookCanvas.requestPointerLock)throw Error();await lookCanvas.requestPointerLock()}catch{toast('Перетаскивай мышью по сцене — этот браузер не разрешил захват мыши.')}});
-document.addEventListener('pointerlockchange',()=>{const locked=document.pointerLockElement===lookCanvas;$('mouse-look').setAttribute('aria-pressed',String(locked));$('mouse-look').textContent=locked?'Освободить мышь · Esc':'🖱 Обзор мышью';mouseDelta=0});
-document.addEventListener('pointerlockerror',()=>toast('Обзор перетаскиванием доступен.'));
-document.addEventListener('mousemove',e=>{if(document.pointerLockElement===lookCanvas)turnByDelta(e.movementX,e.movementY)});
-function releaseLook(){stopInput();drag=null;mouseDelta=0;if(document.pointerLockElement===lookCanvas)document.exitPointerLock?.()}
-window.addEventListener('blur',releaseLook);document.addEventListener('visibilitychange',()=>{if(document.hidden)releaseLook()});
-document.addEventListener('keydown',e=>{if(!s||$('game').hidden||document.querySelector('dialog[open]')||['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName)||document.activeElement?.closest?.('#inventory-workbench')||e.ctrlKey||e.altKey||e.metaKey)return;
- if(e.code==='KeyI'){e.preventDefault();if(!e.repeat)inventoryUI.toggle();return}if(town.isOpen())return;
- const code=e.code,keys={KeyW:0,ArrowUp:0,KeyS:2,ArrowDown:2,KeyA:3,KeyD:1};
- if(Object.hasOwn(keys,code)){e.preventDefault();if(!e.repeat&&inputAllowed()){if(isFree())freeInput(code,keys[code]);else holdInput(code,()=>relative(keys[code],controlClassic))}return}
- if(['ArrowLeft','ArrowRight','KeyQ'].includes(code)||controlClassic&&code==='KeyE'){e.preventDefault();if(!e.repeat&&inputAllowed()){if(isFree())freeInput(code,code==='ArrowLeft'||code==='KeyQ'?4:5);else holdInput(code,()=>rotate(code==='ArrowLeft'||code==='KeyQ'?-1:1))}return}
- if(isFree()&&['ShiftLeft','ShiftRight'].includes(code)){if(!e.repeat)freeInput(code,6);return}if(e.repeat)return;if(code==='KeyF'||!controlClassic&&code==='KeyE'){e.preventDefault();stopInput();interactHere()}else if(code==='KeyR'){e.preventDefault();inspect()}else if(code==='Escape'){releaseLook()}
+let wasLocked=false;
+const desktopCapture=async()=>{
+ if(document.pointerLockElement===lookCanvas){releaseLook();return}
+ if(!inputAllowed())return;
+ lookCanvas.focus({preventScroll:true});
+ if(desktopPrefs.mode==='steps'||desktopPrefs.mode==='drag'||lockFailed){toast('Удерживай левую кнопку по сцене для обзора, или используй стрелки.');return}
+ if(!await requestLookLock(lookCanvas,()=>{lockFailed=true;toast('Захват мыши недоступен. Удерживай левую кнопку по сцене для обзора.')}))updateDesktopGuide();
+};
+lookCanvas.addEventListener('pointerdown',e=>{
+ if(e.button!==0||!inputAllowed()||document.pointerLockElement===lookCanvas)return;
+ lookCanvas.focus({preventScroll:true});
+ if(e.pointerType==='mouse'&&desktopLayout()&&desktopPrefs.mode==='fps'&&!lockFailed){e.preventDefault();desktopCapture();return}
+ drag={id:e.pointerId,x:e.clientX,y:e.clientY,desktop:e.pointerType==='mouse'&&desktopLayout()};mouseDelta=0;try{lookCanvas.setPointerCapture?.(e.pointerId)}catch{}
 });
+lookCanvas.addEventListener('pointermove',e=>{if(drag?.id===e.pointerId){const delta=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;turnByDelta(delta,dy,drag.desktop)}});
+for(let ev of ['pointerup','pointercancel','lostpointercapture'])lookCanvas.addEventListener(ev,()=>{drag=null;mouseDelta=0});
+$('mouse-look').addEventListener('click',desktopCapture);$('desktop-capture').addEventListener('click',desktopCapture);
+document.addEventListener('pointerlockchange',()=>{const locked=document.pointerLockElement===lookCanvas;if(wasLocked&&!locked){stopInput();drag=null}wasLocked=locked;$('mouse-look').setAttribute('aria-pressed',String(locked));$('mouse-look').textContent=locked?'Освободить мышь · Esc':'Обзор мышью';lookCanvas.classList.toggle('desktop-locked',locked);mouseDelta=0;updateDesktopGuide()});
+document.addEventListener('pointerlockerror',()=>{if(desktopLayout()&&!town.isOpen()){lockFailed=true;updateDesktopGuide();toast('Обзор перетаскиванием доступен.')}});
+document.addEventListener('mousemove',e=>{if(document.pointerLockElement===lookCanvas)turnByDelta(e.movementX,e.movementY,true)});
+
+function releaseLook(){stopInput();drag=null;mouseDelta=0;if(document.pointerLockElement===lookCanvas)document.exitPointerLock?.()}
+document.addEventListener('focusin',e=>{if(e.target?.closest?.('dialog,#inventory-workbench'))releaseLook()});
+window.addEventListener('blur',releaseLook);document.addEventListener('visibilitychange',()=>{if(document.hidden)releaseLook()});
+document.addEventListener('keydown',e=>{
+ if(!s||$('game').hidden||document.querySelector('dialog[open]')||e.ctrlKey||e.altKey||e.metaKey)return;
+ const code=e.code,keyboardOnDesktop=desktopLayout(),invOpen=!$('inventory-workbench').hidden;
+ if(code==='Escape'){releaseLook();town.stop?.();if(invOpen&&!e.repeat){e.preventDefault();inventoryUI.close();}return}
+ if(editableTarget(e.target)||editableTarget(document.activeElement))return;
+ if(code==='Tab'&&document.pointerLockElement){releaseLook();town.stop?.();return}
+ if(code==='KeyI'){e.preventDefault();if(!e.repeat)inventoryUI.toggle();return}
+ if(invOpen||document.activeElement?.closest?.('#inventory-workbench'))return;
+ if(keyboardOnDesktop&&s.combat&&!town.isOpen()){
+  const action=COMBAT_KEYS[code];if(action){if(code==='Space'&&document.activeElement?.closest?.('button,a,summary'))return;e.preventDefault();if(!e.repeat&&!combatAnim&&!$('context').inert){const button=$('context').querySelector('[data-combat-action="'+action+'"]');if(button&&!button.disabled)button.click()}return}
+  return
+ }
+ if(town.isOpen())return;
+ if(keyboardOnDesktop&&code==='KeyM'&&!e.repeat){e.preventDefault();releaseLook();$('map-details').open=!$('map-details').open;if($('map-details').open){drawMapOnly();$('map-details').scrollIntoView({block:'nearest'})};return}
+ const keys={KeyW:0,ArrowUp:0,KeyS:2,ArrowDown:2,KeyA:3,KeyD:1};
+ if(Object.hasOwn(keys,code)){e.preventDefault();if(!e.repeat&&inputAllowed()){if(isFree())freeInput(code,keys[code]);else if(keyboardOnDesktop&&desktopPrefs.mode==='steps')relative(keys[code],false);else holdInput(code,()=>relative(keys[code],controlClassic))}return}
+ if(['ArrowLeft','ArrowRight','KeyQ'].includes(code)||controlClassic&&code==='KeyE'){e.preventDefault();if(!e.repeat&&inputAllowed()){const left=code==='ArrowLeft'||code==='KeyQ';if(isFree())freeInput(code,left?4:5);else if(keyboardOnDesktop&&desktopPrefs.mode==='steps')rotate(left?-1:1);else holdInput(code,()=>rotate(left?-1:1))}return}
+ if(isFree()&&['ShiftLeft','ShiftRight'].includes(code)){if(!e.repeat)freeInput(code,6);return}
+ if(e.repeat)return;
+ if(code==='KeyF'||!controlClassic&&code==='KeyE'){e.preventDefault();stopInput();interactHere()}
+ else if(code==='KeyR'){e.preventDefault();inspect()}
+ else if(code==='KeyC'&&keyboardOnDesktop){e.preventDefault();carefulStep()}
+});
+
 document.addEventListener('keyup',e=>{releaseInput(e.code);if(held===e.code)stopInput()});
-controlsLabel();
+controlsLabel();updateDesktopGuide();
 $('full-view').addEventListener('click',async()=>{try{if(document.fullscreenElement){await document.exitFullscreen()}else await $('game').requestFullscreen()}catch{toast('Полноэкранный режим недоступен в этом браузере.')}});document.addEventListener('fullscreenchange',()=>{$('full-view').textContent=document.fullscreenElement?'Выйти из полноэкранного':'На весь экран';if(s)draw()});
 $('map').addEventListener('click',e=>{if(!s||s.combat||combatAnim||s.won)return;const rect=e.currentTarget.getBoundingClientRect(),x=Math.floor((e.clientX-rect.left)*e.currentTarget.width/rect.width/TILE)+offsetX,y=Math.floor((e.clientY-rect.top)*e.currentTarget.height/rect.height/TILE)+offsetY;walk(E.pathTo(s,x,y))});
 $('rest').addEventListener('click',()=>perform(()=>E.rest(s),'rest'));
-let resizeTimer;window.addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{if(s)draw()},100)});
+let resizeTimer;window.addEventListener('resize',()=>{clearTimeout(resizeTimer);if(s)desktopRender();resizeTimer=setTimeout(()=>{if(s)draw()},100)});
 function meter(label,value,max,cls){let box=create('div','','bar-row'),lab=create('div','','bar-label'),m=create('progress','','meter '+cls);m.max=max;m.value=value;m.setAttribute('aria-label',label);lab.append(span(label),create('b',value+' / '+max));box.append(lab,m);return box}
 function stat(label,value,cls=''){let el=create('div','','stat '+cls);el.append(span(label),create('b',String(value)));return el}
 function hero(){syncStamina();let t=E.stats(s),c=E.CLASSES[s.classId];$('avatar').textContent=c.icon;$('hero-title').textContent=s.name;$('hero-class').textContent=E.RACES[s.race].name+' · '+c.name;$('hero-background').textContent=E.BACKGROUNDS[s.background||'wanderer'].name;replace($('bars'),meter('Здоровье',s.hp,t.hp,'hp'),meter('Мана',s.mp,t.mp,'mp'),meter('Опыт · ур. '+s.level,s.xp,E.xpNeed(s),'xp'));replace($('stats'),stat('Атака',t.atk),stat('Защита',t.def),stat('Золото',s.gold,'gold'),stat('Уровень',s.level));let sheet=$('ability-sheet');replace(sheet);if(E.isD20(s)){sheet.append(create('h3','Характеристики · d20'),create('p','Мастерство +'+E.mastery(s),'muted'));let grid=create('div','','ability-grid');for(let [k,n] of Object.entries(E.abilities(s))){let el=create('div','','ability');el.append(span(E.ABILITIES[k]),create('strong',String(n)),span((E.mod(n)>=0?'+':'')+E.mod(n),'ability-mod'));if(s.points)el.append(btn('+1',()=>act(()=>E.trainAbility(s,k)),'quiet',!!s.combat||n>=20||s.won));grid.append(el)}sheet.append(grid)}let training=$('training');replace(training);if(s.points){training.append(create('h3','Очки развития: '+s.points));let grid=create('div','','train-grid');for(let [k,label] of [['hp','+10 HP'],['mp','+6 MP'],['atk','+2 атака'],['def','+1 защита']])grid.append(btn(label,()=>act(()=>E.train(s,k)),'',!!s.combat));training.append(grid)}replace($('equipment'),...['weapon','armor','charm'].map(k=>{let el=create('div','','slot');el.append(span(k==='weapon'?'Оружие · ':k==='armor'?'Защита · ':'Талисман · '),create('strong',s.equip[k]?E.ITEMS[s.equip[k]].name+(s.enhancements[s.equip[k]]?' +'+s.enhancements[s.equip[k]]:''):'Пусто',s.equip[k]?('rarity-'+(E.ITEMS[s.equip[k]].rarity||'common')):''));return el}));inventoryPanel()}
@@ -266,7 +329,7 @@ function context(){let box=$('context'),o=E.at(s),enemy=E.currentEnemy(s),t=E.st
  const actions=[['attack','⚔ Атака','attack',false],['skill','✦ '+c.skill+' · '+cost+' MP','skill',s.mp<cost],['special','✹ '+sig.name+' · '+sigCost+' MP'+(s.level<3?' · ур. 3':s.specialCooldown?' · ещё '+s.specialCooldown+' хода':''),'special',s.level<3||s.specialCooldown>0||s.mp<sigCost],['guard','⬟ Защита · +'+recovery.mp+' MP'+(recovery.hp?' +'+recovery.hp+' HP':''),'',false]];
  for(const [id,it] of Object.entries(E.ITEMS))if(it.type==='consumable'&&(id==='potion'||id==='ether'||E.quantity(s,id)))actions.push([id,it.icon+' '+it.name+' · '+E.quantity(s,id),'',!E.canUse(s,id)]);
  actions.push(['retreat','Отступить','quiet',false]);
- for(let [id,label,cls,disabled] of actions){if(E.isD20(s)&&['attack','skill','special'].includes(id))label+=' · '+E.combatProfile(s,enemy,id).hitChance+'%';let b=btn(label,()=>fightAction(id),cls,disabled);b.dataset.combatAction=id;
+ for(let [id,label,cls,disabled] of actions){if(E.isD20(s)&&['attack','skill','special'].includes(id))label+=' · '+E.combatProfile(s,enemy,id).hitChance+'%';let b=btn(label,()=>fightAction(id),cls,disabled);b.dataset.combatAction=id;if(COMBAT_LABELS[id]){b.dataset.desktopKey=COMBAT_LABELS[id];b.title='Клавиша '+COMBAT_LABELS[id]}
  const chance=E.isD20(s)&&['attack','skill','special'].includes(id)?' '+E.combatProfile(s,enemy,id).hitChance+'%':'';
  b.dataset.mobileLabel=id==='attack'?'⚔ Удар'+chance:id==='skill'?'Навык '+cost+' MP'+chance:id==='special'?'Особый '+(s.level<3?'ур.3':s.specialCooldown?'КД '+s.specialCooldown:sigCost+' MP'+chance):id==='guard'?'Защита +'+recovery.mp+' MP':id==='potion'?'Зелье · '+E.quantity(s,id):id==='retreat'?'Отступить':label;
  if(id==='special')b.title=sig.desc+' Перезарядка: 3 боевых хода.';if(E.ITEMS[id]?.type==='consumable')b.title=gearDescription(E.ITEMS[id]);a.append(b)}
@@ -297,7 +360,15 @@ function context(){let box=$('context'),o=E.at(s),enemy=E.currentEnemy(s),t=E.st
  if(s.x===1&&s.y===1){box.append(banner('♨','Костёр путника','Безопасное место. Здесь можно бесплатно отдохнуть и восстановить силы.'));box.append(btn('Восстановить HP и MP',()=>perform(()=>E.rest(s),'rest'),'primary',s.hp===t.hp&&s.mp===t.mp&&s.stamina===100));if(!E.isD20(s))box.append(btn('Перейти на правила d20',()=>{if(confirm('Изменятся правила боя. Сохранить резервную копию классического похода и перейти на d20?'))act(()=>E.enableD20(s))},'quiet'));return}
  const bossAlive=s.floor.objects.some(o=>o.kind==='boss'&&!o.dead);box.append(banner('✦',bossAlive?'Найди печать':'Печать разрушена',bossAlive?'Исследуй тёмные проходы. Ищи сундуки, торговца и алтарь. Босс охраняет выход.':'Найди лестницу и продолжи путь.'));let counts=s.floor.objects.filter(o=>['enemy','boss'].includes(o.kind)&&!o.dead).length;box.append(create('p','Врагов осталось: '+counts+' · Сундуков: '+s.floor.objects.filter(o=>o.kind==='chest'&&!o.opened).length,'note'))}
 function townSummary(){const v=E.townStatus(s),box=$('town-summary');replace(box);box.append(create('span','ГОРОДА И ГИЛЬДИЯ','eyebrow'));const unlocked=Object.keys(E.CITIES).filter(id=>E.cityUnlocked(s,id));box.append(create('h3',unlocked.length+' / '+Object.keys(E.CITIES).length+' городов'));for(const [id,d] of Object.entries(E.CITIES)){if(id==='harbor')continue;const p=E.cityStoryStatus(s,id);box.append(create('p',d.name+' · '+(E.cityUnlocked(s,id)?p.stage+'/'+p.total+' этапов':'откроется на глубине '+d.unlock),'muted'))}if(!v.guild){box.append(create('p','Выбери гильдию в Речной Гавани.'))}else{box.append(create('h3',E.GUILDS[v.guild].name),create('p',v.rank+' · репутация '+v.reputation));if(v.mission){box.append(create('strong',v.mission.title),create('p',v.mission.desc));for(const q of v.progress){const bar=create('progress');bar.max=q.target;bar.value=Math.min(q.value,q.target);bar.setAttribute('aria-label','Прогресс '+q.key);box.append(create('p',Math.min(q.value,q.target)+' / '+q.target,'muted'),bar)}}else box.append(create('p','Все поручения гильдии завершены.'))}box.append(create('h3','Ремесленные профессии'));for(const [id,d] of Object.entries(E.PROFESSIONS)){const v=E.professionStatus(s,id);box.append(create('p',d.icon+' '+d.name+' · '+v.rankName+' ('+v.rank+'/3)'));if(v.stage)box.append(create('small','Наставник: '+v.stage.mentor,'muted'))}box.append(btn('Выйти во внешний мир',openTown,'quiet',!E.townVisitAllowed(s)))}
-function render(){if(!s)return;levelUI.refresh(s);$('town-open').textContent=town.isOpen()?'⤶ В подземелье':'⌂ Внешний мир';if(s.combat||s.won)releaseLook();$('town-open').disabled=!town.isOpen()&&!E.townVisitAllowed(s);$('town-open').title=E.townVisitAllowed(s)?'Выйти во внешний мир':'Доступно у костра или открытой лестницы';let f=E.FLOORS[s.depth-1];$('floor-sub').textContent=f.subtitle;$('floor-name').textContent=town.isOpen()?'Внешний мир':f.name;replace($('floor-progress'),...E.FLOORS.map((_,i)=>create('div',i+1<s.depth||s.won&&i+1===s.depth?'✓':String(i+1),'step '+(i+1<s.depth||s.won&&i+1===s.depth?'done':i+1===s.depth?'active':''))));$('map-status').textContent=s.combat?'Бой · движение приостановлено':s.won?'Кампания завершена':'Исследование · туман войны';$('explore').textContent=Math.round(s.floor.seen.length/(s.floor.w*s.floor.h)*100)+'% карты';$('rest').hidden=s.x!==1||s.y!==1||!!s.combat||s.won;document.querySelectorAll('[data-relative],[data-turn]').forEach(b=>b.disabled=!!s.combat||s.won);hero();context();rollPanel();contractSummary();townSummary();$('secrets-open').textContent='Тайны '+Object.keys(s.secrets||{}).length+'/18';frontControls();const q=E.questProgress(s),t=E.stats(s);$('quest-kills').textContent=Math.min(5,q.kills)+'/5 врагов';$('quest-chests').textContent=Math.min(3,q.chests)+'/3 сундука';$('quest-claim').textContent=q.claimed?'Награда получена':'Забрать награду';$('quest-claim').disabled=q.claimed||q.kills<5||q.chests<3||!!s.combat;$('quick-hp').textContent='♥ '+s.hp+'/'+t.hp;$('quick-mp').textContent='♦ '+s.mp+'/'+t.mp;$('quick-gold').textContent='◉ '+s.gold;$('skills-open').textContent='Навыки'+(s.points?' · '+s.points:'');replace($('journal'),...s.log.slice(0,12).map(x=>create('li',x)));mobileUI?.sync();draw();town.refresh?.();save()}
+function desktopRender(){
+ const enabled=desktopLayout()&&!$('game').hidden,combat=enabled&&!!s?.combat&&!town.isOpen();
+ document.documentElement.classList.toggle('desktop-game-active',enabled);
+ document.documentElement.classList.toggle('desktop-combat-active',combat);
+ updateDesktopGuide();
+ if(combat&&!desktopBattle){inventoryUI.close({restore:false});document.querySelector('.game-grid').scrollIntoView({block:'start',behavior:'instant'})}
+ desktopBattle=combat;
+}
+function render(){if(!s)return;sound.observe(s);levelUI.refresh(s);$('town-open').textContent=town.isOpen()?'⤶ В подземелье':'⌂ Внешний мир';if(s.combat||s.won)releaseLook();$('town-open').disabled=!town.isOpen()&&!E.townVisitAllowed(s);$('town-open').title=E.townVisitAllowed(s)?'Выйти во внешний мир':'Доступно у костра или открытой лестницы';let f=E.FLOORS[s.depth-1];$('floor-sub').textContent=f.subtitle;$('floor-name').textContent=town.isOpen()?'Внешний мир':f.name;replace($('floor-progress'),...E.FLOORS.map((_,i)=>create('div',i+1<s.depth||s.won&&i+1===s.depth?'✓':String(i+1),'step '+(i+1<s.depth||s.won&&i+1===s.depth?'done':i+1===s.depth?'active':''))));$('map-status').textContent=s.combat?'Бой · движение приостановлено':s.won?'Кампания завершена':'Исследование · туман войны';$('explore').textContent=Math.round(s.floor.seen.length/(s.floor.w*s.floor.h)*100)+'% карты';$('rest').hidden=s.x!==1||s.y!==1||!!s.combat||s.won;document.querySelectorAll('[data-relative],[data-turn]').forEach(b=>b.disabled=!!s.combat||s.won);hero();context();rollPanel();contractSummary();townSummary();$('secrets-open').textContent='Тайны '+Object.keys(s.secrets||{}).length+'/18';frontControls();const q=E.questProgress(s),t=E.stats(s);$('quest-kills').textContent=Math.min(5,q.kills)+'/5 врагов';$('quest-chests').textContent=Math.min(3,q.chests)+'/3 сундука';$('quest-claim').textContent=q.claimed?'Награда получена':'Забрать награду';$('quest-claim').disabled=q.claimed||q.kills<5||q.chests<3||!!s.combat;$('quick-hp').textContent='♥ '+s.hp+'/'+t.hp;$('quick-mp').textContent='♦ '+s.mp+'/'+t.mp;$('quick-gold').textContent='◉ '+s.gold;$('skills-open').textContent='Навыки'+(s.points?' · '+s.points:'');replace($('journal'),...s.log.slice(0,12).map(x=>create('li',x)));mobileUI?.sync();desktopRender();draw();town.refresh?.();save()}
 const canvas=$('map'),scene=$('scene'),interactionFX=createInteractionPlayer(scene);
 function frontControls(){const a=E.ahead(s),o=a.object||E.secretAt(s,a.x,a.y),hereSecret=E.secretAt(s),heading=E.HEADINGS[s.heading];$('compass').textContent='Компас · '+heading.name;
  const names={enemy:'Враг',boss:'Страж печати',chest:'Сундук',shop:'Торговый пост',altar:'Алтарь ремесла',exit:'Лестница',shrine:'Святилище жизни',cache:'Запечатанный тайник',trap:'Ловушка'};
@@ -313,11 +384,17 @@ function frontControls(){const a=E.ahead(s),o=a.object||E.secretAt(s,a.x,a.y),he
 function rollPanel(){const panel=$('roll-panel'),root=$('roll-results');panel.hidden=!E.isD20(s);replace(root);if(!E.isD20(s))return;for(let r of s.d20.rolls){let row=create('div','','roll-row '+(r.success?'success':'failure'));let dice=create('div','','dice');for(let n of r.dice)dice.append(span(String(n),'die'+(n===r.natural?' selected':'')));row.append(dice,create('div',r.label+' · '+(r.bonus>=0?'+':'')+r.bonus+' → '+r.total+' / '+r.dc),create('strong',r.critical?'Крит!':r.success?'Успех':'Неудача'));root.append(row)}if(!s.d20.rolls.length)root.append(create('p','Кубик покажет результат следующей проверки.','muted'))}
 function drawMapOnly(){if(!s||town.isOpen()||!$('map-details').open)return;let mobile=innerWidth<700,cols=overview?s.floor.w:mobile?11:15,rows=overview?s.floor.h:mobile?9:11;offsetX=E.clamp(s.x-Math.floor(cols/2),0,s.floor.w-cols);offsetY=E.clamp(s.y-Math.floor(rows/2),0,s.floor.h-rows);$('map-mode').textContent=overview?'Приблизить':'Вся карта';$('map-mode').setAttribute('aria-pressed',String(overview));drawMap(canvas,s,offsetX,offsetY,cols,rows)}
 function draw(){if(!s||town.isOpen())return;if(isFree()){if(!freePose||Math.floor(freePose.x)!==s.x||Math.floor(freePose.y)!==s.y)freePose=centered(s);renderView(scene,s,fxPose({...freePose,moving:navFrame!==null}));drawMapOnly();return}if(frame!==null)cancelAnimationFrame(frame);frame=null;const hero=s;function paint(now){if(!s||s!==hero){cancelCamera();return}if(!transition){renderView(scene,s,fxPose(cameraPose(s)));return}let t=(now-transition.start)/170;if(t>=1){transition=null;renderView(scene,s,fxPose(cameraPose(s)));return}renderView(scene,s,fxPose({...interpolateCamera(transition.from,transition.to,t),moving:true}));frame=requestAnimationFrame(paint)}paint(performance.now());drawMapOnly()}
-$('sound-toggle').addEventListener('click',async()=>{if(sound.enabled){sound.disable();$('sound-toggle').textContent='Звук: выкл.';$('sound-toggle').setAttribute('aria-pressed','false')}else{const ok=await sound.enable();$('sound-toggle').textContent=ok?'Звук: вкл.':'Звук недоступен';$('sound-toggle').setAttribute('aria-pressed',String(ok));if(ok)sound.pickup();sound.ambient(ok&&!document.hidden&&!!s&&!town.isOpen()&&!document.querySelector('dialog[open]'))}});
-$('sound-volume').addEventListener('input',e=>sound.setVolume(Number(e.target.value)/100));
-document.addEventListener('visibilitychange',()=>{if(document.hidden){sound.ambient(false);clearPatrolVisuals();if(combatAnim)finishBattle(false);if(s)save()}});
-setInterval(()=>{const now=performance.now(),dt=Math.min(.5,(now-lastIdle)/1000);lastIdle=now;const active=!!s&&!document.hidden&&!$('game').hidden&&!town.isOpen()&&!document.querySelector('dialog[open]');sound.ambient(active);if(active&&navFrame===null&&pace.stamina<100){pace=restPace(pace,dt);syncStamina();if(s.stamina===100||Math.floor(now/1500)!==Math.floor((now-dt*1000)/1500))save()}},250);
-Promise.all([loadMaterials(),loadDungeonAssets()]).then(count=>{if(count.some(Boolean)){invalidateMaterials();if(s){hero();context();mobileUI?.sync();draw()}}});
+$('sound-toggle').addEventListener('click',async()=>{if(sound.enabled){sound.disable();$('sound-toggle').textContent='Звук: выкл.';$('sound-toggle').setAttribute('aria-pressed','false')}else{const ok=await sound.enable();$('sound-toggle').textContent=ok?'Звук: вкл.':'Звук недоступен';$('sound-toggle').setAttribute('aria-pressed',String(ok));if(ok)sound.pickup();refreshSound()}});
+for(const [id,setter] of [['sound-volume','setVolume'],['sound-effects','setEffects'],['sound-environment','setEnvironment']]){
+ const input=$(id),key='seal-depths-'+id;
+ try{const saved=localStorage.getItem(key);if(saved!==null&&Number.isFinite(Number(saved)))input.value=String(Number(saved))}catch{}
+ const update=()=>{sound[setter](Number(input.value)/100);try{localStorage.setItem(key,input.value)}catch{}};
+ update();input.addEventListener('input',update);
+}
+function refreshSound(){const current=town.isOpen()?town.audioState():null;const scene=!!s&&!document.hidden&&!$('game').hidden&&!document.querySelector('dialog[open]')?soundScene(s,current):null;sound.ambient(scene,current?.fountain||0)}
+document.addEventListener('visibilitychange',()=>{sound.setHidden(document.hidden);if(document.hidden){clearPatrolVisuals();if(combatAnim)finishBattle(false);if(s)save()}else refreshSound()});
+setInterval(()=>{const now=performance.now(),dt=Math.min(.5,(now-lastIdle)/1000);lastIdle=now;const active=!!s&&!document.hidden&&!$('game').hidden&&!town.isOpen()&&!document.querySelector('dialog[open]');refreshSound();if(active&&navFrame===null&&pace.stamina<100){pace=restPace(pace,dt);syncStamina();if(s.stamina===100||Math.floor(now/1500)!==Math.floor((now-dt*1000)/1500))save()}},250);
+Promise.all([loadMaterials(),loadDungeonAssets()]).then(count=>{if(count.some(Boolean)){invalidateMaterials();if(s){hero();context();mobileUI?.sync();desktopRender();draw()}}});
 function atmosphereLabel(){$('fx-toggle').textContent='Атмосфера: '+(atmosphere&&!reduced.matches?'вкл.':'выкл.');$('fx-toggle').setAttribute('aria-pressed',String(atmosphere&&!reduced.matches))}
 $('fx-toggle').addEventListener('click',()=>{atmosphere=!atmosphere;try{localStorage.setItem('seal-depths-atmosphere',atmosphere?'on':'off')}catch{}atmosphereLabel();if(s)draw()});
 reduced.addEventListener?.('change',()=>{atmosphereLabel();if(reduced.matches&&combatAnim)finishBattle(false);if(s)draw()});atmosphereLabel();

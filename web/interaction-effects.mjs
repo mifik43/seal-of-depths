@@ -1,5 +1,5 @@
 import {ITEMS} from './engine.mjs';
-import {dungeonImage,itemImage} from './dungeon-assets.mjs';
+import {dungeonImage,chestArtwork,itemImage} from './dungeon-assets.mjs';
 import {drawChest,chestFrame} from './scene-props.mjs';
 export const INTERACTION_MS=1450;
 const clamp=t=>Math.max(0,Math.min(1,t));
@@ -43,10 +43,17 @@ function render(c,w,h,f){
  const trade=['buy','sell','haggle'].includes(r.kind),craft=['craft','upgrade'].includes(r.kind),heal=['bless','rest','use'].includes(r.kind),tone=trade?'#efba5c':craft?'#b8a0f4':heal?'#88e2b9':'#e7d19f';
  if(r.prop&&!r.openedChest){const o=dungeonImage({kind:r.prop,variant:0},r.depth);if(o){const size=Math.min(w*.38,h*.61);c.save();c.globalAlpha*=.78;c.drawImage(o,cx-size/2,cy+h*.20-size*.83,size,size);c.restore()}}
  if(r.openedChest){
-  // The actual newly opened chest is shown with a hinged barrel lid and
-  // a hollow cavity. Only actual reward deltas rise out of the cavity.
-  const chest=f.chest||chestFrame(t),size=Math.min(w*.62,h*.81),baseY=h*.72;
-  const cavity=drawChest(c,cx,baseY,size,{open:chest.open,cache:r.openedChest.kind==='cache'});
+  // Original carved chests return. The matching empty open artwork is
+  // blended through a short latch-opening transition, then the actual rewards rise.
+  const chest=f.chest||chestFrame(t),size=Math.min(w*.62,h*.81),baseY=h*.83,cache=r.openedChest.kind==='cache';
+  const [closed,opened]=[chestArtwork(cache,false),chestArtwork(cache,true)];
+  let cavity={x:cx,y:baseY-size*.34};
+  if(closed&&opened){
+   const progress=chest.open,blend=progress*progress*(3-2*progress);
+   const alpha=c.globalAlpha;
+   c.save();c.globalAlpha=alpha*(1-blend);c.drawImage(closed,cx-size/2,baseY-size,size,size);c.restore();
+   c.save();c.globalAlpha=alpha*blend;c.drawImage(opened,cx-size/2,baseY-size,size,size);c.restore();
+  }else cavity=drawChest(c,cx,h*.72,size,{open:chest.open,cache});
   if(chest.reveal>0){
    glow(c,cavity.x,cavity.y,h*.24,tone,'36');
    const gained=r.deltas.filter(d=>d.delta>0).slice(0,4);if(r.gold>0)gained.push({id:'gold'});

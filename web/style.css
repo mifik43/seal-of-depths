@@ -141,3 +141,6 @@ body{background:radial-gradient(ellipse at 42% 0,#22312b 0,transparent 58%),line
 /* City, caravan roads and caves use one inline exploration viewport. */
 #town-dialog{width:100%;max-width:none;max-height:none;overflow:visible;margin:0 auto;border-radius:12px}#town-dialog[hidden]{display:none!important}.town-city-picker{margin-bottom:14px}.town-view .town-scene-wrap{border:1px solid #718478;border-radius:10px;overflow:hidden}
 @media(max-width:620px){#town-dialog{width:100%;max-width:none;padding:.55rem}.town-city-picker{margin-bottom:9px}}
+
+/* Sound mixer remains visible in towns and uses the same controls in the mobile menu. */
+.campaign:has(.sound-controls){flex-wrap:wrap}.sound-controls{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;flex-basis:100%;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}.sound-controls label{margin:0}.sound-controls input{min-width:76px;padding:0;cursor:pointer}.sound-controls #sound-toggle[aria-pressed=true]{color:var(--green);border-color:#648777}@media(max-width:760px){.sound-controls{gap:6px 10px}.sound-controls .volume-label{flex:1 1 124px}.sound-controls input{flex:1;min-width:68px;min-height:34px}}

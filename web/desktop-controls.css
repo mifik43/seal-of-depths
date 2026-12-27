@@ -1,0 +1,39 @@
+.desktop-guide{display:none}
+.desktop-game-active:not(.mobile-game-active) .desktop-guide{display:flex;align-items:center;gap:6px;min-width:0;padding:5px 8px;background:#1a2930;border-top:1px solid #435654}
+.desktop-guide span{flex:1;min-width:0;color:#d4d7c8;font-size:12px;line-height:1.3}
+.desktop-guide button{font-size:12px;padding:7px 10px;min-height:36px}
+.desktop-game-active:not(.mobile-game-active) #mouse-look,.desktop-game-active:not(.mobile-game-active) #control-style,.desktop-game-active:not(.mobile-game-active) #town-lock,.desktop-game-active:not(.mobile-game-active) #control-status{display:none!important}
+.desktop-locked{cursor:none!important}
+.desktop-game-active:not(.mobile-game-active) #scene:not(.desktop-locked),.desktop-game-active:not(.mobile-game-active) #town-scene:not(.desktop-locked){cursor:crosshair}
+#desktop-controls-dialog{width:min(560px,calc(100vw - 24px))}
+#desktop-controls-dialog form{display:grid;gap:8px;margin-top:12px}
+#desktop-controls-dialog select{width:100%;padding:8px}
+#desktop-controls-dialog input[type=range]{width:100%;accent-color:#c3a36a}
+#desktop-controls-dialog label{display:block;color:#e5dec7}
+#desktop-controls-dialog output{float:right;color:#e1c383}
+#desktop-controls-dialog .desktop-check{display:flex;align-items:center;gap:8px}
+.desktop-key-list{display:grid;grid-template-columns:100px minmax(0,1fr);gap:4px 10px;font-size:13px;margin:6px 0}
+.desktop-key-list dt{font-weight:700;color:#e8c984}.desktop-key-list dd{margin:0;color:#cdd7cb}
+.desktop-game-active:not(.mobile-game-active) #context .actions button[data-desktop-key]::before{content:attr(data-desktop-key);border:1px solid #998361;background:#1b2529;color:#f0d7a1;display:inline-grid;place-items:center;min-width:20px;height:20px;margin-right:6px;border-radius:4px;font-size:12px;line-height:1}
+.desktop-combat-active:not(.mobile-game-active) .game-grid{grid-template-columns:minmax(155px,.65fr) minmax(0,2.4fr) minmax(265px,1fr);align-items:start;gap:8px;scroll-margin-top:6px}
+.desktop-combat-active:not(.mobile-game-active) .side-panel{display:block;position:sticky;top:6px;min-width:0}
+.desktop-combat-active:not(.mobile-game-active) .side-panel #context{margin:0}
+.desktop-combat-active:not(.mobile-game-active) #context .battle-card{display:grid;grid-template-columns:1fr;padding:6px 8px;gap:3px;text-align:left}
+.desktop-combat-active:not(.mobile-game-active) #context .battle-card canvas{display:none}
+.desktop-combat-active:not(.mobile-game-active) #context .battle-card h3{margin:0;font-size:19px}
+.desktop-combat-active:not(.mobile-game-active) #context .battle-card .eyebrow{margin:0;font-size:10px}
+.desktop-combat-active:not(.mobile-game-active) #context .battle-card p{margin:0;font-size:12px;line-height:1.25}
+.desktop-combat-active:not(.mobile-game-active) #context>.bar-row{margin-top:5px}
+.desktop-combat-active:not(.mobile-game-active) #context .actions{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin-top:5px}
+.desktop-combat-active:not(.mobile-game-active) #context .actions button{font-size:12px;padding:6px 5px;line-height:1.2;min-height:42px}
+.desktop-combat-active:not(.mobile-game-active) .scene-wrap canvas{max-height:calc(100vh - 100px);object-fit:contain}
+.desktop-combat-active:not(.mobile-game-active) .first-controls,.desktop-combat-active:not(.mobile-game-active) .controls-hint{display:none}
+@media(min-width:761px) and (max-width:1100px){
+ .desktop-combat-active:not(.mobile-game-active) .game-grid{grid-template-columns:minmax(0,1.5fr) minmax(260px,1fr)}
+ .desktop-combat-active:not(.mobile-game-active) .game-grid .map-panel{grid-column:1;grid-row:1}
+ .desktop-combat-active:not(.mobile-game-active) .game-grid .side-panel{grid-column:2;grid-row:1}
+ .desktop-combat-active:not(.mobile-game-active) .game-grid .hero-panel{grid-column:1/-1;grid-row:2}
+}
+.desktop-guide #desktop-combat-health{font-size:12px;color:#f2c9a9;white-space:nowrap;flex:none}
+.desktop-combat-active:not(.mobile-game-active) #desktop-guide{flex-wrap:wrap}
+.desktop-combat-active:not(.mobile-game-active) #desktop-capture{display:none}

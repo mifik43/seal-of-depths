@@ -2,7 +2,7 @@ import {temperament} from './patrol.mjs';
 import {HEADINGS,activeSecrets,trapVisible} from './engine.mjs';
 import {worldSprite} from './art.mjs';
 import {materialPixels,materialCanvas} from './materials.mjs';
-import {dungeonImage,monsterPoseImage} from './dungeon-assets.mjs';
+import {dungeonImage,chestArtwork,monsterPoseImage} from './dungeon-assets.mjs';
 import {torchFace,torchFlicker,drawTorch,torchWallLighting,nearbyTorchFaces,prepareTorchLights,torchFloorLighting,chestSprite} from './scene-props.mjs';
 const SIZE=256,FOV=Math.PI*0.40,HALF=Math.tan(FOV/2);
 const THEMES=[
@@ -75,7 +75,7 @@ function rgb(c,x,y,tex,u,v,light,warm){
  a[pix]=channel(tex[idx]*light+warm*69);a[pix+1]=channel(tex[idx+1]*light+warm*32);a[pix+2]=channel(tex[idx+2]*light+warm*5);a[pix+3]=255;
 }
 const spriteCache=new Map();
-function sprite(o,s){if(o.kind==='chest'||o.kind==='cache'){const prop=chestSprite(o.kind==='cache',!!o.opened);if(prop)return prop}const high=dungeonImage(o,s.depth);if(high)return high;const hp=o.hp??0,max=o.maxHp??0,k=[s.depth,o.kind,o.variant,o.elite,hp,max].join(':');if(!spriteCache.has(k)){if(spriteCache.size>100)spriteCache.clear();spriteCache.set(k,worldSprite(o,s))}return spriteCache.get(k)}
+function sprite(o,s){if(o.kind==='chest'||o.kind==='cache'){const prop=chestArtwork(o.kind==='cache',!!o.opened);if(prop)return prop;if(o.opened){const fallback=chestSprite(o.kind==='cache',true);if(fallback)return fallback}}const high=dungeonImage(o,s.depth);if(high)return high;const hp=o.hp??0,max=o.maxHp??0,k=[s.depth,o.kind,o.variant,o.elite,hp,max].join(':');if(!spriteCache.has(k)){if(spriteCache.size>100)spriteCache.clear();spriteCache.set(k,worldSprite(o,s))}return spriteCache.get(k)}
 function shape(c,p,col,stroke,width=1){c.beginPath();p.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.fillStyle=col;c.fill();if(stroke){c.lineWidth=width;c.strokeStyle=stroke;c.stroke()}}
 function handAndWeapon(c,w,h,s,pose){
  c.save();const scale=Math.min(w/680,h/410),swing=pose?.swing||0,recoil=pose?.recoil||0,bob=pose?.bob||0;
@@ -147,9 +147,32 @@ function battleEffects(c,w,h,b,target){
 }
 export function cameraPose(s){return {x:s.x+.5,y:s.y+.5,angle:s.heading*Math.PI/2}}
 export function interpolateCamera(from,to,t){const f=Math.max(0,Math.min(1,t)),ease=f*f*(3-2*f),delta=Math.atan2(Math.sin(to.angle-from.angle),Math.cos(to.angle-from.angle));return {x:from.x+(to.x-from.x)*ease,y:from.y+(to.y-from.y)*ease,angle:from.angle+delta*ease}}
+/** The exit action remains on the original seed-derived tile. Its arch is
+ * attached to a real adjacent solid wall, never a camera-facing billboard.
+ * Open rooms without an adjacent wall use a descending stone floor hatch. */
+export function dungeonExitPlacement(floor){
+ const exit=floor.objects.find(o=>o.kind==='exit');if(!exit)return null;
+ const direction=HEADINGS.find(({dx,dy})=>!floor.tiles[exit.y+dy]?.[exit.x+dx]);
+ return {exit,wall:direction?{x:exit.x+direction.dx,y:exit.y+direction.dy,side:direction.dx?0:1,dx:direction.dx,dy:direction.dy}:null};
+}
+export function exitWallHit(placement,ray,rx,ry){
+ const wall=placement?.wall;if(!wall||!ray)return false;
+ return ray.x===wall.x&&ray.y===wall.y&&ray.side===wall.side&&(wall.dx?Math.sign(rx)===wall.dx:Math.sign(ry)===wall.dy);
+}
+function stairFloorTint(placement,x,y,locked){
+ if(!placement||placement.wall||Math.floor(x)!==placement.exit.x||Math.floor(y)!==placement.exit.y)return null;
+ const u=x-placement.exit.x,v=y-placement.exit.y;
+ if(u<.11||u>.89||v<.09||v>.91)return null;
+ const border=u<.20||u>.80||v<.18||v>.82;
+ if(border)return locked?[111,86,66]:[125,119,96];
+ // Recessed descending treads, shaded with the same room illumination.
+ const step=Math.floor((v-.18)*12),lip=(v-.18)*12-step<.12;
+ return locked?[lip?72:31,lip?53:28,lip?40:27]:[lip?84-step*5:54-step*5,lip?79-step*5:52-step*5,lip?65-step*4:46-step*4];
+}
 export function renderView(canvas,s,pose=null){
  const w=canvas.width=pose?.battle?560:pose?.moving?420:700,h=canvas.height=pose?.battle?336:pose?.moving?252:420,c=canvas.getContext('2d',{alpha:false}),t=THEMES[s.depth-1],tex=textures(s.depth);
  const originX=pose?.x??s.x+.5,originY=pose?.y??s.y+.5,angle=pose?.angle??s.heading*Math.PI/2,dir={dx:Math.cos(angle),dy:Math.sin(angle)},planeX=-dir.dy*HALF,planeY=dir.dx*HALF,mid=h*(.5+(pose?.pitch||0)),img=c.createImageData(w,h),zbuf=new Float32Array(w);
+ const placement=dungeonExitPlacement(s.floor),exitLocked=s.floor.objects.some(o=>o.kind==='boss'&&!o.dead),exitColumns=[];
  const fx=pose?.fx!==false,phase=pose?.time??0,shimmer=fx?(.97+.03*Math.sin(phase*3.1)+.018*Math.sin(phase*7.9)):1;
  // Resolve visible wall faces first. A sconce is anchored to the specific solid
  // face, never baked into the wall albedo; the camera and its depth buffer
@@ -159,7 +182,8 @@ export function renderView(canvas,s,pose=null){
   const cx=2*x/w-1,rx=dir.dx+planeX*cx,ry=dir.dy+planeY*cx,ray=castRay(s.floor.tiles,originX,originY,rx,ry);
   if(!ray){zbuf[x]=999;continue}
   zbuf[x]=ray.dist;let fixture=null;
-  if(ray.dist<8&&placed(ray.x,ray.y)){
+  const exitFace=exitWallHit(placement,ray,rx,ry);if(exitFace)exitColumns.push({x,ray});
+  if(!exitFace&&ray.dist<8&&placed(ray.x,ray.y)){
    const f=torchFace(ray,rx,ry);fixture=torches.get(f.id);
    if(!fixture){const seed=seedFor(ray.x,ray.y,ray.side,f);
     fixture={...f,seed,distance:ray.dist,light:torchFlicker(seed,phase,fx).light};torches.set(f.id,fixture)}
@@ -173,7 +197,9 @@ export function renderView(canvas,s,pose=null){
  for(let y=0;y<h;y++){const p=Math.abs(y-mid)+.5,d=(h*.5)/p,ceiling=y<mid;let x0=originX+d*lrx,y0=originY+d*lry,dsx=d*(rrx-lrx)/w,dsy=d*(rry-lry)/w;const light=Math.max(.12,.98/(1+d*.22))*shimmer;
   for(let x=0;x<w;x++){
    const u=Math.floor((x0-Math.floor(x0))*SIZE),v=Math.floor((y0-Math.floor(y0))*SIZE),warm=nearLights.length?torchFloorLighting(floorLights,s.floor,x0,y0)*(ceiling?.45:1):0;
-   rgb(img,x,y,ceiling?tex.ceil:tex.floor,u,v,light*(1+warm*.20),warm*.75);x0+=dsx;y0+=dsy;
+   rgb(img,x,y,ceiling?tex.ceil:tex.floor,u,v,light*(1+warm*.20),warm*.75);
+   const hatch=!ceiling&&stairFloorTint(placement,x0,y0,exitLocked);if(hatch){const idx=(y*w+x)*4;for(let i=0;i<3;i++)img.data[idx+i]=channel(hatch[i]*light+warm*18)}
+   x0+=dsx;y0+=dsy;
   }
  }
  for(let x=0;x<w;x++){
@@ -188,13 +214,28 @@ export function renderView(canvas,s,pose=null){
   }
  }
  c.putImageData(img,0,0);
+ // Original carved stone doorway, projected per wall column at ground level.
+ if(exitColumns.length){
+  const arch=dungeonImage({kind:'exit'},s.depth);
+  for(const {x,ray} of exitColumns){
+   const d=h/ray.dist,bottom=mid+d*.5,top=bottom-d;
+   if(arch){
+    // Atlas arch has a transparent top; crop that margin, keep the relief and steps.
+    const u=Math.min(arch.width-1,Math.floor(ray.u*arch.width)),padding=Math.floor(arch.height*.27);
+    c.globalAlpha=Math.max(.38,.95/(1+ray.dist*.11));c.drawImage(arch,u,padding,1,arch.height-padding,x,top,1,d);c.globalAlpha=1;
+   }else if(Math.abs(ray.u-.5)<.37){
+    const y=bottom-d*(.60+.27*Math.sqrt(Math.max(0,1-((ray.u-.5)/.37)**2)));c.fillStyle='#534d44';c.fillRect(x,y-d*.085,1,bottom-y+d*.085);c.fillStyle='#171718';c.fillRect(x,y,1,bottom-y);
+   }
+   if(exitLocked&&Math.abs(ray.u-.5)<.20){c.fillStyle='rgba(125,77,52,.65)';for(let j=0;j<3;j++)c.fillRect(x,bottom-d*(.22+j*.14),1,Math.max(1,d*.025))}
+  }
+ }
  const camera={x:originX,y:originY,dx:dir.dx,dy:dir.dy,w,h,mid,half:HALF};
  // Farther sconces first; each face of each sconce is projected, depth
  // clipped and shaded individually. This remains true in reduced-motion mode.
  for(const f of visibleTorches.slice().reverse())drawTorch(c,f,camera,zbuf,f.seed,phase,fx);
 
  const battle=pose?.battle;
- const objects=[...s.floor.objects,...activeSecrets(s)].filter(o=>!o.dead&&(!o.opened||o.kind==='chest'||o.kind==='cache')&&(o.kind!=='trap'||trapVisible(s,o))); // opened chests remain as empty scenery, never as interactable loot
+ const objects=[...s.floor.objects,...activeSecrets(s)].filter(o=>o.kind!=='exit'&&!o.dead&&(!o.opened||o.kind==='chest'||o.kind==='cache')&&(o.kind!=='trap'||trapVisible(s,o))); // opened chests remain as empty scenery, never as interactable loot
  // Keep a defeated enemy present only for the brief collapse animation.
  if(battle?.defeat&&battle.target&&!objects.some(o=>o.id===battle.target.id))objects.push(battle.target);
  const world=objects.map(o=>{const p=pose?.patrols?.get(o.id);return {...o,wx:(p?.x??o.x)+.5,wy:(p?.y??o.y)+.5,patrol:p||null}});world.push({kind:'camp',wx:1.5,wy:1.5},{kind:'guide',wx:1.25,wy:1.25});

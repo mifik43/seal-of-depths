@@ -17,15 +17,15 @@ export function movementVector(angle,forward,strafe){
 /** enter(dx,dy) is called only on an adjacent walkable boundary.
  * Return false to deny, {allow:true,stop:true} for a point of interest.
  * No game state is changed here. A bounded simulation step prevents tab-resume teleporting. */
-export function advanceCamera(tiles,pose,forward,strafe,dt,{speed=2.6,enter=()=>true}={}){
+export function advanceCamera(tiles,pose,forward,strafe,dt,{speed=2.6,enter=()=>true,occupy=canOccupy}={}){
  let p={...pose},stopped=false,changed=false;
- if(!Number.isFinite(dt)||dt<=0||!canOccupy(tiles,p.x,p.y))return {pose:p,stopped:true,changed:false};
+ if(!Number.isFinite(dt)||dt<=0||!occupy(tiles,p.x,p.y))return {pose:p,stopped:true,changed:false};
  const v=movementVector(p.angle,forward,strafe),distance=Math.min(dt,.065)*clamp(speed,0,4.4),steps=Math.max(1,Math.ceil(distance/.055));
  for(let i=0;i<steps&&!stopped;i++)for(const axis of ['x','y']){
   if(stopped)break;
   const amount=v[axis]*distance/steps;if(!amount)continue;
   const q={...p,[axis]:p[axis]+amount};
-  if(!canOccupy(tiles,q.x,q.y))continue;
+  if(!occupy(tiles,q.x,q.y))continue;
   const dx=Math.floor(q.x)-Math.floor(p.x),dy=Math.floor(q.y)-Math.floor(p.y);
   if(dx||dy){const res=enter(dx,dy);if(res===false||res?.allow===false){stopped=true;break}changed=true;if(res?.stop)stopped=true}
   p=q;

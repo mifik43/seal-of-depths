@@ -35,6 +35,15 @@ const caveSouth=grid([
 '0111111111110',
 '0111111111110',
 '0000000000000']);
+// A portal remains an approachable interaction tile; the entrance itself is the
+// adjacent solid wall face. Road walls are placed outside the marked routes.
+export const PORTAL_WALLS=Object.freeze({
+ gate:Object.freeze({dx:0,dy:1}), 'iron-gate':Object.freeze({dx:0,dy:1}), 'glade-gate':Object.freeze({dx:0,dy:1}),
+ 'road-harbor':Object.freeze({dx:-1,dy:0}), 'road-iron':Object.freeze({dx:0,dy:-1}),
+ 'road-glade':Object.freeze({dx:0,dy:-1}), 'road-north-mine':Object.freeze({dx:0,dy:-1}),
+ 'road-south-mine':Object.freeze({dx:-1,dy:0}), 'north-exit':Object.freeze({dx:0,dy:1}), 'south-exit':Object.freeze({dx:0,dy:1})
+});
+export function portalWall(n){const a=n&&PORTAL_WALLS[n.id];return a?{x:n.x+a.dx,y:n.y+a.dy,...a}:null}
 const portal=(id,name,x,y,target,entry,color='#c1a477',role='Дорога')=>({id,name,x,y,target,entry,kind:'portal',icon:'▣',color,role,line:'Отсюда можно пройти дальше по дороге.'});
 const gather=(id,name,x,y,item,count,zone)=>({id,name,x,y,item,count,zone,kind:item==='herb'?'herb':'ore',role:item==='herb'?'Сбор трав':'Добыча руды',icon:item==='herb'?'❧':'◆',color:item==='herb'?'#9cc88e':'#c7c2a8',line:item==='herb'?'Лунная трава растёт у дороги.':'В глубине скалы видна железная жила.'});
 export const CITY_EXITS=Object.freeze({
@@ -52,6 +61,11 @@ const roadNodes=[
  gather('herb-crossroads','Лунная трава у перекрёстка',20,15,'herb',1,'roads'),
  gather('herb-glade','Лунная трава у рощи',30,12,'herb',1,'roads')
 ];
+// Short retaining walls for road entrances, keeping the approach and road cells open.
+for(const n of roadNodes.filter(n=>n.kind==='portal')){
+ const wall=portalWall(n);
+ for(let i=-1;i<=1;i++){const x=wall.x+i*wall.dy,y=wall.y+i*wall.dx;if(!roadSet.has(key(x,y))&&roads[y]?.[x]!==undefined&&!roadNodes.some(o=>o.x===x&&o.y===y))roads[y][x]=0}
+}
 const northNodes=[
  portal('north-exit','Выход к перевалу',6,9,'roads','road-north-mine','#c4af86','Выход'),
  gather('north-vein','Железная жила',2,1,'ore',2,'north-mine'),

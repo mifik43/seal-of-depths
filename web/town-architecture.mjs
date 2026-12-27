@@ -108,3 +108,25 @@ export function loadOutlandAssets(){
  });return propsLoading;
 }
 export function outlandImage(n){const index=outlandAssetIndex(n);return index===null?null:propSprites.get(index)||null}
+
+/** Gate is painted into the raycast solid surface, never a floating billboard.
+ * u is the ray's horizontal coordinate on the face; base matches the ground. */
+export function drawPortalWallColumn(c,x,r,n,middle,h,mine=false){
+ const scale=h/r.dist,base=middle+scale*.5,u=r.u;
+ const height=mine?1:1.56,top=base-scale*height,archWidth=mine?.36:.36,offset=Math.abs(u-.5),openingHeight=(mine?.60:.86)+(mine?.27:.37)*Math.sqrt(Math.max(0,1-(offset/archWidth)**2)),doorTop=base-scale*openingHeight;
+ const light=Math.max(.42,1/(1+r.dist*.06))*(r.side?.93:1);
+ c.fillStyle=rgb(mine?'#626c69':'#80796a',light);c.fillRect(x,top,1,base-top);
+ // Masonry courses and sill in the wall around the arch.
+ for(let i=1;i<7;i++){const y=top+scale*height*i/7;c.fillStyle=rgb('#4c4a43',light);c.fillRect(x,y,1,Math.max(1,scale*.015))}
+ if(offset<archWidth+.075){
+  c.fillStyle=rgb(mine?'#a1a39a':'#b8a47d',light);c.fillRect(x,doorTop-scale*.09,1,base-doorTop+scale*.09);
+  if(offset<archWidth){
+   const shade=offset>archWidth-.07?'#313b37':'#132321';c.fillStyle=rgb(shade,light);c.fillRect(x,doorTop,1,base-doorTop);
+   // Uneven timber strips along side jambs, dark passage in the centre.
+   if(!mine&&offset>archWidth-.055){c.fillStyle=rgb('#594332',light);c.fillRect(x,doorTop+scale*.04,1,base-doorTop-scale*.04)}
+   c.fillStyle=rgb('#797166',light);c.fillRect(x,base-scale*.035,1,Math.max(1,scale*.035));
+  }
+ }
+ // Fixed lintel / stone crown; no floating signage and no fake walkable gap.
+ c.fillStyle=rgb('#b5aa92',light);c.fillRect(x,top,1,Math.max(1,scale*.045));
+}

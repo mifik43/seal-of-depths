@@ -1,6 +1,6 @@
 /** Original atlases, loaded from bundled same-origin WebP. Map icons remain intentionally schematic. */
 export const DUNGEON_ATLASES=Object.freeze({
- early:{columns:3,rows:3},late:{columns:3,rows:3},boss:{columns:3,rows:2},props:{columns:3,rows:3},elite:{columns:3,rows:3},poses:{columns:3,rows:3},items:{columns:3,rows:3}
+ early:{columns:3,rows:3},late:{columns:3,rows:3},boss:{columns:3,rows:2},props:{columns:3,rows:3},openchests:{columns:1,rows:2},elite:{columns:3,rows:3},poses:{columns:3,rows:3},items:{columns:3,rows:3}
 });
 const loaded=new Map(),cells=new Map();let loading;
 export function dungeonAsset(o,depth){
@@ -23,6 +23,11 @@ export function loadDungeonAssets(){
 }
 export function dungeonImage(o,depth){
  return atlasCell(dungeonAsset(o,depth));
+}
+// Keep the previous ornate chest atlas exactly as it was. Opened sprites
+// are matched companion artwork; all reward authority remains in engine.mjs.
+export function chestArtwork(cache=false,opened=false){
+ return atlasCell({atlas:opened?'openchests':'props',index:opened?(cache?1:0):(cache?3:2)});
 }
 function atlasCell(a){
  if(!a||!loaded.has(a.atlas)||typeof document==='undefined')return null;
