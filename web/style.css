@@ -89,3 +89,8 @@ body{background:radial-gradient(ellipse at 42% 0,#22312b 0,transparent 58%),line
 .secret-record{border:1px solid #425059;border-radius:7px;padding:.65rem;margin:.5rem 0}
 .secret-record.found{border-color:#879e91;background:#283b3c}
 .secret-record p{margin:.4rem 0;font-size:.88rem;line-height:1.55}.legend.secret{background:#a9d8e0;box-shadow:0 0 4px #a9d8e0}
+.stamina-row{display:grid;grid-template-columns:1fr auto;gap:.3rem;margin:.5rem 0 .75rem;align-items:center;font-size:.81rem;color:#c5d2ab}
+.stamina-row progress{grid-column:1/-1;width:100%;height:8px;accent-color:#b9c68a}
+.stamina-row progress.low{accent-color:#ca9567}
+.volume-label{display:flex;align-items:center;gap:.4rem;font-size:.75rem;color:#b1c9c0}
+.volume-label input{width:72px;max-width:100%;accent-color:#c8b279}

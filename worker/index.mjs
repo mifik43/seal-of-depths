@@ -1,6 +1,6 @@
 import {api} from './api.mjs';
 import {ASSETS} from './assets.generated.mjs';
-const types={html:'text/html; charset=utf-8',mjs:'text/javascript; charset=utf-8',css:'text/css; charset=utf-8',svg:'image/svg+xml'};
+const types={html:'text/html; charset=utf-8',mjs:'text/javascript; charset=utf-8',css:'text/css; charset=utf-8',svg:'image/svg+xml',webp:'image/webp'};
 const SECURITY={
  'X-Content-Type-Options':'nosniff',
  'Referrer-Policy':'no-referrer',
@@ -12,5 +12,6 @@ export default {async fetch(req,env){let p=new URL(req.url).pathname;
  if(p==='/')p='/index.html';
  if(!['GET','HEAD'].includes(req.method))return new Response('Method not allowed',{status:405,headers:SECURITY});
  if(!Object.hasOwn(ASSETS,p))return new Response('Not found',{status:404,headers:SECURITY});
- return new Response(req.method==='HEAD'?null:ASSETS[p],{headers:{...SECURITY,'Content-Type':types[p.split('.').at(-1)]||'text/plain; charset=utf-8','Cache-Control':'private, no-store'}})
+ const asset=ASSETS[p],data=typeof asset==='string'?asset:Uint8Array.from(atob(asset.binary),c=>c.charCodeAt(0));
+ return new Response(req.method==='HEAD'?null:data,{headers:{...SECURITY,'Content-Type':types[p.split('.').at(-1)]||'text/plain; charset=utf-8','Cache-Control':'private, no-store'}})
 }};
