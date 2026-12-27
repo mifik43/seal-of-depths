@@ -82,3 +82,10 @@ body{background:radial-gradient(ellipse at 42% 0,#22312b 0,transparent 58%),line
 @media(max-width:620px){#town-dialog{padding:.75rem;width:98vw;max-width:98vw}.town-header{align-items:flex-start;flex-direction:column}.town-header-actions{width:100%;justify-content:space-between}.town-layout{grid-template-columns:1fr}.town-nav{display:grid;grid-template-columns:1fr 1fr;gap:8px}.town-nav h3{grid-column:1/-1}.town-npc{grid-column:auto}.town-toolbar button{flex:1}.town-stock button{white-space:normal}}
 #town-summary progress{display:block;width:100%;height:8px;accent-color:#c5ab76;margin:.2rem 0 .4rem}
 #town-summary p{margin:.35rem 0}
+.secret-choice{padding:.75rem;border-radius:10px;border:1px solid #8eafbe;background:radial-gradient(ellipse at 70% 0,#243b47,#15272d 75%);box-shadow:0 0 25px #83b9cc16}
+.secret-choice button{display:block;width:100%;margin:.5rem 0;text-align:left;white-space:normal}
+.secret-chapter{background:#1b282e;border:1px solid #405459;border-radius:10px;padding:.9rem;margin:.75rem 0}
+.secret-chapter h3{margin:0 0 .65rem;color:#d9bd86}
+.secret-record{border:1px solid #425059;border-radius:7px;padding:.65rem;margin:.5rem 0}
+.secret-record.found{border-color:#879e91;background:#283b3c}
+.secret-record p{margin:.4rem 0;font-size:.88rem;line-height:1.55}.legend.secret{background:#a9d8e0;box-shadow:0 0 4px #a9d8e0}

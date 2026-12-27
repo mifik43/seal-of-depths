@@ -22,7 +22,7 @@ async function rowById(db,id){return db.prepare('SELECT * FROM coop_rooms WHERE 
 async function rowByInvite(db,code){return db.prepare('SELECT * FROM coop_rooms WHERE invite=?').bind(code).first()}
 function viewRoom(row,user){if(!memberIds(row).includes(user.id))return null;let state=roomState(row),view=publicRoom(state,user.id);return {id:row.id,revision:row.revision,closed:!!row.closed,updatedAt:row.updated_at,invite:row.owner_id===user.id&&!row.closed?row.invite:undefined,room:view}}
 function engineError(e){const code=typeof e?.code==='string'?e.code:typeof e?.message==='string'?e.message:'';const safe=/^[a-z][a-z0-9_]{0,50}$/i.test(code)?code:'invalid_action';return fail(safe,409)}
-const actions=new Set(['start','attack','skill','guard','heal','advance','pass','check']);
+const actions=new Set(['start','attack','skill','guard','heal','advance','pass','check','cautious','aid']);
 async function service(req,env){const url=new URL(req.url),path=url.pathname,method=req.method,user=identity(req);if(!user)return fail('sign_in_required',401);if(!env.DB)return fail('database_unavailable',503);let db=env.DB;
  if(!['GET','POST','PUT'].includes(method))return fail('method',405);
  if(method!=='GET'&&!validWrite(req))return fail('origin_or_type',403);

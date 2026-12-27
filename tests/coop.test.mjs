@@ -70,7 +70,7 @@ test('Room creation, capacity, membership, start authority, immutable joins and 
   assert.ok(state.players[0].hp>0);assert.notEqual(state.log[0].text,'tampered');
   const started=applyAction(state,HEROES[0].ownerId,{type:'start'});
   assert.equal(started.stage,'active');assert.equal(started.room.phase,'event');assert.equal(started.currentTurn,0);
-  assert.deepEqual(publicRoom(started,HEROES[0].ownerId).allowedActions,['check']);
+  assert.deepEqual(publicRoom(started,HEROES[0].ownerId).allowedActions,['check','cautious']);
   assert.deepEqual(publicRoom(started,HEROES[1].userId).allowedActions,[]);
   rejects('ROOM_STARTED',()=>joinRoom(started,{userId:'stranger',name:'Тень',race:'human',classId:'mage'}));
   rejects('ROOM_STARTED',()=>applyAction(started,HEROES[0].ownerId,{type:'start'}));
@@ -240,4 +240,11 @@ test('Several deterministic varied playthroughs remain valid, with stable defeat
     }
     assert.ok(['won','lost'].includes(state.stage),'nonterminal campaign '+seed);
   }
+});
+
+test('cautious path is neutral, advances turn, logs no fabricated dice, prior room format still accepted',()=>{
+ let s=createRoom({ownerId:'a',name:'A',race:'human',classId:'warrior'});s=joinRoom(s,{userId:'b',name:'B',race:'elf',classId:'mage'});delete s.players[0].inspired;delete s.players[1].inspired;s=applyAction(s,'a',{type:'start'},()=>.5);assert.throws(()=>applyAction(s,'b',{type:'cautious'},()=>.5));const old=s.players[0].hp;s=applyAction(s,'a',{type:'cautious'},()=>{throw Error('must not roll')});const v=publicRoom(s,'b');assert.equal(v.room.event.route,'cautious');assert.equal(v.room.event.roll,null);assert.equal(v.room.enemy.hp,v.room.enemy.maxHp);assert.equal(v.progress.treasures,0);assert.equal(s.players[0].hp,old);assert.equal(v.currentTurn,1);assert.ok(v.allowedActions.includes('aid'));
+});
+test('aid uses mana, only living other ally, adds exactly +2 to next attack then consumed',()=>{
+ let s=createRoom({ownerId:'a',name:'A',race:'human',classId:'warrior'});s=joinRoom(s,{userId:'b',name:'B',race:'elf',classId:'mage'});s=applyAction(s,'a',{type:'start'},()=>0);s=applyAction(s,'a',{type:'cautious'},()=>0);let mp=s.players[1].mp;assert.throws(()=>applyAction(s,'b',{type:'aid',targetSlot:1},()=>0));s=applyAction(s,'b',{type:'aid',targetSlot:0},()=>0);assert.equal(s.players[1].mp,mp-4);assert.equal(publicRoom(s,'a').players[0].inspired,true);let base=2+Math.floor(s.players[0].attack/3);s=applyAction(s,'a',{type:'attack'},()=>0);assert.equal(s.players[0].inspired,false);let roll=s.log.findLast(x=>x.actorSlot===0&&x.kind==='roll'&&x.text.includes('Атака'));assert.equal(roll.roll.total,1+base+2);
 });

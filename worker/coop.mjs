@@ -35,7 +35,7 @@ const ROOMS=Object.freeze([
 ]);
 const MAX_PLAYERS=4,MIN_PLAYERS=2,MAX_LOG=60,MAX_POTIONS=3,MAX_REVISION=100000;
 const STAGES=new Set(['lobby','active','won','lost']);
-const TYPES=new Set(['start','attack','skill','guard','heal','advance','pass','check']);
+const TYPES=new Set(['start','attack','skill','guard','heal','advance','pass','check','cautious','aid']);
 
 function fail(code,message){
   const error=new Error(message);error.code=code;throw error;
@@ -62,7 +62,7 @@ function newPlayer(input,slot,userId){
   if(!object(input))fail('INVALID_INPUT','Некорректные данные героя.');
   const {name,race,classId}=input,s=playerStats(race,classId);
   return {userId,slot,name:displayName(name),race,classId,hp:s.maxHp,maxHp:s.maxHp,mp:s.maxMp,maxMp:s.maxMp,
-    attack:s.attack,defense:s.defense,potions:2};
+    attack:s.attack,defense:s.defense,potions:2,inspired:false};
 }
 function invalidState(){fail('INVALID_STATE','Состояние комнаты требует восстановления.');}
 function verify(state){
@@ -80,7 +80,7 @@ function verify(state){
     ids.add(p.userId);
     const expected=playerStats(p.race,p.classId);
     if(p.maxHp!==expected.maxHp||p.maxMp!==expected.maxMp||p.attack!==expected.attack||p.defense!==expected.defense||
-      !int(p.hp,0,p.maxHp)||!int(p.mp,0,p.maxMp)||!int(p.potions,0,MAX_POTIONS))invalidState();
+      !int(p.hp,0,p.maxHp)||!int(p.mp,0,p.maxMp)||!int(p.potions,0,MAX_POTIONS)||(p.inspired!==undefined&&typeof p.inspired!=='boolean'))invalidState();
   }
   if(!ids.has(state.ownerId))invalidState();
   let last=0;
@@ -101,12 +101,12 @@ function verify(state){
     if(state.players.length<MIN_PLAYERS||!object(state.room)||!object(state.room.event)||state.room.id!==ROOMS[state.roomIndex].id||
       !['event','combat','cleared'].includes(state.room.phase)||state.round<1)invalidState();
     const room=state.room,def=ROOMS[state.roomIndex];
-    if(room.event.dc!==def.dc||typeof room.event.resolved!=='boolean')invalidState();
+    if(room.event.dc!==def.dc||typeof room.event.resolved!=='boolean'||(room.event.route!==undefined&&!['risk','cautious'].includes(room.event.route)))invalidState();
     if(room.phase==='event'){
-      if(room.enemy!==null||room.event.resolved||room.event.success!==null||room.event.roll!==null)invalidState();
+      if(room.enemy!==null||room.event.resolved||room.event.success!==null||room.event.roll!==null||room.event.route!==undefined)invalidState();
     }else{
       const e=room.enemy;
-      if(!room.event.resolved||typeof room.event.success!=='boolean'||!object(room.event.roll)||!object(e)||e.id!==def.enemyId||
+      if(!room.event.resolved||typeof room.event.success!=='boolean'||(room.event.route==='cautious'?(room.event.roll!==null||room.event.success!==false):!object(room.event.roll))||!object(e)||e.id!==def.enemyId||
         !int(e.maxHp,1,2000)||!int(e.hp,0,e.maxHp)||!int(e.attack,1,100)||!int(e.defense,0,100)||!int(e.ac,1,100)||typeof e.boss!=='boolean')invalidState();
       if((room.phase==='cleared')!==(e.hp===0))invalidState();
     }
@@ -184,7 +184,7 @@ function beginCombat(state,actor,roll){
   const def=ROOMS[state.roomIndex],n=state.players.length;
   const maxHp=def.hpBase+def.hpPerPlayer*n;
   const enemy={id:def.enemyId,name:def.enemyName,hp:maxHp,maxHp,attack:def.attack+n,defense:def.defense,ac:def.ac,boss:def.boss};
-  if(roll.success){
+  if(roll===null){addLog(state,'event','Отряд выбрал безопасный обход. Бонуса проверки нет, ловушка не сработала.',actor.slot)}else if(roll.success){
     state.progress.treasures++;
     if(def.id==='gate'){
       const damage=Math.ceil(enemy.maxHp*0.15);enemy.hp-=damage;
@@ -233,7 +233,7 @@ function checkRoom(state,actor,rng){
   const room=state.room,event=room.event;
   const modifier=CLASSES[actor.classId].checks[room.id]+RACES[actor.race].checks[room.id];
   const roll=d20(rng,modifier,event.dc);
-  event.resolved=true;event.success=roll.success;event.roll={...roll};
+  event.resolved=true;event.success=roll.success;event.roll={...roll};event.route='risk';
   addLog(state,'roll',actor.name+' — проверка d20: '+roll.face+' + '+modifier+' = '+roll.total+' / '+roll.dc+' ('+(roll.success?'успех':'неудача')+').',actor.slot,roll);
   beginCombat(state,actor,roll);
   nextTurn(state);
@@ -247,7 +247,7 @@ function targetFor(state,actor,action,{injured=false}={}){
 }
 function hitEnemy(state,actor,rng,skill){
   const enemy=state.room.enemy,cls=CLASSES[actor.classId];
-  const modifier=2+Math.floor(actor.attack/3)+(skill?(actor.classId==='ranger'?3:1):0);
+  const modifier=2+Math.floor(actor.attack/3)+(skill?(actor.classId==='ranger'?3:1):0)+(actor.inspired?2:0);actor.inspired=false;
   const roll=d20(rng,modifier,enemy.ac);
   const actionName=skill?cls.skill:'Атака';
   if(!roll.success){
@@ -300,6 +300,11 @@ function doCombat(state,actor,action,rng){
       addLog(state,'heal',actor.name+' лечит '+target.name+': +'+healed+' HP.',actor.slot);
     }
     if(landed&&(actor.classId==='warrior'||actor.classId==='ranger'))mitigation=.5;
+  }else if(action.type==='aid'){
+    const target=targetFor(state,actor,action);
+    if(actor.mp<4)fail('NO_MANA','Для поддержки нужно 4 MP.');
+    if(target.slot===actor.slot||target.hp===0||target.inspired)fail('BAD_TARGET','Выбери живого союзника без бонуса поддержки.');
+    actor.mp-=4;target.inspired=true;addLog(state,'combat',actor.name+' поддерживает '+target.name+': +2 к следующему броску атаки.',actor.slot);
   }else if(action.type==='guard'){
     mitigation=1/3;
     addLog(state,'combat',actor.name+' защищается и восстанавливает '+restoreMp(actor,5)+' MP.',actor.slot);
@@ -322,7 +327,7 @@ function member(state,userId){
 }
 function parseAction(action){
   if(!object(action)||typeof action.type!=='string'||!TYPES.has(action.type))fail('INVALID_ACTION','Неизвестное действие.');
-  const fields=(action.type==='heal'||action.type==='skill')?new Set(['type','targetSlot']):new Set(['type']);
+  const fields=(['heal','skill','aid'].includes(action.type))?new Set(['type','targetSlot']):new Set(['type']);
   if(Object.keys(action).some(k=>!fields.has(k)))fail('INVALID_ACTION','Действие содержит недопустимые поля.');
   if(Object.hasOwn(action,'targetSlot')&&!int(action.targetSlot,0,MAX_PLAYERS-1))fail('BAD_TARGET','Выберите слот героя.');
   return action;
@@ -365,8 +370,9 @@ export function applyAction(state,userId,rawAction,rng=defaultRng){
   if(oldActor.hp===0)fail('NOT_YOUR_TURN','Павший герой пропускает ходы.');
   const result=revised(state),actor=result.players[oldActor.slot];
   if(result.room.phase==='event'){
-    if(action.type!=='check')fail('WRONG_PHASE','Сначала завершите проверку события.');
-    checkRoom(result,actor,rng);
+    if(action.type==='check')checkRoom(result,actor,rng);
+    else if(action.type==='cautious'){const scene=result.room.event;scene.resolved=true;scene.success=false;scene.roll=null;scene.route='cautious';beginCombat(result,actor,null);nextTurn(result)}
+    else fail('WRONG_PHASE','Сначала выберите решение события.');
   }else if(result.room.phase==='cleared'){
     if(action.type!=='advance')fail('WRONG_PHASE','Комната очищена; переходите дальше.');
     result.roomIndex++;result.room=roomInstance(result.roomIndex);
@@ -381,17 +387,18 @@ function publicEncounter(room){
   const d=ROOMS.find(r=>r.id===room.id),e=room.enemy;
   return {id:d.id,title:d.title,description:d.description,phase:room.phase,event:{
     title:d.eventTitle,text:d.eventText,dc:room.event.dc,resolved:room.event.resolved,success:room.event.success,
-    roll:copyRoll(room.event.roll)
+    roll:copyRoll(room.event.roll),route:room.event.route||null
   },enemy:e?{id:e.id,name:d.enemyName,hp:e.hp,maxHp:e.maxHp,attack:e.attack,defense:e.defense,ac:e.ac,boss:e.boss}:null};
 }
 function availableActions(state,p){
   if(state.stage==='lobby')return p.userId===state.ownerId&&state.players.length>=MIN_PLAYERS?['start']:[];
   if(state.stage!=='active'||state.currentTurn!==p.slot||p.hp===0)return [];
-  if(state.room.phase==='event')return['check'];
+  if(state.room.phase==='event')return['check','cautious'];
   if(state.room.phase==='cleared')return['advance'];
   const list=['attack','guard','pass'];
   if(p.mp>=CLASSES[p.classId].cost)list.splice(1,0,'skill');
   if(p.potions>0&&state.players.some(t=>t.hp<t.maxHp))list.splice(list.length-1,0,'heal');
+  if(p.mp>=4&&state.players.some(t=>t.slot!==p.slot&&t.hp>0&&!t.inspired))list.splice(list.length-1,0,'aid');
   return list;
 }
 export function publicRoom(state,userId){
@@ -399,7 +406,7 @@ export function publicRoom(state,userId){
   return {version:state.version,stage:state.stage,yourSlot:you.slot,isOwner:you.userId===state.ownerId,
     players:state.players.map(p=>({slot:p.slot,name:p.name,race:p.race,classId:p.classId,
       hp:p.hp,maxHp:p.maxHp,mp:p.mp,maxMp:p.maxMp,attack:p.attack,defense:p.defense,
-      potions:p.potions,owner:p.userId===state.ownerId,
+      potions:p.potions,inspired:!!p.inspired,owner:p.userId===state.ownerId,
       raceName:RACES[p.race].name,className:CLASSES[p.classId].name,skillName:CLASSES[p.classId].skill,skillCost:CLASSES[p.classId].cost})),
     currentTurn:state.currentTurn,round:state.round,roomIndex:state.roomIndex,room:publicEncounter(state.room),
     progress:{roomsCleared:state.progress.roomsCleared,totalRooms:state.progress.totalRooms,treasures:state.progress.treasures},
