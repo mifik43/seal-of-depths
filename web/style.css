@@ -47,3 +47,38 @@ body{background:radial-gradient(ellipse at 42% 0,#22312b 0,transparent 58%),line
 .ability strong{grid-column:1}
 .ability .ability-mod{justify-self:end}
 .ability button{grid-column:1/-1;min-height:32px}
+/* A walkable daylight town, preserving game controls and a readable mobile layout. */
+#town-dialog{width:min(1260px,96vw);max-width:96vw;max-height:94dvh;padding:1.2rem;background:#1b292b;border:1px solid #7e927f;color:#f5e9d1;overflow:auto}
+.town-header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
+.town-header h2{font-size:clamp(1.6rem,3vw,2.4rem);color:#eacb8b;margin:4px 0}
+.town-header p{margin:0;color:#a6c4b8;font-size:.95rem}
+.town-header-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.town-layout{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(190px,.75fr) minmax(240px,1fr);gap:12px;align-items:start}
+.town-view,.town-nav,.town-npc{min-width:0;background:#172328;border:1px solid #405456;border-radius:11px;overflow:hidden;padding:.75rem}
+.town-view{padding:0}.town-scene-wrap{position:relative;background:#405763}
+#town-scene{display:block;width:100%;height:auto;aspect-ratio:8/5;touch-action:none;cursor:grab}
+#town-scene:active{cursor:grabbing}.town-location{position:absolute;left:8px;bottom:8px;padding:8px 12px;border:1px solid #ad9366;background:#131e20dc;border-radius:6px;color:#eddfbd;font-weight:700;max-width:90%}
+.town-toolbar{display:flex;flex-wrap:wrap;gap:6px;padding:8px;justify-content:center}
+.town-movement{display:grid;grid-template-columns:repeat(3,minmax(55px,1fr));gap:5px;max-width:260px;margin:0 auto}
+.town-movement button{touch-action:none;min-height:44px;font-size:1rem}
+.town-controls{margin:10px;font-size:.85rem;line-height:1.5}
+.town-nav h3,.town-service h3{margin:.25rem 0 .7rem;color:#d9bd86}
+#town-map{display:block;width:100%;height:auto;border-radius:7px;max-height:240px;object-fit:contain}
+#town-destinations{display:grid;gap:6px;margin-top:8px}
+#town-destinations button{text-align:left;min-height:40px}
+.town-npc{max-height:66dvh;overflow-y:auto}
+.town-npc h2{font-size:1.4rem;margin:.5rem 0}
+.town-speech{font-family:Georgia,serif;color:#f0dcb0;line-height:1.5}
+.town-service{margin:.7rem 0;padding-top:.7rem;border-top:1px solid #4a5750}
+.town-service h4{margin:.7rem 0;color:#e3c88e;font-size:1rem}
+.town-service p{line-height:1.45;margin:.45rem 0}
+.town-progress{margin:.55rem 0;display:grid;gap:4px;font-size:.85rem}
+.town-progress progress{width:100%;height:8px;accent-color:#c3ab73}
+.town-stock{display:flex;justify-content:space-between;align-items:center;gap:6px;border-bottom:1px solid #42504c;padding:7px 0;font-size:.84rem}
+.town-stock small{display:block;margin-top:4px;font-size:.78rem}
+.town-stock button{white-space:nowrap;min-height:36px;padding:5px 8px}
+.town-message{min-height:1.2em;margin:.6rem 0 0;color:#c3d6af}
+@media(max-width:1000px){.town-layout{grid-template-columns:minmax(0,1.6fr) minmax(180px,.8fr)}.town-npc{grid-column:1/-1;max-height:none}}
+@media(max-width:620px){#town-dialog{padding:.75rem;width:98vw;max-width:98vw}.town-header{align-items:flex-start;flex-direction:column}.town-header-actions{width:100%;justify-content:space-between}.town-layout{grid-template-columns:1fr}.town-nav{display:grid;grid-template-columns:1fr 1fr;gap:8px}.town-nav h3{grid-column:1/-1}.town-npc{grid-column:auto}.town-toolbar button{flex:1}.town-stock button{white-space:normal}}
+#town-summary progress{display:block;width:100%;height:8px;accent-color:#c5ab76;margin:.2rem 0 .4rem}
+#town-summary p{margin:.35rem 0}
