@@ -1,4 +1,5 @@
 import {homeOf,planPatrol,restorePatrolPositions,PATROL_TICK_MAX} from './patrol.mjs';
+import {EXPANDED_ITEMS,EXPANDED_RECIPES,EXPANDED_PERKS,EFFECT_FIELDS} from './gear-progression.mjs';
 export const RACES={
  human:{name:'Человек',icon:'♜',hp:6,mp:6,atk:1,def:0,desc:'Универсальный боец. Бонус к здоровью и мане.'},
  elf:{name:'Эльф',icon:'❧',hp:0,mp:16,atk:2,def:0,desc:'Много маны и точные удары.'},
@@ -55,16 +56,35 @@ export const GUILDS={
  {title:'Рунный заказ',desc:'Передай три эссенции тени.',goals:[['essence',3]],donate:'essence',amount:3,gold:45,xp:45,item:'crystal',count:1},
  {title:'Металл звезды',desc:'Передай две единицы солнечной стали.',goals:[['sunsteel',2]],donate:'sunsteel',amount:2,gold:110,xp:70,item:'frostcore',count:2}]}
 };
+// Regional stories complement (and never reset) the original permanent guild.
+export const CITIES={
+ harbor:{name:'Речная Гавань',subtitle:'Караванный порт',desc:'Первый приют героев. Три гильдии, торговля и мастерская.',unlock:1,missions:[]},
+ iron:{name:'Железный Перевал',subtitle:'Горный бастион',desc:'Торная дорога между скалами ведёт к дозорным и кузницам.',unlock:2,missions:[
+ {npc:'marshal',title:'Дозор у перевала',desc:'Разбей дозоры тьмы: доберись до 2-й глубины и одержи 12 побед.',reply:'Теперь торговые обозы смогут пройти под защитой.',goals:[['depth',2],['kills',12]],gold:25,xp:20,item:'ward',count:1},
+ {npc:'founder',title:'Второй огонь горна',desc:'Передай 4 железные руды на ремонт ворот.',reply:'Ворота снова выдержат осаду. Заходи к нам, путник.',goals:[['ore',4]],donate:'ore',amount:4,gold:25,xp:25,item:'essence',count:1},
+ {npc:'marshal',title:'Присяга горным дорогам',desc:'Доберись до 4-й глубины и одержи 35 побед.',reply:'Твоё имя теперь на знамени Перевала.',goals:[['depth',4],['kills',35]],gold:55,xp:40,item:'frostcore',count:1}
+ ]},
+ glade:{name:'Серебряная Роща',subtitle:'Обитель сказителей',desc:'Тихий город вокруг священного источника. Лекари, хранители знаков и странники.',unlock:3,missions:[
+ {npc:'healer',title:'Лекарство для хранителей',desc:'Передай лекарю 3 лунные травы.',reply:'Настой готов. Мы спасли ещё одного путника.',goals:[['herb',3]],donate:'herb',amount:3,gold:16,xp:20,item:'greater',count:1},
+ {npc:'oracle',title:'Шёпот забытых печатей',desc:'Разреши не менее 5 тайн глубин (любым способом).',reply:'Голоса прошлого наконец слышны. Они не будут забыты.',goals:[['secrets',5]],gold:35,xp:30,item:'crystal',count:1},
+ {npc:'oracle',title:'Свет в конце пути',desc:'Открой две записи Атласа и достигни 5-й глубины.',reply:'Истории вернулись в мир. Роща благодарит тебя.',goals:[['atlas',2],['depth',5]],gold:60,xp:40,item:'sunsteel',count:1}
+ ]}
+};
+export const cityUnlocked=(s,id)=>!!s&&typeof id==='string'&&Object.hasOwn(CITIES,id)&&s.depth>=CITIES[id].unlock;
+export function cityVisit(s,id){if(!townVisitAllowed(s)||!cityUnlocked(s,id))return false;s.cityProgress??={last:'harbor',stages:{iron:0,glade:0}};s.cityProgress.last=id;return true}
+function cityValue(s,key){return ['kills','chests','depth'].includes(key)?s[key]:key==='atlas'?(s.atlas||[]).length:key==='secrets'?Object.keys(s.secrets||{}).length:quantity(s,key)}
+export function cityStoryStatus(s,id){if(typeof id!=='string'||!Object.hasOwn(CITIES,id)||id==='harbor')return null;const city=CITIES[id],stage=s.cityProgress?.stages?.[id]||0,mission=city.missions[stage]||null,progress=mission?.goals.map(([key,target])=>({key,target,value:cityValue(s,key)}))||[];return {stage,total:city.missions.length,mission,progress,ready:!!mission&&cityUnlocked(s,id)&&progress.every(q=>q.value>=q.target),last:stage?city.missions[stage-1]:null}}
+export function claimCityStory(s,id,npc){if(!townVisitAllowed(s)||!cityUnlocked(s,id)||s.cityProgress?.last!==id)return false;const v=cityStoryStatus(s,id),m=v?.mission;if(!v?.ready||m.npc!==npc||s.gold+m.gold>1000000||quantity(s,m.item)+m.count>999)return false;if(m.donate&&!take(s,m.donate,m.amount))return false;s.cityProgress.stages[id]++;s.gold+=m.gold;give(s,m.item,m.count);award(s,m.xp);log(s,CITIES[id].name+': '+m.title+'. '+m.reply);return true}
 export const townVisitAllowed=s=>!!s&&!s.combat&&(s.x===1&&s.y===1||at(s)?.kind==='exit'&&!s.floor.objects.some(o=>o.kind==='boss'&&!o.dead));
 export function townStatus(s){const state=s.town||{guild:null,stage:0};const guild=GUILDS[state.guild],stage=state.stage,mission=guild?.missions[stage];return {guild:state.guild,stage,rank:guild?.ranks[stage]||'Вольный путешественник',reputation:stage*25,mission:mission||null,progress:mission?.goals.map(([key,target])=>({key,target,value:['kills','chests','depth'].includes(key)?s[key]:quantity(s,key)}))||[],ready:!!mission&&mission.goals.every(([key,target])=>(['kills','chests','depth'].includes(key)?s[key]:quantity(s,key))>=target),discount:stage>=2?.10:0}}
 export function joinGuild(s,id){if(!townVisitAllowed(s)||!Object.hasOwn(GUILDS,id)||s.town?.guild)return false;s.town={guild:id,stage:0};log(s,'Новая гильдия: '+GUILDS[id].name+'. Началась новая история.');return true}
 export function claimTownMission(s){if(!townVisitAllowed(s))return false;const v=townStatus(s),m=v.mission;if(!v.ready||!m||s.gold+m.gold>1000000||quantity(s,m.item)+m.count>999)return false;if(m.donate&&!take(s,m.donate,m.amount))return false;s.town.stage++;s.gold+=m.gold;give(s,m.item,m.count);award(s,m.xp);log(s,'Городское поручение: '+m.title+'. Новый ранг: '+GUILDS[s.town.guild].ranks[s.town.stage]+'.');return true}
-export function townRest(s){if(!townVisitAllowed(s)||s.gold<8)return false;const t=stats(s);if(s.hp===t.hp&&s.mp===t.mp)return false;s.gold-=8;s.hp=t.hp;s.mp=t.mp;s.stamina=100;s.specialCooldown=0;log(s,'Таверна Янтарь: силы восстановлены за 8 золота.');return true}
-export function townStock(s){return ['potion','ether','herb','ore','ward','greater','sword','armor',...(s.depth>=3?['runeblade','chain']:[]),...(s.depth>=5?['dawn','aegis']:[])];}
+export function townRest(s){if(!townVisitAllowed(s)||s.gold<8)return false;const t=stats(s);if(s.hp===t.hp&&s.mp===t.mp)return false;s.gold-=8;s.hp=t.hp;s.mp=t.mp;s.stamina=100;s.specialCooldown=0;log(s,(s.cityProgress?.last==='iron'?'Таверна У Скалы':s.cityProgress?.last==='glade'?'Тихий приют':'Таверна Янтарь')+': силы восстановлены за 8 золота.');return true}
+export function townStock(s){return ['potion','ether','herb','ore','ward','greater','sword','armor',...(s.depth>=3?['runeblade','chain']:[]),...(s.depth>=5?['dawn','aegis']:[]),...newMarketStock(s)];}
 export function townPrice(s,id){if(!Object.hasOwn(ITEMS,id))return null;return Math.ceil(ITEMS[id].price*(1-townStatus(s).discount))}
-export function townBuy(s,id){if(!townVisitAllowed(s)||!townStock(s).includes(id)||s.gold<townPrice(s,id)||quantity(s,id)>=999)return false;s.gold-=townPrice(s,id);give(s,id);log(s,'Рынок: приобретено '+ITEMS[id].name+'.');return true}
-export function townSell(s,id){if(!townVisitAllowed(s)||!Object.hasOwn(ITEMS,id)||ITEMS[id].noSell||quantity(s,id)<1||Object.values(s.equip).includes(id)&&quantity(s,id)===1||s.gold+Math.max(1,Math.floor(ITEMS[id].price*.5))>1000000)return false;take(s,id);if(!quantity(s,id)&&s.enhancements)delete s.enhancements[id];s.gold+=Math.max(1,Math.floor(ITEMS[id].price*.5));log(s,'Рынок: продано '+ITEMS[id].name+'.');return true}
-export function townCraft(s,id){if(!townVisitAllowed(s))return false;const recipe=RECIPES.find(x=>x.id===id);if(!recipe||quantity(s,id)+recipe.count>999||Object.entries(recipe.need).some(([item,n])=>quantity(s,item)<n))return false;for(const [item,n] of Object.entries(recipe.need))take(s,item,n);give(s,id,recipe.count);log(s,'Городская кузница: '+ITEMS[id].name+' ×'+recipe.count+'.');return true}
+export function townBuy(s,id){if(!townVisitAllowed(s)||!townStock(s).includes(id)||!itemAccess(s,id).ok||s.gold<townPrice(s,id)||quantity(s,id)>=999)return false;s.gold-=townPrice(s,id);give(s,id);log(s,'Рынок: приобретено '+ITEMS[id].name+'.');return true}
+export function townSell(s,id){if(!townVisitAllowed(s)||!Object.hasOwn(ITEMS,id)||ITEMS[id].noSell||quantity(s,id)<1||Object.values(s.equip).includes(id)&&quantity(s,id)===1||s.gold+sellPrice(id)>1000000)return false;take(s,id);if(!quantity(s,id)&&s.enhancements)delete s.enhancements[id];s.gold+=sellPrice(id);log(s,'Рынок: продано '+ITEMS[id].name+'.');return true}
+export function townCraft(s,id){if(!townVisitAllowed(s))return false;const recipe=RECIPES.find(x=>x.id===id);if(!recipe||!recipeAccess(s,id).ok||quantity(s,id)+recipe.count>999||Object.entries(recipe.need).some(([item,n])=>quantity(s,item)<n))return false;for(const [item,n] of Object.entries(recipe.need))take(s,item,n);give(s,id,recipe.count);log(s,'Городская кузница: '+ITEMS[id].name+' ×'+recipe.count+'.');return true}
 export const SECRET_TYPES={
  inscription:{name:'Руническая стела',icon:'◇',ability:'int',safe:'Скопировать символы',risk:'Расшифровать древний текст',reward:'essence',variant:0},
  reliquary:{name:'Запертая реликвия',icon:'⚿',ability:'str',safe:'Забрать внешний фрагмент',risk:'Вскрыть печать',reward:'crystal',variant:1},
@@ -110,11 +130,12 @@ export const PERKS={
  bastion:{branch:'Путь стража',name:'Бастион',desc:'Защита снижает урон с 1/3 до 1/5.',requires:'bulwark'},
  focus:{branch:'Путь магии',name:'Сосредоточение',desc:'+10 MP.',requires:null,mp:10},
  rune:{branch:'Путь магии',name:'Мастер рун',desc:'Навык наносит на 30% больше урона.',requires:'focus'},
- channel:{branch:'Путь магии',name:'Проводник',desc:'Защита восстанавливает 9 MP вместо 5.',requires:'rune'}
+ channel:{branch:'Путь магии',name:'Проводник',desc:'Защита восстанавливает 9 MP вместо 5.',requires:'rune'},
+ ...EXPANDED_PERKS
 };
 export const ITEMS={
- potion:{name:'Зелье исцеления',icon:'♥',type:'consumable',price:12,desc:'Восстанавливает 32 HP.'},
- ether:{name:'Эликсир маны',icon:'♦',type:'consumable',price:10,desc:'Восстанавливает 20 MP.'},
+ potion:{name:'Зелье исцеления',icon:'♥',type:'consumable',price:12,sellPrice:4,healHp:32,alchemy:true,desc:'Восстанавливает 32 HP (+12 с Алхимией).'},
+ ether:{name:'Эликсир маны',icon:'♦',type:'consumable',price:10,healMp:20,desc:'Восстанавливает 20 MP.'},
  herb:{name:'Лунная трава',icon:'❧',type:'material',price:4,desc:'Для зелий и ремесла.'},
  ore:{name:'Железная руда',icon:'◆',type:'material',price:6,desc:'Металл для оружия и брони.'},
  essence:{name:'Эссенция тени',icon:'✧',type:'material',price:9,desc:'Редкий материал из монстров.'},
@@ -126,8 +147,8 @@ export const ITEMS={
  aegis:{name:'Доспех стража',icon:'⬟',type:'armor',def:10,price:105,desc:'+10 защиты.'},
  key:{name:'Древний ключ',icon:'⚿',type:'material',price:15,rarity:'rare',noBuy:true,noSell:true,desc:'Открывает запечатанный тайник. Добывается с элитного врага.'},
  crystal:{name:'Осколок печати',icon:'◈',type:'material',price:18,rarity:'rare',noBuy:true,desc:'Редкое ремесло. Награда за тайники и задания.'},
- greater:{name:'Большое зелье',icon:'♥',type:'consumable',price:24,rarity:'uncommon',desc:'Восстанавливает 60 HP (+12 с Алхимией).'},
- ward:{name:'Эликсир стойкости',icon:'⬟',type:'consumable',price:18,rarity:'uncommon',desc:'При использовании в бою снижает ответный удар до 1/3.'},
+ greater:{name:'Большое зелье',icon:'♥',type:'consumable',price:24,sellPrice:10,healHp:60,alchemy:true,rarity:'uncommon',desc:'Восстанавливает 60 HP (+12 с Алхимией).'},
+ ward:{name:'Эликсир стойкости',icon:'⬟',type:'consumable',price:18,sellPrice:7,guard:true,combatOnly:true,rarity:'uncommon',desc:'При использовании в бою снижает ответный удар до 1/3.'},
  moonring:{name:'Кольцо путника',icon:'◉',type:'charm',price:45,rarity:'rare',noBuy:true,hp:15,desc:'+15 HP. Награда исследователю.'},
  wind:{name:'Амулет ветра',icon:'◇',type:'charm',price:42,rarity:'rare',noBuy:true,mp:12,desc:'+12 MP. Создаётся на алтаре.'},
  bloodfang:{name:'Клык короля',icon:'⚔',type:'weapon',price:72,rarity:'epic',noBuy:true,atk:10,leech:3,desc:'+10 атаки; каждый успешный удар лечит до 3 HP.'},
@@ -142,7 +163,8 @@ export const ITEMS={
  voidstar:{name:'Звезда бездны',icon:'◈',type:'charm',price:230,rarity:'legendary',noBuy:true,atk:9,def:5,mp:18,desc:'+9 атаки, +5 защиты и +18 MP.'},
  aurora:{name:'Клинок сияния',icon:'⚔',type:'weapon',price:190,rarity:'legendary',noBuy:true,atk:19,mp:10,desc:'+19 атаки и +10 MP.'},
  frostguard:{name:'Ледяная мантия',icon:'⬟',type:'armor',price:160,rarity:'epic',noBuy:true,def:13,hp:18,desc:'+13 защиты и +18 HP.'},
- elixir:{name:'Эликсир феникса',icon:'♥',type:'consumable',price:40,rarity:'epic',noBuy:true,desc:'Восстанавливает 85 HP и 25 MP.'}
+ elixir:{name:'Эликсир феникса',icon:'♥',type:'consumable',price:40,rarity:'epic',noBuy:true,healHp:85,healMp:25,desc:'Восстанавливает 85 HP и 25 MP.'},
+ ...EXPANDED_ITEMS
 };
 export const RECIPES=[
  {id:'potion',count:2,need:{herb:2}},{id:'ether',count:2,need:{herb:1,essence:1}},
@@ -156,7 +178,8 @@ export const RECIPES=[
  {id:'guardian',count:1,need:{ore:3,crystal:2}},
  {id:'aurora',count:1,need:{ore:7,crystal:3,frostcore:2,sunsteel:2}},
  {id:'frostguard',count:1,need:{ore:6,essence:4,frostcore:2}},
- {id:'elixir',count:2,need:{herb:3,essence:2,sunsteel:1}}
+ {id:'elixir',count:2,need:{herb:3,essence:2,sunsteel:1}},
+ ...EXPANDED_RECIPES
 ];
 export const FLOORS=[
  {name:'Затерянные катакомбы',subtitle:'I · Прах древних',color:'#7eb9b1',boss:'Костяной король',bossIcon:'♛'},
@@ -217,8 +240,39 @@ export function makeFloor(seed,depth,legacy=false) {
  }
  return {depth,w:W,h:H,tiles,objects,seen:[]};
 }
+const unknownAccess=()=>({ok:false,reason:'Неизвестный предмет или навык.'});
+function classLevelAccess(s,entry){
+ if(entry.classes&&!entry.classes.includes(s.classId))return {ok:false,reason:'Класс: '+entry.classes.map(id=>CLASSES[id].name).join(', ')};
+ if(s.level<(entry.minLevel||1))return {ok:false,reason:'Нужен уровень '+entry.minLevel};
+ if(s.depth<(entry.minDepth||1))return {ok:false,reason:'Нужна глубина '+entry.minDepth};
+ return {ok:true,reason:''};
+}
+export function itemAccess(s,id){return typeof id==='string'&&Object.hasOwn(ITEMS,id)?classLevelAccess(s,ITEMS[id]):unknownAccess()}
+export function recipeAccess(s,id){return typeof id==='string'&&RECIPES.some(r=>r.id===id)?itemAccess(s,id):unknownAccess()}
+export function newMarketStock(s){return Object.keys(EXPANDED_ITEMS).filter(id=>!ITEMS[id].noBuy&&itemAccess(s,id).ok)}
+export function sellPrice(id){
+ if(typeof id!=='string'||!Object.hasOwn(ITEMS,id))return null;
+ const it=ITEMS[id];return it.sellPrice??Math.max(1,Math.floor(it.price*.5));
+}
 export function hasPerk(s,id){return (s.perks||[]).includes(id)}
-export function learn(s,id){const p=Object.hasOwn(PERKS,id)?PERKS[id]:null;if(!p||s.combat||s.won||s.points<1||hasPerk(s,id)||p.requires&&!hasPerk(s,p.requires))return false;s.points--;s.perks.push(id);const t=stats(s);s.hp=Math.min(t.hp,s.hp+(p.hp||0));s.mp=Math.min(t.mp,s.mp+(p.mp||0));log(s,'Освоено: '+p.name+'.');return true}
+export function perkAccess(s,id){
+ if(typeof id!=='string'||!Object.hasOwn(PERKS,id))return unknownAccess();
+ const perk=PERKS[id],gate=classLevelAccess(s,perk);if(!gate.ok)return gate;
+ if(perk.requires&&!hasPerk(s,perk.requires))return {ok:false,reason:'Нужен навык: '+PERKS[perk.requires].name};
+ return {ok:true,reason:''};
+}
+export function learn(s,id){const p=typeof id==='string'&&Object.hasOwn(PERKS,id)?PERKS[id]:null;if(!p||s.combat||s.won||s.points<1||hasPerk(s,id)||!perkAccess(s,id).ok)return false;s.points--;s.perks.push(id);const t=stats(s);s.hp=Math.min(t.hp,s.hp+(p.hp||0));s.mp=Math.min(t.mp,s.mp+(p.mp||0));log(s,'Освоено: '+p.name+'.');return true}
+export function gearEffects(s){
+ const effects=Object.fromEntries(EFFECT_FIELDS.map(k=>[k,0]));
+ for(const id of Object.values(s.equip))if(id&&Object.hasOwn(ITEMS,id))for(const k of EFFECT_FIELDS)effects[k]+=ITEMS[id].effects?.[k]||0;
+ for(const id of s.perks||[])if(Object.hasOwn(PERKS,id))for(const k of EFFECT_FIELDS)effects[k]+=PERKS[id].effects?.[k]||0;
+ effects.trapReduction=Math.min(50,effects.trapReduction);
+ return effects;
+}
+export function skillCost(s){return Math.max(1,CLASSES[s.classId].cost-(s.talent==='wisdom'?1:0)-gearEffects(s).skillDiscount)}
+export function signatureCost(s){return Math.max(1,SIGNATURES[s.classId].cost-(s.talent==='wisdom'?1:0)-gearEffects(s).specialDiscount)}
+export function guardRecovery(s){const effects=gearEffects(s);return {mp:(hasPerk(s,'channel')?9:5)+effects.guardMp,hp:effects.guardHp}}
+
 export function stats(s){const c=CLASSES[s.classId],r=RACES[s.race],t=TALENTS[s.talent];let bonus={hp:0,mp:0,atk:0,def:0};for(let id of [...Object.values(s.equip),...(s.perks||[])]){const item=ITEMS[id]||PERKS[id];if(item)for(let k of Object.keys(bonus))bonus[k]+=item[k]||0}for(let [slot,id] of Object.entries(s.equip)){let rank=s.enhancements?.[id]||0;if(slot==='weapon')bonus.atk+=rank*3;else if(slot==='armor')bonus.def+=rank*2;else if(slot==='charm'){bonus.hp+=rank*7;bonus.mp+=rank*4}}return {hp:c.hp+r.hp+t.hp+(s.level-1)*12+s.training.hp*10+bonus.hp,mp:c.mp+r.mp+t.mp+(s.level-1)*4+s.training.mp*6+bonus.mp,atk:c.atk+r.atk+t.atk+(s.level-1)*2+s.training.atk*2+bonus.atk,def:c.def+r.def+t.def+(s.level-1)+s.training.def+bonus.def}}
 export const ABILITIES={str:'Сила',dex:'Ловкость',con:'Телосложение',int:'Разум',wis:'Воля',cha:'Обаяние'};
 export const RULE_MODES={d20:{name:'Кубик d20',desc:'Проверки характеристик, промахи, критические удары и рискованные решения.'},classic:{name:'Классика',desc:'Привычный бой без бросков на попадание.'}};
@@ -234,15 +288,15 @@ function clearRolls(s){if(isD20(s))s.d20.rolls=[]}
 function d20state(){return {abilityTraining:Object.fromEntries(Object.keys(ABILITIES).map(k=>[k,0])),focus:false,cacheTried:false,haggle:'unused',story:{},rolls:[]}}
 export function enableD20(s){if(s.version!==4||s.combat||s.won||s.x!==1||s.y!==1)return false;s.version=5;s.d20=d20state();log(s,'Новый режим: броски d20. Прогресс героя сохранён.');return true}
 export function trainAbility(s,k){if(!isD20(s)||!Object.hasOwn(ABILITIES,k)||s.points<1||s.combat||s.won||abilities(s)[k]>=20)return false;s.points--;s.d20.abilityTraining[k]++;log(s,ABILITIES[k]+': +1.');return true}
-export function combatProfile(s,o,action='attack'){const a=abilities(s),key={warrior:'str',mage:'int',ranger:'dex',cleric:'wis'}[s.classId],bonus=mod(a[key])+mastery(s)+Math.min(4,Math.floor(stats(s).atk/12)),dc=clamp(10+Math.floor(o.def/2)+(o.kind==='boss'?2:o.elite?1:0)-(action==='special'?2:action==='skill'?1:0),8,18),armor=clamp(10+Math.floor(stats(s).def/3)+mod(a.dex),9,19),enemyBonus=Math.min(8,2+Math.floor(o.atk/5)),advantage=!!s.d20?.focus;return {bonus,dc,armor,enemyBonus,advantage,hitChance:hitChance(bonus,dc,advantage),enemyChance:hitChance(enemyBonus,armor),critAt:20-(s.classId==='ranger'?1:0)-(hasPerk(s,'precision')?2:0)}}
+export function combatProfile(s,o,action='attack'){const a=abilities(s),key={warrior:'str',mage:'int',ranger:'dex',cleric:'wis'}[s.classId],bonus=mod(a[key])+mastery(s)+Math.min(4,Math.floor(stats(s).atk/12)),dc=clamp(10+Math.floor(o.def/2)+(o.kind==='boss'?2:o.elite?1:0)-(action==='special'?2:action==='skill'?1:0),8,18),armor=clamp(10+Math.floor(stats(s).def/3)+mod(a.dex),9,19),enemyBonus=Math.min(8,2+Math.floor(o.atk/5)),advantage=!!s.d20?.focus;return {bonus,dc,armor,enemyBonus,advantage,hitChance:hitChance(bonus,dc,advantage),enemyChance:hitChance(enemyBonus,armor),critAt:Math.max(16,20-(s.classId==='ranger'?1:0)-(hasPerk(s,'precision')?2:0)-gearEffects(s).d20Crit)}}
 export const trapDC=s=>Math.min(18,10+s.depth*2);
-function trapDamage(s,half=false){let damage=Math.min(s.hp-1,Math.max(1,Math.floor((10+s.depth*3-Math.floor(stats(s).def/2))/(half?2:1))));s.hp-=damage;log(s,'Ловушка! Потеря '+damage+' HP.');}
+function trapDamage(s,half=false){let damage=Math.min(s.hp-1,Math.max(1,Math.floor((10+s.depth*3-Math.floor(stats(s).def/2))*(100-gearEffects(s).trapReduction)/100/(half?2:1))));s.hp-=damage;log(s,'Ловушка! Потеря '+damage+' HP.');}
 export function attemptDisarm(s,r=Math.random){const o=ahead(s).object;if(!isD20(s)||s.combat||s.won||o?.kind!=='trap')return false;clearRolls(s);const v=recordCheck(s,'Обезвреживание',rollCheck(r,mod(abilities(s).dex)+mastery(s),trapDC(s)));o.opened=true;if(!v.success)trapDamage(s);return true}
 export function attemptCache(s,k,r=Math.random){const o=at(s);if(!isD20(s)||s.combat||s.won||o?.kind!=='cache'||s.d20.cacheTried||!['str','dex'].includes(k))return false;s.d20.cacheTried=true;clearRolls(s);const v=recordCheck(s,k==='str'?'Взлом силой':'Отмычка',rollCheck(r,mod(abilities(s)[k])+mastery(s),Math.min(19,14+s.depth)));if(v.success)openCache(s,o);return true}
 export function haggle(s,r=Math.random){if(!isD20(s)||s.combat||s.won||at(s)?.kind!=='shop'||s.d20.haggle!=='unused')return false;clearRolls(s);s.d20.haggle=recordCheck(s,'Торг',rollCheck(r,mod(abilities(s).cha)+mastery(s),12+Math.floor(s.depth/2))).success?'won':'lost';return true}
 export const buyPrice=(s,id)=>Math.ceil(ITEMS[id].price*(isD20(s)&&s.d20.haggle==='won'?.85:1));
 
-export function createHero({name,race,classId,talent,rules="classic",background="wanderer",seed=Date.now()>>>0}){if(!Object.hasOwn(RACES,race)||!Object.hasOwn(CLASSES,classId)||!Object.hasOwn(TALENTS,talent)||!Object.hasOwn(BACKGROUNDS,background))throw Error('Неверный выбор героя');const s={version:4,heading:0,contracts:{},enhancements:{},maxUpgrade:0,specialCooldown:0,perks:[],questClaimed:false,name:String(name||'Безымянный').trim().slice(0,24)||'Безымянный',race,classId,talent,background,atlas:[],secrets:{},town:{guild:null,stage:0},seed:seed>>>0,level:1,xp:0,points:0,training:{hp:0,mp:0,atk:0,def:0},hp:1,mp:1,stamina:100,gold:38,depth:1,x:1,y:1,inventory:{potion:3,ether:2,herb:2,ore:1},equip:{weapon:null,armor:null,charm:null},floor:makeFloor(seed,1),combat:null,log:[],kills:0,chests:0,deaths:0,won:false};if(rules==='d20'){s.version=5;s.d20=d20state()}const bg=BACKGROUNDS[background];s.gold+=bg.gold||0;for(let [id,n] of Object.entries(bg.items||{}))give(s,id,n);let t=stats(s);s.hp=t.hp;s.mp=t.mp;s.heading=initialHeading(s);reveal(s);log(s,'Ты спустился в катакомбы. Найди торговца, алтарь и победи стража печати.');if(background!=='wanderer')log(s,bg.story);return s}
+export function createHero({name,race,classId,talent,rules="classic",background="wanderer",seed=Date.now()>>>0}){if(!Object.hasOwn(RACES,race)||!Object.hasOwn(CLASSES,classId)||!Object.hasOwn(TALENTS,talent)||!Object.hasOwn(BACKGROUNDS,background))throw Error('Неверный выбор героя');const s={version:4,heading:0,contracts:{},enhancements:{},maxUpgrade:0,specialCooldown:0,perks:[],questClaimed:false,name:String(name||'Безымянный').trim().slice(0,24)||'Безымянный',race,classId,talent,background,atlas:[],secrets:{},town:{guild:null,stage:0},cityProgress:{last:'harbor',stages:{iron:0,glade:0}},seed:seed>>>0,level:1,xp:0,points:0,training:{hp:0,mp:0,atk:0,def:0},hp:1,mp:1,stamina:100,gold:38,depth:1,x:1,y:1,inventory:{potion:3,ether:2,herb:2,ore:1},equip:{weapon:null,armor:null,charm:null},floor:makeFloor(seed,1),combat:null,log:[],kills:0,chests:0,deaths:0,won:false};if(rules==='d20'){s.version=5;s.d20=d20state()}const bg=BACKGROUNDS[background];s.gold+=bg.gold||0;for(let [id,n] of Object.entries(bg.items||{}))give(s,id,n);let t=stats(s);s.hp=t.hp;s.mp=t.mp;s.heading=initialHeading(s);reveal(s);log(s,'Ты спустился в катакомбы. Найди торговца, алтарь и победи стража печати.');if(background!=='wanderer')log(s,bg.story);return s}
 export function log(s,msg){s.log.unshift(String(msg));s.log=s.log.slice(0,35);}
 export function reveal(s){const seen=new Set(s.floor.seen);for(let y=s.y-3;y<=s.y+3;y++)for(let x=s.x-3;x<=s.x+3;x++)if(x>=0&&y>=0&&x<s.floor.w&&y<s.floor.h&&Math.abs(x-s.x)+Math.abs(y-s.y)<=4)seen.add(key(x,y));s.floor.seen=[...seen]}
 export const quantity=(s,id)=>s.inventory[id]||0;
@@ -287,33 +341,50 @@ export function rest(s){if(s.combat||s.x!==1||s.y!==1||s.won)return false;const 
 export function enemyIntent(o){let turn=o.turn+1;if(o.kind==='boss'&&o.name==='Ледяной великан'&&turn%3===0)return {name:'Ледяной обвал',power:2};if(o.kind==='boss'&&o.name==='Феникс пепла'&&turn%2===0)return {name:'Огненная волна',power:1.65};if(o.kind==='boss'&&o.name==='Владыка разлома'&&turn%3===0)return {name:'Разрыв пространства',power:o.hp<o.maxHp/2?2.3:1.9};if(o.kind==='boss'&&turn%3===0)return {name:'Мощный удар',power:1.8};if(o.elite&&turn%2===0)return {name:'Размашистый удар элиты',power:1.55};if(o.variant===1&&turn%3===0)return {name:'Быстрый выпад',power:1.4};return {name:'Обычная атака',power:1}}
 function enemyHit(s,o,guard=false,r=Math.random,disadvantage=false,events=null){const intent=enemyIntent(o);o.turn++;const power=intent.power;let check=null;if(isD20(s)){let p=combatProfile(s,o);check=recordCheck(s,o.name,rollCheck(r,p.enemyBonus,p.armor,{attack:true,disadvantage}));if(!check.success){events?.push({side:'enemy',damage:0,power,critical:false});return}}let hit=Math.max(1,Math.round((o.atk+Math.floor(r()*4))*power-stats(s).def));if(check?.critical)hit=Math.round(hit*1.5);if(guard)hit=Math.max(1,Math.floor(hit/(hasPerk(s,'bastion')?5:3)));events?.push({side:'enemy',damage:Math.min(s.hp,hit),power,critical:!!check?.critical});s.hp=Math.max(0,s.hp-hit);log(s,(power>1?intent.name+'! ':o.name+': ')+'−'+hit+' HP.');
  if(!s.hp){if(isD20(s))s.d20.focus=false;s.deaths++;const loss=Math.floor(s.gold*.2);s.gold-=loss;s.x=1;s.y=1;s.combat=null;s.heading=initialHeading(s);s.specialCooldown=0;o.hp=o.maxHp;o.turn=0;let t=stats(s);s.hp=t.hp;s.mp=t.mp;s.stamina=100;reveal(s);log(s,'Ты очнулся у костра. Потеря '+loss+' золота; вещи и прогресс сохранены.');}}
-export function fight(s,action,r=Math.random,events=null){let o=currentEnemy(s);if(!o||s.won)return false;let t=stats(s),c=CLASSES[s.classId],sig=SIGNATURES[s.classId],cost=c.cost-(s.talent==='wisdom'?1:0);
+export function fight(s,action,r=Math.random,events=null){let o=currentEnemy(s);if(!o||s.won)return false;let t=stats(s),c=CLASSES[s.classId],sig=SIGNATURES[s.classId],cost=skillCost(s),effects=gearEffects(s);
  if(action==='retreat'){clearRolls(s);if(isD20(s))s.d20.focus=false;s.combat=null;o.turn=0;log(s,'Ты отступил. Раны врага сохранились.');return true}
- if(['potion','ether','greater','ward','elixir'].includes(action)){if(!use(s,action))return false;clearRolls(s);s.specialCooldown=Math.max(0,s.specialCooldown-1);enemyHit(s,o,action==='ward',r,false,events);return true}
+ if(typeof action==='string'&&Object.hasOwn(ITEMS,action)&&ITEMS[action].type==='consumable'){if(!use(s,action))return false;clearRolls(s);s.specialCooldown=Math.max(0,s.specialCooldown-1);enemyHit(s,o,!!ITEMS[action].guard,r,false,events);return true}
  if(action==='focus'){if(!isD20(s)||s.d20.focus)return false;clearRolls(s);s.d20.focus=true;s.specialCooldown=Math.max(0,s.specialCooldown-1);log(s,'Ты выждал момент: следующий удар с преимуществом.');enemyHit(s,o,false,r,false,events);return true}
  if(action==='dodge'){if(!isD20(s)||s.mp<3)return false;clearRolls(s);s.mp-=3;s.specialCooldown=Math.max(0,s.specialCooldown-1);log(s,'Уклонение: враг бросает два кубика и берёт худший. Потрачено 3 MP.');enemyHit(s,o,false,r,true,events);return true}
  if(action==='feint'){if(!isD20(s)||s.d20.focus||s.mp<3)return false;clearRolls(s);s.mp-=3;s.specialCooldown=Math.max(0,s.specialCooldown-1);const check=recordCheck(s,'Обманный манёвр',rollCheck(r,mod(abilities(s).cha)+mastery(s),combatProfile(s,o).dc));s.d20.focus=check.success;log(s,check.success?'Враг раскрылся: преимущество и ослабленный ответ.':'Враг разгадал манёвр.');enemyHit(s,o,check.success,r,false,events);return true}
- if(action==='guard'){clearRolls(s);s.specialCooldown=Math.max(0,s.specialCooldown-1);const restored=hasPerk(s,'channel')?9:5;s.mp=Math.min(t.mp,s.mp+restored);log(s,'Защита: +'+restored+' маны, входящий урон снижен.');enemyHit(s,o,true,r,false,events);return true}
+ if(action==='guard'){clearRolls(s);s.specialCooldown=Math.max(0,s.specialCooldown-1);const restored=guardRecovery(s);s.mp=Math.min(t.mp,s.mp+restored.mp);s.hp=Math.min(t.hp,s.hp+restored.hp);log(s,'Защита: +'+restored.mp+' маны'+(restored.hp?', до '+restored.hp+' HP':'')+', входящий урон снижен.');enemyHit(s,o,true,r,false,events);return true}
  if(!['attack','skill','special'].includes(action))return false;if(action==='skill'&&s.mp<cost)return false;
- const specialCost=sig.cost-(s.talent==='wisdom'?1:0);if(action==='special'&&(s.level<3||s.specialCooldown>0||s.mp<specialCost))return false;
+ const specialCost=signatureCost(s);if(action==='special'&&(s.level<3||s.specialCooldown>0||s.mp<specialCost))return false;
  clearRolls(s);let check=null;if(isD20(s)){const p=combatProfile(s,o,action);check=recordCheck(s,action==='special'?sig.name:action==='skill'?c.skill:'Атака',rollCheck(r,p.bonus,p.dc,{attack:true,advantage:p.advantage,critAt:p.critAt}));s.d20.focus=false}
  if(action==='special'){s.mp-=specialCost;s.specialCooldown=3}else s.specialCooldown=Math.max(0,s.specialCooldown-1);
  let damage=Math.max(2,t.atk+Math.floor(r()*5)-o.def);
- if(action==='skill'){s.mp-=cost;damage=Math.max(4,Math.round(t.atk*1.65)+(s.classId==='mage'?6:0)-Math.floor(o.def/2));if(s.classId==='cleric'){s.hp=Math.min(t.hp,s.hp+12);log(s,'Свет восстановил до 12 HP.')}}
- if(action==='special'){if(s.classId==='warrior')damage=Math.max(4,Math.round(t.atk*1.95)-Math.floor(o.def/2));else if(s.classId==='mage')damage=Math.round(t.atk*2.35)+4;else if(s.classId==='ranger')damage=Math.max(4,Math.round(t.atk*1.7)-Math.floor(o.def/2));else{damage=Math.max(4,Math.round(t.atk*1.35)-Math.floor(o.def/2));s.hp=Math.min(t.hp,s.hp+28);log(s,'Круг света восстановил до 28 HP.');}}
- if(action==='skill'&&hasPerk(s,'rune'))damage=Math.round(damage*1.3);
- const critical=check?check.critical:r()<(s.classId==='ranger'?.24:.12)+(hasPerk(s,'precision')?.12:0);if(critical){damage=Math.round(damage*1.6);log(s,'Критический удар!')}
+ if(action==='skill'){s.mp-=cost;damage=Math.max(4,Math.round(t.atk*1.65)+(s.classId==='mage'?6:0)-Math.floor(o.def/2));if(s.classId==='cleric'){const heal=12+effects.skillHeal;s.hp=Math.min(t.hp,s.hp+heal);log(s,'Свет восстановил до '+heal+' HP.')}}
+ if(action==='special'){if(s.classId==='warrior')damage=Math.max(4,Math.round(t.atk*1.95)-Math.floor(o.def/2));else if(s.classId==='mage')damage=Math.round(t.atk*2.35)+4;else if(s.classId==='ranger')damage=Math.max(4,Math.round(t.atk*1.7)-Math.floor(o.def/2));else{damage=Math.max(4,Math.round(t.atk*1.35)-Math.floor(o.def/2));const heal=28+effects.specialHeal;s.hp=Math.min(t.hp,s.hp+heal);log(s,'Круг света восстановил до '+heal+' HP.');}}
+ if(action==='skill'){if(hasPerk(s,'rune'))damage=Math.round(damage*1.3);damage=Math.round(damage*(100+effects.skillDamage)/100)}
+ if(action==='attack')damage=Math.round(damage*(100+effects.basicDamage)/100);
+ const critical=check?check.critical:r()<Math.min(.5,(s.classId==='ranger'?.24:.12)+(hasPerk(s,'precision')?.12:0)+effects.classicCrit/100);if(critical){damage=Math.round(damage*1.6);log(s,'Критический удар!')}
  if(check&&!check.success)damage=0;events?.push({side:'hero',damage:Math.min(o.hp,damage),critical:!!critical,killed:damage>=o.hp});o.hp=Math.max(0,o.hp-damage);if(damage&&ITEMS[s.equip.weapon]?.leech)s.hp=Math.min(t.hp,s.hp+ITEMS[s.equip.weapon].leech);log(s,(action==='special'?sig.name:action==='skill'?c.skill:'Атака')+': '+damage+' урона.');
  if(!o.hp){o.dead=true;s.combat=null;s.kills++;let boss=o.kind==='boss';s.gold+=boss?55+s.depth*20:8+s.depth*3;give(s,'ore',boss?3:1);give(s,'essence',boss?3:1);if(r()<.6)give(s,'herb');if(r()<.22)give(s,'potion');if(o.elite){give(s,'key');give(s,'crystal');if(s.depth>=4)give(s,'frostcore',2);s.gold+=25;log(s,'Элитный дозорный повержен: древний ключ и осколок!')}
  if(boss){const reward=['bloodfang','sporeshell','dragonheart','glacial','solar','voidstar'][s.depth-1];give(s,reward);if(s.depth>=4){give(s,'frostcore',2);give(s,'sunsteel',1)}log(s,'Редкая добыча: '+ITEMS[reward].name+'.')}
- if(hasPerk(s,'reaper'))s.hp=Math.min(t.hp,s.hp+10);
+ const recoveryHp=(hasPerk(s,'reaper')?10:0)+effects.victoryHp;
+ if(recoveryHp)s.hp=Math.min(t.hp,s.hp+recoveryHp);if(effects.victoryMp)s.mp=Math.min(t.mp,s.mp+effects.victoryMp);
  award(s,boss?75+s.depth*25:o.elite?45+s.depth*5:19+s.depth*3);log(s,boss?'Печать разрушена! Найди лестницу.':o.name+' побеждён. Получена добыча.');return true}
  if(action==='special'&&s.classId==='ranger'){o.turn++;log(s,'Теневой шаг: ответный удар уклонён.')}else enemyHit(s,o,action==='special'&&['warrior','cleric'].includes(s.classId),r,false,events);return true}
-export function use(s,id){let t=stats(s);if(['potion','greater'].includes(id)&&s.hp<t.hp&&take(s,id)){s.hp=Math.min(t.hp,s.hp+(id==='greater'?60:32)+(s.talent==='alchemy'?12:0));log(s,'Использовано зелье здоровья.');return true}if(id==='ether'&&s.mp<t.mp&&take(s,id)){s.mp=Math.min(t.mp,s.mp+20);log(s,'Использован эликсир маны.');return true}if(id==='elixir'&&(s.hp<t.hp||s.mp<t.mp)&&take(s,id)){s.hp=Math.min(t.hp,s.hp+85);s.mp=Math.min(t.mp,s.mp+25);log(s,'Эликсир феникса восстановил здоровье и ману.');return true}if(id==='ward'&&s.combat&&take(s,id)){log(s,'Защитный эликсир смягчит удар.');return true}return false}
-export function equip(s,id){const it=Object.hasOwn(ITEMS,id)?ITEMS[id]:null;if(s.combat||!it||!['weapon','armor','charm'].includes(it.type)||quantity(s,id)<1)return false;s.equip[it.type]=s.equip[it.type]===id?null:id;let t=stats(s);s.hp=Math.min(s.hp,t.hp);s.mp=Math.min(s.mp,t.mp);log(s,s.equip[it.type]?it.name+' экипирован.':'Предмет снят.');return true}
-export function buy(s,id){if(s.combat||at(s)?.kind!=='shop'||!Object.hasOwn(ITEMS,id)||ITEMS[id].noBuy||s.gold<buyPrice(s,id)||quantity(s,id)>=999)return false;s.gold-=buyPrice(s,id);give(s,id);log(s,'Куплено: '+ITEMS[id].name);return true}
-export function sell(s,id){if(s.combat||at(s)?.kind!=='shop'||!Object.hasOwn(ITEMS,id)||ITEMS[id].noSell||quantity(s,id)<=0||Object.values(s.equip).includes(id)&&quantity(s,id)===1)return false;take(s,id);if(!quantity(s,id)&&s.enhancements)delete s.enhancements[id];s.gold+=Math.max(1,Math.floor(ITEMS[id].price*.5));log(s,'Продано: '+ITEMS[id].name);return true}
-export function craft(s,id){let recipe=RECIPES.find(x=>x.id===id);if(!recipe||s.combat||at(s)?.kind!=='altar'||quantity(s,id)+recipe.count>999||Object.entries(recipe.need).some(([id,n])=>quantity(s,id)<n))return false;for(let [id,n] of Object.entries(recipe.need))take(s,id,n);give(s,id,recipe.count);log(s,'Создано: '+ITEMS[id].name+' ×'+recipe.count);return true}
+export function canUse(s,id){
+ if(typeof id!=='string'||!Object.hasOwn(ITEMS,id)||s.won||!itemAccess(s,id).ok||quantity(s,id)<1)return false;
+ const it=ITEMS[id],t=stats(s);if(it.type!=='consumable')return false;
+ if(it.combatOnly)return !!s.combat&&!!it.guard;
+ return !!(it.healHp&&s.hp<t.hp||it.healMp&&s.mp<t.mp);
+}
+export function use(s,id){
+ if(!canUse(s,id))return false;const it=ITEMS[id],t=stats(s),effects=gearEffects(s);
+ if(!take(s,id))return false;
+ if(it.guard){log(s,'Защитный эликсир смягчит удар.');return true}
+ const hp=it.healHp?it.healHp+(it.alchemy&&s.talent==='alchemy'?12:0)+effects.potionHp:0;
+ const mp=it.healMp?it.healMp+effects.potionMp:0;
+ const oldHp=s.hp,oldMp=s.mp;
+ s.hp=Math.min(t.hp,s.hp+hp);s.mp=Math.min(t.mp,s.mp+mp);
+ log(s,it.name+': восстановлено '+(s.hp-oldHp)+' HP и '+(s.mp-oldMp)+' MP.');return true
+}
+export function equip(s,id){const it=typeof id==='string'&&Object.hasOwn(ITEMS,id)?ITEMS[id]:null;if(s.combat||s.won||!it||!['weapon','armor','charm'].includes(it.type)||quantity(s,id)<1||!itemAccess(s,id).ok)return false;s.equip[it.type]=s.equip[it.type]===id?null:id;let t=stats(s);s.hp=Math.min(s.hp,t.hp);s.mp=Math.min(s.mp,t.mp);log(s,s.equip[it.type]?it.name+' экипирован.':'Предмет снят.');return true}
+export function buy(s,id){if(s.combat||s.won||at(s)?.kind!=='shop'||!itemAccess(s,id).ok||ITEMS[id].noBuy||s.gold<buyPrice(s,id)||quantity(s,id)>=999)return false;s.gold-=buyPrice(s,id);give(s,id);log(s,'Куплено: '+ITEMS[id].name);return true}
+export function sell(s,id){if(s.combat||s.won||at(s)?.kind!=='shop'||typeof id!=='string'||!Object.hasOwn(ITEMS,id)||ITEMS[id].noSell||quantity(s,id)<=0||Object.values(s.equip).includes(id)&&quantity(s,id)===1||s.gold+sellPrice(id)>1000000)return false;take(s,id);if(!quantity(s,id)&&s.enhancements)delete s.enhancements[id];s.gold+=sellPrice(id);log(s,'Продано: '+ITEMS[id].name);return true}
+export function craft(s,id){let recipe=RECIPES.find(x=>x.id===id);if(!recipe||s.combat||s.won||at(s)?.kind!=='altar'||!recipeAccess(s,id).ok||quantity(s,id)+recipe.count>999||Object.entries(recipe.need).some(([id,n])=>quantity(s,id)<n))return false;for(let [id,n] of Object.entries(recipe.need))take(s,id,n);give(s,id,recipe.count);log(s,'Создано: '+ITEMS[id].name+' ×'+recipe.count);return true}
 export function upgradeCost(s,id){const it=Object.hasOwn(ITEMS,id)?ITEMS[id]:null,rank=s.enhancements?.[id]||0;if(!it||!['weapon','armor','charm'].includes(it.type)||rank>=3||!quantity(s,id))return null;return {rank:rank+1,gold:25*(rank+1),need:{ore:2+rank,...(rank?{crystal:rank}:{})}}}
 export function upgrade(s,id){let cost=upgradeCost(s,id);if(!cost||s.combat||s.won||at(s)?.kind!=='altar'||!Object.values(s.equip).includes(id)||s.gold<cost.gold||Object.entries(cost.need).some(([k,n])=>quantity(s,k)<n))return false;s.gold-=cost.gold;for(let [k,n] of Object.entries(cost.need))take(s,k,n);s.enhancements[id]=cost.rank;s.maxUpgrade=Math.max(s.maxUpgrade||0,cost.rank);log(s,'Усилено: '+ITEMS[id].name+' +'+cost.rank+'.');return true}
 export function contractProgress(s,id){const c=Object.hasOwn(CONTRACTS,id)?CONTRACTS[id]:null;if(!c)return null;let value=id==='hunt'?s.floor.objects.filter(o=>['enemy','boss'].includes(o.kind)&&o.dead).length:id==='survey'?Math.floor(new Set(s.floor.seen).size/(s.floor.w*s.floor.h)*100):s.floor.objects.filter(o=>o.kind==='cache'&&o.opened).length;return {value:Math.min(c.goal,value),goal:c.goal,ready:value>=c.goal}}
@@ -354,15 +425,17 @@ export function decodeSave(raw){try{if(!raw||raw.length>200000)return null;let s
  if(!s||![1,2,3,4,5].includes(s.version)||!Object.hasOwn(RACES,s.race)||!Object.hasOwn(CLASSES,s.classId)||!Object.hasOwn(TALENTS,s.talent)||typeof s.name!=='string'||s.name.length>24||!integer(s.seed,0,4294967295)||!integer(s.depth,1,s.version>=3?6:3)||!integer(s.level,1,50)||!integer(s.xp,0,100000)||!integer(s.points,0,50)||!integer(s.gold,0,1000000)||!integer(s.kills,0,10000)||!integer(s.chests,0,10000)||!integer(s.deaths,0,10000)||typeof s.won!=='boolean'||(s.won&&![3,6].includes(s.depth)))return null;
  if(s.stamina===undefined)s.stamina=100;if(!integer(s.stamina,0,100))return null;if(s.secrets===undefined)s.secrets={};if(!s.secrets||typeof s.secrets!=='object'||Array.isArray(s.secrets)||Object.keys(s.secrets).length>18)return null;for(const [k,v] of Object.entries(s.secrets)){const m=/^([1-6]):(inscription|reliquary|echo)$/.exec(k);if(!m||Number(m[1])>s.depth||!v||typeof v!=='object'||Array.isArray(v)||Object.keys(v).length!==2||!['safe','risk'].includes(v.choice)||typeof v.success!=='boolean'||v.choice==='safe'&&!v.success)return null}
  if(s.town===undefined)s.town={guild:null,stage:0};if(!s.town||typeof s.town!=='object'||Array.isArray(s.town)||Object.keys(s.town).length!==2||!integer(s.town.stage,0,3)||s.town.guild===null&&s.town.stage!==0||s.town.guild!==null&&(typeof s.town.guild!=='string'||!Object.hasOwn(GUILDS,s.town.guild)))return null;
+ if(s.cityProgress===undefined)s.cityProgress={last:'harbor',stages:{iron:0,glade:0}};const cp=s.cityProgress;if(!cp||typeof cp!=='object'||Array.isArray(cp)||Object.keys(cp).length!==2||!cityUnlocked(s,cp.last)||!cp.stages||typeof cp.stages!=='object'||Array.isArray(cp.stages)||Object.keys(cp.stages).length!==2||!['iron','glade'].every(id=>Object.hasOwn(cp.stages,id)&&integer(cp.stages[id],0,CITIES[id].missions.length)&&(cityUnlocked(s,id)||cp.stages[id]===0)))return null;
  if(s.background===undefined)s.background='wanderer';if(typeof s.background!=='string'||!Object.hasOwn(BACKGROUNDS,s.background))return null;if(s.atlas===undefined)s.atlas=[];if(!Array.isArray(s.atlas)||s.atlas.length>6||new Set(s.atlas).size!==s.atlas.length||s.atlas.some(d=>!integer(d,1,s.depth)))return null;
- if(!s.training||Object.keys(s.training).length!==4||!['hp','mp','atk','def'].every(k=>integer(s.training[k],0,50))||!s.inventory||Array.isArray(s.inventory)||Object.entries(s.inventory).some(([id,n])=>!Object.hasOwn(ITEMS,id)||!integer(n,1,999)))return null;
+ for(const id of ['iron','glade'])for(const m of CITIES[id].missions.slice(0,cp.stages[id]))if(m.goals.some(([key,target])=>['depth','kills','chests','atlas','secrets'].includes(key)&&cityValue(s,key)<target))return null;
+ if(!s.training||Object.keys(s.training).length!==4||!['hp','mp','atk','def'].every(k=>integer(s.training[k],0,50))||!s.inventory||typeof s.inventory!=='object'||Array.isArray(s.inventory)||Object.entries(s.inventory).some(([id,n])=>!Object.hasOwn(ITEMS,id)||!integer(n,1,999)||Object.hasOwn(EXPANDED_ITEMS,id)&&!itemAccess(s,id).ok))return null;
  const legacy=s.version===1,previous=s.version<3,oldView=s.version<4;
  if(legacy){s.perks=[];s.questClaimed=false;if(s.equip)s.equip.charm=null;s.version=2}
  if(previous){s.enhancements={};s.maxUpgrade=0;s.specialCooldown=0;s.version=3}
- if(!s.enhancements||Array.isArray(s.enhancements)||typeof s.enhancements!=='object'||Object.entries(s.enhancements).some(([id,rank])=>!Object.hasOwn(ITEMS,id)||!['weapon','armor','charm'].includes(ITEMS[id].type)||!quantity(s,id)||!integer(rank,1,3))||!integer(s.specialCooldown,0,3))return null;
+ if(!s.enhancements||Array.isArray(s.enhancements)||typeof s.enhancements!=='object'||Object.entries(s.enhancements).some(([id,rank])=>!Object.hasOwn(ITEMS,id)||!['weapon','armor','charm'].includes(ITEMS[id].type)||!quantity(s,id)||!itemAccess(s,id).ok||!integer(rank,1,3))||!integer(s.specialCooldown,0,3))return null;
  if(s.maxUpgrade===undefined)s.maxUpgrade=Math.max(0,...Object.values(s.enhancements));if(!integer(s.maxUpgrade,0,3)||s.maxUpgrade<Math.max(0,...Object.values(s.enhancements)))return null;
- if(!Array.isArray(s.perks)||s.perks.length>9||new Set(s.perks).size!==s.perks.length||s.perks.some(id=>!Object.hasOwn(PERKS,id)||PERKS[id].requires&&!s.perks.includes(PERKS[id].requires))||typeof s.questClaimed!=='boolean')return null;
- if(!s.equip||Object.keys(s.equip).length!==3||!['weapon','armor','charm'].every(k=>s.equip[k]===null||Object.hasOwn(ITEMS,s.equip[k])&&ITEMS[s.equip[k]].type===k&&quantity(s,s.equip[k])>0))return null;
+ if(!Array.isArray(s.perks)||s.perks.length>Object.keys(PERKS).length||new Set(s.perks).size!==s.perks.length||s.perks.some(id=>!perkAccess(s,id).ok)||typeof s.questClaimed!=='boolean')return null;
+ if(!s.equip||Object.keys(s.equip).length!==3||!['weapon','armor','charm'].every(k=>s.equip[k]===null||Object.hasOwn(ITEMS,s.equip[k])&&ITEMS[s.equip[k]].type===k&&quantity(s,s.equip[k])>0&&itemAccess(s,s.equip[k]).ok))return null;
  let t=stats(s);if(!integer(s.hp,1,t.hp)||!integer(s.mp,0,t.mp)||!integer(s.x,1,W-2)||!integer(s.y,1,H-2))return null;
  // Rebuild immutable map and entity definitions from the seed; only validated mutable progress is restored.
  const original=makeFloor(s.seed,s.depth),f=s.floor;if(!f||f.depth!==s.depth||!Array.isArray(f.objects)||f.objects.length!==(legacy?original.objects.filter(o=>!o.extra).length:original.objects.length)||!original.tiles[s.y][s.x]||!Array.isArray(f.seen)||f.seen.length>W*H||f.seen.some(k=>typeof k!=='string'||!/^\d{1,2},\d{1,2}$/.test(k)||!k.split(',').map(Number).every((n,i)=>integer(n,0,(i?H:W)-1))))return null;

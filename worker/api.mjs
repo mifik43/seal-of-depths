@@ -1,3 +1,4 @@
+import {accountService} from './account.mjs';
 import {decodeSave,RACES,CLASSES} from '../web/engine.mjs';
 import {createRoom,joinRoom,applyAction,publicRoom} from './coop.mjs';
 const APP_ORIGIN='https://seal-of-depths-rpg.maroonstoat4096.chatgpt.site';
@@ -26,6 +27,7 @@ const actions=new Set(['start','attack','skill','guard','heal','advance','pass',
 async function service(req,env){const url=new URL(req.url),path=url.pathname,method=req.method,user=identity(req);if(!user)return fail('sign_in_required',401);if(!env.DB)return fail('database_unavailable',503);let db=env.DB;
  if(!['GET','POST','PUT'].includes(method))return fail('method',405);
  if(method!=='GET'&&!validWrite(req))return fail('origin_or_type',403);
+ if(path.startsWith('/api/account'))return accountService({path,method,db,user,req,body,json,fail});
  if(path==='/api/me'&&method==='GET'){
   const row=await db.prepare('SELECT revision,updated_at FROM solo_saves WHERE user_id=?').bind(user.id).first();
   return json({ok:true,profile:{name:user.name},save:row?{revision:row.revision,updatedAt:row.updated_at}:null});

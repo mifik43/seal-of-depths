@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+ <title>Герб «Печать глубин»</title>
+ <defs>
+  <radialGradient id="bg"><stop stop-color="#40514d"/><stop offset="1" stop-color="#10191f"/></radialGradient>
+  <linearGradient id="metal" x1="0" x2="1" y1="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#f8dfa2"/><stop offset=".52" stop-color="#c5a15e"/><stop offset="1" stop-color="#8d623b"/></linearGradient>
+  <radialGradient id="glow"><stop stop-color="#cbdca2" stop-opacity=".7"/><stop offset="1" stop-color="#26342d" stop-opacity="0"/></radialGradient>
+ </defs>
+ <rect width="512" height="512" fill="url(#bg)"/>
+ <circle cx="256" cy="256" r="220" fill="none" stroke="#647975" stroke-opacity=".35" stroke-width="2"/>
+ <circle cx="256" cy="256" r="206" fill="url(#glow)" opacity=".7"/>
+ <g fill="#203036" stroke="#788981" stroke-width="3">
+  <path d="M101 378V222Q148 139 256 77Q365 139 411 222V378H370V233Q328 167 256 122Q184 167 142 233V378Z"/>
+  <path d="M163 374V245Q206 188 256 161Q305 188 349 245V374Z" fill="#121d22" stroke="#957745"/>
+ </g>
+ <path d="M256 126L358 254 256 382 154 254Z" fill="#1e3036" stroke="#6b573c" stroke-width="11" stroke-linejoin="round"/>
+ <path d="M256 139L345 254 256 369 167 254Z" fill="none" stroke="url(#metal)" stroke-width="8" stroke-linejoin="round"/>
+ <path d="M256 191L306 254 256 317 206 254Z" fill="#b99355" stroke="#f0d48f" stroke-width="4" stroke-linejoin="round"/>
+ <path d="M256 214L274 254 256 294 238 254Z" fill="#15242a"/>
+ <circle cx="256" cy="254" r="5" fill="#f3e4bd"/>
+ <g stroke="#bca271" stroke-width="5" stroke-linecap="round" fill="none">
+  <path d="M201 391H311M220 411H292"/>
+  <path d="M109 301H139M373 301H403"/>
+ </g>
+</svg>

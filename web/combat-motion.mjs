@@ -21,5 +21,5 @@ export function battleFrameAt(battle,now){
  return {...battle,t,counterT,done:t>=1,swing:hero?pulse(t,.02,.57):0,impact,lunge,fall,windup,strike,
   recoil:counter&&battle.counter.damage>0?pulse(counterT,.70,1):0,guard,
   projectile:hero&&t>=.13&&t<=.36?clamp((t-.13)/.23):null,
-  heal:['potion','greater','elixir','ether'].includes(battle.action)?pulse(t,.03,.50):0};
+  heal:['potion','greater','elixir','ether','tonic','greater_ether','aurora_tonic'].includes(battle.action)?pulse(t,.03,.50):0};
 }

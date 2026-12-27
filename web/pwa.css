@@ -1,0 +1,62 @@
+/* Public shell / install hints, native safe-area insets, touch-specific improvements. */
+:root{--pwa-top:env(safe-area-inset-top,0px);--pwa-right:env(safe-area-inset-right,0px);--pwa-bottom:env(safe-area-inset-bottom,0px);--pwa-left:env(safe-area-inset-left,0px)}
+body{min-height:100vh;min-height:100dvh;padding:var(--pwa-top) var(--pwa-right) var(--pwa-bottom) var(--pwa-left)}
+#pwa-panel{max-width:1640px;margin:auto;padding:8px clamp(10px,2.1vw,30px);display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:.81rem;color:#c5d5ca;background:#18262b;border-bottom:1px solid #3c504c}
+#pwa-panel [hidden]{display:none!important}
+#pwa-status{flex:1 1 270px;margin:0;line-height:1.45;overflow-wrap:anywhere}
+#pwa-panel button{min-height:44px;font-size:.82rem;padding:8px 12px}
+#pwa-panel details,#pwa-update{flex:1 1 100%;min-width:0;margin:0}
+#pwa-panel details{padding:5px 0}
+#pwa-panel details summary{cursor:pointer;color:#e5c986}
+#pwa-panel details p{line-height:1.5;margin:6px 0}
+#pwa-update{border:1px solid #9a7f47;padding:8px 12px;border-radius:8px;background:#3d3224;color:#ffe4ad;line-height:1.45}
+#pwa-panel a{color:#ead299}
+#pwa-panel :focus-visible,#pwa-touch:focus-visible,#pwa-sprint:focus-visible{outline:2px solid #f3d48f;outline-offset:3px}
+#pwa-sprint{touch-action:none;user-select:none;min-height:44px}
+#pwa-sprint[aria-pressed=true]{background:#4b5936;border-color:#e1c788;color:white}
+.pwa-touch #scene,.pwa-touch #town-scene,.pwa-touch .first-dpad button,.pwa-touch .town-movement button{touch-action:none;user-select:none;-webkit-user-select:none}
+.pwa-touch #scene{cursor:default}
+.pwa-touch .map-panel{display:flex;flex-direction:column}
+.pwa-touch .map-top{order:0}
+.pwa-touch .scene-wrap{order:1}
+.pwa-touch .first-controls{order:2}
+.pwa-touch .roll-panel{order:3}
+.pwa-touch .control-toolbar{order:4;align-items:center}
+.pwa-touch .controls-hint{order:5}
+.pwa-touch .map-details{order:6}
+.pwa-touch #mouse-look,.pwa-touch #town-lock{display:none}
+.pwa-touch .first-dpad{grid-template-columns:repeat(3,minmax(46px,60px));grid-template-rows:repeat(2,50px);gap:5px}
+.pwa-touch .first-dpad button{min-width:46px;min-height:50px;font-size:25px;padding:4px 6px}
+.pwa-touch .first-dpad small{display:none}
+.pwa-touch .scene-actions button,.pwa-touch .control-toolbar button,.pwa-touch .campaign-actions button,.pwa-touch .town-toolbar button,.pwa-touch .town-movement button{min-height:44px}
+.pwa-touch .scene-actions{min-width:0}
+.pwa-touch .scene-actions button{white-space:normal;overflow-wrap:anywhere}
+.pwa-touch .controls-hint{line-height:1.45}
+#game:fullscreen{padding:max(12px,var(--pwa-top)) max(12px,var(--pwa-right)) max(12px,var(--pwa-bottom)) max(12px,var(--pwa-left))}
+dialog{max-height:calc(100dvh - var(--pwa-top) - var(--pwa-bottom) - 16px);overflow-y:auto;overscroll-behavior:contain}
+@media(max-width:480px){
+  input:not([type=range]),select,textarea{font-size:16px}
+  #pwa-panel button{flex:1 1 120px}
+  .pwa-touch .first-controls{align-items:stretch}
+  .pwa-touch .first-dpad{grid-template-columns:repeat(3,46px)}
+  .pwa-touch .scene-actions{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+}
+@media(max-width:369px){
+  .pwa-touch .first-controls{display:grid;grid-template-columns:1fr}
+  .pwa-touch .first-dpad{grid-template-columns:repeat(3,minmax(46px,1fr));width:100%;max-width:none}
+  .pwa-touch .first-dpad button{min-width:0}
+}
+@media(orientation:landscape) and (max-height:550px){
+  .pwa-touch .game-grid{display:flex;flex-direction:column}
+  .pwa-touch .map-panel{order:1;width:100%;display:grid;grid-template-columns:minmax(0,1fr) minmax(200px,.8fr);align-items:start;gap:4px}
+  .pwa-touch .hero-panel{order:3;width:100%}
+  .pwa-touch .side-panel{order:2;width:100%;display:block}
+  .pwa-touch .map-panel>.map-top{grid-column:1/-1;grid-row:1}
+  .pwa-touch .scene-wrap{grid-column:1;grid-row:2/4;align-self:start}
+  .pwa-touch .first-controls{grid-column:2;grid-row:2;flex-direction:column;align-items:stretch;padding:5px}
+  .pwa-touch .first-dpad{grid-template-columns:repeat(3,minmax(46px,1fr));width:100%}
+  .pwa-touch .scene-actions{width:100%}
+  .pwa-touch .control-toolbar{grid-column:2;grid-row:3;margin:0 4px;gap:4px}
+  .pwa-touch .roll-panel,.pwa-touch .map-details,.pwa-touch .controls-hint{grid-column:1/-1}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}

@@ -37,6 +37,6 @@ export function monsterPoseImage(o,depth,pose){
  const n={walk:0,windup:1,attack:2}[pose];return Number.isInteger(n)?atlasCell({atlas:'poses',index:o.variant*3+n}):null;
 }
 export function itemImage(id,type){
- const index=id==='gold'?8:['potion','greater','elixir'].includes(id)?0:id==='ether'||id==='ward'?1:id==='herb'?2:['ore','sunsteel','frostcore'].includes(id)?3:type==='weapon'?4:type==='armor'?5:['essence','crystal','key'].includes(id)?6:type==='charm'?7:6;
+ const index=id==='gold'?8:['potion','greater','elixir','tonic','aurora_tonic'].includes(id)?0:id==='ether'||id==='ward'||id==='greater_ether'?1:id==='herb'?2:['ore','sunsteel','frostcore'].includes(id)?3:type==='weapon'?4:type==='armor'?5:['essence','crystal','key'].includes(id)?6:type==='charm'?7:6;
  return atlasCell({atlas:'items',index});
 }

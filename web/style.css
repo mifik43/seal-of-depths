@@ -107,3 +107,27 @@ body{background:radial-gradient(ellipse at 42% 0,#22312b 0,transparent 58%),line
 .item-title{display:flex;align-items:center;gap:7px;line-height:1.2}
 .item-title .item-thumb{width:32px;height:32px;flex-basis:32px}
 .interaction-layer.floating{position:fixed;inset:auto;top:50%;left:50%;width:min(90vw,660px);aspect-ratio:5/3;transform:translate(-50%,-50%);z-index:20;background:#111a21ee;border:1px solid #aa936b80;border-radius:12px;box-shadow:0 12px 45px #000b}
+
+/* Regional travel and narrative progress */
+.town-city-picker{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:8px 0 12px}.city-choice{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;padding:7px;background:#1a2930;border:1px solid #435653;border-radius:8px;text-align:center}.city-choice button{min-height:44px;white-space:normal;overflow-wrap:anywhere}.city-choice small{font-size:.77rem;line-height:1.3}.city-story h4{margin:.65rem 0 .25rem;color:var(--gold)}
+@media(max-width:520px){.town-city-picker{grid-template-columns:1fr}.city-choice{grid-template-columns:minmax(0,1fr) minmax(0,.8fr);align-items:center;text-align:left}}
+
+
+/* v0.13: readable class equipment, requirements and multi-branch talents. */
+.gear-filters{display:flex;flex-wrap:wrap;gap:4px;padding:4px 0 7px;min-width:0}
+.gear-filter-btn{font-size:11px;padding:6px 8px;min-height:34px;flex:0 1 auto;white-space:normal}
+.gear-filter-btn[aria-pressed="true"]{border-color:#b89a5c;color:#f1d7a2;background:#353b32;box-shadow:inset 0 0 0 1px #b89a5c}
+.inventory>.gear-filters{position:sticky;top:0;z-index:1;background:var(--panel)}
+.gear-glyph{display:grid;place-items:center;min-height:34px;color:#edcf98!important;border:1px solid #53696a;border-radius:6px;background:#25343b}
+.gear-item-info{display:flex;flex-direction:column;gap:3px;min-width:0;overflow-wrap:anywhere}
+.gear-item-detail,.gear-item-requirement,.gear-item-hint,.gear-lock{display:block;font-size:11px;line-height:1.35;font-weight:400}
+.gear-item-detail,.gear-item-hint{color:var(--muted)}
+.gear-item-requirement{color:#d8b77c}
+.gear-lock{color:#f0a6a0;margin:3px 0}
+.gear-empty{padding:8px}
+#skills-dialog{max-width:min(1000px,96vw);width:970px}
+#skill-tree{grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr));align-items:start}
+.skill-progress{text-align:center;color:#a6c2b9;font-size:12px;margin:3px 0 10px}
+.skill-node .gear-item-requirement,.skill-node .gear-lock{margin:5px 0}
+.skill-node button{white-space:normal;overflow-wrap:anywhere}
+@media(max-width:450px){#skill-tree{grid-template-columns:1fr}.gear-filter-btn{font-size:12px;min-height:38px}.gear-item-detail,.gear-item-hint,.gear-item-requirement,.gear-lock{font-size:12px}.inv{min-height:48px}}
