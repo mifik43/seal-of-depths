@@ -35,3 +35,15 @@ body{background:radial-gradient(ellipse at 42% 0,#22312b 0,transparent 58%),line
 .dialogue-choice p{font-family:Georgia,serif;color:#f0dfbb}
 .dialogue-choice small{color:var(--muted)}
 .dialogue-choice button{text-align:left}
+#game:fullscreen{overflow:auto;background:#151e22;padding:1rem}
+#game:fullscreen .game-grid{max-width:1800px;margin:auto}
+#game:fullscreen .scene-wrap{max-height:70vh}
+.origin-label{display:block;color:#c9aa72;font-size:.85rem;margin-top:.25rem}
+#atlas-list{display:grid;gap:.75rem;margin:.75rem 0 1rem}
+.atlas-card{padding:1rem;border:1px solid #405456;border-radius:.65rem;background:#1a292c}
+.atlas-card.opened{border-color:#ad935d;background:linear-gradient(145deg,#29332b,#19292b)}
+.atlas-card h3{margin:.5rem 0;color:#d9bd86}.atlas-card p{margin:.5rem 0;line-height:1.55}.atlas-card strong{color:#8fbbb4;font-size:.85rem}
+.ability>span:first-child{grid-column:1/-1;overflow-wrap:normal;word-break:normal;font-size:.81rem}
+.ability strong{grid-column:1}
+.ability .ability-mod{justify-self:end}
+.ability button{grid-column:1/-1;min-height:32px}
