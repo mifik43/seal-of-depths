@@ -169,8 +169,17 @@ export function initInventory({state,thumb,perform,fight,onOpen,notify}){
     const rank=s.enhancements?.[id]||0;
     return E.ITEMS[id]?.name+(rank?' +'+rank:'')
   }
+  function makeSchool(s){
+    const status=E.gearSetStatus(s),box=$('inventory-school');box.replaceChildren();if(!status)return;
+    const {set,slots,count,partial,full}=status;
+    box.append(node('h4',set.name+' · '+count+'/3'),node('p','Комплект класса: бонусы активны при 2 предметах, включая доспех.','muted'));
+    const marks=node('div','','gear-school-slots');
+    for(const [key,label] of SLOTS)marks.append(node('span',(slots[key]?'✓ ':'○ ')+label,slots[key]?'active':'muted'));
+    box.append(marks,node('p',(partial?'✓ ':'○ ')+'2 предмета: '+set.partialText,partial?'active':'muted'),
+      node('p',(full?'✓ ':'○ ')+'3 предмета: '+set.fullText,full?'active':'muted'));
+  }
   function makeSlots(s){
-    slots.replaceChildren(...SLOTS.map(([type,label,icon])=>{
+    makeSchool(s);slots.replaceChildren(...SLOTS.map(([type,label,icon])=>{
       const id=s.equip[type],it=id?E.ITEMS[id]:null;
       const b=focusKey(button('',()=>{
         if(id&&it){category='all';search.value='';chooseItem(id,{showDetail:true})}
@@ -232,6 +241,7 @@ export function initInventory({state,thumb,perform,fight,onOpen,notify}){
     top.append(art,text);detailBody.append(top,node('p',row.item.desc||''));
     const requirement=requirementText(row.item);
     if(requirement)detailBody.append(node('p',requirement,'inventory-requirements'));
+    const school=E.gearSetStatus(s)?.set;if(school?.[row.item.type]?.includes(row.id))detailBody.append(node('p','Часть комплекта: '+school.name+' · бонусы за 2/3 предмета.','inventory-requirements'));
     if(row.item.noSell)detailBody.append(node('p','Не продаётся.','muted'));
     else detailBody.append(node('p','Цена продажи в городе за единицу: '+E.sellPrice(row.id)+' ◉','muted'));
     if(slotType(row.item.type)){

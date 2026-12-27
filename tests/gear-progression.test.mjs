@@ -18,7 +18,7 @@ test('27 new items and recipes have valid gates, exact materials and balanced no
  assert.equal(Object.keys(EXPANDED_ITEMS).length,27);
  assert.equal(EXPANDED_RECIPES.length,27);
  assert.equal(new Set(E.RECIPES.map(r=>r.id)).size,E.RECIPES.length);
- assert.equal(Object.keys(EXPANDED_PERKS).length,15);
+ assert.equal(Object.keys(EXPANDED_PERKS).length,19);
  for(const [id,it] of Object.entries(EXPANDED_ITEMS)){
   assert.ok(E.ITEMS[id]===it);
   assert.ok(['weapon','armor','charm','consumable'].includes(it.type));

@@ -30,7 +30,7 @@ function requirementText(it){const parts=[];if(it.classes)parts.push('Класс
 function gearDescription(it){return it.desc+(requirementText(it)?' '+requirementText(it)+'.':'')}
 function ownClass(it){return !it.classes||it.classes.includes(s.classId)}
 
-function itemThumb(id){const it=E.ITEMS[id];if(it?.classes||it?.minDepth){let ico=span(it.icon||'✦','ico gear-glyph');ico.setAttribute('aria-hidden','true');return ico}const img=itemImage(id,it?.type);if(!img)return span(it?.icon||'✦','ico');const cv=create('canvas','','item-thumb');cv.width=cv.height=64;cv.setAttribute('aria-hidden','true');cv.getContext('2d').drawImage(img,0,0,64,64);return cv}
+function itemThumb(id){const it=E.ITEMS[id];const img=itemImage(id,it?.type);if(!img)return span(it?.icon||'✦','ico');const cv=create('canvas','','item-thumb');cv.width=cv.height=64;cv.setAttribute('aria-hidden','true');cv.getContext('2d').drawImage(img,0,0,64,64);return cv}
 function itemTitle(id,text,cls=''){const name=create('strong','','item-title '+cls);name.append(itemThumb(id),span(text));return name}
 const inventoryUI=initInventory({state:()=>s,thumb:itemThumb,perform,fight:fightAction,onOpen:()=>{stopWalk();releaseLook();town.stop?.()},notify:toast});
 const levelUI=initLevelProgress({getHero:()=>s,openDevelopment,onSpend:fn=>{if(!act(fn))return false;skillTree();return true}});
@@ -266,6 +266,7 @@ document.addEventListener('keydown',e=>{
  if(code==='Tab'&&document.pointerLockElement){releaseLook();town.stop?.();return}
  if(code==='KeyI'){e.preventDefault();if(!e.repeat)inventoryUI.toggle();return}
  if(invOpen||document.activeElement?.closest?.('#inventory-workbench'))return;
+ if(keyboardOnDesktop&&code==='KeyT'){e.preventDefault();if(!e.repeat)openTactics();return}
  if(keyboardOnDesktop&&s.combat&&!town.isOpen()){
   const action=COMBAT_KEYS[code];if(action){if(code==='Space'&&document.activeElement?.closest?.('button,a,summary'))return;e.preventDefault();if(!e.repeat&&!combatAnim&&!$('context').inert){const button=$('context').querySelector('[data-combat-action="'+action+'"]');if(button&&!button.disabled)button.click()}return}
   return
@@ -312,20 +313,58 @@ function skillTree(){
  }
 }
 function banner(icon,title,description,danger=false){let b=create('div','','context-banner'+(danger?' danger':''));const o=s&&(E.secretAt(s)||E.at(s)||(s.x===1&&s.y===1?{kind:'camp'}:null)),art=o&&dungeonImage(o,s.depth);if(art){const cv=create('canvas','','context-art');cv.width=cv.height=art.width;cv.setAttribute('aria-hidden','true');cv.getContext('2d').drawImage(art,0,0);b.append(cv)}else b.append(span(icon,'context-icon'));b.append(create('h3',title),create('p',description));return b}
+const fmtRange=([a,b])=>a===b?String(a):a+'–'+b;
+function tacticsContent(){
+ const choices=$('tactics-choices'),forecast=$('tactics-forecast'),enemy=E.currentEnemy(s);replace(choices);replace(forecast);
+ if(enemy){const intent=E.enemyIntent(enemy);forecast.append(create('strong',enemy.name+' · '+intent.name,intent.power>1?'danger':'muted'),create('p',intent.power>1?'Враг готовит усиленный удар. Оборона помогает пережить ответ.':'Взвесь силу удара, вероятность попадания и ответный урон.','muted'))}
+ else forecast.append(create('p','Стойка сохранится до следующей смены, в том числе между сражениями.','muted'));
+ for(const [id,stance] of Object.entries(E.STANCES)){
+  const selected=E.stanceId(s)===id,card=create('section','','tactics-card'+(selected?' selected':''));
+  card.append(create('h3',stance.icon+' '+stance.name),create('p',stance.desc));
+  if(enemy){
+   const f=E.tacticalForecast(s,enemy,id),skill=s.mp<E.skillCost(s)?'не хватает MP':String(f.skill),special=s.level<3?'с ур. 3':s.specialCooldown?'КД '+s.specialCooldown:s.mp<E.signatureCost(s)?'не хватает MP':String(f.special);
+   card.append(create('p','Атака '+fmtRange(f.attack)+' · навык '+skill+' · особый '+special,'tactical-damage'),
+    create('p','Ответ '+fmtRange(f.incoming)+' HP · при защите '+fmtRange(f.guarded)+' HP','tactical-incoming'),
+    create('small',E.isD20(s)?'Попадание '+f.attackChance+'% · враг '+f.enemyChance+'%':'Шанс крита '+f.classicCrit+'%'));
+  }
+  const b=btn(selected?'Текущая стойка':'Выбрать: '+stance.name,()=>{if(act(()=>E.setStance(s,id))){tacticsContent();$('tactics-choices').querySelector('[aria-pressed=true]')?.focus({preventScroll:true})}},selected?'quiet':'primary',s.won);
+  b.setAttribute('aria-pressed',String(selected));card.append(b);choices.append(card)
+ }
+}
+function openTactics(){if(!s||s.won||combatAnim)return;stopWalk();releaseLook();town.stop?.();tacticsContent();$('tactics-dialog').showModal()}
+$('tactics-open').addEventListener('click',openTactics);
 function openContracts(){if(!s)return;stopWalk();releaseLook();contractsDialog();$('contracts-dialog').showModal()}
+function contractHistory(box){
+ const records=Object.entries(s.contracts).filter(([d])=>Number(d)!==s.depth).sort((a,b)=>Number(b[0])-Number(a[0]));
+ if(!records.length)return;
+ const hist=create('details','','contract-history'),head=create('summary','Архив поручений · '+records.length);hist.append(head);
+ for(const [d,q] of records){const title=E.CONTRACTS[q.id].name,pack=q.claimed?E.contractReward({...s,depth:Number(d)},q.reward):null;
+  hist.append(create('p','Этаж '+d+' · '+title+' · '+(q.claimed?'выполнено, награда: '+pack.title:'не завершено'),'muted'))}
+ box.append(hist)
+}
 function contractsDialog(){let box=$('guide-content'),guide=E.GUIDES[s.depth-1],contract=s.contracts[s.depth],meet=E.canMeetGuide(s);replace(box);let person=create('div','','guide-person');person.append(span('◈','guide-mark'),create('strong',guide.name),create('p',guide.story));box.append(person);
- if(E.isD20(s)){let scene=create('section','','dialogue-panel'),past=s.d20.story?.[s.depth];scene.append(create('h3','Разговор у костра'),create('p','Одна история на каждую глубину. Сделай выбор героя.','muted'));
+ if(E.isD20(s)){let scene=create('details','','dialogue-panel'),past=s.d20.story?.[s.depth];scene.open=!!past;scene.append(create('summary','Разговор у костра'+(past?' · завершён':' · необязательно')),create('p','Одна история на каждую глубину. Сделай выбор героя.','muted'));
  if(past)scene.append(create('strong',E.GUIDE_DIALOGUES[past.id].name+' · '+(past.success?'удалось':'не удалось')),create('p',E.GUIDE_DIALOGUES[past.id].speech));
  else for(let [id,d] of Object.entries(E.GUIDE_DIALOGUES)){let item=create('div','','dialogue-choice');item.append(create('p','«'+d.speech+'»'),create('small',d.desc+(d.ability?' Сложность '+E.guideDC(s)+'.':'')),btn(d.name,()=>{if(act(()=>E.guideDialogue(s,id)))contractsDialog()},'quiet',!meet||s.won||id==='aid'&&s.gold<5));scene.append(item)}box.append(scene)}
  if(!meet)box.append(create('p','Чтобы взять или сдать поручение, вернись к костру либо к открытой после босса лестнице. Прогресс учитывается за текущий этаж.','muted'));
- if(!contract){for(let [id,c] of Object.entries(E.CONTRACTS)){let el=create('div','','contract-option'),p=E.contractProgress(s,id);el.append(create('strong',c.name),create('p',c.description),create('p','Прогресс: '+p.value+'/'+p.goal+' '+c.unit,'muted'),btn('Принять поручение',()=>{if(act(()=>E.acceptContract(s,id)))contractsDialog()},'primary',!meet||s.won));box.append(el)}box.append(create('p','На этаже можно выбрать одно поручение. Награду выбираешь после выполнения.','note'));return}
+ if(!contract){
+ box.append(create('h3','Доска поручений · '+Object.keys(E.CONTRACTS).length),create('p','Выбери одно задание. Прогресс считается за этаж; до получения награды его можно заменить у проводника.','note'));
+ const board=create('div','','contract-board');
+ for(let [id,c] of Object.entries(E.CONTRACTS)){let el=create('div','','contract-option'),p=E.contractProgress(s,id);
+  el.append(create('strong',c.name),create('p',c.description),meter(c.unit,p.value,p.goal,'xp'),btn('Принять: '+c.name,()=>{if(act(()=>E.acceptContract(s,id)))contractsDialog()},'primary',!meet||s.won));board.append(el)}
+ box.append(board);contractHistory(box);return}
  let c=E.CONTRACTS[contract.id],p=E.contractProgress(s,contract.id),el=create('div','','contract-option active-contract');el.append(create('strong',c.name),create('p',c.description),meter(c.unit,p.value,p.goal,'xp'),create('p',contract.claimed?'Поручение завершено. Награда получена.':p.ready?'Цель выполнена! Выбери награду у проводника.':'Поручение в работе.','muted'));
- if(!contract.claimed){let b=create('div','','reward-options');b.append(btn((55+s.depth*15)+' золота + осколок',()=>{if(act(()=>E.claimContract(s,'gold')))contractsDialog()},'primary',!meet||!p.ready),btn('2 больших зелья, 2 эликсира, 3 руды'+(s.depth>=4?', сталь':''),()=>{if(act(()=>E.claimContract(s,'supplies')))contractsDialog()},'quiet',!meet||!p.ready));el.append(b,create('p','За любой выбор: '+(30+s.depth*10)+' опыта.','muted'))}box.append(el);
- if(Object.keys(s.contracts).length>1){let hist=create('div','','contract-history');hist.append(create('h3','Другие этажи'));for(let [d,q] of Object.entries(s.contracts).filter(([d])=>Number(d)!==s.depth)){hist.append(create('p','Этаж '+d+' · '+E.CONTRACTS[q.id].name+' · '+(q.claimed?'выполнено':'не завершено'),'muted'))}box.append(hist)}
+ if(!contract.claimed){let b=create('div','','reward-options');
+ for(const id of ['gold','supplies','craft']){const pack=E.contractReward(s,id),space=E.contractRewardReady(s,id),summary=[...(pack.gold?[pack.gold+' золота']:[]),...Object.entries(pack.items).map(([item,n])=>E.ITEMS[item].name+' ×'+n)].join(' · ');
+  const card=create('div','','reward-card');card.append(create('strong',pack.title),create('p',summary),btn('Получить: '+pack.title,()=>{if(act(()=>E.claimContract(s,id)))contractsDialog()},id==='gold'?'primary':'quiet',!meet||!p.ready||!space));if(!space)card.append(create('small','Освободи место в рюкзаке или кошельке.','muted'));b.append(card)}
+ el.append(b,create('p','За любой выбор: '+(30+s.depth*10)+' опыта.','muted'))
+ }else el.append(create('p','Награда: '+E.contractReward(s,contract.reward).title,'muted'));box.append(el);
+ if(!contract.claimed&&!s.won)box.append(create('p','Можно вернуть поручение без награды и выбрать другое. Найденные тайны, сундуки и победы сохранятся.','muted'),btn('Вернуть и выбрать другое',()=>{if(act(()=>E.abandonContract(s)))contractsDialog()},'quiet',!meet));
+ contractHistory(box)
 }
-function contractSummary(){let box=$('contract-summary'),q=s.contracts[s.depth];replace(box,span('ПОРУЧЕНИЕ ПРОВОДНИКА','eyebrow'));if(q){let p=E.contractProgress(s,q.id);box.append(create('h3',E.CONTRACTS[q.id].name),create('p',q.claimed?'Награда получена':p.value+'/'+p.goal+' '+E.CONTRACTS[q.id].unit+(p.ready?' · готово к сдаче':'')),btn('Журнал квестов',openContracts,'quiet'))}else{box.append(create('h3','Выбери поручение'),create('p','Три сюжетных задания на этаж. Проводник ждёт у костра.'),btn('Открыть квесты',openContracts,'quiet'))}}
+function contractSummary(){let box=$('contract-summary'),q=s.contracts[s.depth];replace(box,span('ПОРУЧЕНИЕ ПРОВОДНИКА','eyebrow'));if(q){let p=E.contractProgress(s,q.id);box.append(create('h3',E.CONTRACTS[q.id].name),create('p',q.claimed?'Награда получена':p.value+'/'+p.goal+' '+E.CONTRACTS[q.id].unit+(p.ready?' · готово к сдаче':'')),btn('Журнал квестов',openContracts,'quiet'))}else{box.append(create('h3','Выбери поручение'),create('p',Object.keys(E.CONTRACTS).length+' поручений на этаж. Проводник ждёт у костра.'),btn('Открыть квесты',openContracts,'quiet'))}}
 function context(){let box=$('context'),o=E.at(s),enemy=E.currentEnemy(s),t=E.stats(s);replace(box);if(s.won){let chapter=s.depth===3;box.append(banner('♛',chapter?'Первая глава завершена!':'Владыка глубин!',(chapter?'Три печати разрушены. Впереди Ледяные чертоги, Кузня падшего солнца и Разлом вечности. Герой сохранит всё снаряжение и развитие.':'Разлом закрыт. Все шесть подземелий покорены.')+' Побеждено '+s.kills+' монстров, собрано '+s.chests+' сундуков.'));if(chapter)box.append(btn('Начать вторую главу',()=>act(()=>E.continueChapter(s)),'primary'));else box.append(btn('Начать новое приключение',()=>{$('confirm-new').textContent='Выбрать героя';$('reset-dialog').showModal()},'primary'));return}
- if(enemy){let intent=E.enemyIntent(enemy),b=create('div','','battle-card'),art=create('canvas','','battle-art');art.setAttribute('aria-label','Портрет: '+enemy.name);portrait(art,enemy,s);b.append(art,create('div',enemy.kind==='boss'?'СТРАЖ ПЕЧАТИ':enemy.elite?'ЭЛИТНЫЙ ВРАГ':'ПРОТИВНИК','eyebrow'),create('h3',enemy.name),create('p','Следующий ход: '+intent.name,intent.power>1?'intent danger':'intent'));if(E.isD20(s)){let p=E.combatProfile(s,enemy);b.append(create('p','Защита врага '+p.dc+' · твоя броня '+p.armor+' · враг попадёт: '+p.enemyChance+'%','check-info'))}box.append(b,meter('Здоровье врага',enemy.hp,enemy.maxHp,'hp'));let a=create('div','','actions'),c=E.CLASSES[s.classId],cost=E.skillCost(s),sig=E.SIGNATURES[s.classId],sigCost=E.signatureCost(s),recovery=E.guardRecovery(s);
+ if(enemy){let intent=E.enemyIntent(enemy),b=create('div','','battle-card'),art=create('canvas','','battle-art');art.setAttribute('aria-label','Портрет: '+enemy.name);portrait(art,enemy,s);b.append(art,create('div',enemy.kind==='boss'?'СТРАЖ ПЕЧАТИ':enemy.elite?'ЭЛИТНЫЙ ВРАГ':'ПРОТИВНИК','eyebrow'),create('h3',enemy.name),create('p','Следующий ход: '+intent.name+' · '+E.stanceOf(s).name,intent.power>1?'intent danger':'intent'));if(E.isD20(s)){let p=E.combatProfile(s,enemy);b.append(create('p','Защита врага '+p.dc+' · твоя броня '+p.armor+' · враг попадёт: '+p.enemyChance+'%','check-info'))}box.append(b,meter('Здоровье врага',enemy.hp,enemy.maxHp,'hp'));let a=create('div','','actions'),c=E.CLASSES[s.classId],cost=E.skillCost(s),sig=E.SIGNATURES[s.classId],sigCost=E.signatureCost(s),recovery=E.guardRecovery(s);
  const actions=[['attack','⚔ Атака','attack',false],['skill','✦ '+c.skill+' · '+cost+' MP','skill',s.mp<cost],['special','✹ '+sig.name+' · '+sigCost+' MP'+(s.level<3?' · ур. 3':s.specialCooldown?' · ещё '+s.specialCooldown+' хода':''),'special',s.level<3||s.specialCooldown>0||s.mp<sigCost],['guard','⬟ Защита · +'+recovery.mp+' MP'+(recovery.hp?' +'+recovery.hp+' HP':''),'',false]];
  for(const [id,it] of Object.entries(E.ITEMS))if(it.type==='consumable'&&(id==='potion'||id==='ether'||E.quantity(s,id)))actions.push([id,it.icon+' '+it.name+' · '+E.quantity(s,id),'',!E.canUse(s,id)]);
  actions.push(['retreat','Отступить','quiet',false]);
@@ -333,6 +372,7 @@ function context(){let box=$('context'),o=E.at(s),enemy=E.currentEnemy(s),t=E.st
  const chance=E.isD20(s)&&['attack','skill','special'].includes(id)?' '+E.combatProfile(s,enemy,id).hitChance+'%':'';
  b.dataset.mobileLabel=id==='attack'?'⚔ Удар'+chance:id==='skill'?'Навык '+cost+' MP'+chance:id==='special'?'Особый '+(s.level<3?'ур.3':s.specialCooldown?'КД '+s.specialCooldown:sigCost+' MP'+chance):id==='guard'?'Защита +'+recovery.mp+' MP':id==='potion'?'Зелье · '+E.quantity(s,id):id==='retreat'?'Отступить':label;
  if(id==='special')b.title=sig.desc+' Перезарядка: 3 боевых хода.';if(E.ITEMS[id]?.type==='consumable')b.title=gearDescription(E.ITEMS[id]);a.append(b)}
+ a.append(btn('Тактика · '+E.stanceOf(s).name,openTactics,'quiet',false));
  if(E.isD20(s))a.append(btn('Уклонение · 3 MP',()=>fightAction('dodge'),'quiet',s.mp<3),btn('Обманный манёвр · 3 MP',()=>fightAction('feint'),'quiet',s.mp<3||s.d20.focus),btn(s.d20.focus?'Преимущество готово':'Выждать момент · 2d20',()=>fightAction('focus'),'quiet',s.d20.focus));box.append(a);return}
  const secret=E.secretAt(s);if(secret){const type=E.SECRET_TYPES[secret.id],scene=create('div','','secret-choice');scene.append(banner(type.icon,type.name,E.secretLore(s,secret.id)),create('p','Ты можешь выбрать осторожный путь или рискнуть. Каждая тайна раскрывается только один раз.','note'),btn(type.safe+' · малая награда',()=>perform(()=>E.resolveSecret(s,secret.id,'safe'),'secret'),'quiet'),create('p',E.isD20(s)?'Риск: проверка «'+E.ABILITIES[type.ability]+'», сложность '+E.secretDC(s)+'. При неудаче потеряешь часть HP или MP.':'Риск: 65% успеха. При неудаче потеряешь часть HP или MP.','note'),btn(type.risk+' · редкая награда',()=>perform(()=>E.resolveSecret(s,secret.id,'risk'),'secret'),'primary'));box.append(scene);return}
  if(o?.kind==='shrine'){box.append(banner('✚','Святилище жизни','Древняя магия полностью восстановит здоровье и ману. Используется один раз.'),btn('Принять благословение',()=>perform(()=>E.interact(s,'shrine'),'bless'),'primary'));return}

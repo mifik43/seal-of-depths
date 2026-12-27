@@ -1,6 +1,6 @@
 /** Original atlases, loaded from bundled same-origin WebP. Map icons remain intentionally schematic. */
 export const DUNGEON_ATLASES=Object.freeze({
- early:{columns:3,rows:3},late:{columns:3,rows:3},boss:{columns:3,rows:2},props:{columns:3,rows:3},openchests:{columns:1,rows:2},elite:{columns:3,rows:3},poses:{columns:3,rows:3},items:{columns:3,rows:3}
+ early:{columns:3,rows:3},late:{columns:3,rows:3},boss:{columns:3,rows:2},props:{columns:3,rows:3},openchests:{columns:1,rows:2},elite:{columns:3,rows:3},poses:{columns:3,rows:3},items:{columns:3,rows:3},equipment:{columns:4,rows:4}
 });
 const loaded=new Map(),cells=new Map();let loading;
 export function dungeonAsset(o,depth){
@@ -41,7 +41,18 @@ export function monsterPoseImage(o,depth,pose){
  if(depth!==1||o?.kind!=='enemy'||o.elite||!Number.isInteger(o.variant)||o.variant<0||o.variant>2)return null;
  const n={walk:0,windup:1,attack:2}[pose];return Number.isInteger(n)?atlasCell({atlas:'poses',index:o.variant*3+n}):null;
 }
+const EQUIPMENT_SPRITES=Object.freeze({
+ iron_maul:0,sentinel_halberd:1,dawnaxt:2,ember_staff:3,lumen_staff:3,starforge_staff:3,
+ hunter_bow:4,moon_bow:4,rift_bow:4,amber_mace:5,oath_mace:5,sanctuary_mace:5,
+ ward_plate:6,rune_plate:6,craft_plate:6,linen_robe:7,astral_robe:7,
+ trail_jerkin:8,mist_armor:8,pilgrim_vest:9,dawn_vest:9,valor_badge:10,scribe_amulet:11,
+ trail_compass:12,votive_charm:13,craft_balance:13,craft_sigil:11,tonic:14,craft_spring:14,aurora_tonic:15,craft_dawn_tonic:15
+});
+export function equipmentArtwork(id){
+ return typeof id==='string'&&Object.hasOwn(EQUIPMENT_SPRITES,id)?{atlas:'equipment',index:EQUIPMENT_SPRITES[id]}:null;
+}
 export function itemImage(id,type){
+ const art=atlasCell(equipmentArtwork(id));if(art)return art;
  const index=id==='gold'?8:['potion','greater','elixir','tonic','aurora_tonic'].includes(id)?0:id==='ether'||id==='ward'||id==='greater_ether'?1:id==='herb'?2:['ore','sunsteel','frostcore'].includes(id)?3:type==='weapon'?4:type==='armor'?5:['essence','crystal','key'].includes(id)?6:type==='charm'?7:6;
  return atlasCell({atlas:'items',index});
 }

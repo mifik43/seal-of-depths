@@ -83,6 +83,11 @@ export const EXPANDED_PERKS={
  ranger_exploit:classPerk('ranger','Школа теневой тропы','Шаг вперёд','Обычная атака на 10% сильнее; после победы +4 MP.','ranger_wayfarer',9,{effects:{basicDamage:10,victoryMp:4}}),
  cleric_mercy:classPerk('cleric','Школа живого света','Милосердие','Лечебные настои восстанавливают ещё 6 HP.','vigor',3,{effects:{potionHp:6}}),
  cleric_luminous:classPerk('cleric','Школа живого света','Сияние надежды','Свет исцеления лечит ещё 6 HP, Круг света ещё 10 HP.','cleric_mercy',6,{effects:{skillHeal:6,specialHeal:10}}),
- cleric_salvation:classPerk('cleric','Школа живого света','Тихий обет','+2 защиты; Защита восстанавливает 4 HP.','cleric_luminous',9,{def:2,effects:{guardHp:4}})
+ cleric_salvation:classPerk('cleric','Школа живого света','Тихий обет','+2 защиты; Защита восстанавливает 4 HP.','cleric_luminous',9,{def:2,effects:{guardHp:4}}),
+ // High-level mastery choices extend the existing four class paths.
+ warrior_master:classPerk('warrior','Школа доблести','Мастер клинка','Обычная атака наносит на 12% больше урона; +2 защиты.','warrior_banner',12,{def:2,effects:{basicDamage:12}}),
+ mage_master:classPerk('mage','Школа светорун','Архимаг печати','Навык на 10% сильнее; особый приём дешевле на 1 MP.','mage_surge',12,{effects:{skillDamage:10,specialDiscount:1}}),
+ ranger_master:classPerk('ranger','Школа теневой тропы','Глаз сокола','Крит в классике +8 п.п.; порог крита d20 ниже на 1; победа +4 MP.','ranger_exploit',12,{effects:{classicCrit:8,d20Crit:1,victoryMp:4}}),
+ cleric_master:classPerk('cleric','Школа живого света','Свет покровителя','Свет исцеления лечит ещё 8 HP, Круг света ещё 6 HP.','cleric_salvation',12,{effects:{skillHeal:8,specialHeal:6}})
 };
 export const EFFECT_FIELDS=Object.freeze(['classicCrit','d20Crit','skillDamage','basicDamage','skillDiscount','specialDiscount','guardMp','guardHp','potionHp','potionMp','victoryHp','victoryMp','trapReduction','skillHeal','specialHeal']);
