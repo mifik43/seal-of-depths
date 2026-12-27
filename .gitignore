@@ -1,0 +1,21 @@
+node_modules/
+*.log
+.env
+.env.*
+*.tar.gz
+*.zip
+/dist/
+/worker/assets.generated.mjs
+.wrangler/
+
+# Local data and deployment-specific state
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.sqlite-*
+*.sqlite3-*
+*.pem
+*.key
+/saves/
+/backups/
