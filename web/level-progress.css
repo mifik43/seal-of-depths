@@ -1,0 +1,39 @@
+/* A compact persistent HUD and non-modal notice. No interaction canvas is
+   covered by a new modal, and all actions keep their normal engine gates. */
+#level-progress-hud{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;background:#152329;border:1px solid #405253;border-radius:9px;padding:6px 9px;margin:0 0 8px;box-shadow:0 4px 12px #0002}
+.level-hud-values{display:flex;align-items:center;gap:7px;flex-wrap:wrap;min-width:0}
+#level-hud-value{color:#e4b96c;font-size:14px;white-space:nowrap}
+#level-points-hud{color:#c3d0c8;font-size:14px;white-space:nowrap}
+#level-progress-hud.has-unspent-points{border-color:#b19657;background:#292d24}
+#level-progress-hud.has-unspent-points #level-points-hud{color:#ffe0a2}
+#level-hud-open{font-size:13px;padding:6px 10px;min-height:44px;white-space:nowrap}
+.has-unspent-points #level-hud-open{color:#f2d89e;border-color:#b89a5c}
+#level-hud-gain{color:#bceacb;background:#254437;border:1px solid #739a78;border-radius:6px;padding:3px 6px;font-size:12px;font-weight:750;white-space:nowrap}
+#level-notice{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:linear-gradient(115deg,#3e3928,#263b31 55%,#1b2b30);border:1px solid #c5aa6b;border-radius:11px;padding:10px 13px;margin:0 0 10px;box-shadow:0 5px 16px #0004}
+.level-notice-icon{display:grid;place-items:center;flex:none;width:38px;height:38px;border-radius:50%;border:1px solid #c4a765;background:#2c2d23;color:#f4d28e;font-size:27px}
+.level-notice-copy{flex:1;min-width:120px;color:#f1e4c4}
+.level-notice-copy strong{font:700 clamp(19px,2.1vw,25px) Georgia,serif;color:#f4d79a}
+.level-notice-copy p{font-size:13px;color:#cbd9c8;line-height:1.4;margin-top:3px}
+#level-notice-points{font-weight:750;color:#cdebd5}
+.level-notice-actions{display:flex;gap:6px;flex-wrap:wrap}
+.level-notice-actions button{font-size:13px;min-height:44px;padding:7px 10px}
+.level-sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;clip-path:inset(50%);border:0}
+.level-celebration{animation:level-celebration 1.15s ease-out both}
+@keyframes level-celebration{0%{box-shadow:0 0 0 0 #e7c77b95;border-color:#f8deb0}35%{box-shadow:0 0 0 5px #e7c77b50;border-color:#f2d198}100%{box-shadow:0 4px 12px #0002}}
+.level-dialog-notice{position:sticky;top:0;z-index:2;border:1px solid #c4a765;border-radius:8px;background:#37372b;padding:10px;margin-bottom:12px;display:flex;flex-wrap:wrap;gap:6px}
+.level-dialog-notice>p{width:100%;font-weight:700;color:#f4dbab;margin:0 0 2px}
+.level-dialog-notice button{min-height:42px}
+#skill-training{display:grid;gap:12px;margin:8px 0 18px}
+#skill-training-heading{color:#e4c486}
+.development-section{border:1px solid #405253;background:#142127;border-radius:9px;padding:10px}
+.development-section h3{margin:0 0 8px;color:#dfc58e;font-size:15px}
+.development-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:7px}
+.development-card{display:flex;flex-direction:column;align-items:stretch;gap:4px;background:#1c2b2f;border:1px solid #3c5260;border-radius:8px;padding:8px;min-width:0}
+.development-card strong,.development-card span{overflow-wrap:anywhere;line-height:1.35}
+.development-card strong{font-size:14px;color:#e5dec7}
+.development-value{font-size:14px;color:#f1d59c;font-variant-numeric:tabular-nums}
+.development-disabled{font-size:12px;color:#c5a68e}
+.development-spend{width:100%;font-size:12px;padding:6px;min-height:44px;margin-top:auto;white-space:normal;overflow-wrap:anywhere}
+@media(min-width:701px){#level-progress-hud{position:sticky;top:0;z-index:3}}
+@media(max-width:700px){#level-progress-hud{padding:4px 6px;gap:5px;margin:0 0 6px}.level-hud-values{gap:4px}#level-hud-value,#level-points-hud{font-size:12px}#level-hud-gain{font-size:11px;padding:2px 4px}#level-hud-open{font-size:12px;padding:4px 6px;min-height:40px}#level-notice{gap:8px;padding:8px}.level-notice-icon{width:31px;height:31px;font-size:21px}.level-notice-actions{width:100%}.level-notice-actions button{flex:1;font-size:12px}.development-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){.level-celebration{animation:none!important}}

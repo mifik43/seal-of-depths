@@ -1,5 +1,5 @@
 import {temperament} from './patrol.mjs';
-import {HEADINGS,activeSecrets} from './engine.mjs';
+import {HEADINGS,activeSecrets,trapVisible} from './engine.mjs';
 import {worldSprite} from './art.mjs';
 import {materialPixels,materialCanvas} from './materials.mjs';
 import {dungeonImage,monsterPoseImage} from './dungeon-assets.mjs';
@@ -194,7 +194,7 @@ export function renderView(canvas,s,pose=null){
  for(const f of visibleTorches.slice().reverse())drawTorch(c,f,camera,zbuf,f.seed,phase,fx);
 
  const battle=pose?.battle;
- const objects=[...s.floor.objects,...activeSecrets(s)].filter(o=>!o.dead&&(!o.opened||o.kind==='chest'||o.kind==='cache')); // opened chests remain as empty scenery, never as interactable loot
+ const objects=[...s.floor.objects,...activeSecrets(s)].filter(o=>!o.dead&&(!o.opened||o.kind==='chest'||o.kind==='cache')&&(o.kind!=='trap'||trapVisible(s,o))); // opened chests remain as empty scenery, never as interactable loot
  // Keep a defeated enemy present only for the brief collapse animation.
  if(battle?.defeat&&battle.target&&!objects.some(o=>o.id===battle.target.id))objects.push(battle.target);
  const world=objects.map(o=>{const p=pose?.patrols?.get(o.id);return {...o,wx:(p?.x??o.x)+.5,wy:(p?.y??o.y)+.5,patrol:p||null}});world.push({kind:'camp',wx:1.5,wy:1.5},{kind:'guide',wx:1.25,wy:1.25});
@@ -221,6 +221,9 @@ export function renderView(canvas,s,pose=null){
    else if(isMonster&&(Math.abs(walk)>.001||windup>.001||strike>.001||hit>.001)){c.save();c.translate(cx,bottom);c.transform(1,0,walk*.075+windup*.10-strike*.12-hit*.07,1,0,0);if(keyframe&&blend<1){const a=c.globalAlpha;c.globalAlpha=a*(1-blend);c.drawImage(idle,-sw/2,-sh,sw,sh);c.globalAlpha=a*blend}c.drawImage(source,-sw/2,-sh,sw,sh);c.restore()}
    else for(let x=start;x<end;x++){if(baseZ>=zbuf[x]-.025)continue;const u=Math.floor((x-left)/sw*source.width);if(u<0||u>=source.width)continue;c.drawImage(source,u,0,1,source.height,x,top,1,sh)}
    c.globalAlpha=1;
+   if(o.kind==='trap'&&baseZ<zbuf[Math.max(0,Math.min(w-1,Math.round(cx)))]-.025){
+     const glow=Math.max(9,Math.min(35,size*.25));c.strokeStyle='#ffcb70';c.lineWidth=2;c.beginPath();c.ellipse(cx,bottom-3,glow,glow*.21,0,0,Math.PI*2);c.stroke();
+   }
    if(isMonster&&!s.combat&&!target&&baseZ<zbuf[Math.max(0,Math.min(w-1,Math.round(cx)))]-.025){
       const mode=temperament(o),alert=pose?.patrolEnabled!==false&&o.patrolAlert>0,mark=alert?'!':mode==='calm'?'○':mode==='aggressive'?'▲':'◇',color=alert?'#ff8b67':mode==='calm'?'#9ee3a8':mode==='aggressive'?'#ff9b86':'#f3d37e';
       const textSize=Math.max(14,Math.min(26,size*.15)),my=Math.max(textSize+2,top-5);

@@ -1,3 +1,4 @@
+import {combineMovement} from './mobile-play.mjs';
 import * as E from './engine.mjs';
 import {appendProfessionPanels} from './profession-ui.mjs';
 import {advanceCamera,cameraLook,normalizeAngle} from './navigation.mjs';
@@ -21,11 +22,12 @@ export function initTown(getHero,onChange,onFx=()=>{}){
  const active=()=>!dialog.hidden;
  const dungeonGrid=document.querySelector('.game-grid');
  const inventoryFocus=()=>!!document.activeElement?.closest('#inventory-workbench');
+ let mobileStick={forward:0,strafe:0},mobileScheme=null;const hasMobileStick=()=>Math.hypot(mobileStick.forward,mobileStick.strafe)>.001;
  const actionLabel=n=>gate(n)?(isOutland(city)?n.target==='roads'?'На дорогу':E.CITIES[n.target]?'Войти в город':'Войти в пещеру':'Выйти на дорогу'):resource(n)?n.item==='herb'?'Собрать траву':'Добыть руду':'Диалог: '+n.name.split(',')[0];
  function draw(moving=false){const depleted=world().npcs.filter(n=>resource(n)&&E.worldResourceStatus(getHero(),n.id)?.used).map(n=>n.id);renderTown(canvas,pose,{moving,city,depleted});drawTownMap(map,pose,city);const n=nearestNPC(pose,city);$('town-location').textContent=n?n.name+' · '+n.role:'Местность · '+world().name;$('town-interact').disabled=!n;$('town-interact').textContent=n?'E · '+actionLabel(n):'Подойди к месту';if(current&&!nearNPC(pose,current)){current=null;panel.replaceChildren(node('h3',world().name),node('p','Подойди к месту или выбери маршрут.'))}}
- function stop(){keys.clear();route=[];target=null;last=0;if(frame!==null)cancelAnimationFrame(frame);frame=null;}
+ function stop(){keys.clear();mobileStick={forward:0,strafe:0};route=[];target=null;last=0;if(frame!==null)cancelAnimationFrame(frame);frame=null;}
  function redraw(){draw(false);status()}
- function talk(n=nearestNPC(pose,city)){if(!n||!nearNPC(pose,n)||!active())return;if(gate(n)){stop();if(!E.moveWorldPortal(getHero(),n.id,pose)){const target=E.CITIES[n.target];panel.replaceChildren(node('h3',n.name),node('p',target?'Вход откроется после достижения глубины '+target.unlock+'.':'Переход сейчас недоступен.'));pendingCity=null;return}const state=E.worldState(getHero());enterZone(state.zone,state.entry);if(pendingCity){if(pendingCity===city)pendingCity=null;else routeToCity(pendingCity)}return}stop();current=n;showNode(n)}
+ function talk(n=nearestNPC(pose,city)){if(!n||!nearNPC(pose,n)||!active())return;if(gate(n)){stop();if(!E.moveWorldPortal(getHero(),n.id,pose)){const target=E.CITIES[n.target];panel.replaceChildren(node('h3',n.name),node('p',target?'Вход откроется после достижения глубины '+target.unlock+'.':'Переход сейчас недоступен.'));pendingCity=null;return}const state=E.worldState(getHero());enterZone(state.zone,state.entry);if(pendingCity){if(pendingCity===city)pendingCity=null;else routeToCity(pendingCity)}return}stop();current=n;showNode(n);document.dispatchEvent(new Event('seal-town-details'))}
  function showNode(n){if(!resource(n)){showNPC(n);return}const s=getHero(),v=E.worldResourceStatus(s,n.id);panel.replaceChildren(node('div',n.role,'eyebrow'),node('h2',n.name),node('p',n.line),node('p',v.used?'Этот участок уже собран. Возобновится после перехода на следующую глубину.':'Можно собрать '+E.ITEMS[n.item].name+' ×'+n.count+'; один сбор на каждую достигнутую глубину.','muted'),button(v.used?'Участок исчерпан':n.item==='herb'?'Собрать':'Добыть',()=>change(s=>E.gatherWorldResource(s,n.id,pose),'quest',n.item),!v.ready,'primary'));if(v.full)panel.append(node('p','Рюкзак заполнен.','note'))}
  function change(fn,kind='guild',item=null){if(!current||!world().npcs.includes(current)||!nearNPC(pose,current)||!active()||!E.townVisitAllowed(getHero()))return;const s=getHero(),before=interactionSnapshot(s);if(fn(s)){onChange();status();cityPicker();showNode(current);draw();fx.play(interactionOutcome(kind,item,before,s));onFx(kind);$('town-message').textContent='✓ Действие выполнено.'}else{$('town-message').textContent='Недостаточно ресурсов или действие недоступно.'}}
  const progressLabel={kills:'Победы',chests:'Сундуки и тайники',depth:'Глубина',ore:'Железная руда',essence:'Эссенция тени',sunsteel:'Солнечная сталь',herb:'Лунная трава',secrets:'Разрешённые тайны',atlas:'Записи Атласа'};
@@ -49,12 +51,25 @@ export function initTown(getHero,onChange,onFx=()=>{}){
  function tick(now){frame=null;if(!active()||inventoryFocus()||document.querySelector('dialog[open]')){stop();return}const dt=Math.min(.065,Math.max(.001,(now-last)/1000));last=now;
   let moving=false;
   if(route.length){let point=route[0],distance=Math.hypot(point.x-pose.x,point.y-pose.y);if(distance<.08){pose={...pose,x:point.x,y:point.y};route.shift();if(!route.length){let n=target;target=null;if(n)pose.angle=Math.atan2(n.y+.5-pose.y,n.x+.5-pose.x);draw();if(n)talk(n);return}}else{pose.angle=Math.atan2(point.y-pose.y,point.x-pose.x);const result=advanceCamera(world().tiles,pose,1,0,Math.min(dt,distance/3.5),{speed:3.5});pose=result.pose;moving=true}}
-  else if(keys.size){const v=[...keys.values()],f=Number(v.includes(0))-Number(v.includes(2)),r=Number(v.includes(1))-Number(v.includes(3)),turn=Number(v.includes(5))-Number(v.includes(4));pose.angle=normalizeAngle(pose.angle+turn*dt*1.9);pose=advanceCamera(world().tiles,pose,f,r,dt,{speed:v.includes(6)?4:2.7}).pose;moving=!!(f||r||turn)}
-  draw(moving);if(route.length||[...keys.values()].some(d=>d!==6))frame=requestAnimationFrame(tick);else last=0;
+  else if(keys.size||hasMobileStick()){const v=[...keys.values()],motion=combineMovement(Number(v.includes(0))-Number(v.includes(2)),Number(v.includes(1))-Number(v.includes(3)),mobileStick),f=motion.forward,r=motion.strafe,turn=Number(v.includes(5))-Number(v.includes(4));pose.angle=normalizeAngle(pose.angle+turn*dt*1.9);pose=advanceCamera(world().tiles,pose,f,r,dt,{speed:v.includes(6)?4:2.7}).pose;moving=!!(f||r||turn)}
+  draw(moving);if(route.length||hasMobileStick()||[...keys.values()].some(d=>d!==6))frame=requestAnimationFrame(tick);else last=0;
  }
  function go(n){fx.stop();stop();current=null;if(nearNPC(pose,n)){pose.angle=Math.atan2(n.y+.5-pose.y,n.x+.5-pose.x);draw();talk(n);return}route=townPath(pose,n,city);if(route.length>1)route.pop();target=n;if(!route.length){$('town-message').textContent='Маршрут недоступен.';return}panel.replaceChildren(node('h3','По дороге к '+n.name.split(',')[0]),node('p','Можно остановиться клавишами движения.'));ensureFrame()}
  function press(token,dir){fx.stop();pendingCity=null;route=[];target=null;keys.set(token,dir);if(dir!==6)ensureFrame()}
- function release(token){keys.delete(token);if(!keys.size&&!route.length){if(frame!==null)cancelAnimationFrame(frame);frame=null;draw()}}
+ function release(token){keys.delete(token);if(!keys.size&&!hasMobileStick()&&!route.length){if(frame!==null)cancelAnimationFrame(frame);frame=null;draw()}}
+ function mobileVector(forward,strafe){
+  if(Math.hypot(forward,strafe)<=.001||!active()||inventoryFocus()||document.querySelector('dialog[open]')){
+   mobileStick={forward:0,strafe:0};if(!keys.size&&!route.length&&frame!==null){cancelAnimationFrame(frame);frame=null;draw()}return
+  }
+  fx.stop();pendingCity=null;route=[];target=null;mobileStick={forward,strafe};ensureFrame()
+ }
+ function mobileRun(enabled){if(enabled&&active())press('mobile-town-run',6);else release('mobile-town-run')}
+ function setMobileScheme(value){if(mobileScheme!==value){mobileScheme=value;pause()}}
+ function stepOnce(dir){if(!active()||document.querySelector('dialog[open]'))return;pause();
+  if(dir>=4)pose.angle=normalizeAngle(pose.angle+(dir===4?-1:1)*Math.PI/2);
+  else{const f=Number(dir===0)-Number(dir===2),r=Number(dir===1)-Number(dir===3);for(let i=0;i<3;i++)pose=advanceCamera(world().tiles,pose,f,r,.065,{speed:3}).pose}
+  draw()
+ }
  function cityPicker(){const s=getHero(),box=$('town-city-picker');box.replaceChildren();for(const [id,d] of Object.entries(E.CITIES)){const unlocked=E.cityUnlocked(s,id),progress=E.cityStoryStatus(s,id),el=node('div','','city-choice');const b=button(d.name,()=>{pendingCity=id;routeToCity(id)},!unlocked||id===city,id===city?'primary':'quiet');b.setAttribute('aria-current',id===city?'location':'false');el.append(b,node('small',unlocked?(progress?'История '+progress.stage+'/'+progress.total:d.subtitle):'Откроется с глубины '+d.unlock,'muted'));box.append(el)}}
  function routeToCity(id){if(!E.cityUnlocked(getHero(),id)||city===id){pendingCity=null;return}let n=city==='roads'?world().npcs.find(o=>o.kind==='portal'&&o.target===id):world().npcs.find(gate);if(n)go(n);else pendingCity=null}
  function enterZone(id,entry){fx.stop();stop();city=id;pose=townSpawn(city,entry);current=null;const def=E.CITIES[city],description=def?.desc||(city==='roads'?'По дорогам можно пройти между городами. Собирай лунную траву и заглядывай в рудники.':'Исследуй пещеру и добудь железную руду. Участки восстанавливаются после следующей глубины.');panel.replaceChildren(node('h3',world().name),node('p',description+' Выбери маршрут или исследуй местность самостоятельно.'));$('town-message').textContent='';$('town-title').textContent=world().name;$('town-subtitle').textContent=(def?.subtitle||(city==='roads'?'ОТКРЫТЫЙ МИР':'ПЕЩЕРА'))+' · БЕЗОПАСНАЯ ЗОНА';dialog.setAttribute('aria-label',world().name);$('town-destinations').replaceChildren(...world().npcs.map(n=>button(n.icon+' '+(isOutland(city)?n.name:n.role),()=>{pendingCity=null;go(n)})));cityPicker();redraw();onChange();const requested=city;Promise.all([loadTownAssets(city),loadTownArchitecture(),loadOutlandAssets()]).then(()=>{if(active()&&requested===city&&frame===null)draw()});canvas.focus({preventScroll:true});return true}
@@ -68,7 +83,7 @@ export function initTown(getHero,onChange,onFx=()=>{}){
  canvas.addEventListener('pointermove',e=>{if(drag?.id===e.pointerId){look(e.clientX-drag.x,e.clientY-drag.y);drag.x=e.clientX;drag.y=e.clientY}});
  for(const event of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(event,()=>drag=null);
  document.addEventListener('mousemove',e=>{if(document.pointerLockElement===canvas)look(e.movementX,e.movementY)});
- for(const b of dialog.querySelectorAll('[data-town-dir]')){const dir=Number(b.dataset.townDir);b.addEventListener('pointerdown',e=>{if(e.button!==0)return;e.preventDefault();b.setPointerCapture?.(e.pointerId);press('p'+e.pointerId,dir)});for(const ev of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(ev,e=>release('p'+e.pointerId));b.addEventListener('click',e=>{if(e.detail!==0)return;pendingCity=null;const v=dir===0?1:dir===2?-1:0,r=dir===1?1:dir===3?-1:0;if(dir>=4)pose.angle+=dir===4?-.5:.5;else pose=advanceCamera(world().tiles,pose,v,r,.065,{speed:4}).pose;draw()})}
+ for(const b of dialog.querySelectorAll('[data-town-dir]')){const dir=Number(b.dataset.townDir);b.addEventListener('pointerdown',e=>{if(e.button!==0)return;e.preventDefault();b.setPointerCapture?.(e.pointerId);if(mobileScheme==='steps'){stepOnce(dir);return}press('p'+e.pointerId,dir)});for(const ev of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(ev,e=>release('p'+e.pointerId));b.addEventListener('click',e=>{if(e.detail!==0)return;pendingCity=null;const v=dir===0?1:dir===2?-1:0,r=dir===1?1:dir===3?-1:0;if(dir>=4)pose.angle+=dir===4?-.5:.5;else pose=advanceCamera(world().tiles,pose,v,r,.065,{speed:4}).pose;draw()})}
  const km={KeyW:0,KeyD:1,KeyS:2,KeyA:3,ArrowUp:0,ArrowDown:2,ArrowLeft:4,ArrowRight:5,ShiftLeft:6,ShiftRight:6};
  document.addEventListener('keydown',e=>{if(!active()||inventoryFocus()||document.querySelector('dialog[open]')||['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName)||e.ctrlKey||e.altKey||e.metaKey)return;if(Object.hasOwn(km,e.code)){e.preventDefault();if(!e.repeat)press(e.code,km[e.code]);return}if(e.code==='KeyE'&&!e.repeat){e.preventDefault();talk()}});
  document.addEventListener('keyup',e=>{if(active()&&Object.hasOwn(km,e.code))release(e.code)});window.addEventListener('blur',()=>{if(active()){stop();draw()}});document.addEventListener('visibilitychange',()=>{if(document.hidden&&active())stop()});
@@ -76,5 +91,5 @@ export function initTown(getHero,onChange,onFx=()=>{}){
  
  function pause(){pendingCity=null;stop();drag=null;if(document.pointerLockElement===canvas)document.exitPointerLock?.()}
  document.addEventListener('focusin',e=>{if(active()&&(e.target?.closest?.('#inventory-workbench')||e.target?.closest?.('dialog')))pause()});
- return {open,close,isOpen:active,stop:pause,refresh:()=>{if(active()){status();if(frame===null)draw()}}};
+ return {open,close,isOpen:active,stop:pause,mobileVector,mobileRun,setMobileScheme,refresh:()=>{if(active()){status();if(frame===null)draw()}}};
 }

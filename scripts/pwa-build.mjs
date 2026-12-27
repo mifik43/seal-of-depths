@@ -3,8 +3,8 @@
  */
 import {createHash} from 'node:crypto';
 const SOLO_MODULES=new Set(['app','art','combat-motion','dungeon-assets','engine','interaction-effects',
-  'materials','motion','navigation','patrol','sound','town-ui','town-world','town-assets','overworld','overworld-render','town-architecture','inventory','scene-props','gear-progression','professions','profession-ui','view','pwa']);
-const FIXED=new Set(['/index.html','/style.css','/pwa.css','/inventory.css','/manifest.webmanifest','/seal-icon.svg',
+  'materials','motion','navigation','patrol','sound','town-ui','town-world','town-assets','overworld','overworld-render','town-architecture','inventory','level-progress','mobile-play','scene-props','gear-progression','professions','profession-ui','view','pwa']);
+const FIXED=new Set(['/index.html','/style.css','/pwa.css','/inventory.css','/level-progress.css','/mobile-play.css','/manifest.webmanifest','/seal-icon.svg',
   '/seal-icon-192.png','/seal-icon-512.png','/seal-icon-maskable-512.png','/seal-apple-touch-180.png']);
 export function publicShellPath(path){
   if(FIXED.has(path))return true;

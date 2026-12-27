@@ -1,4 +1,4 @@
-import {homeOf,planPatrol,restorePatrolPositions,PATROL_TICK_MAX,temperament,temperamentLabel} from './patrol.mjs';
+import {homeOf,planPatrol,restorePatrolPositions,PATROL_TICK_MAX,temperament,temperamentLabel,clearSight} from './patrol.mjs';
 import {EXPANDED_ITEMS,EXPANDED_RECIPES,EXPANDED_PERKS,EFFECT_FIELDS} from './gear-progression.mjs';
 import {PROFESSIONS,PROFESSION_ITEMS,PROFESSION_RECIPES,initialProfessions,professionState,validProfessions} from './professions.mjs';
 export {PROFESSIONS};
@@ -166,6 +166,7 @@ export const PERKS={
  focus:{branch:'Путь магии',name:'Сосредоточение',desc:'+10 MP.',requires:null,mp:10},
  rune:{branch:'Путь магии',name:'Мастер рун',desc:'Навык наносит на 30% больше урона.',requires:'focus'},
  channel:{branch:'Путь магии',name:'Проводник',desc:'Защита восстанавливает 9 MP вместо 5.',requires:'rune'},
+ trapSense:{branch:'Путь исследователя',name:'Чутьё ловушек',desc:'Замечает ловушки на видимых клетках рядом с героем. В темноте и за стенами не видит.',minLevel:2,requires:null},
  ...EXPANDED_PERKS
 };
 export const ITEMS={
@@ -298,7 +299,7 @@ export function perkAccess(s,id){
  if(perk.requires&&!hasPerk(s,perk.requires))return {ok:false,reason:'Нужен навык: '+PERKS[perk.requires].name};
  return {ok:true,reason:''};
 }
-export function learn(s,id){const p=typeof id==='string'&&Object.hasOwn(PERKS,id)?PERKS[id]:null;if(!p||s.combat||s.won||s.points<1||hasPerk(s,id)||!perkAccess(s,id).ok)return false;s.points--;s.perks.push(id);const t=stats(s);s.hp=Math.min(t.hp,s.hp+(p.hp||0));s.mp=Math.min(t.mp,s.mp+(p.mp||0));log(s,'Освоено: '+p.name+'.');return true}
+export function learn(s,id){const p=typeof id==='string'&&Object.hasOwn(PERKS,id)?PERKS[id]:null;if(!p||s.combat||s.won||s.points<1||hasPerk(s,id)||!perkAccess(s,id).ok)return false;s.points--;s.perks.push(id);const t=stats(s);s.hp=Math.min(t.hp,s.hp+(p.hp||0));s.mp=Math.min(t.mp,s.mp+(p.mp||0));log(s,'Освоено: '+p.name+'.');if(id==='trapSense')detectNearbyTraps(s);return true}
 export function gearEffects(s){
  const effects=Object.fromEntries(EFFECT_FIELDS.map(k=>[k,0]));
  for(const id of Object.values(s.equip))if(id&&Object.hasOwn(ITEMS,id))for(const k of EFFECT_FIELDS)effects[k]+=ITEMS[id].effects?.[k]||0;
@@ -328,18 +329,26 @@ export function trainAbility(s,k){if(!isD20(s)||!Object.hasOwn(ABILITIES,k)||s.p
 export function combatProfile(s,o,action='attack'){const a=abilities(s),key={warrior:'str',mage:'int',ranger:'dex',cleric:'wis'}[s.classId],bonus=mod(a[key])+mastery(s)+Math.min(4,Math.floor(stats(s).atk/12)),dc=clamp(10+Math.floor(o.def/2)+(o.kind==='boss'?2:o.elite?1:0)-(action==='special'?2:action==='skill'?1:0),8,18),armor=clamp(10+Math.floor(stats(s).def/3)+mod(a.dex),9,19),enemyBonus=Math.min(8,2+Math.floor(o.atk/5)),advantage=!!s.d20?.focus;return {bonus,dc,armor,enemyBonus,advantage,hitChance:hitChance(bonus,dc,advantage),enemyChance:hitChance(enemyBonus,armor),critAt:Math.max(16,20-(s.classId==='ranger'?1:0)-(hasPerk(s,'precision')?2:0)-gearEffects(s).d20Crit)}}
 export const trapDC=s=>Math.min(18,10+s.depth*2);
 function trapDamage(s,half=false){let damage=Math.min(s.hp-1,Math.max(1,Math.floor((10+s.depth*3-Math.floor(stats(s).def/2))*(100-gearEffects(s).trapReduction)/100/(half?2:1))));s.hp-=damage;log(s,'Ловушка! Потеря '+damage+' HP.');}
-export function attemptDisarm(s,r=Math.random){const o=ahead(s).object;if(!isD20(s)||s.combat||s.won||o?.kind!=='trap')return false;clearRolls(s);const v=recordCheck(s,'Обезвреживание',rollCheck(r,mod(abilities(s).dex)+mastery(s),trapDC(s)));o.opened=true;if(!v.success)trapDamage(s);return true}
+export function attemptDisarm(s,r=Math.random){const o=ahead(s).object;if(!isD20(s)||s.combat||s.won||o?.kind!=='trap')return false;clearRolls(s);const v=recordCheck(s,'Обезвреживание',rollCheck(r,mod(abilities(s).dex)+mastery(s),trapDC(s)));o.opened=true;delete o.detected;if(!v.success)trapDamage(s);return true}
 export function attemptCache(s,k,r=Math.random){const o=at(s);if(!isD20(s)||s.combat||s.won||o?.kind!=='cache'||s.d20.cacheTried||!['str','dex'].includes(k))return false;s.d20.cacheTried=true;clearRolls(s);const v=recordCheck(s,k==='str'?'Взлом силой':'Отмычка',rollCheck(r,mod(abilities(s)[k])+mastery(s),Math.min(19,14+s.depth)));if(v.success)openCache(s,o);return true}
 export function haggle(s,r=Math.random){if(!isD20(s)||s.combat||s.won||at(s)?.kind!=='shop'||s.d20.haggle!=='unused')return false;clearRolls(s);s.d20.haggle=recordCheck(s,'Торг',rollCheck(r,mod(abilities(s).cha)+mastery(s),12+Math.floor(s.depth/2))).success?'won':'lost';return true}
 export const buyPrice=(s,id)=>Math.ceil(ITEMS[id].price*(isD20(s)&&s.d20.haggle==='won'?.85:1));
 
 export function createHero({name,race,classId,talent,rules="classic",background="wanderer",seed=Date.now()>>>0}){if(!Object.hasOwn(RACES,race)||!Object.hasOwn(CLASSES,classId)||!Object.hasOwn(TALENTS,talent)||!Object.hasOwn(BACKGROUNDS,background))throw Error('Неверный выбор героя');const s={version:4,heading:0,contracts:{},enhancements:{},maxUpgrade:0,specialCooldown:0,perks:[],questClaimed:false,name:String(name||'Безымянный').trim().slice(0,24)||'Безымянный',race,classId,talent,background,atlas:[],secrets:{},town:{guild:null,stage:0},professions:initialProfessions(),cityProgress:{last:'harbor',stages:{iron:0,glade:0}},worldTravel:defaultWorldState(),seed:seed>>>0,level:1,xp:0,points:0,training:{hp:0,mp:0,atk:0,def:0},hp:1,mp:1,stamina:100,gold:38,depth:1,x:1,y:1,inventory:{potion:3,ether:2,herb:2,ore:1},equip:{weapon:null,armor:null,charm:null},floor:makeFloor(seed,1),combat:null,log:[],kills:0,chests:0,deaths:0,won:false};if(rules==='d20'){s.version=5;s.d20=d20state()}const bg=BACKGROUNDS[background];s.gold+=bg.gold||0;for(let [id,n] of Object.entries(bg.items||{}))give(s,id,n);let t=stats(s);s.hp=t.hp;s.mp=t.mp;s.heading=initialHeading(s);reveal(s);log(s,'Ты спустился в катакомбы. Найди торговца, алтарь и победи стража печати.');if(background!=='wanderer')log(s,bg.story);return s}
 export function log(s,msg){s.log.unshift(String(msg));s.log=s.log.slice(0,35);}
-export function reveal(s){const seen=new Set(s.floor.seen);for(let y=s.y-3;y<=s.y+3;y++)for(let x=s.x-3;x<=s.x+3;x++)if(x>=0&&y>=0&&x<s.floor.w&&y<s.floor.h&&Math.abs(x-s.x)+Math.abs(y-s.y)<=4)seen.add(key(x,y));s.floor.seen=[...seen]}
+export function reveal(s){const seen=new Set(s.floor.seen);for(let y=s.y-3;y<=s.y+3;y++)for(let x=s.x-3;x<=s.x+3;x++)if(x>=0&&y>=0&&x<s.floor.w&&y<s.floor.h&&Math.abs(x-s.x)+Math.abs(y-s.y)<=4)seen.add(key(x,y));s.floor.seen=[...seen];detectNearbyTraps(s)}
 export const quantity=(s,id)=>s.inventory[id]||0;
 function give(s,id,count=1){s.inventory[id]=clamp(quantity(s,id)+count,0,999)}
 function take(s,id,n=1){if(quantity(s,id)<n)return false;const left=quantity(s,id)-n;if(left)s.inventory[id]=left;else delete s.inventory[id];return true}
+// Physical objects remain authoritative for collision, damage, loot and monster movement.
+// UI and navigation must use visibleAt or trapVisible, never reveal hidden trap location.
 export function at(s,x=s.x,y=s.y){return s.floor.objects.find(o=>o.x===x&&o.y===y&&!(o.dead||o.opened))}
+export const TRAP_SEARCH_STAMINA=8,TRAP_SENSE_RADIUS=5;
+function sensedTrap(s,o){return hasPerk(s,'trapSense')&&Math.abs(o.x-s.x)+Math.abs(o.y-s.y)<=TRAP_SENSE_RADIUS&&clearSight(s.floor.tiles,s,o)}
+export function trapVisible(s,o){return o?.kind==='trap'&&!o.opened&&(o.detected===true||sensedTrap(s,o))}
+export function visibleAt(s,x=s.x,y=s.y){const o=at(s,x,y);return o?.kind==='trap'&&!trapVisible(s,o)?undefined:o}
+function detectNearbyTraps(s){if(!hasPerk(s,'trapSense'))return;for(const o of s.floor.objects)if(o.kind==='trap'&&!o.opened&&sensedTrap(s,o))o.detected=true}
+
 export function currentEnemy(s){return s.floor.objects.find(o=>o.id===s.combat&&!o.dead)||null}
 export function advancePatrols(s){
  if(!s||s.won||s.combat)return {moving:[],engage:null};
@@ -360,13 +369,32 @@ export function initialHeading(s){const o=currentEnemy(s);if(o){let i=HEADINGS.f
 export function face(s,heading){if(s.combat||s.won||!Number.isInteger(heading)||heading<0||heading>3)return false;s.heading=heading;return true}
 export function turn(s,amount){if(amount!==1&&amount!==-1)return false;return face(s,(s.heading+amount+4)%4)}
 export function relativeStep(s,relative){if(![0,1,2,3].includes(relative))return false;let h=HEADINGS[(s.heading+relative)%4];return move(s,h.dx,h.dy)}
-export function ahead(s){const h=HEADINGS[s.heading]||HEADINGS[0],x=s.x+h.dx,y=s.y+h.dy;return {x,y,walkable:!!s.floor.tiles[y]?.[x],object:at(s,x,y)}}
-export function inspectAhead(s){if(s.combat||s.won)return false;let a=ahead(s),o=a.object,secret=secretAt(s,a.x,a.y);if(secret){log(s,secret.name+': '+secretLore(s,secret.id));return true}if(!a.walkable)log(s,'Перед тобой стена. Повернись или пройди боком.');else if(o?.kind==='boss'||o?.kind==='enemy')log(s,o.name+' · '+temperamentLabel(o)+': '+o.hp+'/'+o.maxHp+' HP, атака '+o.atk+', защита '+o.def+(o.patrolAlert>0?' · насторожен.':'.'));else if(o?.kind==='trap')log(s,'Ловушка. Можно обезвредить её за 4 MP или рискнуть пройти.');else if(o?.kind==='cache')log(s,'Запечатанный тайник. Для открытия нужен ключ элиты.');else if(o?.kind==='exit')log(s,'Лестница. Босс должен быть побеждён.');else if(o?.kind==='chest')log(s,'Сундук с золотом и материалами.');else if(o?.kind==='shop')log(s,'Впереди торговец. Подойди, чтобы торговать.');else if(o?.kind==='altar')log(s,'Алтарь для создания и усиления вещей.');else if(o?.kind==='shrine')log(s,'Святилище жизни: одноразовое полное восстановление.');else log(s,'Впереди свободный проход.');return true}
-export function disarmAhead(s){let o=ahead(s).object;if(s.combat||s.won||s.mp<4||o?.kind!=='trap')return false;o.opened=true;s.mp-=4;log(s,'Ловушка обезврежена руной. Потрачено 4 MP.');return true}
+export function ahead(s){const h=HEADINGS[s.heading]||HEADINGS[0],x=s.x+h.dx,y=s.y+h.dy;return {x,y,walkable:!!s.floor.tiles[y]?.[x],object:visibleAt(s,x,y)}}
+// A deliberate, local search. No free global revealing, no random reroll or damage.
+function checkPassage(s,a){
+ if(!hasPerk(s,'trapSense')){
+  if(s.stamina<TRAP_SEARCH_STAMINA){log(s,'Для осторожного осмотра нужно '+TRAP_SEARCH_STAMINA+' выносливости.');return 'tired'}
+  s.stamina-=TRAP_SEARCH_STAMINA;
+ }
+ const hidden=at(s,a.x,a.y);
+ if(hidden?.kind==='trap'){hidden.detected=true;log(s,'Ловушка обнаружена при осмотре! Можно обезвредить её за 4 MP или отступить.');return 'trap'}
+ log(s,'Проход проверен: ловушек нет.');return 'clear'
+}
+export function inspectAhead(s){if(s.combat||s.won)return false;let a=ahead(s),o=a.object,secret=secretAt(s,a.x,a.y);if(secret){log(s,secret.name+': '+secretLore(s,secret.id));return true}if(!a.walkable)log(s,'Перед тобой стена. Повернись или пройди боком.');else if(o?.kind==='boss'||o?.kind==='enemy')log(s,o.name+' · '+temperamentLabel(o)+': '+o.hp+'/'+o.maxHp+' HP, атака '+o.atk+', защита '+o.def+(o.patrolAlert>0?' · насторожен.':'.'));else if(o?.kind==='trap')log(s,'Ловушка. Можно обезвредить её за 4 MP или рискнуть пройти.');else if(o?.kind==='cache')log(s,'Запечатанный тайник. Для открытия нужен ключ элиты.');else if(o?.kind==='exit')log(s,'Лестница. Босс должен быть побеждён.');else if(o?.kind==='chest')log(s,'Сундук с золотом и материалами.');else if(o?.kind==='shop')log(s,'Впереди торговец. Подойди, чтобы торговать.');else if(o?.kind==='altar')log(s,'Алтарь для создания и усиления вещей.');else if(o?.kind==='shrine')log(s,'Святилище жизни: одноразовое полное восстановление.');else {checkPassage(s,a);return true}return true}
+export function carefulStep(s){
+ if(s.combat||s.won)return false;
+ const a=ahead(s);
+ if(!a.walkable){log(s,'Перед тобой стена.');return true}
+ if(a.object?.kind==='trap'){log(s,'Ловушка впереди. Обезвредь её или отступи.');return true}
+ if(a.object||secretAt(s,a.x,a.y)){log(s,'Перед тобой объект. Осмотри его или взаимодействуй.');return true}
+ if(checkPassage(s,a)!=='clear')return true;
+ return move(s,a.x-s.x,a.y-s.y)
+}
+export function disarmAhead(s){let o=ahead(s).object;if(s.combat||s.won||s.mp<4||o?.kind!=='trap')return false;o.opened=true;delete o.detected;s.mp-=4;log(s,'Ловушка обезврежена руной. Потрачено 4 MP.');return true}
 export function move(s,dx,dy,r=Math.random){if(s.combat||s.won||!dirs.some(([x,y])=>x===dx&&y===dy))return false;let x=s.x+dx,y=s.y+dy;if(!s.floor.tiles[y]?.[x])return false;clearRolls(s);let o=at(s,x,y);if(o&&(o.kind==='enemy'||o.kind==='boss')){s.combat=o.id;s.heading=HEADINGS.findIndex(h=>h.dx===dx&&h.dy===dy);o.patrolAlert=0;log(s,o.name+(temperament(o)==='calm'?' защищается от вторжения!':' преграждает путь!'));return true}
  s.x=x;s.y=y;reveal(s);
  if(o?.kind==='chest'){o.opened=true;s.chests++;s.gold+=12+s.depth*5;give(s,'herb',2);give(s,'ore',2);if(s.chests%2===0)give(s,'potion');if(s.depth>1)give(s,'essence');log(s,'Сундук: золото, руда и травы.');}
- if(o?.kind==='trap'){o.opened=true;const safe=isD20(s)&&recordCheck(s,'Стойкость',rollCheck(r,mod(abilities(s).con)+mastery(s),trapDC(s))).success;trapDamage(s,safe);}
+ if(o?.kind==='trap'){o.opened=true;delete o.detected;const safe=isD20(s)&&recordCheck(s,'Стойкость',rollCheck(r,mod(abilities(s).con)+mastery(s),trapDC(s))).success;trapDamage(s,safe);}
  if(o?.kind==='shrine')log(s,'Святилище: здесь можно один раз восстановить силы.');
  if(o?.kind==='cache')log(s,'Древний тайник закрыт. Нужен ключ от элитного врага.');
  if(o?.kind==='shop')log(s,'Торговец готов обменять товары.');if(o?.kind==='altar')log(s,'Алтарь ремесла пробуждается.');if(o?.kind==='exit')log(s,s.floor.objects.some(o=>o.kind==='boss'&&!o.dead)?'Печать заперта: победи босса.':'Путь в следующие глубины открыт.');return true}
@@ -459,7 +487,7 @@ export function milestones(s){return [
 function enterFloor(s,depth){if(isD20(s)){s.d20.focus=false;s.d20.cacheTried=false;s.d20.haggle='unused';clearRolls(s)}s.depth=depth;s.won=false;s.questClaimed=false;s.floor=makeFloor(s.seed,s.depth);s.x=s.y=1;s.combat=null;s.heading=initialHeading(s);s.specialCooldown=0;let t=stats(s);s.hp=t.hp;s.mp=t.mp;reveal(s);log(s,'Новая глубина: '+FLOORS[s.depth-1].name+'. Отдохни у костра.');return true}
 export function continueChapter(s){if(!s.won||s.depth!==3||s.combat||s.floor.objects.some(o=>o.kind==='boss'&&!o.dead))return false;return enterFloor(s,4)}
 export function descend(s){if(s.combat||s.won||at(s)?.kind!=='exit'||s.floor.objects.some(o=>o.kind==='boss'&&!o.dead))return false;if(s.depth===3||s.depth===6){s.won=true;log(s,s.depth===3?'Первая глава завершена. Впереди новые глубины!':'Разлом закрыт. Вторая глава завершена!');return true}return enterFloor(s,s.depth+1)}
-export function pathTo(s,x,y){if(!s.floor.tiles[y]?.[x]||!s.floor.seen.includes(key(x,y)))return [];let prev=new Map([[key(s.x,s.y),null]]),q=[[s.x,s.y]];for(let i=0;i<q.length;i++){let [a,b]=q[i];if(a===x&&b===y){let path=[];let k=key(x,y);while(prev.get(k)){let prevKey=prev.get(k),[px,py]=prevKey.split(',').map(Number),[nx,ny]=k.split(',').map(Number);path.unshift([nx-px,ny-py]);k=prevKey}return path}for(let [dx,dy] of dirs){let nx=a+dx,ny=b+dy,k=key(nx,ny),o=at(s,nx,ny);if(s.floor.tiles[ny]?.[nx]&&s.floor.seen.includes(k)&&!prev.has(k)&&(!o||!['enemy','boss'].includes(o.kind)||nx===x&&ny===y)){prev.set(k,key(a,b));q.push([nx,ny])}}}return []}
+export function pathTo(s,x,y){if(!s.floor.tiles[y]?.[x]||!s.floor.seen.includes(key(x,y)))return [];let prev=new Map([[key(s.x,s.y),null]]),q=[[s.x,s.y]];for(let i=0;i<q.length;i++){let [a,b]=q[i];if(a===x&&b===y){let path=[];let k=key(x,y);while(prev.get(k)){let prevKey=prev.get(k),[px,py]=prevKey.split(',').map(Number),[nx,ny]=k.split(',').map(Number);path.unshift([nx-px,ny-py]);k=prevKey}return path}for(let [dx,dy] of dirs){let nx=a+dx,ny=b+dy,k=key(nx,ny),o=visibleAt(s,nx,ny);if(s.floor.tiles[ny]?.[nx]&&s.floor.seen.includes(k)&&!prev.has(k)&&(!o||!['enemy','boss','trap'].includes(o.kind)||nx===x&&ny===y)){prev.set(k,key(a,b));q.push([nx,ny])}}}return []}
 export function decodeSave(raw){try{if(!raw||raw.length>200000)return null;let s=JSON.parse(raw);const integer=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max;
  if(!s||![1,2,3,4,5].includes(s.version)||!Object.hasOwn(RACES,s.race)||!Object.hasOwn(CLASSES,s.classId)||!Object.hasOwn(TALENTS,s.talent)||typeof s.name!=='string'||s.name.length>24||!integer(s.seed,0,4294967295)||!integer(s.depth,1,s.version>=3?6:3)||!integer(s.level,1,50)||!integer(s.xp,0,100000)||!integer(s.points,0,50)||!integer(s.gold,0,1000000)||!integer(s.kills,0,10000)||!integer(s.chests,0,10000)||!integer(s.deaths,0,10000)||typeof s.won!=='boolean'||(s.won&&![3,6].includes(s.depth)))return null;
  if(s.stamina===undefined)s.stamina=100;if(!integer(s.stamina,0,100))return null;if(s.secrets===undefined)s.secrets={};if(!s.secrets||typeof s.secrets!=='object'||Array.isArray(s.secrets)||Object.keys(s.secrets).length>18)return null;for(const [k,v] of Object.entries(s.secrets)){const m=/^([1-6]):(inscription|reliquary|echo)$/.exec(k);if(!m||Number(m[1])>s.depth||!v||typeof v!=='object'||Array.isArray(v)||Object.keys(v).length!==2||!['safe','risk'].includes(v.choice)||typeof v.success!=='boolean'||v.choice==='safe'&&!v.success)return null}
@@ -480,9 +508,9 @@ export function decodeSave(raw){try{if(!raw||raw.length>200000)return null;let s
  let t=stats(s);if(!integer(s.hp,1,t.hp)||!integer(s.mp,0,t.mp)||!integer(s.x,1,W-2)||!integer(s.y,1,H-2))return null;
  // Rebuild immutable map and entity definitions from the seed; only validated mutable progress is restored.
  const original=makeFloor(s.seed,s.depth),f=s.floor;if(!f||f.depth!==s.depth||!Array.isArray(f.objects)||f.objects.length!==(legacy?original.objects.filter(o=>!o.extra).length:original.objects.length)||!original.tiles[s.y][s.x]||!Array.isArray(f.seen)||f.seen.length>W*H||f.seen.some(k=>typeof k!=='string'||!/^\d{1,2},\d{1,2}$/.test(k)||!k.split(',').map(Number).every((n,i)=>integer(n,0,(i?H:W)-1))))return null;
- for(let o of original.objects){let old=f.objects.find(a=>a&&a.id===o.id);if(!old){if(legacy&&o.extra)continue;return null}if(o.kind==='enemy'||o.kind==='boss'){if(!integer(old.hp,0,o.maxHp)||typeof old.dead!=='boolean'||old.dead!==(old.hp===0)||!integer(old.turn,0,100000))return null;Object.assign(o,{hp:old.hp,dead:old.dead,turn:old.turn})}else if(['chest','shrine','cache','trap'].includes(o.kind)){if(typeof old.opened!=='boolean')return null;o.opened=old.opened}}
+ for(let o of original.objects){let old=f.objects.find(a=>a&&a.id===o.id);if(!old){if(legacy&&o.extra)continue;return null}if(o.kind==='enemy'||o.kind==='boss'){if(!integer(old.hp,0,o.maxHp)||typeof old.dead!=='boolean'||old.dead!==(old.hp===0)||!integer(old.turn,0,100000))return null;Object.assign(o,{hp:old.hp,dead:old.dead,turn:old.turn})}else if(['chest','shrine','cache','trap'].includes(o.kind)){if(typeof old.opened!=='boolean')return null;o.opened=old.opened;if(o.kind==='trap'){if(old.detected!==undefined&&typeof old.detected!=='boolean')return null;if(old.detected===true&&!o.opened)o.detected=true}}}
  if(!restorePatrolPositions(original,f,s,secretLocations({...s,floor:original})))return null;
- s.floor={...original,seen:[...new Set(f.seen)]};if(f.patrolTick!==undefined&&s.combat!==null){const enemy=currentEnemy(s);if(!enemy||Math.abs(enemy.x-s.x)+Math.abs(enemy.y-s.y)!==1)return null}if(s.atlas.includes(s.depth)){const a=atlasStatus(s);if(a.discovered<65||!a.bossDefeated)return null;}
+ s.floor={...original,seen:[...new Set(f.seen)]};detectNearbyTraps(s);if(f.patrolTick!==undefined&&s.combat!==null){const enemy=currentEnemy(s);if(!enemy||Math.abs(enemy.x-s.x)+Math.abs(enemy.y-s.y)!==1)return null}if(s.atlas.includes(s.depth)){const a=atlasStatus(s);if(a.discovered<65||!a.bossDefeated)return null;}
  if(oldView){s.heading=initialHeading(s);s.contracts={};s.version=4}
  if(!integer(s.heading,0,3)||!s.contracts||Array.isArray(s.contracts)||typeof s.contracts!=='object'||Object.keys(s.contracts).length>6)return null;
  for(let [d,q] of Object.entries(s.contracts)){if(!/^[1-6]$/.test(d)||Number(d)>s.depth||!q||typeof q!=='object'||!Object.hasOwn(CONTRACTS,q.id)||typeof q.claimed!=='boolean'||(q.claimed?!['gold','supplies'].includes(q.reward):q.reward!==null))return null;if(q.claimed&&Number(d)===s.depth&&!contractProgress(s,q.id)?.ready)return null}if(s.combat!==null&&(!currentEnemy(s)||!['enemy','boss'].includes(currentEnemy(s).kind))||s.won&&s.floor.objects.some(o=>o.kind==='boss'&&!o.dead))return null;if(!Array.isArray(s.log)||s.log.length>35||s.log.some(x=>typeof x!=='string'||x.length>300))return null;
