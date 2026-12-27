@@ -96,3 +96,14 @@ body{background:radial-gradient(ellipse at 42% 0,#22312b 0,transparent 58%),line
 .volume-label input{width:72px;max-width:100%;accent-color:#c8b279}
 .context-art{height:clamp(110px,17vw,160px);width:100%;object-fit:contain;cursor:default;margin:-4px auto 6px;filter:drop-shadow(0 10px 12px #0008)}
 #context[aria-busy=true]{cursor:wait}
+/* Cinematic overlays for transactions, rituals and loot; never intercept inputs. */
+.interaction-layer{position:absolute;inset:0;pointer-events:none;z-index:4;overflow:hidden;border-radius:inherit}
+.interaction-layer[hidden]{display:none}
+.interaction-canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;cursor:default}
+.interaction-caption{position:absolute;left:8%;right:8%;bottom:8%;display:grid;gap:4px;text-align:center;padding:10px 12px;border:1px solid #aa936b80;border-radius:9px;color:#ffe8b5;background:linear-gradient(140deg,#111a21e8,#28241ee0);box-shadow:0 6px 20px #0008;font-size:clamp(12px,1.3vw,16px)}
+.interaction-caption strong{font:700 clamp(17px,2.1vw,25px) Georgia,serif;color:#f5d394}
+.interaction-caption span{overflow-wrap:anywhere}
+.item-thumb{width:34px;height:34px;object-fit:contain;flex:0 0 34px;cursor:default;filter:drop-shadow(0 2px 3px #0007)}
+.item-title{display:flex;align-items:center;gap:7px;line-height:1.2}
+.item-title .item-thumb{width:32px;height:32px;flex-basis:32px}
+.interaction-layer.floating{position:fixed;inset:auto;top:50%;left:50%;width:min(90vw,660px);aspect-ratio:5/3;transform:translate(-50%,-50%);z-index:20;background:#111a21ee;border:1px solid #aa936b80;border-radius:12px;box-shadow:0 12px 45px #000b}

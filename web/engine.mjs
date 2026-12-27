@@ -1,3 +1,4 @@
+import {homeOf,planPatrol,restorePatrolPositions,PATROL_TICK_MAX} from './patrol.mjs';
 export const RACES={
  human:{name:'Человек',icon:'♜',hp:6,mp:6,atk:1,def:0,desc:'Универсальный боец. Бонус к здоровью и мане.'},
  elf:{name:'Эльф',icon:'❧',hp:0,mp:16,atk:2,def:0,desc:'Много маны и точные удары.'},
@@ -80,7 +81,7 @@ const SECRET_LORE=[
 const placementCache=new Map();
 export function secretLocations(s){
  const cacheKey=s.seed+':'+s.depth;if(placementCache.has(cacheKey))return placementCache.get(cacheKey);
- const f=s.floor,blocked=new Set(f.objects.map(o=>o.x+','+o.y)),q=[[1,1,0]],seen=new Set(['1,1']),eligible=[];
+ const f=s.floor,blocked=new Set(f.objects.map(homeOf).map(o=>o.x+','+o.y)),q=[[1,1,0]],seen=new Set(['1,1']),eligible=[];
  for(let i=0;i<q.length;i++){const [x,y,d]=q[i],neighbors=dirs.map(([dx,dy])=>[x+dx,y+dy]).filter(([nx,ny])=>f.tiles[ny]?.[nx]);if(d>=4&&Math.abs(x-1)+Math.abs(y-1)>=4&&!blocked.has(x+','+y)){const h=(Math.imul(x+41,73856093)^Math.imul(y+271,19349663)^Math.imul(s.seed+17,83492791)^Math.imul(s.depth,41717))>>>0;eligible.push({x,y,h,deadend:neighbors.length===1,d})}
  for(const [nx,ny] of neighbors){const k=nx+','+ny;if(!seen.has(k)){seen.add(k);q.push([nx,ny,d+1])}}}
  eligible.sort((a,b)=>Number(b.deadend)-Number(a.deadend)||a.h-b.h||b.d-a.d);
@@ -249,6 +250,16 @@ function give(s,id,count=1){s.inventory[id]=clamp(quantity(s,id)+count,0,999)}
 function take(s,id,n=1){if(quantity(s,id)<n)return false;const left=quantity(s,id)-n;if(left)s.inventory[id]=left;else delete s.inventory[id];return true}
 export function at(s,x=s.x,y=s.y){return s.floor.objects.find(o=>o.x===x&&o.y===y&&!(o.dead||o.opened))}
 export function currentEnemy(s){return s.floor.objects.find(o=>o.id===s.combat&&!o.dead)||null}
+export function advancePatrols(s){
+ if(!s||s.won||s.combat)return {moving:[],engage:null};
+ const f=s.floor,tick=(f.patrolTick??0),result=planPatrol(f,s,secretLocations(s),s.seed,tick);
+ // Store only mutable positions and a bounded tick; generation and quest/secret locations remain immutable.
+ f.patrolTick=(tick+1)%PATROL_TICK_MAX;
+ for(const m of result.moving){const e=f.objects.find(o=>o.id===m.id);if(e&&!e.dead){e.x=m.x;e.y=m.y}}
+ if(result.engage){const e=f.objects.find(o=>o.id===result.engage);const h=HEADINGS.findIndex(h=>s.x+h.dx===e.x&&s.y+h.dy===e.y);if(h>=0){clearRolls(s);s.combat=e.id;s.heading=h;log(s,e.name+' заметил героя и атакует!')}}
+ return result;
+}
+
 export const xpNeed=s=>35+s.level*20;
 function award(s,xp){s.xp+=xp;while(s.xp>=xpNeed(s)&&s.level<50){s.xp-=xpNeed(s);s.level++;s.points++;let t=stats(s);s.hp=t.hp;s.mp=t.mp;log(s,'Новый уровень '+s.level+'! Здоровье и мана восстановлены, +1 очко характеристик.');}}
 export function train(s,which){if(!Object.hasOwn(s.training,which)||s.points<1||s.combat)return false;s.training[which]++;s.points--;let t=stats(s);if(which==='hp')s.hp=Math.min(t.hp,s.hp+10);if(which==='mp')s.mp=Math.min(t.mp,s.mp+6);log(s,'Характеристика улучшена.');return true}
@@ -356,7 +367,8 @@ export function decodeSave(raw){try{if(!raw||raw.length>200000)return null;let s
  // Rebuild immutable map and entity definitions from the seed; only validated mutable progress is restored.
  const original=makeFloor(s.seed,s.depth),f=s.floor;if(!f||f.depth!==s.depth||!Array.isArray(f.objects)||f.objects.length!==(legacy?original.objects.filter(o=>!o.extra).length:original.objects.length)||!original.tiles[s.y][s.x]||!Array.isArray(f.seen)||f.seen.length>W*H||f.seen.some(k=>typeof k!=='string'||!/^\d{1,2},\d{1,2}$/.test(k)||!k.split(',').map(Number).every((n,i)=>integer(n,0,(i?H:W)-1))))return null;
  for(let o of original.objects){let old=f.objects.find(a=>a&&a.id===o.id);if(!old){if(legacy&&o.extra)continue;return null}if(o.kind==='enemy'||o.kind==='boss'){if(!integer(old.hp,0,o.maxHp)||typeof old.dead!=='boolean'||old.dead!==(old.hp===0)||!integer(old.turn,0,100000))return null;Object.assign(o,{hp:old.hp,dead:old.dead,turn:old.turn})}else if(['chest','shrine','cache','trap'].includes(o.kind)){if(typeof old.opened!=='boolean')return null;o.opened=old.opened}}
- s.floor={...original,seen:[...new Set(f.seen)]};if(s.atlas.includes(s.depth)){const a=atlasStatus(s);if(a.discovered<65||!a.bossDefeated)return null;}
+ if(!restorePatrolPositions(original,f,s,secretLocations({...s,floor:original})))return null;
+ s.floor={...original,seen:[...new Set(f.seen)]};if(f.patrolTick!==undefined&&s.combat!==null){const enemy=currentEnemy(s);if(!enemy||Math.abs(enemy.x-s.x)+Math.abs(enemy.y-s.y)!==1)return null}if(s.atlas.includes(s.depth)){const a=atlasStatus(s);if(a.discovered<65||!a.bossDefeated)return null;}
  if(oldView){s.heading=initialHeading(s);s.contracts={};s.version=4}
  if(!integer(s.heading,0,3)||!s.contracts||Array.isArray(s.contracts)||typeof s.contracts!=='object'||Object.keys(s.contracts).length>6)return null;
  for(let [d,q] of Object.entries(s.contracts)){if(!/^[1-6]$/.test(d)||Number(d)>s.depth||!q||typeof q!=='object'||!Object.hasOwn(CONTRACTS,q.id)||typeof q.claimed!=='boolean'||(q.claimed?!['gold','supplies'].includes(q.reward):q.reward!==null))return null;if(q.claimed&&Number(d)===s.depth&&!contractProgress(s,q.id)?.ready)return null}if(s.combat!==null&&(!currentEnemy(s)||!['enemy','boss'].includes(currentEnemy(s).kind))||s.won&&s.floor.objects.some(o=>o.kind==='boss'&&!o.dead))return null;if(!Array.isArray(s.log)||s.log.length>35||s.log.some(x=>typeof x!=='string'||x.length>300))return null;

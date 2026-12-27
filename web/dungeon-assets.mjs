@@ -1,6 +1,6 @@
 /** Original atlases, loaded from bundled same-origin WebP. Map icons remain intentionally schematic. */
 export const DUNGEON_ATLASES=Object.freeze({
- early:{columns:3,rows:3},late:{columns:3,rows:3},boss:{columns:3,rows:2},props:{columns:3,rows:3},elite:{columns:3,rows:3}
+ early:{columns:3,rows:3},late:{columns:3,rows:3},boss:{columns:3,rows:2},props:{columns:3,rows:3},elite:{columns:3,rows:3},poses:{columns:3,rows:3},items:{columns:3,rows:3}
 });
 const loaded=new Map(),cells=new Map();let loading;
 export function dungeonAsset(o,depth){
@@ -22,9 +22,21 @@ export function loadDungeonAssets(){
  return loading;
 }
 export function dungeonImage(o,depth){
- const a=dungeonAsset(o,depth);if(!a||!loaded.has(a.atlas)||typeof document==='undefined')return null;
+ return atlasCell(dungeonAsset(o,depth));
+}
+function atlasCell(a){
+ if(!a||!loaded.has(a.atlas)||typeof document==='undefined')return null;
  const key=a.atlas+':'+a.index;if(cells.has(key))return cells.get(key);
  const atlas=loaded.get(a.atlas),{columns,rows}=DUNGEON_ATLASES[a.atlas],w=atlas.naturalWidth/columns,h=atlas.naturalHeight/rows;
  if(w!==h||!Number.isInteger(w))return null;
  const cv=document.createElement('canvas');cv.width=cv.height=w;cv.getContext('2d').drawImage(atlas,a.index%columns*w,Math.floor(a.index/columns)*h,w,h,0,0,w,h);cells.set(key,cv);return cv;
+}
+
+export function monsterPoseImage(o,depth,pose){
+ if(depth!==1||o?.kind!=='enemy'||o.elite||!Number.isInteger(o.variant)||o.variant<0||o.variant>2)return null;
+ const n={walk:0,windup:1,attack:2}[pose];return Number.isInteger(n)?atlasCell({atlas:'poses',index:o.variant*3+n}):null;
+}
+export function itemImage(id,type){
+ const index=id==='gold'?8:['potion','greater','elixir'].includes(id)?0:id==='ether'||id==='ward'?1:id==='herb'?2:['ore','sunsteel','frostcore'].includes(id)?3:type==='weapon'?4:type==='armor'?5:['essence','crystal','key'].includes(id)?6:type==='charm'?7:6;
+ return atlasCell({atlas:'items',index});
 }

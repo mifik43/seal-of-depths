@@ -22,7 +22,7 @@ test('kill is animated as collapse from the immutable pre-action snapshot withou
 });
 test('guard and healing counter frames do not invent hero strikes; ranger signature no counter',()=>{
  const s=hero(),e=engage(s),events=[];assert.ok(E.fight(s,'guard',()=>.99,events));assert.deepEqual(events.map(x=>x.side),['enemy']);
- const b=battleMotion(events,'guard','warrior',e,0);assert.ok(battleFrameAt(b,.4*BATTLE_MS).guard>0);assert.equal(battleFrameAt(b,.4*BATTLE_MS).swing,0);assert.ok(battleFrameAt(b,.85*BATTLE_MS).recoil>0);
+ const b=battleMotion(events,'guard','warrior',e,0);assert.ok(battleFrameAt(b,.4*BATTLE_MS).guard>0);assert.equal(battleFrameAt(b,.4*BATTLE_MS).swing,0);assert.ok(battleFrameAt(b,.61*BATTLE_MS).recoil>0);
  const ranger=E.createHero({name:'Tester',race:'human',classId:'ranger',talent:'fury',rules:'d20',seed:123});ranger.level=3;ranger.mp=E.stats(ranger).mp;engage(ranger);let arrows=[];assert.ok(E.fight(ranger,'special',()=>0,arrows));assert.equal(arrows.length,1);assert.equal(battleMotion(arrows,'special','ranger',e,0).counter,null);
 });
 test('invalid actions produce no animation and all floor monsters and props resolve to valid atlas cells',()=>{

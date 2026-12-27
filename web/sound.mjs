@@ -10,6 +10,12 @@ export class Soundscape {
  step(running=false){this.burst({duration:running?.15:.19,freq:420+Math.random()*280,level:running?.30:.20});this.thud(running?95:70,.11,running?.23:.14)}
  attack(hit=true,magic=false){this.burst({duration:.21,freq:magic?1600:900,q:magic?1.8:.6,level:.24,high:magic});if(hit){this.burst({duration:.13,freq:2600,q:2.1,level:.17,high:true});this.thud(115,.14,.18)}}
  hurt(){this.thud(62,.23,.23);this.burst({duration:.24,freq:250,level:.28})}
+ interaction(kind){
+  if(['buy','sell','haggle','loot','quest'].includes(kind)){this.burst({duration:.23,freq:2300,q:4,level:.14,high:true});this.thud(145,.09,.08)}
+  else if(['craft','upgrade','disarm'].includes(kind)){this.burst({duration:.31,freq:1800,q:2.5,level:.26,high:true});this.thud(95,.16,.22)}
+  else if(['bless','rest','use','secret'].includes(kind))this.burst({duration:.52,freq:850,q:1.9,level:.13,high:true});
+  else this.pickup();
+ }
  pickup(){this.burst({duration:.15,freq:1800,q:5,level:.10,high:true})}
  ambient(on){if(!this.enabled||!this.ctx)on=false;if(!on){if(this.wind){const {src,filter,gain}=this.wind;this.wind=null;try{src.stop()}catch{}src.disconnect();filter.disconnect();gain.disconnect()}return}if(this.wind||this.ctx.state!=='running')return;const c=this.ctx,src=c.createBufferSource(),filter=c.createBiquadFilter(),gain=c.createGain();src.buffer=this.noise;src.loop=true;filter.type='lowpass';filter.frequency.value=170;gain.gain.value=.032;src.connect(filter);filter.connect(gain);gain.connect(this.master);src.start();this.wind={src,filter,gain}}
 }
