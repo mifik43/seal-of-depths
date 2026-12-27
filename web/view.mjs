@@ -1,7 +1,9 @@
+import {temperament} from './patrol.mjs';
 import {HEADINGS,activeSecrets} from './engine.mjs';
 import {worldSprite} from './art.mjs';
 import {materialPixels,materialCanvas} from './materials.mjs';
 import {dungeonImage,monsterPoseImage} from './dungeon-assets.mjs';
+import {torchFace,torchFlicker,drawTorch,torchWallLighting,nearbyTorchFaces,prepareTorchLights,torchFloorLighting,chestSprite} from './scene-props.mjs';
 const SIZE=256,FOV=Math.PI*0.40,HALF=Math.tan(FOV/2);
 const THEMES=[
  {wall:[76,91,91],edge:[130,145,133],mortar:[30,43,47],floor:[66,77,73],ceil:[31,40,44],light:[255,198,130]},
@@ -27,12 +29,12 @@ export function cameraSpace(px,py,heading,x,y){const h=HEADINGS[heading]||HEADIN
 // Original high-resolution stone, timber, ice and volcanic surface textures.
 function textures(depth){
  if(cache.has(depth))return cache.get(depth);const t=THEMES[depth-1],out={};
- for(const type of ['wall','torch','relief','floor','ceil']){
+ for(const type of ['wall','relief','floor','ceil']){
   const data=new Uint8ClampedArray(SIZE*SIZE*3),photo=materialPixels(type==='floor'?'paving':'stone',SIZE);
   for(let py=0;py<SIZE;py++)for(let px=0;px<SIZE;px++){
    const x=px*64/SIZE,y=py*64/SIZE,fine=(hash(px,py,depth)%21-10)*.47,grain=(hash(px>>2,py>>2,depth+3)%21-10)*.56,marble=Math.sin(x*.27+Math.sin(y*.19)*2)*3.1+Math.cos(y*.55+x*.36)*1.5;
-   let base=type==='ceil'?t.ceil:type==='floor'?t.floor:t.wall,shade=fine+grain+marble,decor=false,carve=0,warmth=0;
-   if(['wall','torch','relief'].includes(type)){
+   let base=type==='ceil'?t.ceil:type==='floor'?t.floor:t.wall,shade=fine+grain+marble,carve=0;
+   if(['wall','relief'].includes(type)){
     const row=Math.floor(y/16),mid=y%16,brick=x+(row%2?16:0),xx=brick%32,chip=hash(Math.floor(brick/32),row,depth)%4;
     const seam=1.1+(hash(Math.floor(x/4),row+43,depth)%5)*.11;
     if(mid<seam||xx<seam){base=t.mortar;shade-=3}
@@ -48,19 +50,6 @@ function textures(depth){
      else if(Math.abs(ring-12.1)<.47||Math.abs(diamond-7.2)<.38){shade+=16;carve=.14}
      if(ax<.42&&Math.abs(cy)<6){shade-=19;carve=-.18}
     }
-    if(type==='torch'){
-     // Small wrought-iron sconce with graded wood, metal and flame. Light blends into the stone's albedo.
-     const dx=x-32,dy=y-28,d=Math.hypot(dx*1.1,dy*.85);
-     warmth=Math.max(0,1-d/17)**2*.38;
-     const plate=(dx/3.5)**2+((y-38)/6)**2,handle=Math.abs(dx+.25*Math.sin(y*.7));
-     if(plate<1&&y>33){base=[46+Math.max(0,1-plate)*25,42+Math.max(0,1-plate)*20,36+Math.max(0,1-plate)*14];shade+=fine;decor=true}
-     if(y>29&&y<45&&handle<1.6){const metal=Math.sqrt(Math.max(0,1-(handle/1.6)**2));base=[37+metal*65,29+metal*45,22+metal*25];shade+=fine*.9;decor=true}
-     if(y>29&&y<33&&Math.abs(dx)<3){const rim=(y-29)/4;base=[50+70*Math.sin(rim*Math.PI),44+42*Math.sin(rim*Math.PI),29+18*Math.sin(rim*Math.PI)];shade+=fine;decor=true}
-     const f=(y-17)/13,curve=32+Math.sin(y*.65)*.75+.7*Math.sin(y*.22);
-     if(f>0&&f<1.08){const a=Math.abs(x-curve),width=3.1*Math.sin(Math.PI*Math.min(1,f*.84))+.25;
-      if(a<width){const core=Math.max(0,1-a/width),hot=Math.max(0,Math.sin(f*Math.PI))*core;base=[255,Math.min(250,106+132*hot+35*(1-f)),37+151*hot];shade+=fine*1.7;decor=true}
-     }
-    }
 
    }else{
     const tile=type==='floor'?16:32,xx=x%32,yy=y%32;
@@ -74,7 +63,7 @@ function textures(depth){
    }
    let at=(py*SIZE+px)*3;
    // Photo-derived albedo retains natural details; biome tint is independent of illumination.
-   if(photo&&!decor){const k=(py*SIZE+px)*4,lum=(photo[k]+photo[k+1]+photo[k+2])/3,tone=type==='ceil'?t.ceil:type==='floor'?t.floor:t.wall,avg=(tone[0]+tone[1]+tone[2])/3||1,factor=type==='ceil'?.58:type==='floor'?1.13:1.16;for(let i=0;i<3;i++){const raw=depth===1?photo[k+i]:lum*(tone[i]/avg*.74+.26);data[at+i]=channel((raw*factor+fine*.45)*(1+carve)*(1-warmth)+t.light[i]*warmth)}}
+   if(photo){const k=(py*SIZE+px)*4,lum=(photo[k]+photo[k+1]+photo[k+2])/3,tone=type==='ceil'?t.ceil:type==='floor'?t.floor:t.wall,avg=(tone[0]+tone[1]+tone[2])/3||1,factor=type==='ceil'?.58:type==='floor'?1.13:1.16;for(let i=0;i<3;i++){const raw=depth===1?photo[k+i]:lum*(tone[i]/avg*.74+.26);data[at+i]=channel((raw*factor+fine*.45)*(1+carve))}}
    else for(let i=0;i<3;i++)data[at+i]=channel(base[i]+shade);
   }
   out[type]=data;
@@ -83,10 +72,10 @@ function textures(depth){
 }
 function rgb(c,x,y,tex,u,v,light,warm){
  const pix=(y*c.width+x)*4,idx=((v&(SIZE-1))*SIZE+(u&(SIZE-1)))*3,a=c.data;
- a[pix]=channel(tex[idx]*light+warm*17);a[pix+1]=channel(tex[idx+1]*light+warm*8);a[pix+2]=channel(tex[idx+2]*light);a[pix+3]=255;
+ a[pix]=channel(tex[idx]*light+warm*69);a[pix+1]=channel(tex[idx+1]*light+warm*32);a[pix+2]=channel(tex[idx+2]*light+warm*5);a[pix+3]=255;
 }
 const spriteCache=new Map();
-function sprite(o,s){const high=dungeonImage(o,s.depth);if(high)return high;const hp=o.hp??0,max=o.maxHp??0,k=[s.depth,o.kind,o.variant,o.elite,hp,max].join(':');if(!spriteCache.has(k)){if(spriteCache.size>100)spriteCache.clear();spriteCache.set(k,worldSprite(o,s))}return spriteCache.get(k)}
+function sprite(o,s){if(o.kind==='chest'||o.kind==='cache'){const prop=chestSprite(o.kind==='cache',!!o.opened);if(prop)return prop}const high=dungeonImage(o,s.depth);if(high)return high;const hp=o.hp??0,max=o.maxHp??0,k=[s.depth,o.kind,o.variant,o.elite,hp,max].join(':');if(!spriteCache.has(k)){if(spriteCache.size>100)spriteCache.clear();spriteCache.set(k,worldSprite(o,s))}return spriteCache.get(k)}
 function shape(c,p,col,stroke,width=1){c.beginPath();p.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.fillStyle=col;c.fill();if(stroke){c.lineWidth=width;c.strokeStyle=stroke;c.stroke()}}
 function handAndWeapon(c,w,h,s,pose){
  c.save();const scale=Math.min(w/680,h/410),swing=pose?.swing||0,recoil=pose?.recoil||0,bob=pose?.bob||0;
@@ -161,14 +150,51 @@ export function interpolateCamera(from,to,t){const f=Math.max(0,Math.min(1,t)),e
 export function renderView(canvas,s,pose=null){
  const w=canvas.width=pose?.battle?560:pose?.moving?420:700,h=canvas.height=pose?.battle?336:pose?.moving?252:420,c=canvas.getContext('2d',{alpha:false}),t=THEMES[s.depth-1],tex=textures(s.depth);
  const originX=pose?.x??s.x+.5,originY=pose?.y??s.y+.5,angle=pose?.angle??s.heading*Math.PI/2,dir={dx:Math.cos(angle),dy:Math.sin(angle)},planeX=-dir.dy*HALF,planeY=dir.dx*HALF,mid=h*(.5+(pose?.pitch||0)),img=c.createImageData(w,h),zbuf=new Float32Array(w);
- const fx=pose?.fx!==false,phase=pose?.time??0,shimmer=fx?(.97+.03*Math.sin(phase*3.1)+.018*Math.sin(phase*7.9)):1,glows=new Map();
+ const fx=pose?.fx!==false,phase=pose?.time??0,shimmer=fx?(.97+.03*Math.sin(phase*3.1)+.018*Math.sin(phase*7.9)):1;
+ // Resolve visible wall faces first. A sconce is anchored to the specific solid
+ // face, never baked into the wall albedo; the camera and its depth buffer
+ // determine the true position and occlusion of its projecting geometry.
+ const hits=new Array(w),torches=new Map(),placed=(x,y)=>hash(x,y,s.depth)%7===0,seedFor=(x,y,side,f)=>hash(x,y,s.depth+side*11+(f.nx+f.ny>0?29:0))%4096;
+ for(let x=0;x<w;x++){
+  const cx=2*x/w-1,rx=dir.dx+planeX*cx,ry=dir.dy+planeY*cx,ray=castRay(s.floor.tiles,originX,originY,rx,ry);
+  if(!ray){zbuf[x]=999;continue}
+  zbuf[x]=ray.dist;let fixture=null;
+  if(ray.dist<8&&placed(ray.x,ray.y)){
+   const f=torchFace(ray,rx,ry);fixture=torches.get(f.id);
+   if(!fixture){const seed=seedFor(ray.x,ray.y,ray.side,f);
+    fixture={...f,seed,distance:ray.dist,light:torchFlicker(seed,phase,fx).light};torches.set(f.id,fixture)}
+   else fixture.distance=Math.min(fixture.distance,ray.dist);
+  }
+  hits[x]={ray,fixture};
+ }
+ const visibleTorches=[...torches.values()].sort((a,b)=>a.distance-b.distance).slice(0,pose?.moving?5:8);
+ const selected=new Set(visibleTorches.map(f=>f.id)),nearLights=nearbyTorchFaces(s.floor,originX,originY,placed,seedFor,phase,fx),floorLights=prepareTorchLights(s.floor,nearLights);
  const lrx=dir.dx-planeX,lry=dir.dy-planeY,rrx=dir.dx+planeX,rry=dir.dy+planeY;
- for(let y=0;y<h;y++){const p=Math.abs(y-mid)+.5,d=(h*.5)/p,ceiling=y<mid;let x0=originX+d*lrx,y0=originY+d*lry,dsx=d*(rrx-lrx)/w,dsy=d*(rry-lry)/w;const light=Math.max(.12,.98/(1+d*.22))*shimmer;for(let x=0;x<w;x++){let u=Math.floor((x0-Math.floor(x0))*SIZE),v=Math.floor((y0-Math.floor(y0))*SIZE);rgb(img,x,y,ceiling?tex.ceil:tex.floor,u,v,light,0);x0+=dsx;y0+=dsy}}
- for(let x=0;x<w;x++){const cx=2*x/w-1,ray=castRay(s.floor.tiles,originX,originY,dir.dx+planeX*cx,dir.dy+planeY*cx);if(!ray){zbuf[x]=999;continue}zbuf[x]=ray.dist;const height=h/ray.dist,top=mid-height/2,bot=mid+height/2,first=Math.max(0,Math.floor(top)),last=Math.min(h,Math.ceil(bot)),u=Math.floor(ray.u*SIZE),torch=hash(ray.x,ray.y,s.depth)%7===0,light=Math.max(.12,1.08/(1+ray.dist*.29))*(ray.side?.82:1)*(torch?shimmer:1);for(let y=first;y<last;y++){let v=Math.min(SIZE-1,Math.max(0,Math.floor((y-top)/height*SIZE)));rgb(img,x,y,torch?tex.torch:hash(ray.x,ray.y,s.depth+7)%3===0?tex.relief:tex.wall,u,v,light,torch?.35:0)}if(fx&&torch&&ray.dist<8&&Math.abs(ray.u-.5)<.09){const k=ray.x+','+ray.y+','+ray.side,old=glows.get(k),error=Math.abs(ray.u-.5);if(!old||error<old.error)glows.set(k,{x,y:top+height*.39,z:ray.dist,error})}}
+ for(let y=0;y<h;y++){const p=Math.abs(y-mid)+.5,d=(h*.5)/p,ceiling=y<mid;let x0=originX+d*lrx,y0=originY+d*lry,dsx=d*(rrx-lrx)/w,dsy=d*(rry-lry)/w;const light=Math.max(.12,.98/(1+d*.22))*shimmer;
+  for(let x=0;x<w;x++){
+   const u=Math.floor((x0-Math.floor(x0))*SIZE),v=Math.floor((y0-Math.floor(y0))*SIZE),warm=nearLights.length?torchFloorLighting(floorLights,s.floor,x0,y0)*(ceiling?.45:1):0;
+   rgb(img,x,y,ceiling?tex.ceil:tex.floor,u,v,light*(1+warm*.20),warm*.75);x0+=dsx;y0+=dsy;
+  }
+ }
+ for(let x=0;x<w;x++){
+  if(!hits[x])continue;const {ray,fixture}=hits[x],height=h/ray.dist,top=mid-height/2,bot=mid+height/2,first=Math.max(0,Math.floor(top)),last=Math.min(h,Math.ceil(bot)),u=Math.floor(ray.u*SIZE),
+   torch=fixture&&selected.has(fixture.id),surface=!torch&&hash(ray.x,ray.y,s.depth+7)%3===0?tex.relief:tex.wall,
+   light=Math.max(.12,1.08/(1+ray.dist*.29))*(ray.side?.82:1);
+  for(let y=first;y<last;y++){
+   const v=Math.min(SIZE-1,Math.max(0,Math.floor((y-top)/height*SIZE)));
+   let warm=0,localLight=light;
+   if(torch){const l=torchWallLighting(ray.u,v/(SIZE-1),fixture.light);warm=l.warm*Math.max(.28,1/(1+ray.dist*.18));localLight*=1+warm*.34-l.shadow}
+   rgb(img,x,y,surface,u,v,localLight,warm);
+  }
+ }
  c.putImageData(img,0,0);
- if(fx){c.save();c.globalCompositeOperation='screen';for(const g of [...glows.values()].sort((a,b)=>a.z-b.z).slice(0,8)){const r=Math.max(8,Math.min(w*.22,h/g.z*.30)),light=c.createRadialGradient(g.x,g.y,0,g.x,g.y,r);light.addColorStop(0,'rgba(255,172,80,'+(.34*shimmer)+')');light.addColorStop(.38,'rgba(235,135,53,.13)');light.addColorStop(1,'rgba(235,135,53,0)');c.fillStyle=light;c.fillRect(g.x-r,g.y-r,2*r,2*r)}c.restore()}
+ const camera={x:originX,y:originY,dx:dir.dx,dy:dir.dy,w,h,mid,half:HALF};
+ // Farther sconces first; each face of each sconce is projected, depth
+ // clipped and shaded individually. This remains true in reduced-motion mode.
+ for(const f of visibleTorches.slice().reverse())drawTorch(c,f,camera,zbuf,f.seed,phase,fx);
+
  const battle=pose?.battle;
- const objects=[...s.floor.objects,...activeSecrets(s)].filter(o=>!o.dead&&!o.opened);
+ const objects=[...s.floor.objects,...activeSecrets(s)].filter(o=>!o.dead&&(!o.opened||o.kind==='chest'||o.kind==='cache')); // opened chests remain as empty scenery, never as interactable loot
  // Keep a defeated enemy present only for the brief collapse animation.
  if(battle?.defeat&&battle.target&&!objects.some(o=>o.id===battle.target.id))objects.push(battle.target);
  const world=objects.map(o=>{const p=pose?.patrols?.get(o.id);return {...o,wx:(p?.x??o.x)+.5,wy:(p?.y??o.y)+.5,patrol:p||null}});world.push({kind:'camp',wx:1.5,wy:1.5},{kind:'guide',wx:1.25,wy:1.25});
@@ -195,6 +221,11 @@ export function renderView(canvas,s,pose=null){
    else if(isMonster&&(Math.abs(walk)>.001||windup>.001||strike>.001||hit>.001)){c.save();c.translate(cx,bottom);c.transform(1,0,walk*.075+windup*.10-strike*.12-hit*.07,1,0,0);if(keyframe&&blend<1){const a=c.globalAlpha;c.globalAlpha=a*(1-blend);c.drawImage(idle,-sw/2,-sh,sw,sh);c.globalAlpha=a*blend}c.drawImage(source,-sw/2,-sh,sw,sh);c.restore()}
    else for(let x=start;x<end;x++){if(baseZ>=zbuf[x]-.025)continue;const u=Math.floor((x-left)/sw*source.width);if(u<0||u>=source.width)continue;c.drawImage(source,u,0,1,source.height,x,top,1,sh)}
    c.globalAlpha=1;
+   if(isMonster&&!s.combat&&!target&&baseZ<zbuf[Math.max(0,Math.min(w-1,Math.round(cx)))]-.025){
+      const mode=temperament(o),alert=pose?.patrolEnabled!==false&&o.patrolAlert>0,mark=alert?'!':mode==='calm'?'○':mode==='aggressive'?'▲':'◇',color=alert?'#ff8b67':mode==='calm'?'#9ee3a8':mode==='aggressive'?'#ff9b86':'#f3d37e';
+      const textSize=Math.max(14,Math.min(26,size*.15)),my=Math.max(textSize+2,top-5);
+      c.font='bold '+textSize+'px sans-serif';c.textAlign='center';c.textBaseline='bottom';c.strokeStyle='#11131d';c.lineWidth=4;c.strokeText(mark,cx,my);c.fillStyle=color;c.fillText(mark,cx,my);
+   }
    if(isMonster&&(o.id===s.combat||target)&&baseZ<zbuf[Math.max(0,Math.min(w-1,Math.round(cx)))]-.025){
       targetScreen={x:cx,y:Math.max(h*.13,top+sh*.40),size:Math.min(size,h),bottom};
       if(hit>.02){const r=Math.min(size*.29,h*.31),glow=c.createRadialGradient(cx,targetScreen.y,0,cx,targetScreen.y,r);glow.addColorStop(0,'rgba(255,215,155,'+(.40*hit)+')');glow.addColorStop(1,'rgba(255,121,50,0)');c.globalCompositeOperation='screen';c.fillStyle=glow;c.fillRect(cx-r,targetScreen.y-r,r*2,r*2);c.globalCompositeOperation='source-over'}
@@ -203,7 +234,7 @@ export function renderView(canvas,s,pose=null){
  }
 
  if(fx){c.save();for(let i=0;i<24;i++){let seed=hash(i,s.depth,17),ux=((seed%997)/997+phase*.005*(i%3+1))%1,uy=((seed%587)/587-phase*.009*(i%4+1)+1000)%1;let radius=.45+(seed%5)*.23;c.globalAlpha=(.10+(seed%7)*.035)*shimmer;c.fillStyle=i%4===0?'#d8c29a':'#d0e7e0';c.beginPath();c.arc(ux*w,uy*h,radius,0,Math.PI*2);c.fill()}c.restore()}
- const torchGlow=c.createRadialGradient(w*.50,h*.49,h*.17,w*.50,h*.49,h*.83);torchGlow.addColorStop(0,'#00000000');torchGlow.addColorStop(.7,'#00000030');torchGlow.addColorStop(1,'#080c15ad');c.fillStyle=torchGlow;c.fillRect(0,0,w,h);
+ const vignette=c.createRadialGradient(w*.50,h*.49,h*.17,w*.50,h*.49,h*.83);vignette.addColorStop(0,'#00000000');vignette.addColorStop(.7,'#00000030');vignette.addColorStop(1,'#080c15ad');c.fillStyle=vignette;c.fillRect(0,0,w,h);
  if(pose?.recoil){const red=c.createRadialGradient(w/2,h/2,h*.2,w/2,h/2,h*.8);red.addColorStop(0,'rgba(125,20,20,0)');red.addColorStop(1,'rgba(130,20,20,'+(.45*pose.recoil)+')');c.fillStyle=red;c.fillRect(0,0,w,h)}
  handAndWeapon(c,w,h,s,pose);battleEffects(c,w,h,battle,targetScreen);const cross=h/2;c.strokeStyle='#f9e1b4a0';c.lineWidth=1.5;c.beginPath();c.moveTo(w/2-7,cross);c.lineTo(w/2-2,cross);c.moveTo(w/2+2,cross);c.lineTo(w/2+7,cross);c.moveTo(w/2,cross-7);c.lineTo(w/2,cross-2);c.moveTo(w/2,cross+2);c.lineTo(w/2,cross+7);c.stroke()
 }

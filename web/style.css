@@ -131,3 +131,13 @@ body{background:radial-gradient(ellipse at 42% 0,#22312b 0,transparent 58%),line
 .skill-node .gear-item-requirement,.skill-node .gear-lock{margin:5px 0}
 .skill-node button{white-space:normal;overflow-wrap:anywhere}
 @media(max-width:450px){#skill-tree{grid-template-columns:1fr}.gear-filter-btn{font-size:12px;min-height:38px}.gear-item-detail,.gear-item-hint,.gear-item-requirement,.gear-lock{font-size:12px}.inv{min-height:48px}}
+
+/* Apprenticeship is a compact independent card at each mentor. */
+.profession-card>progress{display:block;width:100%;margin:.5rem 0 1rem}
+.profession-card .town-stock small{display:block;line-height:1.45;overflow-wrap:anywhere}
+.profession-card .town-progress{margin-block:.45rem}
+.profession-card button{white-space:normal;min-height:44px}
+
+/* City, caravan roads and caves use one inline exploration viewport. */
+#town-dialog{width:100%;max-width:none;max-height:none;overflow:visible;margin:0 auto;border-radius:12px}#town-dialog[hidden]{display:none!important}.town-city-picker{margin-bottom:14px}.town-view .town-scene-wrap{border:1px solid #718478;border-radius:10px;overflow:hidden}
+@media(max-width:620px){#town-dialog{width:100%;max-width:none;padding:.55rem}.town-city-picker{margin-bottom:9px}}
