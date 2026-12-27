@@ -94,3 +94,5 @@ body{background:radial-gradient(ellipse at 42% 0,#22312b 0,transparent 58%),line
 .stamina-row progress.low{accent-color:#ca9567}
 .volume-label{display:flex;align-items:center;gap:.4rem;font-size:.75rem;color:#b1c9c0}
 .volume-label input{width:72px;max-width:100%;accent-color:#c8b279}
+.context-art{height:clamp(110px,17vw,160px);width:100%;object-fit:contain;cursor:default;margin:-4px auto 6px;filter:drop-shadow(0 10px 12px #0008)}
+#context[aria-busy=true]{cursor:wait}
