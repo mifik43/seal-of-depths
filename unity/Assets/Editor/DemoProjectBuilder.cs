@@ -24,10 +24,13 @@ namespace SealUnity.Editor
         {
             Directory.CreateDirectory(Generated);
             Directory.CreateDirectory("Assets/Scenes");
-            AssetDatabase.Refresh();
+            AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
             ConfigureProject();
             PrepareTextureImports();
             CreatePipeline();
+            // Changing the active render pipeline can invalidate texture imports.
+            // Complete the refresh before assigning any material references.
+            AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
             BuildPalette();
             BuildVolume();
             // Idempotent: opening an existing demo never overwrites user scene edits.
@@ -75,6 +78,7 @@ namespace SealUnity.Editor
                 bool changed=false;
                 var type=normal?TextureImporterType.NormalMap:TextureImporterType.Default;
                 if(importer.textureType!=type){importer.textureType=type;changed=true;}
+                if(importer.textureShape!=TextureImporterShape.Texture2D){importer.textureShape=TextureImporterShape.Texture2D;changed=true;}
                 if(importer.sRGBTexture== (normal||data)){importer.sRGBTexture=!(normal||data);changed=true;}
                 if(!importer.mipmapEnabled){importer.mipmapEnabled=true;changed=true;}
                 if(importer.wrapMode!=TextureWrapMode.Repeat){importer.wrapMode=TextureWrapMode.Repeat;changed=true;}
@@ -83,7 +87,10 @@ namespace SealUnity.Editor
                 int max=assetPath.EndsWith("sky_day.png")?2048:1024;
                 if(importer.maxTextureSize!=max){importer.maxTextureSize=max;changed=true;}
                 if(importer.textureCompression!=TextureImporterCompression.CompressedHQ){importer.textureCompression=TextureImporterCompression.CompressedHQ;changed=true;}
-                if(changed)importer.SaveAndReimport();
+                if(changed){
+                    AssetDatabase.WriteImportSettingsIfDirty(assetPath);
+                    AssetDatabase.ImportAsset(assetPath, ImportAssetOptions.ForceUpdate | ImportAssetOptions.ForceSynchronousImport);
+                }
             }
             foreach(var path in Directory.GetFiles(Models,"*.fbx")){
                 var assetPath=path.Replace('\\','/');
@@ -135,10 +142,47 @@ namespace SealUnity.Editor
             if(prop!=null && (prop.propertyType==SerializedPropertyType.Integer||prop.propertyType==SerializedPropertyType.Enum)){prop.intValue=value;so.ApplyModifiedPropertiesWithoutUndo();}
         }
         static Color C(string hex){if(!ColorUtility.TryParseHtmlString(hex,out var color))throw new ArgumentException(hex);return color;}
+        static Texture2D ImportedTexture(string path)
+        {
+            var visible=AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+            if(visible)return visible;
+            // Imported textures may be hidden sub-assets, not the visible main asset.
+            var main=AssetDatabase.LoadMainAssetAtPath(path) as Texture2D;
+            if(main)return main;
+            foreach(var asset in AssetDatabase.LoadAllAssetsAtPath(path))
+                if(asset is Texture2D texture && texture)return texture;
+            return null;
+        }
         static Texture2D Texture(string name)
         {
-            var result=AssetDatabase.LoadAssetAtPath<Texture2D>(Tex+"/"+name+".png");
-            if(!result)throw new InvalidOperationException("Missing texture "+name);
+            string path=Tex+"/"+name+".png";
+            if(!File.Exists(path))throw new FileNotFoundException("Missing source texture",path);
+            var result=ImportedTexture(path);
+            if(!result){
+                AssetDatabase.ImportAsset(path,ImportAssetOptions.ForceUpdate|ImportAssetOptions.ForceSynchronousImport);
+                result=ImportedTexture(path);
+            }
+            if(!result){
+                // Some platform compression/import combinations cannot produce a
+                // usable editor texture. Preserve the real pixels, normal map
+                // semantics, and material references; only relax compression.
+                var importer=AssetImporter.GetAtPath(path) as TextureImporter;
+                if(importer!=null){
+                    importer.textureShape=TextureImporterShape.Texture2D;
+                    importer.textureCompression=TextureImporterCompression.Uncompressed;
+                    AssetDatabase.WriteImportSettingsIfDirty(path);
+                    AssetDatabase.ImportAsset(path,ImportAssetOptions.ForceUpdate|ImportAssetOptions.ForceSynchronousImport|ImportAssetOptions.ForceUncompressedImport);
+                    result=ImportedTexture(path);
+                    if(result)Debug.LogWarning("Texture import recovered without compression: "+path);
+                }
+            }
+            if(!result){
+                var importer=AssetImporter.GetAtPath(path);
+                var mainType=AssetDatabase.GetMainAssetTypeAtPath(path);
+                throw new InvalidOperationException("Texture source exists but Unity import failed: "+path+
+                    "; GUID="+AssetDatabase.AssetPathToGUID(path)+"; importer="+(importer!=null?importer.GetType().Name:"none")+
+                    "; main type="+(mainType!=null?mainType.Name:"none")+"; target="+EditorUserBuildSettings.activeBuildTarget);
+            }
             return result;
         }
         static Material MaterialAsset(string key,string shaderName)
@@ -180,7 +224,12 @@ namespace SealUnity.Editor
         }
         static GameObject Model(string key)
         {
-            var g=AssetDatabase.LoadAssetAtPath<GameObject>(Models+"/"+key+".fbx");
+            string path=Models+"/"+key+".fbx";
+            var g=AssetDatabase.LoadAssetAtPath<GameObject>(path);
+            if(!g && File.Exists(path)){
+                AssetDatabase.ImportAsset(path,ImportAssetOptions.ForceUpdate|ImportAssetOptions.ForceSynchronousImport);
+                g=AssetDatabase.LoadAssetAtPath<GameObject>(path);
+            }
             if(!g)throw new InvalidOperationException("Missing native FBX "+key);
             return g;
         }
