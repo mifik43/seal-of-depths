@@ -49,6 +49,20 @@ var inventory_field:OptionButton
 var inventory_status:Label
 var shop_buttons:Dictionary={}
 var inventory_signature:String=""
+var chapter_gate:Node3D
+var rune_models:Dictionary={}
+var dragon_wings:Array[Node3D]=[]
+var chapter_buttons:Dictionary={}
+var trade_panel:VBoxContainer
+var trade_target:OptionButton
+var trade_price:SpinBox
+var trade_status:Label
+var trade_offer_button:Button
+var trade_accept_button:Button
+var trade_cancel_button:Button
+var trade_offers:Array=[]
+var roster_names:Dictionary={}
+var roster_signature:String=""
 var confirm_key:CheckButton
 
 
@@ -65,13 +79,23 @@ func _ready()->void:
 	weapon.rotation=Vector3(-0.25,0,-0.45)
 
 func build_map()->void:
-	var ground:=MeshFactory.material(Color("#9b9d87"),0.94,0,preload("res://assets/material-paving-v1.webp"),Vector3(13,11,1))
+	var ground:=MeshFactory.material(Color("#9b9d87"),0.94,0,preload("res://assets/material-paving-v1.webp"),Vector3(21,11,1))
 	var wall:=MeshFactory.material(Color("#96918c"),0.94,0,preload("res://assets/material-stone-v1.webp"))
-	MeshFactory.solid_box(self,Vector3(52,0.4,44),Vector3(24,-0.2,20),ground)
+	MeshFactory.solid_box(self,Vector3(84,0.4,44),Vector3(40,-0.2,20),ground)
 	for y in range(ExpeditionNetworkRules.SIZE.y):
 		for x in range(ExpeditionNetworkRules.SIZE.x):
 			if ExpeditionNetworkRules.MAP[y][x]=="#":
 				MeshFactory.solid_box(self,Vector3(4,3.8,4),Vector3(x*4.0,1.9,y*4.0),wall)
+	chapter_gate=MeshFactory.pivot(self,Vector3(48,0,20))
+	var gate_mat:=MeshFactory.material(Color("#44566a"),0.4,0.8)
+	for i in range(-4,5):
+		MeshFactory.box(chapter_gate,Vector3(0.18,3.8,0.18),Vector3(0,1.9,float(i)*0.43),gate_mat)
+	for y in [0.6,2.9]:
+		MeshFactory.box(chapter_gate,Vector3(0.35,0.22,3.8),Vector3(0,y,0),gate_mat)
+	var crystal:=MeshFactory.glow(Color("#65bdf4"),0.65)
+	for pos in [Vector3(53,0,7),Vector3(71,0,7),Vector3(53,0,33),Vector3(71,0,33),Vector3(74,0,14),Vector3(74,0,26)]:
+		for i in range(3):
+			MeshFactory.box(self,Vector3(0.28,1.0+0.25*i,0.28),pos+Vector3(i*0.35,0.65,0),crystal,Vector3(0.15*i,0,0.2*i))
 	var e:=Environment.new()
 	e.background_mode=Environment.BG_COLOR
 	e.background_color=Color("#7e9cad")
@@ -94,8 +118,30 @@ func build_encounters()->void:
 		monster_models[id]=n
 		if id=="lurker":
 			MeshFactory.sphere(n,0.65,Vector3(0,0.48,0),MeshFactory.material(Color("#536b57")),Vector3(1.0,0.8,1.3))
+		elif id=="dragon":
+			var scale_mat:=MeshFactory.material(Color("#406a77"),0.45,0.25)
+			var dark:=MeshFactory.material(Color("#25414d"),0.7)
+			var luminous:=MeshFactory.glow(Color("#64cfed"),1.8)
+			MeshFactory.sphere(n,0.9,Vector3(0,0.95,0),scale_mat,Vector3(1.0,0.85,1.65))
+			MeshFactory.sphere(n,0.48,Vector3(0,1.50,-1.13),scale_mat,Vector3(0.85,1.25,1.15))
+			MeshFactory.box(n,Vector3(0.50,0.30,0.60),Vector3(0,1.34,-1.48),dark)
+			for side in [-1,1]:
+				MeshFactory.sphere(n,0.10,Vector3(side*0.32,1.65,-1.42),luminous)
+				MeshFactory.cylinder(n,0.01,0.11,0.65,Vector3(side*0.23,1.98,-0.99),dark,Vector3(-0.45,0,side*0.4))
+				for z in [-0.45,0.55]:
+					MeshFactory.sphere(n,0.34,Vector3(side*0.66,0.43,z),scale_mat,Vector3(0.7,1.4,0.9))
+				var wing:=MeshFactory.pivot(n,Vector3(side*0.60,1.35,0.1))
+				dragon_wings.append(wing)
+				MeshFactory.box(wing,Vector3(1.8,0.09,0.72),Vector3(side*0.83,0,0.1),dark,Vector3(0,side*0.25,side*0.28))
+				MeshFactory.box(wing,Vector3(1.1,0.07,0.48),Vector3(side*1.35,-0.15,0.55),scale_mat,Vector3(0,side*0.64,side*0.28))
+			for i in range(5):
+				MeshFactory.sphere(n,0.36-float(i)*0.055,Vector3(0.15*i,0.70,0.9+i*0.39),scale_mat)
+			n.visible=false
 		else:
-			monster_parts[id]=MeshFactory.humanoid(n,"boss" if id=="overseer" else "skeleton",Color("#98746a"))
+			var tint:=Color("#98746a") if id in ExpeditionParty.CHAPTER_ONE else Color("#4b8db7") if id=="wraith" else Color("#7799ad")
+			monster_parts[id]=MeshFactory.humanoid(n,"boss" if id in ["overseer","guardian"] else "skeleton",tint)
+			if id in ExpeditionParty.CHAPTER_TWO:
+				n.visible=false
 		var l:=Label3D.new()
 		l.text=e.name
 		l.position.y=2.6
@@ -104,7 +150,7 @@ func build_encounters()->void:
 		l.pixel_size=0.006
 		n.add_child(l)
 		monster_labels[id]=l
-	for entry in [[ExpeditionParty.CAMP,"Лагерь · поручение, кузня и торговля"],[ExpeditionParty.SHRINE,"Печать · награда"]]:
+	for entry in [[ExpeditionParty.CAMP,"Лагерь · поручение, кузня и торговля"],[ExpeditionParty.SHRINE,"Печать · награда и новая глава"],[ExpeditionParty.DEEP_SHRINE,"Сердце Разлома · награда"]]:
 		var pos:Vector2=entry[0]
 		var n:=MeshFactory.pivot(self,Vector3(pos.x,0,pos.y))
 		MeshFactory.cylinder(n,0.55,0.70,0.45,Vector3(0,0.22,0),MeshFactory.material(Color("#817463")))
@@ -116,6 +162,20 @@ func build_encounters()->void:
 		l.font_size=40
 		l.pixel_size=0.006
 		n.add_child(l)
+
+	for entry in [[ExpeditionParty.SUN_RUNE,"sun","Руна рассвета",Color("#ffc96c")],[ExpeditionParty.MOON_RUNE,"moon","Руна луны",Color("#8cc7f5")]]:
+		var pos:Vector2=entry[0]
+		var n:=MeshFactory.pivot(self,Vector3(pos.x,0,pos.y))
+		MeshFactory.cylinder(n,0.45,0.65,0.64,Vector3(0,0.32,0),MeshFactory.material(Color("#73767d")))
+		var orb:=MeshFactory.sphere(n,0.33,Vector3(0,0.89,0),MeshFactory.glow(entry[3],1.2))
+		rune_models[entry[1]]=orb
+		var lbl:=Label3D.new()
+		lbl.text=entry[2]
+		lbl.position.y=1.6
+		lbl.billboard=BaseMaterial3D.BILLBOARD_ENABLED
+		lbl.font_size=42
+		lbl.pixel_size=0.006
+		n.add_child(lbl)
 
 	# Volumetric forge and quartermaster beside the camp.
 	var smith:=MeshFactory.pivot(self,Vector3(26.0,0,20.0))
@@ -235,7 +295,7 @@ func build_ui()->void:
 	combat_panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	combat_panel.offset_left=-575
 	combat_panel.offset_right=575
-	combat_panel.offset_top=-268
+	combat_panel.offset_top=-330
 	combat_panel.offset_bottom=-12
 	var stack:=VBoxContainer.new()
 	combat_panel.add_child(stack)
@@ -254,6 +314,14 @@ func build_ui()->void:
 		b.focus_mode=Control.FOCUS_NONE
 		actions.add_child(b)
 		action_buttons[id]=b
+	var chapter_row:=HBoxContainer.new()
+	stack.add_child(chapter_row)
+	for pair in [["chapter","Глава II"],["rune","Активировать руну"],["claim_blade","Награда: клинок"],["claim_armor","Награда: панцирь"]]:
+		var id:String=pair[0]
+		var b:=ui_button(pair[1],func():send_action(id))
+		b.focus_mode=Control.FOCUS_NONE
+		chapter_row.add_child(b)
+		chapter_buttons[id]=b
 	inventory_status=Label.new()
 	stack.add_child(inventory_status)
 	var shop:=HBoxContainer.new()
@@ -269,6 +337,30 @@ func build_ui()->void:
 		b.focus_mode=Control.FOCUS_NONE
 		shop.add_child(b)
 		shop_buttons[id]=b
+	var trade_toggle:=ui_button("Обмен",func():trade_panel.visible=not trade_panel.visible)
+	shop.add_child(trade_toggle)
+	trade_panel=VBoxContainer.new()
+	stack.add_child(trade_panel)
+	trade_status=Label.new()
+	trade_status.text="Обмен в лагере между авторизованными героями."
+	trade_panel.add_child(trade_status)
+	var trade_row:=HBoxContainer.new()
+	trade_panel.add_child(trade_row)
+	trade_target=OptionButton.new()
+	trade_target.custom_minimum_size.x=150
+	trade_row.add_child(trade_target)
+	trade_price=SpinBox.new()
+	trade_price.min_value=0
+	trade_price.max_value=10000
+	trade_price.value=5
+	trade_price.suffix=" зол."
+	trade_row.add_child(trade_price)
+	trade_offer_button=ui_button("Предложить предмет",func():trade_send("offer"))
+	trade_accept_button=ui_button("Принять",func():trade_send("accept"))
+	trade_cancel_button=ui_button("Отмена",func():trade_send("cancel"))
+	for b in [trade_offer_button,trade_accept_button,trade_cancel_button]:
+		trade_row.add_child(b)
+	trade_panel.hide()
 	if DisplayServer.is_touchscreen_available() or OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios"):
 		var move_row:=HBoxContainer.new()
 		stack.add_child(move_row)
@@ -369,6 +461,35 @@ func join_character()->void:
 		copy_button.hide()
 		confirm_key.hide()
 
+func trade_send(action:String)->void:
+	if not joined:
+		return
+	last_notice=""
+	var msg:Dictionary={"type":"trade","action":action}
+	if action=="offer":
+		if trade_target.selected<0 or inventory_field.selected<0:
+			return
+		msg.merge({"buyer":int(trade_target.get_selected_metadata()),"item":str(inventory_field.get_selected_metadata()),"price":int(trade_price.value)})
+	elif not trade_offers.is_empty():
+		msg.offer_id=int(trade_offers[0].id)
+	else:
+		return
+	peer.send_text(JSON.stringify(msg))
+
+func update_trade(offers:Array)->void:
+	trade_offers=offers
+	var p:=local_pos()
+	var can_trade:=account_ready and p.distance_to(ExpeditionParty.CAMP)<=3 and str(adventure.get("combat",""))=="" and int(my_hero.get("hp",0))>0
+	trade_offer_button.disabled=not can_trade or trade_target.item_count==0 or not offers.is_empty()
+	trade_accept_button.disabled=true
+	trade_cancel_button.disabled=offers.is_empty()
+	trade_status.text="Выбери предмет в рюкзаке, союзника и цену. 0 — подарок."
+	if not offers.is_empty():
+		var o:Dictionary=offers[0]
+		trade_panel.show()
+		trade_status.text="%s → %s: %s · %d зол. · %d сек."%[roster_names.get(int(o.seller),"?"),roster_names.get(int(o.buyer),"?"),ExpeditionParty.ITEMS[o.item].name,o.price,o.seconds]
+		trade_accept_button.disabled=not can_trade or int(o.buyer)!=own_id
+
 func send_item_action(id:String)->void:
 	if joined and inventory_field.selected>=0:
 		peer.send_text(JSON.stringify({"type":"action","action":id,"target":str(inventory_field.get_selected_metadata()),"epoch":int(adventure.get("epoch",-1))}))
@@ -468,6 +589,7 @@ func _process(delta:float)->void:
 			snapshot(msg.players)
 			if typeof(msg.get("adventure"))==TYPE_DICTIONARY:
 				update_adventure(msg.adventure)
+				update_trade(msg.get("offers",[]))
 	if not joined:
 		return
 	send_clock+=delta
@@ -494,11 +616,16 @@ func _process(delta:float)->void:
 
 func snapshot(roster:Array)->void:
 	var present:Array=[]
+	var eligible:Array=[]
+	roster_names.clear()
 	for player in roster:
 		if typeof(player)!=TYPE_DICTIONARY or not ExpeditionNetworkRules.hero_name(player.get("name")):
 			continue
 		var id:=int(player.id)
 		present.append(id)
+		roster_names[id]=player.name
+		if id!=own_id and player.get("account",false):
+			eligible.append([id,player.name])
 		var pos:=Vector3(float(player.x),0,float(player.z))
 		position_targets[id]=pos
 		if id==own_id:
@@ -521,6 +648,17 @@ func snapshot(roster:Array)->void:
 				avatars[id].queue_free()
 				avatars.erase(id)
 				avatar_parts.erase(id)
+	var trade_sig:=JSON.stringify(eligible)
+	if trade_sig!=roster_signature:
+		roster_signature=trade_sig
+		var previous:Variant=trade_target.get_selected_metadata() if trade_target.selected>=0 else -1
+		trade_target.clear()
+		for value in eligible:
+			trade_target.add_item(str(value[1]))
+			var i:=trade_target.item_count-1
+			trade_target.set_item_metadata(i,value[0])
+			if value[0]==previous:
+				trade_target.select(i)
 	status.text="Комната "+room_field.text.to_upper()+" · игроков "+str(present.size())+"/4 · WASD, мышь, Esc · сервер управляет боем и перемещением"
 
 func local_pos()->Vector2:
@@ -533,7 +671,7 @@ func nearest_monster()->String:
 	var best:float=3.0
 	var id_value:String=""
 	for id in ExpeditionParty.ENCOUNTERS:
-		if int(adventure.get("monsters",{}).get(id,0))<=0:
+		if int(adventure.get("monsters",{}).get(id,0))<=0 or (id in ExpeditionParty.CHAPTER_TWO and int(adventure.get("quest",0))<3):
 			continue
 		var distance:=local_pos().distance_to(ExpeditionParty.ENCOUNTERS[id].cell)
 		if distance<best:
@@ -546,6 +684,8 @@ func send_action(id:String)->void:
 		return
 	last_notice=""
 	var target:=nearest_monster() if id=="engage" else ""
+	if id=="rune":
+		target="sun" if local_pos().distance_to(ExpeditionParty.SUN_RUNE)<3 else "moon"
 	if id=="engage" and target=="":
 		last_notice="Подойди к живому противнику."
 		return
@@ -563,7 +703,7 @@ func update_adventure(data:Dictionary)->void:
 	for id in monster_models:
 		var current:int=int(data.monsters.get(id,0))
 		var e:Dictionary=ExpeditionParty.ENCOUNTERS[id]
-		monster_models[id].visible=current>0
+		monster_models[id].visible=current>0 and (id in ExpeditionParty.CHAPTER_ONE or int(data.quest)>=3)
 		monster_labels[id].text=str(e.name)+" · "+str(current)+"/"+str(e.hp)
 		if monster_parts.has(id) and current>0:
 			MeshFactory.joint(monster_parts[id],"head",sin(float(Time.get_ticks_msec())/700.0)*0.13,Vector3.UP)
@@ -574,6 +714,11 @@ func update_adventure(data:Dictionary)->void:
 			if monster_parts.has(id):
 				MeshFactory.joint(monster_parts[id],"torso",0.17,Vector3.FORWARD)
 				create_tween().tween_method(func(angle:float):MeshFactory.joint(monster_parts[id],"torso",angle,Vector3.FORWARD),0.17,0.0,0.3)
+	chapter_gate.visible=int(data.quest)<3
+	rune_models.sun.scale=Vector3.ONE*(1.3 if int(data.get("runes",0))>=1 else 0.75)
+	rune_models.moon.scale=Vector3.ONE*(1.3 if int(data.get("runes",0))>=2 else 0.75)
+	for i in range(dragon_wings.size()):
+		dragon_wings[i].rotation.z=sin(float(Time.get_ticks_msec())/400.0)*0.14*(1 if i==0 else -1)
 	var title:=str(ExpeditionParty.ROLES[my_hero.role].name)
 	hero_status.text="%s · Уровень %d · HP %d/%d · MP %d/%d · %d опыта · %d золота · зелий %d"%[title,my_hero.level,my_hero.hp,my_hero.max_hp,my_hero.mp,my_hero.max_mp,my_hero.xp,my_hero.gold,my_hero.potion]
 	var inv:Dictionary=my_hero.get("inventory",{})
@@ -590,6 +735,8 @@ func update_adventure(data:Dictionary)->void:
 			if ExpeditionParty.RECIPES.has(item):
 				var recipe:Dictionary=ExpeditionParty.RECIPES[item]
 				label+=" · крафт: %d руды, %d осколков, %d золота"%[recipe.get("iron",0),recipe.get("shard",0),recipe.gold]
+				if recipe.has("crystal"):
+					label+=" · %d кристалла"%recipe.crystal
 			if item in [my_hero.get("weapon",""),my_hero.get("armor","")]:
 				label+=" · надето"
 			inventory_field.add_item(label)
@@ -605,19 +752,24 @@ func update_adventure(data:Dictionary)->void:
 	var quest:int=int(data.quest)
 	var fight:=str(data.combat)!=""
 	var near_id:=nearest_monster()
-	var objective:="Прими поручение у костра." if quest==0 else "Очисти все три руины; Надзиратель последним." if quest==1 else "У печати получи награду."
+	var objective:="Прими поручение у костра." if quest==0 else "Глава I: три руины, Надзиратель последним." if quest==1 else "Награда у печати. Открой главу II." if quest==2 else "Разлом: рассвет → луна (%d/2); два стража, затем дракон."%int(data.get("runes",0)) if quest==3 else "Разлом запечатан: выбери награду у сердца."
 	quest_status.text=objective+" · "+("ТВОЙ ХОД · "+str(data.seconds)+" с" if my_turn else "Ход союзника · "+str(data.seconds)+" с" if fight else "Цель: "+str(ExpeditionParty.ENCOUNTERS[near_id].name) if near_id!="" else "Ищи противника")
 	event_status.text=last_notice if last_notice!="" else str(data.event)
 	var p:=local_pos()
 	action_buttons.quest.disabled=quest!=0 or fight or p.distance_to(ExpeditionParty.CAMP)>3.0
-	action_buttons.engage.disabled=near_id=="" or quest!=1 or bool(my_hero.in_battle) or int(my_hero.hp)<=0
+	action_buttons.engage.disabled=near_id=="" or not quest in [1,3] or bool(my_hero.in_battle) or int(my_hero.hp)<=0
 	for id in ["attack","skill","guard","potion","retreat"]:
 		action_buttons[id].disabled=not my_turn or (id=="skill" and int(my_hero.mp)<6) or (id=="potion" and (int(my_hero.potion)<=0 or my_hero.hp>=my_hero.max_hp))
 	action_buttons.rest.disabled=fight or p.distance_to(ExpeditionParty.CAMP)>3.0
 	action_buttons.revive.disabled=fight or int(my_hero.hp)>0
 	for id in shop_buttons:
 		shop_buttons[id].disabled=fight or p.distance_to(ExpeditionParty.CAMP)>3.0 or int(my_hero.hp)<=0 or (id=="commission" and (int(my_hero.get("victories",0))==0 or int(my_hero.get("commission",0))!=0))
-	action_buttons.claim.disabled=quest!=2 or not my_hero.completed or my_hero.claimed or fight or p.distance_to(ExpeditionParty.SHRINE)>3.0
+	action_buttons.claim.disabled=quest<2 or not my_hero.completed or my_hero.claimed or fight or p.distance_to(ExpeditionParty.SHRINE)>3.0
+
+	chapter_buttons.chapter.disabled=quest!=2 or not my_hero.claimed or fight or p.distance_to(ExpeditionParty.SHRINE)>3
+	chapter_buttons.rune.disabled=quest!=3 or fight or not (p.distance_to(ExpeditionParty.SUN_RUNE)<3 or p.distance_to(ExpeditionParty.MOON_RUNE)<3)
+	for id in ["claim_blade","claim_armor"]:
+		chapter_buttons[id].disabled=quest!=4 or fight or not my_hero.get("deep_completed",false) or my_hero.get("deep_claimed",false) or p.distance_to(ExpeditionParty.DEEP_SHRINE)>3
 
 func _exit_tree()->void:
 	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE

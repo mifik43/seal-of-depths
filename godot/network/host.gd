@@ -6,6 +6,7 @@ var listener:=TCPServer.new()
 var peers:Dictionary={}
 var rooms:Dictionary={}
 var parties:Dictionary={}
+var exchanges:Dictionary={}
 var serial:int=0
 var accumulator:float=0
 var snapshot_clock:float=0
@@ -96,9 +97,11 @@ func remove_peer(id:int)->void:
 		rooms[room].erase(id)
 		if parties.has(room):
 			parties[room].remove(id,Time.get_ticks_msec())
+			exchanges[room].cancel_member(id)
 		if rooms[room].is_empty():
 			rooms.erase(room)
 			parties.erase(room)
+			exchanges.erase(room)
 	if session.account!="" and account_sessions.get(session.account)==id:
 		account_sessions.erase(session.account)
 	(session.peer as WebSocketPeer).close()
@@ -137,6 +140,7 @@ func packet(id:int,raw:PackedByteArray)->void:
 		if not rooms.has(room):
 			rooms[room]=[]
 			parties[room]=ExpeditionParty.new()
+			exchanges[room]=ExpeditionExchange.new()
 		if rooms[room].size()>=ExpeditionNetworkRules.MAX_ROOM:
 			p.close(1008,"Room full")
 			return
@@ -157,7 +161,32 @@ func packet(id:int,raw:PackedByteArray)->void:
 	elif msg.get("type")=="input" and ExpeditionNetworkRules.axis(msg.get("x")) and ExpeditionNetworkRules.axis(msg.get("z")):
 		session.axis=Vector2(float(msg.x),float(msg.z))
 		session.last_input=Time.get_ticks_msec()
-	elif msg.get("type")=="action" and typeof(msg.get("action"))==TYPE_STRING and typeof(msg.get("target",""))==TYPE_STRING and str(msg.action) in ["quest","rest","revive","claim","engage","attack","skill","guard","potion","retreat","buy","sell","equip","craft","commission"]:
+	elif msg.get("type")=="trade":
+		var party:ExpeditionParty=parties[session.room]
+		var exchange:ExpeditionExchange=exchanges[session.room]
+		var positions:Dictionary={}
+		var authenticated:Dictionary={}
+		for member in rooms[session.room]:
+			positions[member]=peers[member].pos
+			if peers[member].account!="" and peers[member].character>=0:
+				authenticated[member]=true
+		var now:=Time.get_ticks_msec()
+		var accepted:=false
+		match msg.get("action"):
+			"offer":
+				if ExpeditionState.integer(msg.get("buyer"),1,2147483647) and ExpeditionState.integer(msg.get("price"),0,10000) and typeof(msg.get("item"))==TYPE_STRING:
+					accepted=exchange.offer(party,id,int(msg.buyer),msg.item,int(msg.price),positions,authenticated,now)
+			"accept":
+				if ExpeditionState.integer(msg.get("offer_id"),1,2147483647):
+					accepted=exchange.accept(party,id,int(msg.offer_id),positions,authenticated,now)
+					if accepted and not persist_room(session.room):
+						return
+			"cancel":
+				if ExpeditionState.integer(msg.get("offer_id"),1,2147483647):
+					accepted=exchange.cancel(id,int(msg.offer_id))
+		if not accepted:
+			send_packet(p,{"type":"notice","text":"Обмен недоступен: проверь участников, предмет, цену и дистанцию."})
+	elif msg.get("type")=="action" and typeof(msg.get("action"))==TYPE_STRING and typeof(msg.get("target",""))==TYPE_STRING and str(msg.action) in ["quest","rest","revive","claim","engage","attack","skill","guard","potion","retreat","buy","sell","equip","craft","commission","chapter","rune","claim_blade","claim_armor"]:
 		var party:ExpeditionParty=parties[session.room]
 		var positions:Dictionary={}
 		for member in rooms[session.room]:
@@ -221,19 +250,20 @@ func _process(delta:float)->void:
 			if session.room=="":
 				continue
 			var axis:Vector2=session.axis if now-int(session.last_input)<750 and parties[session.room].can_move(id) else Vector2.ZERO
-			session.pos=ExpeditionNetworkRules.move(session.pos,axis,TICK)
+			session.pos=ExpeditionNetworkRules.move(session.pos,axis,TICK,parties[session.room].quest>=3)
 		snapshot_clock+=TICK
 		if snapshot_clock>=0.1:
 			snapshot_clock=0
 			for room in rooms:
 				var party:ExpeditionParty=parties[room]
 				party.tick(now)
+				exchanges[room].expire(now)
 				var roster:Array=[]
 				for id in rooms[room]:
 					var s:Dictionary=peers[id]
-					roster.append({"id":id,"name":s.name,"x":s.pos.x,"z":s.pos.y})
+					roster.append({"id":id,"name":s.name,"x":s.pos.x,"z":s.pos.y,"account":s.account!=""})
 				for id in rooms[room]:
-					send_packet(peers[id].peer,{"type":"snapshot","players":roster,"adventure":party.snapshot(now,id)})
+					send_packet(peers[id].peer,{"type":"snapshot","players":roster,"adventure":party.snapshot(now,id),"offers":exchanges[room].for_member(id,now)})
 
 func _exit_tree()->void:
 	for id in peers.keys():

@@ -2,25 +2,25 @@ class_name ExpeditionNetworkRules
 extends RefCounted
 ## Local co-op sandbox, separate from solo saves and the commercial economy.
 ## Map, movement speed and input validation are shared by client and server.
-const VERSION:=3
-const SIZE:=Vector2i(13,11)
+const VERSION:=4
+const SIZE:=Vector2i(21,11)
 const CELL:=4.0
 const SPEED:=3.4
 const RADIUS:=0.38
 const MAX_ROOM:=4
 const MAX_PEERS:=16
 const MAP:=[
-	"#############",
-	"#...........#",
-	"#..##..##...#",
-	"#...........#",
-	"#..##..##...#",
-	"#...........#",
-	"#..##..##...#",
-	"#...........#",
-	"#..##..##...#",
-	"#...........#",
-	"#############",
+	"#####################",
+	"#...........#.......#",
+	"#..##..##...#..##...#",
+	"#...........#.......#",
+	"#..##..##...#..##...#",
+	"#...........G.......#",
+	"#..##..##...#..##...#",
+	"#...........#.......#",
+	"#..##..##...#..##...#",
+	"#...........#.......#",
+	"#####################",
 ]
 static func room_code(value:Variant)->bool:
 	if typeof(value)!=TYPE_STRING or value.length()<3 or value.length()>12:
@@ -45,20 +45,20 @@ static func axis(value:Variant)->bool:
 static func spawn(slot:int)->Vector2:
 	return Vector2((2+slot*2)*CELL,5*CELL)
 
-static func walkable(p:Vector2)->bool:
+static func walkable(p:Vector2,gate_open:bool=false)->bool:
 	for d in [Vector2(-RADIUS,-RADIUS),Vector2(-RADIUS,RADIUS),Vector2(RADIUS,-RADIUS),Vector2(RADIUS,RADIUS)]:
 		var q:Vector2=p+d
 		var cell:=Vector2i(roundi(q.x/CELL),roundi(q.y/CELL))
-		if cell.x<0 or cell.y<0 or cell.x>=SIZE.x or cell.y>=SIZE.y or MAP[cell.y][cell.x]=="#":
+		if cell.x<0 or cell.y<0 or cell.x>=SIZE.x or cell.y>=SIZE.y or MAP[cell.y][cell.x]=="#" or (MAP[cell.y][cell.x]=="G" and not gate_open):
 			return false
 	return true
 
-static func move(p:Vector2,axis_value:Vector2,delta:float)->Vector2:
+static func move(p:Vector2,axis_value:Vector2,delta:float,gate_open:bool=false)->Vector2:
 	var v:=axis_value.limit_length(1.0)*SPEED*clampf(delta,0,0.1)
 	var next:=p+Vector2(v.x,0)
-	if walkable(next):
+	if walkable(next,gate_open):
 		p=next
 	next=p+Vector2(0,v.y)
-	if walkable(next):
+	if walkable(next,gate_open):
 		p=next
 	return p

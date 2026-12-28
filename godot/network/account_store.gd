@@ -37,6 +37,11 @@ func _init(file_path:String)->void:
 				healthy=false
 				return
 	accounts=data.accounts
+	# 0.4 characters did not track the second chapter. Lazy migration.
+	for digest in accounts:
+		for slot in accounts[digest]:
+			if slot!=null:
+				slot.hero.merge({"deep_victories":0})
 
 static func valid_key(key:Variant)->bool:
 	if typeof(key)!=TYPE_STRING or key.length()!=64:
@@ -70,7 +75,7 @@ func profile(digest:String)->Array:
 			slots.append(null)
 		else:
 			var h:Dictionary=slot.hero
-			slots.append({"name":slot.name,"role":h.role,"level":h.level,"gold":h.gold,"inventory":h.inventory.duplicate(),"weapon":h.weapon,"armor":h.armor})
+			slots.append({"name":slot.name,"role":h.role,"level":h.level,"gold":h.gold,"inventory":h.inventory.duplicate(),"weapon":h.weapon,"armor":h.armor,"deep_victories":h.deep_victories})
 	return slots
 
 func create_hero(digest:String,slot:int,hero_name:String,role:String)->bool:
