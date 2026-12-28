@@ -2,7 +2,7 @@ class_name ExpeditionNetworkRules
 extends RefCounted
 ## Local co-op sandbox, separate from solo saves and the commercial economy.
 ## Map, movement speed and input validation are shared by client and server.
-const VERSION:=2
+const VERSION:=3
 const SIZE:=Vector2i(13,11)
 const CELL:=4.0
 const SPEED:=3.4

@@ -33,6 +33,24 @@ var last_epoch:int=-1
 var weapon:Node3D
 var touch_move:Vector2=Vector2.ZERO
 var touch_index:int=-1
+var key_field:LineEdit
+var register_button:Button
+var login_button:Button
+var slot_field:OptionButton
+var create_button:Button
+var join_button:Button
+var copy_button:Button
+var reveal_button:Button
+var key_label:Label
+var mode:String="guest"
+var slots:Array=[]
+var account_ready:bool=false
+var inventory_field:OptionButton
+var inventory_status:Label
+var shop_buttons:Dictionary={}
+var inventory_signature:String=""
+var confirm_key:CheckButton
+
 
 func _ready()->void:
 	build_map()
@@ -86,7 +104,7 @@ func build_encounters()->void:
 		l.pixel_size=0.006
 		n.add_child(l)
 		monster_labels[id]=l
-	for entry in [[ExpeditionParty.CAMP,"Костёр · поручение"],[ExpeditionParty.SHRINE,"Печать · награда"]]:
+	for entry in [[ExpeditionParty.CAMP,"Лагерь · поручение, кузня и торговля"],[ExpeditionParty.SHRINE,"Печать · награда"]]:
 		var pos:Vector2=entry[0]
 		var n:=MeshFactory.pivot(self,Vector3(pos.x,0,pos.y))
 		MeshFactory.cylinder(n,0.55,0.70,0.45,Vector3(0,0.22,0),MeshFactory.material(Color("#817463")))
@@ -98,6 +116,23 @@ func build_encounters()->void:
 		l.font_size=40
 		l.pixel_size=0.006
 		n.add_child(l)
+
+	# Volumetric forge and quartermaster beside the camp.
+	var smith:=MeshFactory.pivot(self,Vector3(26.0,0,20.0))
+	MeshFactory.humanoid(smith,"npc",Color("#98734e"))
+	var iron:=MeshFactory.material(Color("#647184"),0.35,0.65)
+	var wood:=MeshFactory.material(Color("#705339"))
+	var anvil:=MeshFactory.pivot(self,Vector3(25.2,0,20.9))
+	MeshFactory.box(anvil,Vector3(0.52,0.70,0.43),Vector3(0,0.35,0),wood)
+	MeshFactory.box(anvil,Vector3(0.82,0.22,0.35),Vector3(0,0.80,0),iron)
+	MeshFactory.box(anvil,Vector3(0.34,0.15,0.22),Vector3(0.51,0.85,0),iron)
+	var label:=Label3D.new()
+	label.text="Борин · кузнец"
+	label.position.y=2.2
+	label.billboard=BaseMaterial3D.BILLBOARD_ENABLED
+	label.font_size=42
+	label.pixel_size=0.006
+	smith.add_child(label)
 
 func ui_button(caption:String,callback:Callable)->Button:
 	var b:=Button.new()
@@ -130,10 +165,10 @@ func build_ui()->void:
 	lobby=PanelContainer.new()
 	root.add_child(lobby)
 	lobby.set_anchors_preset(Control.PRESET_CENTER)
-	lobby.offset_left=-290
-	lobby.offset_right=290
-	lobby.offset_top=-180
-	lobby.offset_bottom=180
+	lobby.offset_left=-375
+	lobby.offset_right=375
+	lobby.offset_top=-300
+	lobby.offset_bottom=300
 	var column:=VBoxContainer.new()
 	column.add_theme_constant_override("separation",10)
 	lobby.add_child(column)
@@ -142,7 +177,7 @@ func build_ui()->void:
 	title.add_theme_font_size_override("font_size",22)
 	column.add_child(title)
 	var info:=Label.new()
-	info.text="Сначала запусти локальный Godot-сервер (см. README).\nОткрой два окна игры, введи одинаковый код комнаты.\nВыбери класс, прими поручение у костра и очисти руины.\nСервер рассчитывает движение, бой, опыт и награды."
+	info.text="Локальный сервер · 4 личных персонажа или временный гость.\nКлюч доступа храните отдельно: восстановить его без копии нельзя."
 	info.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(info)
 	name_field=LineEdit.new()
@@ -160,12 +195,47 @@ func build_ui()->void:
 	column.add_child(role_field)
 	connect_button=ui_button("Войти в комнату (localhost:9080)",connect_local)
 	column.add_child(connect_button)
+	connect_button.text="Гость · без сохранения"
+	key_label=Label.new()
+	key_label.text="Ключ доступа (64 символа, не пароль)"
+	column.add_child(key_label)
+	key_field=LineEdit.new()
+	key_field.secret=true
+	key_field.max_length=64
+	key_field.placeholder_text="Ключ ранее созданного аккаунта"
+	column.add_child(key_field)
+	var account_row:=HBoxContainer.new()
+	column.add_child(account_row)
+	register_button=ui_button("Создать аккаунт",func():connect_account("register"))
+	login_button=ui_button("Войти по ключу",func():connect_account("login"))
+	copy_button=ui_button("Копировать ключ",func():DisplayServer.clipboard_set(key_field.text))
+	reveal_button=ui_button("Показать / скрыть",func():key_field.secret=not key_field.secret)
+	for b in [register_button,login_button,copy_button,reveal_button]:
+		account_row.add_child(b)
+	copy_button.hide()
+	confirm_key=CheckButton.new()
+	confirm_key.text="Я сохранил ключ доступа"
+	column.add_child(confirm_key)
+	confirm_key.hide()
+	confirm_key.toggled.connect(func(_value):refresh_slot())
+	slot_field=OptionButton.new()
+	column.add_child(slot_field)
+	slot_field.hide()
+	var slot_row:=HBoxContainer.new()
+	column.add_child(slot_row)
+	create_button=ui_button("Создать в слоте",create_character)
+	join_button=ui_button("Начать поход",join_character)
+	slot_row.add_child(create_button)
+	slot_row.add_child(join_button)
+	create_button.hide()
+	join_button.hide()
+	slot_field.item_selected.connect(func(_index):refresh_slot())
 	combat_panel=PanelContainer.new()
 	root.add_child(combat_panel)
 	combat_panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	combat_panel.offset_left=-575
 	combat_panel.offset_right=575
-	combat_panel.offset_top=-214
+	combat_panel.offset_top=-268
 	combat_panel.offset_bottom=-12
 	var stack:=VBoxContainer.new()
 	combat_panel.add_child(stack)
@@ -184,6 +254,21 @@ func build_ui()->void:
 		b.focus_mode=Control.FOCUS_NONE
 		actions.add_child(b)
 		action_buttons[id]=b
+	inventory_status=Label.new()
+	stack.add_child(inventory_status)
+	var shop:=HBoxContainer.new()
+	stack.add_child(shop)
+	inventory_field=OptionButton.new()
+	inventory_field.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	inventory_field.fit_to_longest_item=false
+	inventory_field.clip_text=true
+	shop.add_child(inventory_field)
+	for pair in [["buy","Купить"],["sell","Продать"],["equip","Надеть"],["craft","Ковать"],["commission","Заказ"]]:
+		var id:String=pair[0]
+		var b:=ui_button(pair[1],func():send_item_action(id))
+		b.focus_mode=Control.FOCUS_NONE
+		shop.add_child(b)
+		shop_buttons[id]=b
 	if DisplayServer.is_touchscreen_available() or OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios"):
 		var move_row:=HBoxContainer.new()
 		stack.add_child(move_row)
@@ -196,8 +281,19 @@ func build_ui()->void:
 	combat_panel.hide()
 
 func connect_local()->void:
+	mode="guest"
+	start_connection()
+
+func connect_account(request:String)->void:
+	if request=="login" and not ExpeditionAccountStore.valid_key(key_field.text.strip_edges().to_lower()):
+		status.text="Введите полный ключ доступа."
+		return
+	mode=request
+	start_connection()
+
+func start_connection()->void:
 	var room:=room_field.text.strip_edges().to_upper()
-	if not ExpeditionNetworkRules.room_code(room) or not ExpeditionNetworkRules.hero_name(name_field.text.strip_edges()):
+	if not ExpeditionNetworkRules.room_code(room) or (mode=="guest" and not ExpeditionNetworkRules.hero_name(name_field.text.strip_edges())):
 		status.text="Код: 3–12 латинских букв/цифр. Имя: до 24 символов."
 		return
 	if is_instance_valid(peer) and peer.get_ready_state()!=WebSocketPeer.STATE_CLOSED:
@@ -205,6 +301,8 @@ func connect_local()->void:
 	peer=WebSocketPeer.new()
 	own_id=-1
 	joined=false
+	account_ready=false
+	slots=[]
 	adventure={}
 	my_hero={}
 	opened=false
@@ -213,7 +311,68 @@ func connect_local()->void:
 		status.text="Не удалось начать соединение."
 		return
 	connect_button.disabled=true
+	register_button.disabled=true
+	login_button.disabled=true
 	status.text="Подключение..."
+
+func refresh_slot()->void:
+	if not account_ready or slots.size()!=4:
+		return
+	var index:int=slot_field.selected
+	var occupied:bool=slots[index]!=null
+	create_button.disabled=occupied
+	join_button.disabled=not occupied or (confirm_key.visible and not confirm_key.button_pressed)
+	if occupied:
+		var record:Dictionary=slots[index]
+		name_field.text=record.name
+		for i in range(role_field.item_count):
+			if role_field.get_item_metadata(i)==record.role:
+				role_field.select(i)
+	name_field.editable=not occupied
+	role_field.disabled=occupied
+
+func show_profile(data:Dictionary)->void:
+	account_ready=true
+	slots=data.slots
+	var previous:int=maxi(0,slot_field.selected)
+	slot_field.clear()
+	for i in range(slots.size()):
+		var record:Variant=slots[i]
+		var label:="Пустой слот" if record==null else "%s · %s · ур. %s · %s золота"%[record.name,ExpeditionParty.ROLES[record.role].name,record.level,record.gold]
+		slot_field.add_item("%d. %s"%[i+1,label])
+	slot_field.select(mini(previous,slots.size()-1))
+	slot_field.show()
+	create_button.show()
+	join_button.show()
+	refresh_slot()
+	if data.has("key"):
+		key_field.text=data.key
+		copy_button.show()
+		confirm_key.show()
+		confirm_key.button_pressed=false
+		refresh_slot()
+		key_label.text="НОВЫЙ КЛЮЧ: скопируйте и сохраните отдельно!"
+		status.text="Аккаунт создан. Сохраните ключ; затем выберите слот."
+	else:
+		status.text="Кабинет · выберите персонажа или создайте нового."
+		if mode=="login":
+			key_field.clear()
+
+func create_character()->void:
+	if account_ready and ExpeditionNetworkRules.hero_name(name_field.text.strip_edges()):
+		peer.send_text(JSON.stringify({"type":"create_hero","slot":slot_field.selected,"name":name_field.text.strip_edges(),"role":str(role_field.get_selected_metadata())}))
+
+func join_character()->void:
+	if account_ready and not join_button.disabled and ExpeditionNetworkRules.room_code(room_field.text.strip_edges().to_upper()):
+		peer.send_text(JSON.stringify({"type":"join_account","version":ExpeditionNetworkRules.VERSION,"slot":slot_field.selected,"room":room_field.text.strip_edges().to_upper()}))
+		key_field.clear()
+		copy_button.hide()
+		confirm_key.hide()
+
+func send_item_action(id:String)->void:
+	if joined and inventory_field.selected>=0:
+		peer.send_text(JSON.stringify({"type":"action","action":id,"target":str(inventory_field.get_selected_metadata()),"epoch":int(adventure.get("epoch",-1))}))
+
 
 func _unhandled_input(event:InputEvent)->void:
 	if not joined:
@@ -253,6 +412,14 @@ func _process(delta:float)->void:
 			closed=true
 			joined=false
 			connect_button.disabled=false
+			register_button.disabled=false
+			login_button.disabled=false
+			account_ready=false
+			slot_field.hide()
+			create_button.hide()
+			join_button.hide()
+			name_field.editable=true
+			role_field.disabled=false
 			lobby.show()
 			combat_panel.hide()
 			Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
@@ -267,7 +434,13 @@ func _process(delta:float)->void:
 		return
 	if not opened:
 		opened=true
-		peer.send_text(JSON.stringify({"type":"join","version":ExpeditionNetworkRules.VERSION,"room":room_field.text.strip_edges().to_upper(),"name":name_field.text.strip_edges(),"role":str(role_field.get_selected_metadata())}))
+		if mode=="guest":
+			peer.send_text(JSON.stringify({"type":"join","version":ExpeditionNetworkRules.VERSION,"room":room_field.text.strip_edges().to_upper(),"name":name_field.text.strip_edges(),"role":str(role_field.get_selected_metadata())}))
+		else:
+			var request:Dictionary={"type":mode,"version":ExpeditionNetworkRules.VERSION}
+			if mode=="login":
+				request.key=key_field.text.strip_edges().to_lower()
+			peer.send_text(JSON.stringify(request))
 	while peer.get_available_packet_count()>0:
 		var raw:=peer.get_packet()
 		if raw.size()>8192:
@@ -281,8 +454,16 @@ func _process(delta:float)->void:
 			joined=true
 			lobby.hide()
 			combat_panel.show()
+		elif msg.get("type")=="profile":
+			show_profile(msg)
 		elif msg.get("type")=="notice":
 			last_notice=str(msg.get("text",""))
+			if not joined:
+				status.text=last_notice
+				if not account_ready:
+					connect_button.disabled=false
+					register_button.disabled=false
+					login_button.disabled=false
 		elif msg.get("type")=="snapshot" and joined and typeof(msg.get("players"))==TYPE_ARRAY:
 			snapshot(msg.players)
 			if typeof(msg.get("adventure"))==TYPE_DICTIONARY:
@@ -395,6 +576,32 @@ func update_adventure(data:Dictionary)->void:
 				create_tween().tween_method(func(angle:float):MeshFactory.joint(monster_parts[id],"torso",angle,Vector3.FORWARD),0.17,0.0,0.3)
 	var title:=str(ExpeditionParty.ROLES[my_hero.role].name)
 	hero_status.text="%s · Уровень %d · HP %d/%d · MP %d/%d · %d опыта · %d золота · зелий %d"%[title,my_hero.level,my_hero.hp,my_hero.max_hp,my_hero.mp,my_hero.max_mp,my_hero.xp,my_hero.gold,my_hero.potion]
+	var inv:Dictionary=my_hero.get("inventory",{})
+	var signature:=JSON.stringify(inv)+str(my_hero.get("weapon",""))+str(my_hero.get("armor",""))
+	if signature!=inventory_signature:
+		inventory_signature=signature
+		var choice:Variant=inventory_field.get_selected_metadata() if inventory_field.selected>=0 else "potion"
+		inventory_field.clear()
+		inventory_field.add_item("Зелье · 6 золота")
+		inventory_field.set_item_metadata(0,"potion")
+		for item in ExpeditionParty.ITEMS:
+			var rec:Dictionary=ExpeditionParty.ITEMS[item]
+			var label:="%s · есть %d · цена %d"%[rec.name,inv.get(item,0),rec.price]
+			if ExpeditionParty.RECIPES.has(item):
+				var recipe:Dictionary=ExpeditionParty.RECIPES[item]
+				label+=" · крафт: %d руды, %d осколков, %d золота"%[recipe.get("iron",0),recipe.get("shard",0),recipe.gold]
+			if item in [my_hero.get("weapon",""),my_hero.get("armor","")]:
+				label+=" · надето"
+			inventory_field.add_item(label)
+			var i:=inventory_field.item_count-1
+			inventory_field.set_item_metadata(i,item)
+			if choice==item:
+				inventory_field.select(i)
+	inventory_status.text="Рюкзак · %s · завершено походов: %d"%[("сохранение на сервере" if account_ready else "гость, без сохранения"),my_hero.get("victories",0)]
+	if int(my_hero.get("commission",0))==1:
+		inventory_status.text+=" · заказ: изготовить рунный посох"
+	elif int(my_hero.get("commission",0))==2:
+		inventory_status.text+=" · заказ Борина выполнен"
 	var quest:int=int(data.quest)
 	var fight:=str(data.combat)!=""
 	var near_id:=nearest_monster()
@@ -408,6 +615,8 @@ func update_adventure(data:Dictionary)->void:
 		action_buttons[id].disabled=not my_turn or (id=="skill" and int(my_hero.mp)<6) or (id=="potion" and (int(my_hero.potion)<=0 or my_hero.hp>=my_hero.max_hp))
 	action_buttons.rest.disabled=fight or p.distance_to(ExpeditionParty.CAMP)>3.0
 	action_buttons.revive.disabled=fight or int(my_hero.hp)>0
+	for id in shop_buttons:
+		shop_buttons[id].disabled=fight or p.distance_to(ExpeditionParty.CAMP)>3.0 or int(my_hero.hp)<=0 or (id=="commission" and (int(my_hero.get("victories",0))==0 or int(my_hero.get("commission",0))!=0))
 	action_buttons.claim.disabled=quest!=2 or not my_hero.completed or my_hero.claimed or fight or p.distance_to(ExpeditionParty.SHRINE)>3.0
 
 func _exit_tree()->void:

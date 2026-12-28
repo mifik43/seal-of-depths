@@ -1,8 +1,7 @@
 class_name ExpeditionNetworkHost
 extends Node
-## Dedicated local host. Does not read solo saves, credentials, or account data.
-## Binding is intentionally loopback-only until a real authenticated WSS
-## deployment and persistent authenticated character storage are developed.
+## Dedicated local host. Account keys are never logged or sent to other peers.
+## Binding stays loopback-only; this is not a public WSS deployment.
 var listener:=TCPServer.new()
 var peers:Dictionary={}
 var rooms:Dictionary={}
@@ -13,10 +12,73 @@ var snapshot_clock:float=0
 const TICK:=0.05
 
 var port:int=9080
+var store:ExpeditionAccountStore
+var account_sessions:Dictionary={}
+var registration_clock:int=-60000
+
+func persist_room(room:String)->bool:
+	var dirty:=false
+	for peer_id in rooms[room]:
+		var session:Dictionary=peers[peer_id]
+		if session.account!="" and session.character>=0:
+			store.accounts[session.account][session.character].hero=ExpeditionParty.persistent(parties[room].heroes[peer_id])
+			dirty=true
+	if dirty and not store.flush():
+		printerr("NETWORK LAB: account storage unavailable; shutting down")
+		get_tree().quit(1)
+		return false
+	return true
+
+func profile(session:Dictionary,key:String="")->void:
+	var data:Dictionary={"type":"profile","slots":store.profile(session.account)}
+	if key!="":
+		data.key=key
+	send_packet(session.peer,data)
+
+func account_request(id:int,msg:Dictionary)->bool:
+	var session:Dictionary=peers[id]
+	var p:WebSocketPeer=session.peer
+	match msg.get("type"):
+		"register","login":
+			if session.account!="" or msg.get("version")!=ExpeditionNetworkRules.VERSION:
+				p.close(1008,"Invalid account request")
+				return true
+			var key:String=""
+			if msg.type=="register":
+				var now:=Time.get_ticks_msec()
+				if now-registration_clock>=1500:
+					registration_clock=now
+					key=store.register()
+			elif ExpeditionAccountStore.valid_key(msg.get("key")):
+				key=msg.key
+			var digest:=store.authenticate(key)
+			if digest=="" or account_sessions.has(digest):
+				send_packet(p,{"type":"notice","text":"Вход недоступен: проверь ключ, заверши другой сеанс или повтори позже."})
+				return true
+			session.account=digest
+			session.joined_at=Time.get_ticks_msec()
+			account_sessions[digest]=id
+			profile(session,key if msg.type=="register" else "")
+			return true
+		"create_hero":
+			if session.account=="" or not ExpeditionState.integer(msg.get("slot"),0,3) or not ExpeditionNetworkRules.hero_name(msg.get("name")) or typeof(msg.get("role"))!=TYPE_STRING or not store.create_hero(session.account,int(msg.slot),msg.name,msg.role):
+				send_packet(p,{"type":"notice","text":"Персонаж не создан: слот занят или данные неверны."})
+				return true
+			profile(session)
+			return true
+	return false
 
 func _ready()->void:
 	if port<1024 or port>65535 or listener.listen(port,"127.0.0.1")!=OK:
 		printerr("NETWORK LAB: failed to listen on local port")
+		get_tree().quit(1)
+		return
+	var file_path:=OS.get_environment("SEAL_ACCOUNT_STORE")
+	if file_path.is_empty():
+		file_path="user://network_accounts_%d.json"%port
+	store=ExpeditionAccountStore.new(file_path)
+	if not store.healthy:
+		printerr("NETWORK LAB: account store is damaged; no overwrite")
 		get_tree().quit(1)
 		return
 	print("NETWORK LAB: listening on ws://127.0.0.1:",port)
@@ -37,6 +99,8 @@ func remove_peer(id:int)->void:
 		if rooms[room].is_empty():
 			rooms.erase(room)
 			parties.erase(room)
+	if session.account!="" and account_sessions.get(session.account)==id:
+		account_sessions.erase(session.account)
 	(session.peer as WebSocketPeer).close()
 	peers.erase(id)
 
@@ -52,7 +116,21 @@ func packet(id:int,raw:PackedByteArray)->void:
 		return
 	var msg:Dictionary=parsed
 	if session.room=="":
-		if msg.get("type")!="join" or msg.get("version")!=ExpeditionNetworkRules.VERSION or not ExpeditionNetworkRules.room_code(msg.get("room")) or not ExpeditionNetworkRules.hero_name(msg.get("name")) or typeof(msg.get("role"))!=TYPE_STRING or not ExpeditionParty.ROLES.has(msg.role):
+		if account_request(id,msg):
+			return
+		var saved:Dictionary={}
+		var hero_name:String=""
+		var role:String=""
+		if msg.get("type")=="join_account" and session.account!="" and ExpeditionState.integer(msg.get("slot"),0,3):
+			var record:Variant=store.load_hero(session.account,int(msg.slot))
+			if record!=null:
+				hero_name=record.name
+				role=record.hero.role
+				saved=record.hero
+		elif msg.get("type")=="join" and session.account=="" and ExpeditionNetworkRules.hero_name(msg.get("name")) and typeof(msg.get("role"))==TYPE_STRING:
+			hero_name=msg.name
+			role=msg.role
+		if msg.get("version")!=ExpeditionNetworkRules.VERSION or not ExpeditionNetworkRules.room_code(msg.get("room")) or hero_name=="" or not ExpeditionParty.ROLES.has(role):
 			p.close(1008,"Invalid join")
 			return
 		var room:String=msg.room
@@ -70,20 +148,23 @@ func packet(id:int,raw:PackedByteArray)->void:
 			slot+=1
 		session.room=room
 		session.slot=slot
-		session.name=msg.name
+		session.name=hero_name
+		session.character=int(msg.slot) if not saved.is_empty() else -1
 		session.pos=ExpeditionNetworkRules.spawn(slot)
 		rooms[room].append(id)
-		parties[room].add(id,msg.role)
+		parties[room].add(id,role,saved)
 		send_packet(p,{"type":"welcome","id":id,"version":ExpeditionNetworkRules.VERSION})
 	elif msg.get("type")=="input" and ExpeditionNetworkRules.axis(msg.get("x")) and ExpeditionNetworkRules.axis(msg.get("z")):
 		session.axis=Vector2(float(msg.x),float(msg.z))
 		session.last_input=Time.get_ticks_msec()
-	elif msg.get("type")=="action" and typeof(msg.get("action"))==TYPE_STRING and typeof(msg.get("target",""))==TYPE_STRING and str(msg.action) in ["quest","rest","revive","claim","engage","attack","skill","guard","potion","retreat"]:
+	elif msg.get("type")=="action" and typeof(msg.get("action"))==TYPE_STRING and typeof(msg.get("target",""))==TYPE_STRING and str(msg.action) in ["quest","rest","revive","claim","engage","attack","skill","guard","potion","retreat","buy","sell","equip","craft","commission"]:
 		var party:ExpeditionParty=parties[session.room]
 		var positions:Dictionary={}
 		for member in rooms[session.room]:
 			positions[member]=peers[member].pos
 		if party.act(id,msg.action,msg.get("target",""),msg.get("epoch"),positions,Time.get_ticks_msec()):
+			if not persist_room(session.room):
+				return
 			if msg.action=="revive":
 				session.pos=ExpeditionParty.CAMP
 				session.axis=Vector2.ZERO
@@ -94,6 +175,9 @@ func packet(id:int,raw:PackedByteArray)->void:
 		p.close(1008,"Invalid input")
 
 func _process(delta:float)->void:
+	if not store.healthy:
+		get_tree().quit(1)
+		return
 	var now:=Time.get_ticks_msec()
 	while listener.is_connection_available():
 		var stream:=listener.take_connection()
@@ -106,12 +190,12 @@ func _process(delta:float)->void:
 		ws.max_queued_packets=24
 		if ws.accept_stream(stream)==OK:
 			serial+=1
-			peers[serial]={"peer":ws,"room":"","name":"","slot":-1,"pos":Vector2.ZERO,"axis":Vector2.ZERO,"joined_at":now,"last_input":now,"rate_time":now,"rate":0}
+			peers[serial]={"peer":ws,"room":"","name":"","slot":-1,"pos":Vector2.ZERO,"axis":Vector2.ZERO,"joined_at":now,"last_input":now,"rate_time":now,"rate":0,"account":"","character":-1}
 	for id in peers.keys():
 		var session:Dictionary=peers[id]
 		var ws:WebSocketPeer=session.peer
 		ws.poll()
-		if ws.get_ready_state()==WebSocketPeer.STATE_CLOSED or (session.room=="" and now-int(session.joined_at)>6000):
+		if ws.get_ready_state()==WebSocketPeer.STATE_CLOSED or (session.room=="" and now-int(session.joined_at)>(120000 if session.account!="" else 10000)):
 			remove_peer(id)
 			continue
 		if ws.get_ready_state()!=WebSocketPeer.STATE_OPEN:
@@ -125,6 +209,8 @@ func _process(delta:float)->void:
 				ws.close(1008,"Input rate exceeded")
 				break
 			packet(id,ws.get_packet())
+			if not store.healthy:
+				return
 			if ws.get_ready_state()!=WebSocketPeer.STATE_OPEN:
 				break
 	accumulator=minf(accumulator+delta,0.20)
@@ -147,7 +233,7 @@ func _process(delta:float)->void:
 					var s:Dictionary=peers[id]
 					roster.append({"id":id,"name":s.name,"x":s.pos.x,"z":s.pos.y})
 				for id in rooms[room]:
-					send_packet(peers[id].peer,{"type":"snapshot","players":roster,"adventure":party.snapshot(now)})
+					send_packet(peers[id].peer,{"type":"snapshot","players":roster,"adventure":party.snapshot(now,id)})
 
 func _exit_tree()->void:
 	for id in peers.keys():

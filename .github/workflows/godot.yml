@@ -30,12 +30,14 @@ jobs:
           timeout 90s Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://tests/test_suite.gd --fixed-fps 60 2>&1 | tee /tmp/tests.log
           if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:' /tmp/tests.log; then exit 1; fi
           grep -E 'GODOT TESTS: [0-9]+/[0-9]+ passed' /tmp/tests.log
-      - name: Run dedicated local server and three real Godot clients
+      - name: Run dedicated local server and real Godot clients, then restart accounts
         run: |
           set -euo pipefail
+          TEST_STORE="$(mktemp -d)"
+          export SEAL_ACCOUNT_STORE="$TEST_STORE/accounts.json"
           Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://network/server.gd >/tmp/network-server.log 2>&1 &
           SERVER_PID=$!
-          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          trap 'kill "$SERVER_PID" 2>/dev/null || true; rm -rf "$TEST_STORE"' EXIT
           for i in $(seq 1 30); do
             if grep -q 'NETWORK LAB: listening' /tmp/network-server.log; then break; fi
             if ! kill -0 "$SERVER_PID" 2>/dev/null; then cat /tmp/network-server.log; exit 1; fi
@@ -45,3 +47,19 @@ jobs:
           timeout 75s Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://tests/network_suite.gd 2>&1 | tee /tmp/network-tests.log
           if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:' /tmp/network-tests.log /tmp/network-server.log; then exit 1; fi
           grep -E 'NETWORK TESTS: [0-9]+/[0-9]+ passed' /tmp/network-tests.log
+
+          timeout 75s Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://tests/account_suite.gd 2>&1 | tee /tmp/account-tests.log
+          grep -E 'ACCOUNT TESTS: [0-9]+/[0-9]+ passed' /tmp/account-tests.log
+          kill "$SERVER_PID"
+          wait "$SERVER_PID" || true
+          Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://network/server.gd >/tmp/network-restart.log 2>&1 &
+          SERVER_PID=$!
+          for i in $(seq 1 30); do
+            if grep -q 'NETWORK LAB: listening' /tmp/network-restart.log; then break; fi
+            if ! kill -0 "$SERVER_PID" 2>/dev/null; then cat /tmp/network-restart.log; exit 1; fi
+            sleep 1
+          done
+          grep -q 'NETWORK LAB: listening' /tmp/network-restart.log
+          timeout 45s Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://tests/account_suite.gd -- --reload 2>&1 | tee /tmp/account-reload.log
+          grep -E 'ACCOUNT TESTS: [0-9]+/[0-9]+ passed' /tmp/account-reload.log
+          if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:' /tmp/account-tests.log /tmp/account-reload.log /tmp/network-server.log /tmp/network-restart.log; then exit 1; fi
