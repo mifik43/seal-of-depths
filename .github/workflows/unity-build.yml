@@ -109,6 +109,17 @@ jobs:
           TARGET: ${{ matrix.target }}
         run: |
           set -euo pipefail
+          # GameCI validates and writes its platform-specific customBuildPath.
+          # Move the completed player to the stable paths used by local checks and artifacts.
+          case "$TARGET" in
+            Android)
+              mv unity/Builds/Android/SealOfDepths-Unity-demo.apk unity/Builds/SealOfDepths-Unity-demo.apk
+              ;;
+            WebGL)
+              mv unity/Builds/WebGL/SealOfDepths-Unity-demo unity/Builds/Web
+              ;;
+            *) exit 2 ;;
+          esac
           /usr/bin/python3 unity/Tools/verify_player_build.py "$TARGET"
           if [[ "$TARGET" == Android ]]; then
             apksigner verify --verbose unity/Builds/SealOfDepths-Unity-demo.apk

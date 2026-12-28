@@ -26,6 +26,24 @@ namespace SealUnity.Editor
             }
         }
 
+        static string ResolveOutput(string projectRoot, string fallback, BuildTarget target)
+        {
+            string[] args = Environment.GetCommandLineArgs();
+            for(int i=0;i<args.Length;i++){
+                if(args[i]!="-customBuildPath")continue;
+                if(i+1>=args.Length || string.IsNullOrWhiteSpace(args[i+1]))
+                    throw new InvalidOperationException("Missing GameCI custom build path.");
+                string path=Path.GetFullPath(args[i+1], projectRoot);
+                string safeRoot=Path.GetFullPath(Path.Combine(projectRoot,"Builds"))+Path.DirectorySeparatorChar;
+                if(!path.StartsWith(safeRoot,StringComparison.Ordinal))
+                    throw new InvalidOperationException("Build output must be inside the project's Builds directory.");
+                if(target==BuildTarget.Android && !path.EndsWith(".apk",StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException("GameCI Android output must be an APK.");
+                return path;
+            }
+            return fallback;
+        }
+
         static void BuildPlayer()
         {
             string projectRoot = Directory.GetParent(Application.dataPath).FullName;
@@ -66,6 +84,9 @@ namespace SealUnity.Editor
                 PlayerSettings.WebGL.decompressionFallback = false;
                 output = Path.Combine(projectRoot, "Builds", "Web");
             }
+            // GameCI validates the exact output path it passes on the command line.
+            // Local batch builds (without that flag) keep their documented paths.
+            output = ResolveOutput(projectRoot, output, target);
             AssetDatabase.SaveAssets();
             Directory.CreateDirectory(Path.GetDirectoryName(output));
             BuildReport report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
