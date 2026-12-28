@@ -108,6 +108,16 @@ class AndroidPackageTests(unittest.TestCase):
         with self.assertRaises(FileExistsError):
             package_update(self.apk,self.dest,21,"0.21.0","apksigner","aapt")
 
+    def test_retirement_marker_is_preserved(self):
+        self.native_apk()
+        retired=b'{"retired":true,"package":"org.sealofdepths.game.preview10","last_version_code":19}\n'
+        (self.dest/"update.json").write_bytes(retired)
+        permissions=Mock(stdout="uses-permission: name='android.permission.INTERNET'\nuses-permission: name='android.permission.REQUEST_INSTALL_PACKAGES'\n")
+        with patch("prepare_android_update.subprocess.run", side_effect=[self.signer(),self.badging(),permissions]):
+            package_update(self.apk,self.dest,20,"0.20.0","apksigner","aapt")
+        self.assertEqual((self.dest/"update.json").read_bytes(),retired)
+        self.assertTrue((self.dest/MANIFEST_NAME).is_file())
+
     def test_reject_stale_assets(self):
         (self.dest/MANIFEST_NAME).write_text("{}")
         with patch("prepare_android_update.subprocess.run",side_effect=[self.signer(),self.badging()]):

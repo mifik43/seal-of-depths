@@ -1,14 +1,13 @@
 <!doctype html>
-<html lang="ru" data-android-line="legacy">
+<html lang="ru">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#111a24">
-  <meta name="description" content="Официальная Android-сборка Печати глубин.">
-  <title>Печать глубин · Android</title>
+  <meta name="description" content="Переход с предыдущей линии Android игры Печать глубин.">
+  <title>Печать глубин · переход с 0.19</title>
   <link rel="icon" href="index.icon.png">
   <link rel="stylesheet" href="android.css">
-  <script type="module" src="android.js"></script>
 </head>
 <body>
   <main>
@@ -16,32 +15,22 @@
     <article>
       <header>
         <img src="index.icon.png" width="72" height="72" alt="">
-        <div><p class="eyebrow">ПЕЧАТЬ ГЛУБИН</p><h1>Предыдущая линия Android</h1></div>
+        <div><p class="eyebrow">ПЕЧАТЬ ГЛУБИН</p><h1>Переход с версии 0.19</h1></div>
       </header>
-      <p class="lead">Последняя сборка прежней линии 0.19 (preview10). Для новой версии 0.20 воспользуйся отдельной установкой.</p>
-      <dl>
-        <div><dt>Версия</dt><dd id="version">—</dd></div>
-        <div><dt>Размер</dt><dd id="size">—</dd></div>
-      </dl>
-      <p class="status" id="status" role="status" aria-live="polite">Проверяем доступность последней версии…</p>
-      <progress id="progress" value="0" max="1" hidden aria-label="Загрузка APK"></progress>
-      <button id="prepare" hidden type="button">Загрузить и проверить APK</button>
-      <button id="cancel" class="secondary" hidden type="button">Отмена</button>
-      <a id="download" class="button" hidden>Сохранить проверенный APK</a>
-      <button id="retry" class="secondary" hidden type="button">Повторить проверку</button>
-      <p class="note"><a href="android.html">Перейти к новой отдельной версии 0.20+</a></p>
+      <p class="lead">Прежняя линия Android (preview10, версии до 0.19) завершена. Её APK больше не раздаётся на этом сайте. Уже установленная игра продолжает работать; обновление сайта не удаляет её данные.</p>
       <section>
-        <h2>Как установить</h2>
+        <h2>Как сохранить героя</h2>
         <ol>
-          <li>Загрузи APK. Сайт проверит размер и контрольную сумму SHA-256 всего файла.</li>
-          <li>Открой загруженный файл и подтверди обновление в Android. Система проверит подпись приложения.</li>
-          <li>Не удаляй старую игру: установка поверх сохраняет локальные данные. На всякий случай сохрани героя в облако.</li>
+          <li>Не удаляй старое приложение. В версии 0.19 сохрани героя в облачный слот или экспортируй код сохранения.</li>
+          <li>Установи новую версию 0.20+. Она имеет отдельный идентификатор приложения и устанавливается рядом со старой.</li>
+          <li>В новой игре войди в тот же личный кабинет или импортируй сохранённый код. Убедись, что герой и прогресс восстановлены.</li>
+          <li>Только после проверки переноса при желании можно удалить старую версию.</li>
         </ol>
-        <p class="note">Если системный установщик недоступен или подпись отличается, не продолжай установку. Это тестовая сборка, не Google Play.</p>
+        <p class="note">Если не удалось перенести прогресс, оставь старое приложение установленным и повтори перенос. Новая линия preview20 получает дальнейшие обновления отдельно.</p>
       </section>
-      <noscript>Для проверки файла и загрузки включи JavaScript.</noscript>
+      <a class="button" href="android.html">Скачать новую версию Android 0.20+</a>
     </article>
-    <p class="footer">Без входа в аккаунт · Без обязательного обновления</p>
+    <p class="footer">Прежние локальные сохранения остаются в старом приложении</p>
   </main>
 </body>
 </html>

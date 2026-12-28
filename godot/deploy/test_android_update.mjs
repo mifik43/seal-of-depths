@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {createHash, webcrypto} from "node:crypto";
-import {readFile} from "node:fs/promises";
+import {readFile,readdir} from "node:fs/promises";
+import {join} from "node:path";
 import {
   ORIGIN, PACKAGE_ID, LEGACY_PACKAGE_ID, MANIFEST_PATH, LEGACY_MANIFEST_PATH, MAX_APK_SIZE, MAX_CHUNK_SIZE, validateManifest,
   fetchManifest, downloadApk
@@ -96,4 +97,30 @@ await rejects(()=>fetchManifest(async()=>new Response(JSON.stringify(legacy())),
 await rejects(()=>fetchManifest(async()=>({status:200,redirected:true,url:ORIGIN+MANIFEST_PATH,body:new Response(JSON.stringify(legacy())).body}),undefined,"legacy"));
 await rejects(()=>downloadApk({...legacy(),sha256:"a".repeat(64)},{subtle:webcrypto.subtle,fetcher:legacyFetch,line:"legacy"}));
 await rejects(()=>downloadApk(legacyManifest,{subtle:webcrypto.subtle,fetcher:async()=>new Response(first.subarray(0,6)),line:"legacy"}));
+// Retired public endpoint intentionally is not an installable manifest.
+const retired=JSON.parse(await readFile(new URL("./browser/update.json",import.meta.url),"utf8"));
+check(()=>assert.deepEqual(retired,{retired:true,package:LEGACY_PACKAGE_ID,last_version_code:19}));
+check(()=>assert.throws(()=>validateManifest(retired,"legacy")));
+check(()=>assert.throws(()=>validateManifest(retired,"current")));
+await rejects(()=>fetchManifest(async()=>new Response(JSON.stringify(retired)),undefined,"legacy"));
+// Optional exact final static distribution verification.
+if(process.argv[2]){
+  const dist=process.argv[2];
+  const finalRetired=JSON.parse(await readFile(join(dist,LEGACY_MANIFEST_PATH),"utf8"));
+  check(()=>assert.deepEqual(finalRetired,retired));
+  const names=await readdir(dist);
+  check(()=>assert(!names.some(n=>/^android-v(?:[1-9]|1[0-9])-part-\d+\.bin$/.test(n))));
+  const live=validateManifest(JSON.parse(await readFile(join(dist,MANIFEST_PATH),"utf8")));
+  const hash=createHash("sha256");
+  let size=0;
+  for(const part of live.chunks){
+    const bytes=await readFile(join(dist,part.path));
+    check(()=>assert.equal(bytes.length,part.size));
+    size+=bytes.length;hash.update(bytes);
+  }
+  check(()=>assert.equal(size,live.size));
+  check(()=>assert.equal(hash.digest("hex"),live.sha256));
+  const legacyPage=await readFile(join(dist,"android-legacy.html"),"utf8");
+  check(()=>assert(legacyPage.includes("Не удаляй старое приложение") && legacyPage.includes('href="android.html"') && !legacyPage.includes('src="android.js"')));
+}
 console.log("ANDROID WEB UPDATE: "+checks+"/"+checks+" checks passed; exact bytes verified, corruption and redirects rejected.");
