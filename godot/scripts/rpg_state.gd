@@ -2,7 +2,7 @@ class_name ExpeditionState
 extends RefCounted
 ## Pure, testable campaign rules. World and UI may not invent item prices,
 ## damage, experience, or rewards. Separate from the legacy web campaign.
-const VERSION := 17
+const VERSION := 18
 const RACES := {
 	"human": {"name": "Человек", "hp": 6, "mp": 6, "atk": 1, "def": 0},
 	"elf": {"name": "Эльф", "hp": 0, "mp": 14, "atk": 2, "def": 0},
@@ -248,6 +248,7 @@ var realm_progress:Dictionary=ExpeditionRealms.fresh()
 var kingdom_id:String=ExpeditionKingdoms.UNBOUND
 var kingdom_order:Dictionary={"kills":0,"claimed":false}
 var attribute_training:Dictionary=ExpeditionKingdoms.zero()
+var adventures:=ExpeditionAdventureJournal.new()
 var waystones:Dictionary={}
 const HUNTS:={
 	"wolf":{"title":"Стая у рощи","need":3,"xp":55,"gold":20},
@@ -305,6 +306,7 @@ func new_hero(hero: String, race: String, school: String, kingdom:String=Expedit
 	kingdom_id=kingdom
 	kingdom_order={"kills":0,"claimed":false}
 	attribute_training=ExpeditionKingdoms.zero()
+	adventures=ExpeditionAdventureJournal.new()
 	level = 1
 	xp = 0
 	points = 0
@@ -380,6 +382,19 @@ func new_hero(hero: String, race: String, school: String, kingdom:String=Expedit
 	bleeding=0
 	restore()
 	return true
+
+func record_adventure(event:String,subject:String="")->void:
+	adventures.record(event,subject)
+
+func claim_adventure(id:String)->Dictionary:
+	if not active_enemy.is_empty() or not adventures.claimable(id):return {}
+	var preview:=adventures.reward(id)
+	if preview.is_empty() or gold+int(preview.gold)>100000:return {}
+	var prize:=adventures.claim(id)
+	if prize.is_empty():return {}
+	gold+=int(prize.gold)
+	award(int(prize.xp))
+	return prize
 
 func profession_attributes()->Dictionary:
 	var ranks:Dictionary={}
@@ -559,7 +574,9 @@ func craft(id: String) -> bool:
 			return false
 	for k in recipe.need:
 		take(k,recipe.need[k])
-	return give(id,recipe.count)
+	if not give(id,recipe.count):return false
+	record_adventure("craft",id)
+	return true
 
 func open_chest() -> bool:
 	if chest_opened or not active_enemy.is_empty() or gold>99980 or quantity("crystal")>=99 or quantity("ore")>96 or quantity("potion")>=99:
@@ -596,6 +613,7 @@ func gather_resource(id:String)->bool:
 	if not give(def.item,def.count):
 		return false
 	resource_ready[id]=world_minutes+int(def.minutes)
+	record_adventure("gather_resource",kind)
 	match id:
 		"herbs":herbs_collected=true
 		"frontier_ore":frontier_ore=true
@@ -891,12 +909,14 @@ func travel(destination:String)->bool:
 	if destination=="wilds" and region!="highlands":
 		wild_origin=region
 	region=destination
+	record_adventure("visit",destination)
 	return true
 
 func activate_waystone(id:String)->bool:
 	if not active_enemy.is_empty() or waystones.has(id) or not ExpeditionWaystones.permitted(id,self):return false
 	if ExpeditionWaystones.STONES[id].region!=region:return false
 	waystones[id]=true
+	record_adventure("discover","stone_"+id)
 	return true
 
 func can_waystone_travel(origin:String,destination:String)->bool:
@@ -909,6 +929,7 @@ func waystone_travel(origin:String,destination:String)->bool:
 	# Only the two valid legacy approach regions may be stored in wild_origin.
 	if next_region=="wilds" and region=="frontier":wild_origin="frontier"
 	region=next_region
+	record_adventure("visit",next_region)
 	advance_world(ExpeditionWaystones.MINUTES)
 	return true
 
@@ -929,12 +950,14 @@ func profession(id:String)->bool:
 	if id=="smith_craft" and smith_stage==1 and frontier_ore and quantity("gray_ore")>=3 and quantity("forge_hammer")==0:
 		take("gray_ore",3)
 		give("forge_hammer")
+		record_adventure("craft","forge_hammer")
 		smith_stage=2
 		award(45)
 		return true
 	if id=="herb_craft" and herb_stage==1 and frontier_herbs and quantity("silverleaf")>=3 and quantity("potion")<=97:
 		take("silverleaf",3)
 		give("silver_brew")
+		record_adventure("craft","silver_brew")
 		give("potion",2)
 		herb_stage=2
 		ally_earn("mystic")
@@ -964,6 +987,7 @@ func read_clue(id:String)->bool:
 	if region!="crypt" or not active_enemy.is_empty() or not id in RUNE_ORDER or deep_clues.has(id):
 		return false
 	deep_clues[id]=true
+	record_adventure("discover","clue_"+id)
 	return true
 
 func place_rune(id:String)->bool:
@@ -1053,6 +1077,7 @@ func field_kill(kind:String)->bool:
 		return false
 	var mob:Dictionary=FIELD_MOBS[kind]
 	ExpeditionRealms.record_kill(self,kind)
+	record_adventure("field_kill",kind)
 	if kingdom_id=="earth" and kind=="wolf":kingdom_order.kills=mini(3,int(kingdom_order.kills)+1)
 	guilds.record(kind)
 	gold=mini(100000,gold+int(mob.gold))
@@ -1075,6 +1100,7 @@ func discover_field(id:String)->bool:
 	if region!="wilds" or not LOCATIONS.has(id) or field_discoveries.has(id):
 		return false
 	field_discoveries[id]=true
+	record_adventure("discover","wild_"+id)
 	award(18)
 	return true
 
@@ -1138,6 +1164,7 @@ func break_natural(c:Vector2i)->bool:
 	if not give(data.loot,data.count):
 		return false
 	world_destroyed[key]=true
+	record_adventure("gather_resource","natural_"+kind)
 	var duration:=ExpeditionResources.natural_minutes(kind)
 	if duration>0:resource_ready["natural:"+key]=world_minutes+duration
 	return true
@@ -1278,6 +1305,7 @@ func ally_action(role:String,action:String)->bool:
 		# normal boss-reward and gate logic.
 		enemy_hp[active_enemy]=maxi(1,int(enemy_hp[active_enemy])-ally_damage(role))
 	ally_gain(role,4 if action=="guard" else 5)
+	record_adventure("ally_action",action)
 	return true
 
 func ally_gather_resource(role:String,id:String)->bool:
@@ -1286,6 +1314,7 @@ func ally_gather_resource(role:String,id:String)->bool:
 	ally_focus[role]-=ally_cost(role,"gather")
 	ally_gain(role,7)
 	guilds.record("ally_gather")
+	record_adventure("ally_gather",role)
 	return true
 
 func advance_world(minutes:int)->void:
@@ -1363,6 +1392,7 @@ func process_resource(cell:String,recipe_id:String)->bool:
 	for item in recipe.need:
 		take(item,recipe.need[item])
 	give(recipe_id,int(recipe.count))
+	record_adventure("craft",recipe_id)
 	if camp_stage==2:
 		camp_processed=mini(3,camp_processed+1)
 	return true
@@ -1394,6 +1424,7 @@ func gather_by_ally(role:String,cell:Vector2i)->bool:
 	ally_focus[role]-=ally_cost(role,"gather")
 	ally_gain(role,7)
 	guilds.record("ally_gather")
+	record_adventure("ally_gather",role)
 	return true
 
 func accept_highland()->bool:
@@ -1406,6 +1437,7 @@ func visit_highland(id:String)->bool:
 	if region!="highlands" or not HIGHLAND_LOCATIONS.has(id) or highland_sites.has(id):
 		return false
 	highland_sites[id]=true
+	record_adventure("discover","high_"+id)
 	award(30)
 	return true
 
@@ -1466,6 +1498,7 @@ func accept_moon()->bool:
 func visit_moon(id:String)->bool:
 	if region!="moonwood" or not MOON_LOCATIONS.has(id) or moon_sites.has(id):return false
 	moon_sites[id]=true
+	record_adventure("discover","moon_"+id)
 	award(45)
 	return true
 
@@ -1495,7 +1528,7 @@ func claim_moon_hunt(kind:String)->bool:
 	return true
 
 func save_data() -> Dictionary:
-	return {"version":VERSION,"kingdom_id":kingdom_id,"kingdom_order":kingdom_order.duplicate(),"attribute_training":attribute_training.duplicate(),"realm_progress":realm_progress.duplicate(true),"hero_name":hero_name,"race":race_id,"class":class_id,"level":level,"xp":xp,"points":points,"gold":gold,"hp":hp,"mp":mp,"training":training.duplicate(),"inventory":inventory.duplicate(),"weapon":weapon,"armor":armor,"accessory":accessory,"enemy_hp":enemy_hp.duplicate(),"quest":quest,"chest":chest_opened,"herbs":herbs_collected,"won":won,"region":region,"frontier_ore":frontier_ore,"frontier_herbs":frontier_herbs,"smith_stage":smith_stage,"herb_stage":herb_stage,"city_reward":city_reward,"talents":talents.duplicate(),"deep_quest":deep_quest,"deep_clues":deep_clues.duplicate(),"deep_runes":deep_runes,"deep_attempts":deep_attempts,"deep_trap":deep_trap,"deep_cache":deep_cache,"deep_reward":deep_reward,"wild_origin":wild_origin,"contracts":contracts.duplicate(true),"field_discoveries":field_discoveries.duplicate(),"travel_stories":travel_stories.duplicate(true),"waystones":waystones.duplicate(),"world_destroyed":world_destroyed.duplicate(),"resource_ready":resource_ready.duplicate(),"npc_sim":npc_sim.save_data(),"crafting":crafting.save_data(),"guilds":guilds.save_data(),"settlement":settlement.save_data(),"pets":pets.duplicate(true),"field_spell_slots":field_spell_slots.duplicate(),"magic_studies":magic_studies.duplicate(),"weapon_enchant":weapon_enchant.duplicate(),"buildings":buildings.duplicate(),"companions":companions.duplicate(),"ally_roster":ally_roster.duplicate(true),"ally_focus":ally_focus.duplicate(),"world_minutes":world_minutes,"camp_stage":camp_stage,"camp_processed":camp_processed,"camp_night_kills":camp_night_kills,"survey_claimed":survey_claimed,"storage":storage.duplicate(true),"highland_quest":highland_quest,"highland_sites":highland_sites.duplicate(),"highland_boss":highland_boss,"highland_reward":highland_reward,"moon_quest":moon_quest,"moon_sites":moon_sites.duplicate(),"moon_reward":moon_reward,"moon_hunts":moon_hunts.duplicate(true)}
+	return {"version":VERSION,"adventures":adventures.save_data(),"kingdom_id":kingdom_id,"kingdom_order":kingdom_order.duplicate(),"attribute_training":attribute_training.duplicate(),"realm_progress":realm_progress.duplicate(true),"hero_name":hero_name,"race":race_id,"class":class_id,"level":level,"xp":xp,"points":points,"gold":gold,"hp":hp,"mp":mp,"training":training.duplicate(),"inventory":inventory.duplicate(),"weapon":weapon,"armor":armor,"accessory":accessory,"enemy_hp":enemy_hp.duplicate(),"quest":quest,"chest":chest_opened,"herbs":herbs_collected,"won":won,"region":region,"frontier_ore":frontier_ore,"frontier_herbs":frontier_herbs,"smith_stage":smith_stage,"herb_stage":herb_stage,"city_reward":city_reward,"talents":talents.duplicate(),"deep_quest":deep_quest,"deep_clues":deep_clues.duplicate(),"deep_runes":deep_runes,"deep_attempts":deep_attempts,"deep_trap":deep_trap,"deep_cache":deep_cache,"deep_reward":deep_reward,"wild_origin":wild_origin,"contracts":contracts.duplicate(true),"field_discoveries":field_discoveries.duplicate(),"travel_stories":travel_stories.duplicate(true),"waystones":waystones.duplicate(),"world_destroyed":world_destroyed.duplicate(),"resource_ready":resource_ready.duplicate(),"npc_sim":npc_sim.save_data(),"crafting":crafting.save_data(),"guilds":guilds.save_data(),"settlement":settlement.save_data(),"pets":pets.duplicate(true),"field_spell_slots":field_spell_slots.duplicate(),"magic_studies":magic_studies.duplicate(),"weapon_enchant":weapon_enchant.duplicate(),"buildings":buildings.duplicate(),"companions":companions.duplicate(),"ally_roster":ally_roster.duplicate(true),"ally_focus":ally_focus.duplicate(),"world_minutes":world_minutes,"camp_stage":camp_stage,"camp_processed":camp_processed,"camp_night_kills":camp_night_kills,"survey_claimed":survey_claimed,"storage":storage.duplicate(true),"highland_quest":highland_quest,"highland_sites":highland_sites.duplicate(),"highland_boss":highland_boss,"highland_reward":highland_reward,"moon_quest":moon_quest,"moon_sites":moon_sites.duplicate(),"moon_reward":moon_reward,"moon_hunts":moon_hunts.duplicate(true)}
 
 static func integer(value: Variant, lo: int, hi: int) -> bool:
 	return (typeof(value)==TYPE_INT or typeof(value)==TYPE_FLOAT) and is_finite(float(value)) and float(value)==floor(float(value)) and float(value)>=lo and float(value)<=hi
@@ -1812,6 +1845,10 @@ static func load_data(raw: Variant) -> ExpeditionState:
 		realms=realms.duplicate(true);realms.underworld=ExpeditionRealms.fresh().underworld
 	if not ExpeditionRealms.valid(realms,s,int(d.version)):return null
 	s.realm_progress=realms.duplicate(true)
+	if int(d.version)>=18:
+		if typeof(d.get("adventures"))!=TYPE_DICTIONARY:return null
+		s.adventures=ExpeditionAdventureJournal.from_data(d.adventures)
+		if s.adventures==null:return null
 	var t:=s.stats()
 	if not integer(d.hp,1,t.hp) or not integer(d.mp,0,t.mp):
 		return null

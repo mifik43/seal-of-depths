@@ -231,18 +231,8 @@ func build_palace(c:Vector2i,large:bool)->void:
 	MeshFactory.merge_visuals(root)
 
 func build_arch(c:Vector2i)->void:
-	# Monumental arch is oriented along the eastward route, supported by
-	# two columns with actual shape collision leaving a central passage.
-	var n:=MeshFactory.pivot(self,ground_point(c));n.name="CoralArch_%d_%d"%[c.x,c.y];n.rotation.y=PI/2
-	for x in [-1.85,1.85]:
-		MeshFactory.solid_box(n,Vector3(.56,3.35,.76),Vector3(x,1.675,0),wall_mat)
-		MeshFactory.cylinder(n,.38,.52,.28,Vector3(x,.14,0),shade_stone)
-		MeshFactory.cylinder(n,.29,.37,2.95,Vector3(x,1.64,0),wall_mat)
-		MeshFactory.cylinder(n,.49,.32,.28,Vector3(x,3.21,0),gold_material)
-	for i in range(11):
-		var a:=float(i)*PI/10
-		MeshFactory.box(n,Vector3(.64,.57,.92),Vector3(cos(a)*1.82,3.04+sin(a)*1.47,0),wall_mat,Vector3(0,0,a-PI/2))
-	MeshFactory.sphere(n,.24,Vector3(0,4.76,0),magic_mat)
+	var arch:=ExpeditionEasternWorldStyle.gate(self,ground_point(c),PI/2,.74,"undersea")
+	arch.name="CoralArch_%d_%d"%[c.x,c.y]
 
 func sea_fountain(c:Vector2i)->void:
 	grid.set_point_solid(c,true)

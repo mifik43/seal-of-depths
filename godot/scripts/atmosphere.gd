@@ -53,8 +53,8 @@ static func grade(env:Environment,indoor:bool=false)->void:
 	env.tonemap_exposure=1.0
 	env.tonemap_white=2.2
 	env.adjustment_enabled=true
-	env.adjustment_saturation=.85 if indoor else .88
-	env.adjustment_contrast=1.035
+	env.adjustment_saturation=.91 if indoor else .97
+	env.adjustment_contrast=1.02
 	env.adjustment_brightness=1.0
 	if indoor:
 		env.ambient_light_energy=.34
@@ -71,10 +71,10 @@ static func exterior(env:Environment,light:DirectionalLight3D,minutes:int)->void
 	light.light_energy=.065+.78*sun+.13*phases.y
 	light.light_color=Color("#a8bcd7") if phases.z>.6 else Color("#eddcc7").lerp(Color("#f5b87f"),phases.y*.80)
 	if env!=null:
-		env.ambient_light_color=Color("#74869e").lerp(Color("#c5cad0"),sun)
+		env.ambient_light_color=Color("#738ca6").lerp(Color("#d0d5ce"),sun)
 		# More contrast, but keep navigation legible on a phone at night.
 		env.ambient_light_energy=.19+.18*sun+.045*phases.y
-		env.fog_light_color=Color("#364050").lerp(Color("#9ca5ab"),sun).lerp(Color("#887b70"),phases.y*.46)
+		env.fog_light_color=Color("#2f4555").lerp(Color("#a5c1bd"),sun).lerp(Color("#b2886b"),phases.y*.46)
 		env.fog_density=.0042+.0020*phases.z+.0014*phases.y
 		var m:=env.sky.sky_material as ShaderMaterial if env.sky!=null else null
 		if m!=null:

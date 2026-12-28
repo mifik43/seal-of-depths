@@ -100,10 +100,10 @@ func build_theme()->Theme:
 	var t:=Theme.new()
 	t.default_font_size=22 if mobile else 17
 	t.set_color("font_color","Label",Color("#e9e9dc"))
-	t.set_stylebox("panel","PanelContainer",style(Color(0.055,0.085,0.14,0.92),Color("#776847"),12))
-	t.set_stylebox("normal","Button",style(Color("#293c42"),Color("#7e7763"),7))
-	t.set_stylebox("hover","Button",style(Color("#3a5153"),Color("#d5bb78"),7))
-	t.set_stylebox("pressed","Button",style(Color("#4b4935"),Color("#dec892"),7))
+	t.set_stylebox("panel","PanelContainer",style(Color(0.031,0.095,0.106,0.94),Color("#947550"),12))
+	t.set_stylebox("normal","Button",style(Color("#234642"),Color("#9a7951"),7))
+	t.set_stylebox("hover","Button",style(Color("#30645a"),Color("#e2ba76"),7))
+	t.set_stylebox("pressed","Button",style(Color("#654737"),Color("#edcf9a"),7))
 	t.set_stylebox("disabled","Button",style(Color("#1c282d"),Color("#46565a"),7))
 	t.set_color("font_color","Button",Color("#efe1b7"))
 	t.set_color("font_disabled_color","Button",Color("#859293"))
@@ -338,7 +338,7 @@ func build(is_mobile:bool,mode:String="auto")->void:
 	dialog_veil.hide()
 	dialog=panel_at(Control.PRESET_CENTER,Vector4(-435,-300,435,300))
 	dialog.name="AdventureDialog"
-	var frame:=style(Color(.046,.070,.108,.97),Color("#927547"),12)
+	var frame:=style(Color(.030,.088,.096,.97),Color("#b28a52"),12)
 	frame.shadow_color=Color(.005,.009,.014,.58)
 	frame.shadow_size=12
 	frame.shadow_offset=Vector2(0,6)
@@ -447,7 +447,7 @@ func make_creation()->void:
 	var title:=text_label("ПЕЧАТЬ ГЛУБИН",36,Color("#f0d7a2"))
 	title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	c.add_child(title)
-	var subtitle:=text_label("GODOT 4.8  /  ВЕРСИЯ 0.23 · WEB + ANDROID",16,Color("#bccecb"))
+	var subtitle:=text_label("GODOT 4.8  /  ВЕРСИЯ 0.24 · WEB + ANDROID",16,Color("#bccecb"))
 	subtitle.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	c.add_child(subtitle)
 	c.add_child(button("Продолжить сохранение Godot",func():resume_requested.emit(),not ExpeditionSave.exists()))
@@ -871,6 +871,7 @@ func open_group(group:String,s:ExpeditionState,sound:bool,building:bool)->void:
 			clear_service("◆ Мир")
 			add_text(quest_label.text,18)
 			add_action("Карта и журнал заданий (M)","map")
+			add_action("Журнал странствий · поручения и трофеи","adventures")
 			add_action("Гильдии · репутация и поручения","guild_journal")
 			add_action("Три дальних царства","realm_journal")
 			add_action("Путевые истории · "+str(s.travel_stories.size())+"/"+str(ExpeditionStories.STORIES.size()),"story_journal")

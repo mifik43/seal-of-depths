@@ -281,6 +281,7 @@ func start(next:ExpeditionState,from_crypt:bool=false,from_highlands:bool=false,
 	add_child(dungeon)
 	dungeon.show_markers=full_hints
 	dungeon.build()
+	ExpeditionEasternWorldStyle.decorate(dungeon,state.region)
 	story_models=ExpeditionStories.spawn(dungeon,state)
 	spawn_realm_gate()
 	if is_instance_valid(graphics_budget):graphics_budget.bind_world(dungeon)
@@ -348,10 +349,13 @@ func start(next:ExpeditionState,from_crypt:bool=false,from_highlands:bool=false,
 		companion.visible=state.companions[role]
 		allies[role]=companion
 	sync_pet()
-	if not ExpeditionRealms.REALMS.has(state.region):
+	if state.region=="skyrealm" or not ExpeditionRealms.REALMS.has(state.region):
 		var life:=ExpeditionWorldLife.new()
 		dungeon.add_child(life)
 		life.setup(dungeon,state.region,spawn_cell)
+	if state.region in ["wilds","frontier","highlands","moonwood","skyrealm"]:
+		var petals:=ExpeditionEasternPetals.new()
+		dungeon.add_child(petals);petals.setup(dungeon,player,state.region)
 	started=true
 	background_paused=false
 	if is_instance_valid(sfx):
@@ -1650,7 +1654,7 @@ func action(id:String)->void:
 	if id in ["field_ability_1","field_ability_2"]:
 		field_cast(0 if id=="field_ability_1" else 1)
 		return
-	if id in ["story_journal","realm_journal","kingdoms"]:
+	if id in ["story_journal","realm_journal","kingdoms","adventures"]:
 		open_panel(id)
 		return
 	if id=="guild_journal":
@@ -1831,6 +1835,9 @@ func action(id:String)->void:
 	hud.refresh(state,near_target)
 
 func handle_service(id:String)->void:
+	if id.begins_with("adventure_"):
+		handle_adventure(id)
+		return
 	if id.begins_with("attribute:"):
 		if panel_id=="skills" and state.train_attribute(id.get_slice(":",1)):
 			player.max_stamina=state.stamina_limit();player.sprint_bonus=state.sprint_modifier()
@@ -2165,6 +2172,9 @@ func artisan_catalog(role:String)->void:
 func open_panel(id:String)->void:
 	panel_id=id
 	player.lock_controls(true)
+	if id=="adventures":
+		draw_adventures()
+		return
 	if id=="kingdoms":
 		draw_kingdoms()
 		return
@@ -2975,3 +2985,46 @@ func handle_kingdom(id:String)->void:
 	elif op=="kingdom_claim" and state.claim_kingdom_order():
 		persist_silent();sfx.play("loot")
 	draw_kingdoms()
+
+func draw_adventures()->void:
+	hud.clear_service("Журнал странствий · поручения и трофеи")
+	hud.add_text("Выбери до двух поручений. Они не истекают: играй в своём темпе. Обновляй список только добровольно.")
+	var board:=state.adventures
+	var tier:=ExpeditionAdventureJournal.tier_for_level(state.level)
+	for row in board.offers(tier):
+		hud.add_text(row.title+" · "+row.category_name+" · "+str(row.tier),20,Color("#d6c498"))
+		hud.add_text(row.desc+" · награда %d XP, %d золота"%[row.xp,row.gold],16)
+		match row.status:
+			"available":hud.add_action("Принять","adventure_accept:"+row.id,not board.can_accept(row.id,tier))
+			"active":
+				hud.add_text("Выполнено %d/%d"%[row.progress,row.need],16)
+				hud.add_action("Отказаться от поручения","adventure_abandon:"+row.id)
+			"ready":
+				hud.add_action("Получить награду","adventure_claim:"+row.id,state.gold+int(row.gold)>100000)
+			"claimed":hud.add_text("✓ Выполнено",16,Color("#83c8ad"))
+	hud.add_action("Обновить список заданий","adventure_refresh",not board.can_refresh())
+	hud.add_text("Коллекционные титулы",22)
+	for trophy in board.trophies():
+		hud.add_text(("✓ " if trophy.earned else "")+trophy.title+" · %d/%d"%[trophy.progress,trophy.need],16,Color("#83c8ad") if trophy.earned else Color("#bccecb"))
+	hud.add_text("Последние приключения",22)
+	for entry in board.completion_history():
+		hud.add_text(entry.title+" · +%d XP · %d золота"%[entry.xp,entry.gold],15)
+
+func handle_adventure(id:String)->void:
+	if panel_id!="adventures" or not waystone_safe():return
+	var board:=state.adventures
+	var op:=id.split(":",true,1)
+	var contract:String=op[1] if op.size()==2 else ""
+	var done:=false
+	match op[0]:
+		"adventure_accept":done=board.accept(contract,ExpeditionAdventureJournal.tier_for_level(state.level))
+		"adventure_abandon":done=board.abandon(contract)
+		"adventure_refresh":done=board.refresh()
+		"adventure_claim":
+			var prize:=state.claim_adventure(contract)
+			done=not prize.is_empty()
+			if done:
+				hud.notify("Поручение завершено · +%d XP · %d золота"%[prize.xp,prize.gold])
+				sfx.play("loot")
+	if done:persist_silent()
+	draw_adventures()

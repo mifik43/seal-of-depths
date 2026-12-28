@@ -215,61 +215,15 @@ func build_cloud_sea()->void:
 
 func palace_tower(c:Vector2i,height:float)->void:
 	if not is_platform(c):return
-	grid.set_point_solid(c,true)
-	var root:=MeshFactory.pivot(self,ground_point(c))
-	var blocker:=MeshFactory.solid_box(root,Vector3(3.25,height,3.25),Vector3(0,height*.5,0),ivory)
-	blocker.get_child(0).hide()
-	MeshFactory.cylinder(root,1.60,1.84,.43,Vector3(0,.22,0),stone_mat)
-	MeshFactory.cylinder(root,1.42,1.53,height-.5,Vector3(0,height*.5,0),ivory)
-	for i in range(8):
-		var a:=float(i)*TAU/8
-		var p:=Vector3(cos(a)*1.48,height*.47,sin(a)*1.48)
-		MeshFactory.cylinder(root,.12,.17,height*.74,p,stone_mat)
-		var slit:=MeshFactory.pivot(root,Vector3(cos(a)*1.47,height*.70,sin(a)*1.47))
-		slit.rotation.y=-a+PI*.5
-		MeshFactory.box(slit,Vector3(.23,.89,.06),Vector3.ZERO,MeshFactory.material(Color("#59717a"),.85))
-		MeshFactory.box(slit,Vector3(.32,.10,.10),Vector3(0,-.48,0),bronze_mat)
-	MeshFactory.cylinder(root,1.76,1.46,.32,Vector3(0,height-.15,0),bronze_mat)
-	MeshFactory.cylinder(root,.84,1.76,1.35,Vector3(0,height+.68,0),blue_roof)
-	MeshFactory.cylinder(root,0,.84,1.65,Vector3(0,height+2.10,0),blue_roof)
-	MeshFactory.cylinder(root,.035,.075,1.10,Vector3(0,height+3.1,0),bronze_mat)
-	MeshFactory.sphere(root,.14,Vector3(0,height+3.73,0),magic_mat)
-	MeshFactory.merge_visuals(root)
+	# Existing solid tower plot; pagoda rises from the deck itself.
+	ExpeditionEasternWorldStyle.pagoda(self,c,.76 if height>7.5 else .66,"skyrealm")
 
 func colonnade(c:Vector2i,label_id:String)->void:
-	var root:=MeshFactory.pivot(self,ground_point(c));root.name=label_id
-	for x in [-1.40,1.40]:
-		for z in [-1.4,1.4]:
-			var p:=Vector3(x,0,z)
-			MeshFactory.cylinder(root,.31,.38,.28,p+Vector3.UP*.14,stone_mat)
-			MeshFactory.cylinder(root,.20,.25,2.82,p+Vector3.UP*1.68,ivory)
-			MeshFactory.cylinder(root,.36,.25,.25,p+Vector3.UP*3.18,bronze_mat)
-			# Columns cannot be walked through; central path stays wide.
-			var b:=MeshFactory.solid_box(root,Vector3(.45,3.33,.45),p+Vector3.UP*1.64,ivory)
-			b.get_child(0).hide()
-	MeshFactory.cylinder(root,2.08,2.33,.30,Vector3(0,3.36,0),ivory)
-	MeshFactory.cylinder(root,1.2,2.08,1.23,Vector3(0,4.08,0),blue_roof)
-	MeshFactory.cylinder(root,0,1.2,1.35,Vector3(0,5.31,0),blue_roof)
-	MeshFactory.cylinder(root,.035,.07,.55,Vector3(0,6.17,0),bronze_mat)
-	MeshFactory.merge_visuals(root)
+	var p:=ExpeditionEasternWorldStyle.pavilion(self,ground_point(c),.77,"skyrealm")
+	p.name=label_id
 
 func bridge_arch(x:int)->void:
-	var root:=MeshFactory.pivot(self,Vector3(float(x)*CELL,0,46.0))
-	root.rotation.y=PI/2
-	for side in [-1,1]:
-		var px:=float(side)*3.30
-		MeshFactory.cylinder(root,.48,.62,.42,Vector3(px,.21,0),bronze_mat)
-		MeshFactory.cylinder(root,.35,.46,3.00,Vector3(px,1.82,0),ivory)
-		MeshFactory.cylinder(root,.55,.37,.31,Vector3(px,3.5,0),stone_mat)
-		var b:=MeshFactory.solid_box(root,Vector3(.8,3.8,.85),Vector3(px,1.9,0),ivory)
-		b.get_child(0).hide()
-	for i in range(15):
-		var a:=float(i)*PI/14
-		var p:=Vector3(cos(a)*3.29,3.60+sin(a)*2.1,0)
-		MeshFactory.box(root,Vector3(.64,.74,.85),p,ivory,Vector3(0,0,a-PI/2))
-	MeshFactory.box(root,Vector3(.60,.78,.96),Vector3(0,5.7,0),bronze_mat)
-	MeshFactory.sphere(root,.18,Vector3(0,6.2,0),magic_mat)
-	MeshFactory.merge_visuals(root)
+	ExpeditionEasternWorldStyle.gate(self,Vector3(float(x)*CELL,0,46.0),PI/2,1.0,"skyrealm")
 
 func garden_pillar(c:Vector2i)->void:
 	if not is_platform(c):return

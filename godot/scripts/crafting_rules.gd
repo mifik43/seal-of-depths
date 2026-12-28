@@ -198,6 +198,7 @@ func _make(id:String,hero:RefCounted)->bool:
 		hero.inventory=snapshot
 		return false
 	crafts[id]=mini(MAX_COUNT,int(crafts.get(id,0))+1)
+	if hero.has_method("record_adventure"):hero.record_adventure("craft",rule.output)
 	return true
 
 func save_data()->Dictionary:

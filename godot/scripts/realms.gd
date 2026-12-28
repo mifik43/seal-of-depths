@@ -51,6 +51,7 @@ static func permitted(s:ExpeditionState,id:String)->bool:
 static func visit(s:ExpeditionState,id:String,site:String)->bool:
 	if s.region!=id or not permitted(s,id) or not site in REALMS[id].sites or s.realm_progress[id].sites.has(site):return false
 	s.realm_progress[id].sites[site]=true
+	s.record_adventure("discover",site)
 	s.award(25)
 	return true
 

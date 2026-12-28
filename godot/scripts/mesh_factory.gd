@@ -692,6 +692,14 @@ static func humanoid(parent: Node3D, style: String, tint: Color, steel_tex:Textu
 	var collar:=material(tint.darkened(.37),.92,0,cloth_tex)
 	character_profile(upper,[[.415,.112,.088,0,.013],[.448,.097,.076,0,.013],[.480,.071,.067,0,.014],[.508,.064,.063,0,.014],[.518,.063,.062,0,.014]],collar,"cloth",24)
 	if civilian and role!="smith":
+		var jade_trim:=material(Color("#78a49a").lerp(tint,.25),.65,.08,cloth_tex)
+		var trim_root:=pivot(upper,Vector3(-.06,.22,-.162))
+		trim_root.rotation.z=-.42
+		garb_panel(trim_root,[[-.18,.029,-.006,.002],[-.09,.033,-.006,.002],[0,.034,-.006,.002],[.11,.030,-.006,.002],[.18,.018,.010,.001]],jade_trim,10)
+		var crest:=sphere(upper,.027,Vector3(.083,.30,-.159),gold,Vector3(1,.83,.33))
+		crest.name="JadeCourtClasp"
+		var inset:=sphere(crest,.016,Vector3(0,0,-.021),material(Color("#669e91"),.36,.15),Vector3(1,1,.6))
+		inset.name="InlaidJade"
 		var seam:=material(tint.darkened(.45),.98,0,cloth_tex)
 		garb_panel(upper,[[.04,.012,-.136,0],[.17,.012,-.137,0],[.27,.011,-.150,0],[.39,.011,-.133,0],[.44,.010,-.103,0]],seam,6)
 		for j in range(4):

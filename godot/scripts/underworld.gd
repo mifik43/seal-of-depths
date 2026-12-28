@@ -243,21 +243,9 @@ func basalt_tower(c:Vector2i,h:float,heading:float=0.0)->void:
 		MeshFactory.box(root,Vector3(.67,.58,.67),Vector3(cos(a)*1.52,h+.42,sin(a)*1.52),pale_basalt,Vector3(0,a,0))
 	MeshFactory.merge_visuals(root)
 
-func royal_arch(c:Vector2i,width:float=3.1,h:float=4.8)->void:
-	var root:=MeshFactory.pivot(self,ground_point(c));root.rotation.y=PI/2;root.name="VaultArch"
-	for side in [-1,1]:
-		var x:=float(side)*width
-		var block:=MeshFactory.solid_box(root,Vector3(.72,h,.8),Vector3(x,h*.5,0),dark_basalt);block.get_child(0).hide()
-		MeshFactory.cylinder(root,.5,.68,.38,Vector3(x,.19,0),pale_basalt)
-		MeshFactory.cylinder(root,.38,.48,h-.4,Vector3(x,h*.50,0),dark_basalt)
-		MeshFactory.cylinder(root,.58,.38,.35,Vector3(x,h-.16,0),bronze_mat)
-	for j in range(15):
-		var a:=float(j)*PI/14
-		var p:=Vector3(cos(a)*width,h+sin(a)*2.1,0)
-		MeshFactory.box(root,Vector3(.68,.82,1.05),p,dark_basalt,Vector3(0,0,a-PI/2))
-	MeshFactory.box(root,Vector3(.48,.78,1.16),Vector3(0,h+2.10,0),bronze_mat)
-	MeshFactory.sphere(root,.16,Vector3(0,h+2.62,0),red_glow)
-	MeshFactory.merge_visuals(root)
+func royal_arch(c:Vector2i,_width:float=3.1,_h:float=4.8)->void:
+	var arch:=ExpeditionEasternWorldStyle.gate(self,ground_point(c),PI/2,.86,"underworld")
+	arch.name="VaultArch"
 
 func pavilion(c:Vector2i,name_id:String)->void:
 	var root:=MeshFactory.pivot(self,ground_point(c));root.name=name_id

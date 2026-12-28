@@ -85,7 +85,8 @@ func build()->void:
 	path([Vector3(112,0,56),Vector3(112,0,20)],2.6)
 	# Lakeside miniature settlement with deliberately walkable market square.
 	for entry in [[Vector2i(5,11),true],[Vector2i(8,10),true],[Vector2i(11,11),false],[Vector2i(5,17),false],[Vector2i(8,18),true],[Vector2i(11,17),true]]:
-		house(entry[0],entry[1])
+		if entry[0]==Vector2i(5,11):ExpeditionEasternWorldStyle.pagoda(self,entry[0],.73)
+		else:house(entry[0],entry[1])
 	fountain(Vector2i(7,14))
 	market_stall(Vector2i(9,12))
 	for c in [Vector2i(5,13),Vector2i(7,15),Vector2i(10,13),Vector2i(11,15)]:
