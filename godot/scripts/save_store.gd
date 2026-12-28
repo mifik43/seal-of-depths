@@ -143,3 +143,18 @@ static func write_edge_sprint(value:bool)->bool:
 	config.load("user://seal_controls.cfg")
 	config.set_value("controls","edge_sprint",value)
 	return config.save("user://seal_controls.cfg")==OK
+
+## Device-local seasonal preference. Auto is a festive visual period, not a
+## deadline for rewards; force-on/off remain available at any date.
+static func read_winter_mode()->String:
+	var config:=ConfigFile.new()
+	if config.load("user://seal_controls.cfg")!=OK:return "auto"
+	var value:Variant=config.get_value("graphics","winter","auto")
+	return str(value) if value in ["auto","on","off"] else "auto"
+
+static func write_winter_mode(value:String)->bool:
+	if not value in ["auto","on","off"]:return false
+	var config:=ConfigFile.new()
+	config.load("user://seal_controls.cfg")
+	config.set_value("graphics","winter",value)
+	return config.save("user://seal_controls.cfg")==OK

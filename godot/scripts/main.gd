@@ -237,6 +237,7 @@ func resume_game()->void:
 	hud.notify("Сохранение загружено. Ты вернулся к безопасному лагерю своей области.")
 
 func arrival_cell()->Vector2i:
+	if state.region=="interior":return ExpeditionInterior.ARRIVAL_INTERIOR
 	if state.region=="seal_temple":return ExpeditionSealTemple.ARRIVAL_TEMPLE
 	if state.region=="legion_fort":return ExpeditionLegionFort.ARRIVAL_FORT
 	if state.region=="underworld":return ExpeditionUnderworld.ARRIVAL_UNDER
@@ -279,14 +280,17 @@ func start(next:ExpeditionState,from_crypt:bool=false,from_highlands:bool=false,
 	build_mode=""
 	companion_notice=0
 	assist_turn=0
-	dungeon=ExpeditionSealTemple.new() if state.region=="seal_temple" else ExpeditionLegionFort.new() if state.region=="legion_fort" else ExpeditionUnderworld.new() if state.region=="underworld" else ExpeditionSkyrealm.new() if state.region=="skyrealm" else ExpeditionUndersea.new() if state.region=="undersea" else ExpeditionMoonwood.new() if state.region=="moonwood" else ExpeditionObsidian.new() if state.region=="obsidian" else ExpeditionHighlands.new() if state.region=="highlands" else ExpeditionWilds.new() if state.region=="wilds" else ExpeditionFrontier.new() if state.region=="frontier" else ExpeditionCrypt.new() if state.region=="crypt" else ExpeditionDungeon.new()
+	dungeon=ExpeditionInterior.new() if state.region=="interior" else ExpeditionSealTemple.new() if state.region=="seal_temple" else ExpeditionLegionFort.new() if state.region=="legion_fort" else ExpeditionUnderworld.new() if state.region=="underworld" else ExpeditionSkyrealm.new() if state.region=="skyrealm" else ExpeditionUndersea.new() if state.region=="undersea" else ExpeditionMoonwood.new() if state.region=="moonwood" else ExpeditionObsidian.new() if state.region=="obsidian" else ExpeditionHighlands.new() if state.region=="highlands" else ExpeditionWilds.new() if state.region=="wilds" else ExpeditionFrontier.new() if state.region=="frontier" else ExpeditionCrypt.new() if state.region=="crypt" else ExpeditionDungeon.new()
 	add_child(dungeon)
 	dungeon.show_markers=full_hints
+	if state.region=="interior":
+		(dungeon as ExpeditionInterior).configure(state.interior_kind)
 	dungeon.build()
 	ExpeditionEasternWorldStyle.decorate(dungeon,state.region)
 	story_models=ExpeditionStories.spawn(dungeon,state)
 	spawn_realm_gate()
 	spawn_raid_portal()
+	spawn_interior_doors()
 	if is_instance_valid(graphics_budget):graphics_budget.bind_world(dungeon)
 	player=ExpeditionPlayer.new()
 	add_child(player)
@@ -294,7 +298,7 @@ func start(next:ExpeditionState,from_crypt:bool=false,from_highlands:bool=false,
 	var spawn_cell:=arrival_override if arrival_override.x>=0 else ExpeditionFrontier.CITY_CENTER if from_crypt and state.region=="frontier" else Vector2i(57,19) if from_highlands and state.region=="wilds" else arrival_cell()
 	var spawn_pos:=ExpeditionDungeon.cell_position(spawn_cell)
 	player.position=spawn_pos+Vector3(0,dungeon.ground_height(spawn_pos)+0.90,0)
-	player.rotation.y=-PI/2
+	player.rotation.y=0 if state.region=="interior" else -PI/2
 	player.mobile=mobile
 	player.set_touch_sensitivity(hud.touch_sensitivity)
 	player.max_stamina=state.stamina_limit()
@@ -306,13 +310,15 @@ func start(next:ExpeditionState,from_crypt:bool=false,from_highlands:bool=false,
 	player.action_pressed.connect(action)
 	player.set_visual_weapon(state.weapon_visual(),state.weapon,ExpeditionMagic.active(state))
 	player.set_realm_wings(state.accessory=="sky_wings")
-	for id in ([] if state.is_field_region() else (["golem"] if state.won else []) if state.region=="frontier" else ExpeditionCrypt.MOB_CELLS.keys() if state.region=="crypt" else ExpeditionObsidian.MOB_CELLS.keys() if state.region=="obsidian" else ExpeditionDungeon.ENEMY_CELLS.keys()):
+	for id in ([] if state.is_field_region() or state.region=="interior" else (["golem"] if state.won else []) if state.region=="frontier" else ExpeditionCrypt.MOB_CELLS.keys() if state.region=="crypt" else ExpeditionObsidian.MOB_CELLS.keys() if state.region=="obsidian" else ExpeditionDungeon.ENEMY_CELLS.keys()):
 		if int(state.enemy_hp[id])>0:
 			var enemy:=ExpeditionEnemy.new()
 			dungeon.add_child(enemy)
 			enemy.setup(id,dungeon,ExpeditionFrontier.BOSS_CELL if id=="golem" else ExpeditionCrypt.MOB_CELLS[id] if state.region=="crypt" else ExpeditionObsidian.MOB_CELLS[id] if state.region=="obsidian" else Vector2i(-1,-1))
 			enemies[id]=enemy
-	if ExpeditionRaidRoutes.RAIDS.has(state.region):
+	if state.region=="interior":
+		pass
+	elif ExpeditionRaidRoutes.RAIDS.has(state.region):
 		raid_hazard_time=0.;raid_attacks=0;raid_hazard_center=Vector3.ZERO
 		sync_raid(false)
 		if state.region=="legion_fort" and not state.legion_run.pending.is_empty():raid_hazard_time=2.2
@@ -356,7 +362,7 @@ func start(next:ExpeditionState,from_crypt:bool=false,from_highlands:bool=false,
 		companion.visible=state.companions[role]
 		allies[role]=companion
 	sync_pet()
-	if state.region=="skyrealm" or not ExpeditionRealms.REALMS.has(state.region):
+	if state.region!="interior" and (state.region=="skyrealm" or not ExpeditionRealms.REALMS.has(state.region)):
 		var life:=ExpeditionWorldLife.new()
 		dungeon.add_child(life)
 		life.setup(dungeon,state.region,spawn_cell)
@@ -364,6 +370,7 @@ func start(next:ExpeditionState,from_crypt:bool=false,from_highlands:bool=false,
 		var petals:=ExpeditionEasternPetals.new()
 		dungeon.add_child(petals);petals.setup(dungeon,player,state.region)
 	started=true
+	apply_winter()
 	background_paused=false
 	if is_instance_valid(sfx):
 		sfx.set_paused(false)
@@ -373,7 +380,7 @@ func start(next:ExpeditionState,from_crypt:bool=false,from_highlands:bool=false,
 	panel_id=""
 	hud.show_game()
 	player.lock_controls(false)
-	hud.notify("Храм трёх печатей. Найди три алтаря и реши загадку." if state.region=="seal_temple" else "Крепость расколотого легиона. Начни штурм у колокола; после поражения незаконченная вылазка сбрасывается." if state.region=="legion_fort" else "Подземное царство. Ардрах ждёт в тронном зале; Печать пепла защищает от жара." if state.region=="underworld" else "Жемчужное царство. Жемчужина позволяет дышать под водой. Нерей ждёт у дворца." if state.region=="undersea" else "Небесное царство. Аэлис ждёт за воздушным порталом. Крылья экипированы." if state.region=="skyrealm" else "Лунолесье. Староста ждёт в посёлке; опасные звери за его стенами." if state.region=="moonwood" else "Обсидиановый храм. Победи стражей, открой врата и найди реликвию." if state.region=="obsidian" else "Северный перевал. Исса ждёт у лагеря. Пробел — уклонение от замаха." if state.region=="highlands" else "Лесные угодья. Эрвин выдаёт повторяемые задания; Shift — бег, ЛКМ — удар." if state.region=="wilds" else "Речная Гавань. Лиара, кузнец и травница ждут путников. Атлас (M) отмечает выходы." if state.region=="frontier" else "Крипта Забытых. Поговори с архивариусом, найди надписи." if state.region=="crypt" else "Подойди к капитану и поговори: E. Клик по сцене — захват мыши, Esc — курсор.")
+	hud.notify(ExpeditionInteriorRoutes.title(state.interior_origin,state.interior_kind)+". Гуляй по помещению и взаимодействуй с хозяином." if state.region=="interior" else "Храм трёх печатей. Найди три алтаря и реши загадку." if state.region=="seal_temple" else "Крепость расколотого легиона. Начни штурм у колокола; после поражения незаконченная вылазка сбрасывается." if state.region=="legion_fort" else "Подземное царство. Ардрах ждёт в тронном зале; Печать пепла защищает от жара." if state.region=="underworld" else "Жемчужное царство. Жемчужина позволяет дышать под водой. Нерей ждёт у дворца." if state.region=="undersea" else "Небесное царство. Аэлис ждёт за воздушным порталом. Крылья экипированы." if state.region=="skyrealm" else "Лунолесье. Староста ждёт в посёлке; опасные звери за его стенами." if state.region=="moonwood" else "Обсидиановый храм. Победи стражей, открой врата и найди реликвию." if state.region=="obsidian" else "Северный перевал. Исса ждёт у лагеря. Пробел — уклонение от замаха." if state.region=="highlands" else "Лесные угодья. Эрвин выдаёт повторяемые задания; Shift — бег, ЛКМ — удар." if state.region=="wilds" else "Речная Гавань. Лиара, кузнец и травница ждут путников. Атлас (M) отмечает выходы." if state.region=="frontier" else "Крипта Забытых. Поговори с архивариусом, найди надписи." if state.region=="crypt" else "Подойди к капитану и поговори: E. Клик по сцене — захват мыши, Esc — курсор.")
 	update_target()
 	hud.refresh(state,near_target)
 
@@ -1353,7 +1360,7 @@ func tame_pet(id:String="")->bool:
 
 func ambience_area()->String:
 	match state.region:
-		"frontier","moonwood":return "town"
+		"frontier","moonwood","interior":return "town"
 		"wilds":return "forest"
 		"highlands","skyrealm":return "road"
 		"undersea":return "cave"
@@ -1364,6 +1371,13 @@ func _process(_delta:float)->void:
 	if is_instance_valid(graphics_budget):
 		graphics_budget.set_active(started and not background_paused and is_instance_valid(hud) and not hud.service_open and (not is_instance_valid(travel_overlay) or not travel_overlay.active))
 
+var winter_mode:String=ExpeditionSave.read_winter_mode()
+var winter_node:Node3D
+func apply_winter()->void:
+	if not is_instance_valid(dungeon):return
+	ExpeditionWinterStyle.clear(dungeon)
+	winter_node=ExpeditionWinterStyle.attach(dungeon,state.region,Time.get_date_dict_from_system(),winter_mode,str(dungeon.get_meta("graphics_tier","balanced")))
+
 func show_graphics_settings()->void:
 	if (started and not state.active_enemy.is_empty()) or not is_instance_valid(graphics_budget):return
 	panel_id="graphics_settings"
@@ -1373,6 +1387,9 @@ func show_graphics_settings()->void:
 	hud.add_text("Управляй нагрузкой на видеокарту. Настройки хранятся на этом устройстве и не влияют на сохранения, управление, сетевой режим или игровую физику.",15)
 	for key in ["auto","low","balanced","high","ultra"]:
 		hud.add_row(ExpeditionGraphicsBudget.NAMES[key],ExpeditionGraphicsBudget.DESCRIPTIONS[key],"Выбрано" if graphics_budget.mode==key else "Выбрать","graphics_mode:"+key,graphics_budget.mode==key)
+	hud.add_text("Зимний праздник · города",19,Color("#d6c498"))
+	for key in ["auto","on","off"]:
+		hud.add_action({"auto":"Авто (15 декабря – 15 января)","on":"Зима всегда","off":"Без зимних украшений"}[key]+(" · Выбрано" if winter_mode==key else ""),"winter_mode:"+key,winter_mode==key)
 	hud.add_text("Лимит FPS",19,Color("#d6c498"))
 	for fps in ExpeditionGraphicsBudget.CAPS:
 		hud.add_action(str(fps)+" FPS"+(" · Выбрано" if graphics_budget.cap==fps else ""),"graphics_cap:"+str(fps),graphics_budget.cap==fps)
@@ -1396,7 +1413,7 @@ func _physics_process(delta:float)->void:
 	swing_wait=maxf(0,swing_wait-delta)
 	field_guard_time=maxf(0,field_guard_time-delta)
 	var paused:=hud.service_open or not state.active_enemy.is_empty()
-	var surface:="snow" if state.region=="highlands" else "grass" if state.is_field_region() else "stone"
+	var surface:="snow" if state.region=="highlands" or is_instance_valid(winter_node) else "grass" if state.is_field_region() else "stone"
 	sfx.update_motion(delta,not paused and Vector2(player.velocity.x,player.velocity.z).length()>.35,player.running,surface)
 	update_npcs(delta,paused)
 	update_companions(delta,paused)
@@ -1620,6 +1637,14 @@ func action(id:String)->void:
 	if id=="graphics_settings":
 		show_graphics_settings()
 		return
+	if id.begins_with("winter_mode:"):
+		if panel_id!="graphics_settings" or (started and not state.active_enemy.is_empty()):return
+		var mode:=id.get_slice(":",1)
+		if mode in ["auto","on","off"]:
+			winter_mode=mode;ExpeditionSave.write_winter_mode(mode)
+			if started:apply_winter()
+		show_graphics_settings()
+		return
 	if id.begins_with("graphics_mode:") or id.begins_with("graphics_cap:"):
 		if panel_id!="graphics_settings" or (started and not state.active_enemy.is_empty()):return
 		var value:=id.get_slice(":",1)
@@ -1671,7 +1696,7 @@ func action(id:String)->void:
 	if id in ["field_ability_1","field_ability_2"]:
 		field_cast(0 if id=="field_ability_1" else 1)
 		return
-	if id in ["story_journal","realm_journal","kingdoms","adventures","raid_journal"]:
+	if id in ["story_journal","realm_journal","kingdoms","adventures","raid_journal","interior_journal"]:
 		open_panel(id)
 		return
 	if id=="guild_journal":
@@ -1854,6 +1879,9 @@ func action(id:String)->void:
 	hud.refresh(state,near_target)
 
 func handle_service(id:String)->void:
+	if id.begins_with("interior_enter:") or id.begins_with("meal_") or id=="inn_pay":
+		handle_interior(id)
+		return
 	if id.begins_with("raid_") or id.begins_with("temple_") or id.begins_with("fort_"):
 		handle_raid(id)
 		return
@@ -1914,21 +1942,21 @@ func handle_service(id:String)->void:
 	if id.begins_with("travel:"):
 		var destination:=id.trim_prefix("travel:")
 		var destinations:Dictionary={
-			"exit_skyrealm":["highlands"],"exit_undersea":["moonwood"],"exit_underworld":["crypt"],"exit_seal_temple":["frontier"],"exit_legion_fort":["wilds"],
+			"exit_interior":[state.interior_origin],"exit_skyrealm":["highlands"],"exit_undersea":["moonwood"],"exit_underworld":["crypt"],"exit_seal_temple":["frontier"],"exit_legion_fort":["wilds"],
 			"enter_highlands":["highlands"],"exit_highlands":["wilds"],
 			"enter_wilds":["wilds"],"exit_wilds":["dungeon","frontier"],
 			"enter_harbour":["frontier"],"finish":["frontier"],"return_frontier":["frontier"],
 			"return_dungeon":["dungeon"],"enter_crypt":["crypt"],
 			"enter_moonwood":["moonwood"],"exit_moonwood":["highlands"],"enter_obsidian":["obsidian"],"exit_obsidian":["moonwood"]
 		}
-		if destination not in destinations.get(panel_id,[]) or (panel_id in ["exit_skyrealm","exit_undersea","exit_underworld","exit_seal_temple","exit_legion_fort"] and not at_realm_object(panel_id)):
+		if destination not in destinations.get(panel_id,[]) or (panel_id in ["exit_interior","exit_skyrealm","exit_undersea","exit_underworld","exit_seal_temple","exit_legion_fort"] and not at_realm_object(panel_id)):
 			return
 		var from_crypt:=state.region=="crypt"
 		var from_highlands:=state.region=="highlands"
 		var origin:=state.region
-		var arrival_override:Vector2i=ExpeditionRaidRoutes.RAIDS[origin].cell if ExpeditionRaidRoutes.RAIDS.has(origin) else ExpeditionRealms.REALMS[origin].cell if ExpeditionRealms.REALMS.has(origin) else Vector2i(41,16) if origin=="moonwood" and destination=="highlands" else Vector2i(30,14) if origin=="obsidian" and destination=="moonwood" else Vector2i(-1,-1)
+		var arrival_override:Vector2i=ExpeditionInteriorRoutes.return_cell(state.interior_origin,state.interior_kind) if origin=="interior" else ExpeditionRaidRoutes.RAIDS[origin].cell if ExpeditionRaidRoutes.RAIDS.has(origin) else ExpeditionRealms.REALMS[origin].cell if ExpeditionRealms.REALMS.has(origin) else Vector2i(41,16) if origin=="moonwood" and destination=="highlands" else Vector2i(30,14) if origin=="obsidian" and destination=="moonwood" else Vector2i(-1,-1)
 		if state.can_travel(destination):
-			var titles:Dictionary={"seal_temple":"Храм трёх печатей","legion_fort":"Крепость расколотого легиона","underworld":"Подземное царство","undersea":"Жемчужное царство","skyrealm":"Небесное царство","dungeon":"Катакомбы","frontier":"Речная Гавань","wilds":"Лесные угодья","highlands":"Северный перевал","crypt":"Крипта Забытых","moonwood":"Лунолесье","obsidian":"Обсидиановый храм"}
+			var titles:Dictionary={"interior":ExpeditionInteriorRoutes.title(state.interior_origin,state.interior_kind),"seal_temple":"Храм трёх печатей","legion_fort":"Крепость расколотого легиона","underworld":"Подземное царство","undersea":"Жемчужное царство","skyrealm":"Небесное царство","dungeon":"Катакомбы","frontier":"Речная Гавань","wilds":"Лесные угодья","highlands":"Северный перевал","crypt":"Крипта Забытых","moonwood":"Лунолесье","obsidian":"Обсидиановый храм"}
 			var animate:bool=DisplayServer.get_name()!="headless" and is_instance_valid(travel_overlay)
 			if animate:
 				sfx.play("transition")
@@ -2194,6 +2222,9 @@ func artisan_catalog(role:String)->void:
 func open_panel(id:String)->void:
 	panel_id=id
 	player.lock_controls(true)
+	if id=="interior_journal" or id.begins_with("interior_door:") or id in ["exit_interior","tavern_keeper","tavern_food","innkeeper","inn_rest","shop_counter"]:
+		draw_interior_panel(id)
+		return
 	if id=="raid_journal" or id.begins_with("raid_gate:") or id.begins_with("temple_") or id.begins_with("fort_"):
 		draw_raid_panel(id)
 		return
@@ -2600,7 +2631,9 @@ func open_panel(id:String)->void:
 			hud.clear_service("Атлас и журнал")
 			var cell:=ExpeditionDungeon.world_cell(player.position)
 			hud.add_text("Твоя позиция: "+str(cell.x)+", "+str(cell.y)+" · север на верхней стороне карты.")
-			if ExpeditionRaidRoutes.RAIDS.has(state.region):
+			if state.region=="interior":
+				hud.add_text(ExpeditionInteriorRoutes.title(state.interior_origin,state.interior_kind)+" · выход на улицу у входной двери.")
+			elif ExpeditionRaidRoutes.RAIDS.has(state.region):
 				hud.add_text(ExpeditionRaidRoutes.RAIDS[state.region].desc)
 			elif ExpeditionRealms.REALMS.has(state.region):
 				var realm:Dictionary=ExpeditionRealms.REALMS[state.region]
@@ -2636,11 +2669,12 @@ func open_panel(id:String)->void:
 				hud.add_text("Катакомбы. Найди старинный сундук и победи стража печати. У лагеря: выход в Гавань (3,3), выход в лес (2,3). Северные врата — печать сюжета.")
 			var waypoints:Dictionary={}
 			for entry in dungeon.interactables:
-				if entry.id in ["enter_wilds","exit_wilds","enter_highlands","exit_highlands","enter_harbour","return_dungeon","return_frontier","enter_crypt","exit","city_gate","guild_board","magic_altar","enter_moonwood","exit_moonwood","enter_obsidian","exit_obsidian","obsidian_relic","moon_guide"] or entry.id in ExpeditionCrafting.ROLES or entry.id.begins_with("waystone:") or entry.id.begins_with("realm_gate:") or entry.id in ["realm_guide","exit_undersea","exit_skyrealm","exit_underworld"] or entry.id.begins_with("visit_undersea:") or entry.id.begins_with("visit_skyrealm:") or entry.id.begins_with("visit_underworld:") or entry.id.begins_with("raid_gate:") or entry.id.begins_with("temple_") or entry.id.begins_with("fort_") or entry.id in ["exit_seal_temple","exit_legion_fort"]:
+				if entry.id in ["enter_wilds","exit_wilds","enter_highlands","exit_highlands","enter_harbour","return_dungeon","return_frontier","enter_crypt","exit","city_gate","guild_board","magic_altar","enter_moonwood","exit_moonwood","enter_obsidian","exit_obsidian","obsidian_relic","moon_guide"] or entry.id in ExpeditionCrafting.ROLES or entry.id.begins_with("waystone:") or entry.id.begins_with("realm_gate:") or entry.id in ["realm_guide","exit_undersea","exit_skyrealm","exit_underworld"] or entry.id.begins_with("visit_undersea:") or entry.id.begins_with("visit_skyrealm:") or entry.id.begins_with("visit_underworld:") or entry.id.begins_with("raid_gate:") or entry.id.begins_with("temple_") or entry.id.begins_with("fort_") or entry.id in ["exit_seal_temple","exit_legion_fort","exit_interior","tavern_keeper","tavern_food","innkeeper","inn_rest","shop_counter","merchant"] or entry.id.begins_with("interior_door:"):
 					waypoints[ExpeditionDungeon.world_cell(entry.pos)]=str(entry.title)
 			hud.add_map(dungeon.grid,cell,waypoints)
 			hud.add_action("Журнал дальних царств","realm_journal")
 			hud.add_action("Подземелья и штурмы","raid_journal")
+			hud.add_action("Таверны, гостиницы и лавки","interior_journal")
 			hud.add_text("Сеть путевых камней · %d/%d настроено"%[state.waystones.size(),ExpeditionWaystones.STONES.size()],18)
 			for stone_id in ExpeditionWaystones.STONES:
 				var stone:Dictionary=ExpeditionWaystones.STONES[stone_id]
@@ -3253,3 +3287,93 @@ func handle_raid(id:String)->void:
 	if done:
 		sync_raid();persist_silent();sfx.play("rune")
 	if panel_id!="":draw_raid_panel(panel_id)
+
+func spawn_interior_doors()->void:
+	if not ExpeditionInteriorRoutes.BUILDINGS.has(state.region):return
+	for kind in ExpeditionInteriorRoutes.KINDS:
+		var q:Dictionary=ExpeditionInteriorRoutes.BUILDINGS[state.region][kind]
+		var p:=ExpeditionDungeon.cell_position(q.cell);p.y=dungeon.ground_height(p)
+		# Actual house doors are on the north facade, not across the path.
+		p.z-=2.22
+		var root:=MeshFactory.pivot(dungeon,p)
+		root.name="InteriorDoor_"+kind
+		var timber:=MeshFactory.material(Color("#714f39"),.84,0,dungeon.timber_tex)
+		var gold:=MeshFactory.material(Color("#bd975b"),.48,.55)
+		MeshFactory.box(root,Vector3(1.05,.34,.075),Vector3(0,2.38,-.045),timber)
+		MeshFactory.box(root,Vector3(1.10,.035,.10),Vector3(0,2.57,-.06),gold)
+		MeshFactory.box(root,Vector3(1.10,.035,.10),Vector3(0,2.19,-.06),gold)
+		match kind:
+			"tavern":
+				MeshFactory.cylinder(root,.12,.1,.20,Vector3(0,2.37,-.13),gold)
+				MeshFactory.sphere(root,.078,Vector3(.14,2.38,-.13),gold,Vector3(.55,1,.6))
+			"inn":
+				MeshFactory.box(root,Vector3(.55,.11,.08),Vector3(0,2.31,-.13),gold)
+				MeshFactory.box(root,Vector3(.20,.17,.08),Vector3(-.18,2.42,-.13),gold)
+			"shop":
+				for i in range(3):MeshFactory.cylinder(root,.072,.072,.035,Vector3((i-1)*.14,2.37,-.12),gold,Vector3(PI/2,0,0))
+		ExpeditionEasternFantasyArt.lantern(root,Vector3(.76,2.55,-.20),.55,false)
+		dungeon.marker(root,q.title,2.9)
+		dungeon.interactables.append({"id":"interior_door:"+kind,"pos":p,"title":q.title})
+
+func draw_interior_panel(id:String)->void:
+	if id=="interior_journal":
+		hud.clear_service("Таверны, гостиницы и лавки")
+		for region in ExpeditionInteriorRoutes.BUILDINGS:
+			hud.add_text("Речная Гавань" if region=="frontier" else "Лунолесье",22)
+			for kind in ExpeditionInteriorRoutes.KINDS:
+				var q:Dictionary=ExpeditionInteriorRoutes.BUILDINGS[region][kind]
+				hud.add_text("%s · дверь (%d,%d), с северной стороны дома"%[q.title,q.cell.x,q.cell.y])
+		hud.add_text("Подойди к настоящей двери с вывеской, нажми E или «Действие» и войди.")
+		return
+	if id.begins_with("interior_door:"):
+		var kind:=id.get_slice(":",1)
+		if not ExpeditionInteriorRoutes.exists(state.region,kind):return
+		hud.clear_service(ExpeditionInteriorRoutes.title(state.region,kind))
+		hud.add_text("Внутри можно поесть, взять еду в дорогу." if kind=="tavern" else "Внутри можно снять комнату и отдохнуть." if kind=="inn" else "Внутри торговец продаёт и покупает вещи.")
+		hud.add_action("Открыть дверь и войти","interior_enter:"+kind,not state.can_enter_interior(kind) or not at_realm_object(id) or not waystone_safe())
+		return
+	if state.region!="interior":return
+	if id=="exit_interior":
+		hud.clear_service("Выход на улицу")
+		hud.add_action("Выйти из здания","travel:"+state.interior_origin,not at_realm_object(id))
+		return
+	hud.clear_service(ExpeditionInteriorRoutes.title(state.interior_origin,state.interior_kind))
+	if id=="shop_counter" and state.interior_kind=="shop":
+		open_panel("merchant");return
+	if id in ["tavern_keeper","tavern_food"] and state.interior_kind=="tavern":
+		var t:=state.stats()
+		hud.add_text("Свежая еда · у тебя %d золота"%state.gold,20)
+		for meal in ExpeditionInteriorRoutes.MENU:
+			var price:int=ExpeditionInteriorRoutes.MENU[meal]
+			var item:Dictionary=ExpeditionState.ITEMS[meal]
+			hud.add_text(item.name+" · "+item.desc,18)
+			hud.add_action("Поесть · %d золота"%price,"meal_eat:"+meal,state.gold<price or (state.hp>=t.hp and state.mp>=t.mp))
+			hud.add_action("Взять с собой · %d золота"%price,"meal_buy:"+meal,state.gold<price or state.quantity(meal)>=99)
+	elif id in ["innkeeper","inn_rest"] and state.interior_kind=="inn":
+		hud.add_text("Своя комната и восемь часов отдыха. Здоровье, мана и силы спутников восстанавливаются.")
+		hud.add_action("Снять комнату · %d золота"%ExpeditionInteriorRoutes.ROOM_PRICE,"inn_pay",state.gold<ExpeditionInteriorRoutes.ROOM_PRICE)
+
+func handle_interior(id:String)->void:
+	var op:=id.get_slice(":",0);var arg:=id.get_slice(":",1)
+	if op=="interior_enter":
+		if panel_id!="interior_door:"+arg or not state.can_enter_interior(arg) or not at_realm_object(panel_id) or not waystone_safe():return
+		var title:=ExpeditionInteriorRoutes.title(state.region,arg)
+		var animate:=DisplayServer.get_name()!="headless" and is_instance_valid(travel_overlay)
+		if animate:
+			player.lock_controls(true)
+			if not await travel_overlay.begin(title,"Вход в здание"):return
+		if state.enter_interior(arg):hud.close_service();start(state);persist_silent()
+		if animate:player.lock_controls(true);await travel_overlay.finish();player.lock_controls(background_paused or hud.service_open)
+		return
+	if state.region!="interior" or not at_realm_object(panel_id):return
+	var done:=false
+	if op in ["meal_eat","meal_buy"] and panel_id in ["tavern_keeper","tavern_food"]:
+		done=state.tavern_meal(arg,op=="meal_buy")
+		if done:hud.notify("Ужин восстановил силы." if op=="meal_eat" else "Еда в рюкзаке.")
+	elif id=="inn_pay" and panel_id in ["innkeeper","inn_rest"]:
+		done=state.inn_rest()
+		if done:
+			player.stamina=player.max_stamina
+			hud.notify("После отдыха ты полон сил.")
+	if done:persist_silent();sfx.play("trade")
+	draw_interior_panel(panel_id)

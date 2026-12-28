@@ -2,7 +2,7 @@ class_name ExpeditionState
 extends RefCounted
 ## Pure, testable campaign rules. World and UI may not invent item prices,
 ## damage, experience, or rewards. Separate from the legacy web campaign.
-const VERSION := 19
+const VERSION := 20
 const RACES := {
 	"human": {"name": "Человек", "hp": 6, "mp": 6, "atk": 1, "def": 0},
 	"elf": {"name": "Эльф", "hp": 0, "mp": 14, "atk": 2, "def": 0},
@@ -253,6 +253,8 @@ var kingdom_id:String=ExpeditionKingdoms.UNBOUND
 var kingdom_order:Dictionary={"kills":0,"claimed":false}
 var attribute_training:Dictionary=ExpeditionKingdoms.zero()
 var adventures:=ExpeditionAdventureJournal.new()
+var interior_origin:String=""
+var interior_kind:String=""
 var temple_record:Dictionary=ExpeditionTemplePuzzle.fresh()
 var legion_run:=ExpeditionLegionEncounter.new()
 var waystones:Dictionary={}
@@ -321,6 +323,8 @@ func new_hero(hero: String, race: String, school: String, kingdom:String=Expedit
 	kingdom_order={"kills":0,"claimed":false}
 	attribute_training=ExpeditionKingdoms.zero()
 	adventures=ExpeditionAdventureJournal.new()
+	interior_origin=""
+	interior_kind=""
 	temple_record=ExpeditionTemplePuzzle.fresh()
 	legion_run=ExpeditionLegionEncounter.new()
 	level = 1
@@ -899,9 +903,40 @@ func turn(action: String, attack_roll: int, enemy_roll: int, pet_support:bool=fa
 	result.text=" | ".join(lines)
 	return result
 
+func can_enter_interior(kind:String)->bool:
+	return active_enemy.is_empty() and ExpeditionInteriorRoutes.exists(region,kind) and interior_origin.is_empty() and interior_kind.is_empty()
+
+func enter_interior(kind:String)->bool:
+	if not can_enter_interior(kind):return false
+	interior_origin=region;interior_kind=kind;region="interior"
+	return true
+
+func tavern_meal(id:String,takeaway:bool=false)->bool:
+	if region!="interior" or interior_kind!="tavern" or not active_enemy.is_empty() or not ExpeditionInteriorRoutes.MENU.has(id):return false
+	var price:int=int(ExpeditionInteriorRoutes.MENU[id])
+	if gold<price:return false
+	if takeaway:
+		if not give(id):return false
+	else:
+		var t:=stats()
+		if hp>=t.hp and mp>=t.mp:return false
+		hp=mini(t.hp,hp+int(ITEMS[id].heal_hp))
+		mp=mini(t.mp,mp+int(ITEMS[id].heal_mp))
+	gold-=price
+	return true
+
+func inn_rest()->bool:
+	if region!="interior" or interior_kind!="inn" or not active_enemy.is_empty() or gold<ExpeditionInteriorRoutes.ROOM_PRICE:return false
+	gold-=ExpeditionInteriorRoutes.ROOM_PRICE
+	restore()
+	advance_world(480)
+	return true
+
 func can_travel(destination:String)->bool:
 	if not active_enemy.is_empty() or region==destination:
 		return false
+	if region=="interior":return ExpeditionInteriorRoutes.exists(interior_origin,interior_kind) and destination==interior_origin
+	if destination=="interior":return false
 	if ExpeditionRaidRoutes.RAIDS.has(region):return destination==ExpeditionRaidRoutes.RAIDS[region].origin
 	if ExpeditionRaidRoutes.RAIDS.has(destination):return region==ExpeditionRaidRoutes.RAIDS[destination].origin and level>=int(ExpeditionRaidRoutes.RAIDS[destination].min)
 	if ExpeditionRealms.REALMS.has(region):return destination==ExpeditionRealms.REALMS[region].origin
@@ -924,6 +959,10 @@ func can_travel(destination:String)->bool:
 func travel(destination:String)->bool:
 	if not can_travel(destination):
 		return false
+	if region=="interior":
+		interior_origin="";interior_kind=""
+		region=destination
+		return true
 	if destination=="wilds" and region in ["dungeon","frontier"]:
 		wild_origin=region
 	if region=="legion_fort" and not legion_run.finished():legion_run.reset()
@@ -1586,7 +1625,7 @@ func claim_moon_hunt(kind:String)->bool:
 	return true
 
 func save_data() -> Dictionary:
-	return {"version":VERSION,"temple_record":temple_record.duplicate(true),"legion_run":legion_run.save_data(),"adventures":adventures.save_data(),"kingdom_id":kingdom_id,"kingdom_order":kingdom_order.duplicate(),"attribute_training":attribute_training.duplicate(),"realm_progress":realm_progress.duplicate(true),"hero_name":hero_name,"race":race_id,"class":class_id,"level":level,"xp":xp,"points":points,"gold":gold,"hp":hp,"mp":mp,"training":training.duplicate(),"inventory":inventory.duplicate(),"weapon":weapon,"armor":armor,"accessory":accessory,"enemy_hp":enemy_hp.duplicate(),"quest":quest,"chest":chest_opened,"herbs":herbs_collected,"won":won,"region":region,"frontier_ore":frontier_ore,"frontier_herbs":frontier_herbs,"smith_stage":smith_stage,"herb_stage":herb_stage,"city_reward":city_reward,"talents":talents.duplicate(),"deep_quest":deep_quest,"deep_clues":deep_clues.duplicate(),"deep_runes":deep_runes,"deep_attempts":deep_attempts,"deep_trap":deep_trap,"deep_cache":deep_cache,"deep_reward":deep_reward,"wild_origin":wild_origin,"contracts":contracts.duplicate(true),"field_discoveries":field_discoveries.duplicate(),"travel_stories":travel_stories.duplicate(true),"waystones":waystones.duplicate(),"world_destroyed":world_destroyed.duplicate(),"resource_ready":resource_ready.duplicate(),"npc_sim":npc_sim.save_data(),"crafting":crafting.save_data(),"guilds":guilds.save_data(),"settlement":settlement.save_data(),"pets":pets.duplicate(true),"field_spell_slots":field_spell_slots.duplicate(),"magic_studies":magic_studies.duplicate(),"weapon_enchant":weapon_enchant.duplicate(),"buildings":buildings.duplicate(),"companions":companions.duplicate(),"ally_roster":ally_roster.duplicate(true),"ally_focus":ally_focus.duplicate(),"world_minutes":world_minutes,"camp_stage":camp_stage,"camp_processed":camp_processed,"camp_night_kills":camp_night_kills,"survey_claimed":survey_claimed,"storage":storage.duplicate(true),"highland_quest":highland_quest,"highland_sites":highland_sites.duplicate(),"highland_boss":highland_boss,"highland_reward":highland_reward,"moon_quest":moon_quest,"moon_sites":moon_sites.duplicate(),"moon_reward":moon_reward,"moon_hunts":moon_hunts.duplicate(true)}
+	return {"version":VERSION,"interior_origin":interior_origin,"interior_kind":interior_kind,"temple_record":temple_record.duplicate(true),"legion_run":legion_run.save_data(),"adventures":adventures.save_data(),"kingdom_id":kingdom_id,"kingdom_order":kingdom_order.duplicate(),"attribute_training":attribute_training.duplicate(),"realm_progress":realm_progress.duplicate(true),"hero_name":hero_name,"race":race_id,"class":class_id,"level":level,"xp":xp,"points":points,"gold":gold,"hp":hp,"mp":mp,"training":training.duplicate(),"inventory":inventory.duplicate(),"weapon":weapon,"armor":armor,"accessory":accessory,"enemy_hp":enemy_hp.duplicate(),"quest":quest,"chest":chest_opened,"herbs":herbs_collected,"won":won,"region":region,"frontier_ore":frontier_ore,"frontier_herbs":frontier_herbs,"smith_stage":smith_stage,"herb_stage":herb_stage,"city_reward":city_reward,"talents":talents.duplicate(),"deep_quest":deep_quest,"deep_clues":deep_clues.duplicate(),"deep_runes":deep_runes,"deep_attempts":deep_attempts,"deep_trap":deep_trap,"deep_cache":deep_cache,"deep_reward":deep_reward,"wild_origin":wild_origin,"contracts":contracts.duplicate(true),"field_discoveries":field_discoveries.duplicate(),"travel_stories":travel_stories.duplicate(true),"waystones":waystones.duplicate(),"world_destroyed":world_destroyed.duplicate(),"resource_ready":resource_ready.duplicate(),"npc_sim":npc_sim.save_data(),"crafting":crafting.save_data(),"guilds":guilds.save_data(),"settlement":settlement.save_data(),"pets":pets.duplicate(true),"field_spell_slots":field_spell_slots.duplicate(),"magic_studies":magic_studies.duplicate(),"weapon_enchant":weapon_enchant.duplicate(),"buildings":buildings.duplicate(),"companions":companions.duplicate(),"ally_roster":ally_roster.duplicate(true),"ally_focus":ally_focus.duplicate(),"world_minutes":world_minutes,"camp_stage":camp_stage,"camp_processed":camp_processed,"camp_night_kills":camp_night_kills,"survey_claimed":survey_claimed,"storage":storage.duplicate(true),"highland_quest":highland_quest,"highland_sites":highland_sites.duplicate(),"highland_boss":highland_boss,"highland_reward":highland_reward,"moon_quest":moon_quest,"moon_sites":moon_sites.duplicate(),"moon_reward":moon_reward,"moon_hunts":moon_hunts.duplicate(true)}
 
 static func integer(value: Variant, lo: int, hi: int) -> bool:
 	return (typeof(value)==TYPE_INT or typeof(value)==TYPE_FLOAT) and is_finite(float(value)) and float(value)==floor(float(value)) and float(value)>=lo and float(value)<=hi
@@ -1659,7 +1698,7 @@ static func load_data(raw: Variant) -> ExpeditionState:
 	if s.quantity("warden_blade")>0 and not s.gate_open():
 		return null
 	if int(d.version)>=2:
-		if typeof(d.get("region"))!=TYPE_STRING or not d.region in (["dungeon","frontier"] if int(d.version)==2 else ["dungeon","frontier","crypt"] if int(d.version)==3 else ["dungeon","frontier","crypt","wilds"] if int(d.version)<7 else ["dungeon","frontier","crypt","wilds","highlands"] if int(d.version)<12 else ["dungeon","frontier","crypt","wilds","highlands","moonwood","obsidian"] if int(d.version)<16 else ["dungeon","frontier","crypt","wilds","highlands","moonwood","obsidian","undersea","skyrealm"] if int(d.version)<17 else ["dungeon","frontier","crypt","wilds","highlands","moonwood","obsidian","undersea","skyrealm","underworld"] if int(d.version)<19 else ["dungeon","frontier","crypt","wilds","highlands","moonwood","obsidian","undersea","skyrealm","underworld","seal_temple","legion_fort"]) or ((d.region=="crypt" or (int(d.version)<9 and d.region=="frontier")) and not s.won):
+		if typeof(d.get("region"))!=TYPE_STRING or not d.region in (["dungeon","frontier"] if int(d.version)==2 else ["dungeon","frontier","crypt"] if int(d.version)==3 else ["dungeon","frontier","crypt","wilds"] if int(d.version)<7 else ["dungeon","frontier","crypt","wilds","highlands"] if int(d.version)<12 else ["dungeon","frontier","crypt","wilds","highlands","moonwood","obsidian"] if int(d.version)<16 else ["dungeon","frontier","crypt","wilds","highlands","moonwood","obsidian","undersea","skyrealm"] if int(d.version)<17 else ["dungeon","frontier","crypt","wilds","highlands","moonwood","obsidian","undersea","skyrealm","underworld"] if int(d.version)<19 else ["dungeon","frontier","crypt","wilds","highlands","moonwood","obsidian","undersea","skyrealm","underworld","seal_temple","legion_fort"] if int(d.version)<20 else ["dungeon","frontier","crypt","wilds","highlands","moonwood","obsidian","undersea","skyrealm","underworld","seal_temple","legion_fort","interior"]) or ((d.region=="crypt" or (int(d.version)<9 and d.region=="frontier")) and not s.won):
 			return null
 		for k in ["frontier_ore","frontier_herbs","city_reward"]:
 			if typeof(d.get(k))!=TYPE_BOOL:
@@ -1917,6 +1956,12 @@ static func load_data(raw: Variant) -> ExpeditionState:
 	if s.quantity("seal_amulet")!=(1 if s.temple_record.claimed else 0):return null
 	for reward in ExpeditionLegionEncounter.REWARDS:
 		if s.quantity(reward)!=(1 if s.legion_run.reward==reward else 0):return null
+	if int(d.version)>=20:
+		if typeof(d.get("interior_origin"))!=TYPE_STRING or typeof(d.get("interior_kind"))!=TYPE_STRING:return null
+		if s.region=="interior":
+			if not ExpeditionInteriorRoutes.exists(d.interior_origin,d.interior_kind) or (d.interior_origin=="moonwood" and s.highland_quest!=2):return null
+			s.interior_origin=d.interior_origin;s.interior_kind=d.interior_kind
+		elif d.interior_origin!="" or d.interior_kind!="":return null
 	var t:=s.stats()
 	if not integer(d.hp,1,t.hp) or not integer(d.mp,0,t.mp):
 		return null
