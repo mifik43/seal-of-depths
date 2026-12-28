@@ -198,7 +198,7 @@ func build(is_mobile:bool)->void:
 	show_creation()
 
 func make_creation()->void:
-	creation=panel_at(Control.PRESET_CENTER,Vector4(-370,-275,370,275))
+	creation=panel_at(Control.PRESET_CENTER,Vector4(-370,-315,370,315))
 	var c:=vertical(creation,12)
 	var title:=text_label("ПЕЧАТЬ ГЛУБИН",36,Color("#f0d7a2"))
 	title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -239,6 +239,7 @@ func make_creation()->void:
 	update_creation_preview()
 	c.add_child(button("Начать новый поход",func():new_requested.emit(name_field.text,str(race_select.get_selected_metadata()),str(class_select.get_selected_metadata()))))
 	c.add_child(button("Продолжить сохранение Godot",func():resume_requested.emit(),not ExpeditionSave.exists()))
+	c.add_child(button("Сетевой полигон · локальный сервер",func():get_tree().change_scene_to_file("res://scenes/network_lab.tscn")))
 	c.add_child(text_label("ПК: WASD, мышь/стрелки, E, I, клавиши 1–6. Смартфон: экранные кнопки, свайп обзор; удобнее горизонтально.",15,Color("#9eb6b7")))
 
 func update_creation_preview()->void:
@@ -269,7 +270,7 @@ func notify(message:String)->void:
 
 func refresh(s:ExpeditionState,target:Dictionary)->void:
 	var t:=s.stats()
-	status_label.text="%s · %s %s\nУровень %d · АТК %d · ЗАЩ %d · %d ◉"%[s.hero_name,ExpeditionState.RACES[s.race_id].name,ExpeditionState.CLASSES[s.class_id].name,s.level,t.atk,t.def,s.gold]
+	status_label.text="%s · %s %s\nУровень %d · АТК %d · ЗАЩ %d · %d ◉%s"%[s.hero_name,ExpeditionState.RACES[s.race_id].name,ExpeditionState.CLASSES[s.class_id].name,s.level,t.atk,t.def,s.gold,"  ★ "+str(s.points) if s.points>0 else ""]
 	health_bar.max_value=t.hp
 	health_bar.value=s.hp
 	health_bar.tooltip_text="%d/%d HP"%[s.hp,t.hp]
@@ -280,6 +281,12 @@ func refresh(s:ExpeditionState,target:Dictionary)->void:
 	xp_bar.value=s.xp
 	xp_bar.tooltip_text="%d/%d XP · очки %d"%[s.xp,s.xp_need(),s.points]
 	quest_label.text="Поговори с капитаном Раданом." if s.quest==0 else "Сундук: %s  ·  Страж: %s\n%s"%["✓" if s.chest_opened else "—","✓" if s.gate_open() else "—","Вернись к Раданy." if s.quest_ready() else "Открой печать." if s.quest==1 else "✓ Поручение завершено!"]
+	if s.region=="frontier":
+		quest_label.text="Речная Гавань → Железный Дозор
+Кузнец %d/2 · Травница %d/2
+Голем %s · Ворота %s"%[s.smith_stage,s.herb_stage,"✓" if s.enemy_hp.golem==0 else "—","✓" if s.city_unlocked() else "закрыты"]
+	elif s.won:
+		quest_label.text="Печать разрушена. Дорога в Гавань открыта."
 	var fighting:=not s.active_enemy.is_empty()
 	combat_label.visible=fighting
 	if fighting:
@@ -288,7 +295,7 @@ func refresh(s:ExpeditionState,target:Dictionary)->void:
 		combat_label.text="%s · %d/%d HP · %s · слабость: %s"%[e.name,s.enemy_hp[s.active_enemy],e.hp,s.intent(),ExpeditionState.SCHOOLS[e.weak[0]]]
 		target_label.text="БОЙ · d20 | Навык: %s · ~%d урона · %d MP"%[ExpeditionState.CLASSES[s.class_id].skill,p.damage,p.cost]
 	else:
-		target_label.text=str(target.get("title","Исследуй катакомбы · E у объекта"))
+		target_label.text=str(target.get("title","Исследуй дорогу и поселения · E" if s.region=="frontier" else "Исследуй катакомбы · E у объекта"))
 	buttons.interact.disabled=fighting or target.is_empty()
 	buttons.attack.disabled=not fighting
 	buttons.skill.disabled=not fighting or s.mp<int(ExpeditionState.CLASSES[s.class_id].cost)
@@ -322,6 +329,23 @@ func add_row(label:String,description:String,action_text:String,id:String,disabl
 	info.add_child(text_label(label,18,Color("#ebd29c")))
 	info.add_child(text_label(description,15,Color("#c3d0ca")))
 	row.add_child(button(action_text,func():action_requested.emit(id),disabled))
+
+func add_map(map_grid:AStarGrid2D,hero:Vector2i)->void:
+	var region:=map_grid.region
+	var box:=GridContainer.new()
+	box.columns=region.size.x
+	box.add_theme_constant_override("h_separation",1)
+	box.add_theme_constant_override("v_separation",1)
+	for y in range(region.position.y,region.end.y):
+		for x in range(region.position.x,region.end.x):
+			var cell:=Vector2i(x,y)
+			var tile:=ColorRect.new()
+			tile.custom_minimum_size=Vector2(18,13)
+			tile.mouse_filter=Control.MOUSE_FILTER_IGNORE
+			tile.color=Color("#e2af59") if cell==hero else Color("#323a43") if map_grid.is_point_solid(cell) else Color("#859787")
+			box.add_child(tile)
+	dialog_body.add_child(box)
+	add_text("Золото — герой · тёмное — стены/закрытые ворота · зелёное — проходы",14)
 
 func close_service()->void:
 	service_open=false

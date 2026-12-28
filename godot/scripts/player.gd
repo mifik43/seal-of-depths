@@ -75,7 +75,7 @@ func _unhandled_input(event:InputEvent)->void:
 			touch_index=-1
 	elif event is InputEventScreenDrag and event.index==touch_index:
 		look(event.relative*1.6)
-	for id in ["interact","attack","skill","guard","potion","ether","retreat","inventory","save","rest"]:
+	for id in ["interact","attack","skill","guard","potion","ether","retreat","inventory","map","save","rest"]:
 		if event.is_action_pressed(id) and not event.is_echo():
 			action_pressed.emit(id)
 

@@ -2,7 +2,7 @@ class_name ExpeditionState
 extends RefCounted
 ## Pure, testable campaign rules. World and UI may not invent item prices,
 ## damage, experience, or rewards. Separate from the legacy web campaign.
-const VERSION := 1
+const VERSION := 2
 const RACES := {
 	"human": {"name": "Человек", "hp": 6, "mp": 6, "atk": 1, "def": 0},
 	"elf": {"name": "Эльф", "hp": 0, "mp": 14, "atk": 2, "def": 0},
@@ -28,6 +28,11 @@ const ITEMS := {
 	"sword": {"name": "Рунный клинок", "type": "weapon", "atk": 6, "school": "blade", "price": 42, "sell": 16, "desc": "+6 АТК · рубящий"},
 	"armor": {"name": "Кожаный доспех", "type": "armor", "def": 3, "price": 24, "sell": 10, "desc": "+3 Защита"},
 	"warden_blade": {"name": "Клинок хранителя", "type": "weapon", "atk": 11, "school": "light", "price": 85, "sell": 0, "desc": "Эпическое · +11 АТК · свет"},
+	"silverleaf": {"name": "Серебролист", "type": "material", "price": 0, "sell": 0, "desc": "Лечебная трава с дороги"},
+	"gray_ore": {"name": "Серая руда", "type": "material", "price": 0, "sell": 0, "desc": "Руда из шахты"},
+	"forge_hammer": {"name": "Молот ученика", "type": "weapon", "atk": 8, "school": "impact", "price": 0, "sell": 0, "desc": "+8 АТК · кузнечный молот"},
+	"silver_brew": {"name": "Настой серебролиста", "type": "supply", "price": 0, "sell": 0, "desc": "До +45 HP и +15 MP вне боя"},
+	"iron_guard": {"name": "Доспех Железного Дозора", "type": "armor", "def": 6, "price": 0, "sell": 0, "desc": "+6 ЗАЩ · печать города"},
 }
 const SHOP := ["potion", "ether", "herb", "ore", "mace", "staff", "dagger", "scepter", "armor"]
 const RECIPES := {
@@ -39,6 +44,7 @@ const ENEMIES := {
 	"slime": {"name": "Пещерная слизь", "hp": 28, "atk": 6, "def": 1, "ac": 10, "weak": ["fire"], "resist": ["pierce"], "xp": 20, "gold": 10, "style": "calm"},
 	"skeleton": {"name": "Костяной дозорный", "hp": 40, "atk": 8, "def": 3, "ac": 12, "weak": ["impact", "light"], "resist": ["pierce"], "xp": 28, "gold": 16, "style": "aggressive"},
 	"warden": {"name": "Страж печати", "hp": 80, "atk": 11, "def": 4, "ac": 14, "weak": ["light", "impact"], "resist": ["fire"], "xp": 75, "gold": 35, "style": "territorial"},
+	"golem": {"name": "Рудный голем", "hp": 105, "atk": 15, "def": 6, "ac": 15, "weak": ["impact"], "resist": ["pierce","fire"], "xp": 95, "gold": 42, "style": "territorial"},
 }
 const SCHOOLS := {"blade": "рубящий", "impact": "дробящий", "fire": "огонь", "pierce": "колющий", "light": "свет"}
 
@@ -62,6 +68,21 @@ var herbs_collected: bool = false
 var won: bool = false
 var active_enemy: String = ""
 var round_number: int = 0
+var region: String = "dungeon"
+var frontier_ore: bool = false
+var frontier_herbs: bool = false
+var smith_stage: int = 0
+var herb_stage: int = 0
+var city_reward: bool = false
+var talents: Dictionary = {}
+const TALENTS := {
+	"vigor": {"name":"Живучесть","desc":"+12 HP","requires":"","min":2},
+	"bulwark": {"name":"Несокрушимость","desc":"+2 защиты","requires":"vigor","min":3},
+	"focus": {"name":"Сосредоточение","desc":"+8 MP","requires":"","min":2},
+	"channel": {"name":"Проводник рун","desc":"+2 к атаке","requires":"focus","min":3},
+	"precision": {"name":"Точный удар","desc":"+1 к броску D20","requires":"","min":2},
+	"execution": {"name":"Смертоносный удар","desc":"+15% к критическому урону","requires":"precision","min":3},
+}
 
 func new_hero(hero: String, race: String, school: String) -> bool:
 	if not RACES.has(race) or not CLASSES.has(school):
@@ -87,6 +108,13 @@ func new_hero(hero: String, race: String, school: String) -> bool:
 	chest_opened = false
 	herbs_collected = false
 	won = false
+	region="dungeon"
+	frontier_ore=false
+	frontier_herbs=false
+	smith_stage=0
+	herb_stage=0
+	city_reward=false
+	talents={}
 	active_enemy = ""
 	round_number = 0
 	restore()
@@ -97,7 +125,7 @@ func stats() -> Dictionary:
 	var c: Dictionary = CLASSES[class_id]
 	var w: Dictionary = ITEMS.get(weapon, {})
 	var a: Dictionary = ITEMS.get(armor, {})
-	return {"hp": int(r.hp+c.hp+training.hp*8+(level-1)*5), "mp": int(r.mp+c.mp+training.mp*5+(level-1)*3), "atk": int(r.atk+c.atk+training.atk*2+w.get("atk",0)+level-1), "def": int(r.def+c.def+training.def+a.get("def",0)+(level-1)/2.0)}
+	return {"hp": int(r.hp+c.hp+training.hp*8+(level-1)*5+(12 if talents.has("vigor") else 0)), "mp": int(r.mp+c.mp+training.mp*5+(level-1)*3+(8 if talents.has("focus") else 0)), "atk": int(r.atk+c.atk+training.atk*2+w.get("atk",0)+level-1+(2 if talents.has("channel") else 0)), "def": int(r.def+c.def+training.def+a.get("def",0)+(level-1)/2.0+(2 if talents.has("bulwark") else 0))}
 
 func quantity(id: String) -> int:
 	return int(inventory.get(id, 0))
@@ -225,7 +253,7 @@ func finish() -> bool:
 	return true
 
 func begin_fight(id: String) -> bool:
-	if not active_enemy.is_empty() or not ENEMIES.has(id) or int(enemy_hp.get(id,0))<=0 or won:
+	if not active_enemy.is_empty() or not ENEMIES.has(id) or int(enemy_hp.get(id,0))<=0 or (id=="golem" and (region!="frontier" or not won)) or (id!="golem" and region!="dungeon"):
 		return false
 	active_enemy=id
 	round_number=0
@@ -251,7 +279,7 @@ func combat_preview(action: String) -> Dictionary:
 	var school:=str(CLASSES[class_id].school if skill else ITEMS.get(weapon,{}).get("school","blade"))
 	var power: float=(float(t.atk)*1.6+3.0-float(e.def)*0.5) if skill else (float(t.atk)-float(e.def))
 	var amount:=maxi(1,roundi(power*multiplier(active_enemy,school)))
-	var attack_bonus:=mini(9,3+level+int(t.atk/5.0))
+	var attack_bonus:=mini(10,3+level+int(t.atk/5.0)+(1 if talents.has("precision") else 0))
 	return {"school":school,"damage":amount,"bonus":attack_bonus,"dc":e.ac,"multiplier":multiplier(active_enemy,school),"cost":int(CLASSES[class_id].cost) if skill else 0}
 
 ## Supplied D20 rolls are generated exactly once by the controller. No
@@ -281,7 +309,7 @@ func turn(action: String, attack_roll: int, enemy_roll: int) -> Dictionary:
 			if class_id=="cleric":
 				hp=mini(t.hp,hp+12)
 		var hit: bool=attack_roll==20 or (attack_roll!=1 and attack_roll+int(p.bonus)>=int(p.dc))
-		var damage:int=roundi(float(p.damage)*(1.6 if attack_roll==20 else 1.0)) if hit else 0
+		var damage:int=roundi(float(p.damage)*((1.75 if talents.has("execution") else 1.6) if attack_roll==20 else 1.0)) if hit else 0
 		enemy_hp[id]=maxi(0,int(enemy_hp[id])-damage)
 		result.hero_hit=damage
 		lines.append(("Крит! " if attack_roll==20 else "")+str(damage)+" урона · D20 "+str(attack_roll)) 
@@ -333,8 +361,74 @@ func turn(action: String, attack_roll: int, enemy_roll: int) -> Dictionary:
 	result.text=" | ".join(lines)
 	return result
 
+func can_travel(destination:String)->bool:
+	return active_enemy.is_empty() and won and destination in ["dungeon","frontier"] and region!=destination
+
+func travel(destination:String)->bool:
+	if not can_travel(destination):
+		return false
+	region=destination
+	return true
+
+func gather_frontier(id:String)->bool:
+	if region!="frontier" or not active_enemy.is_empty():
+		return false
+	if id=="frontier_ore" and not frontier_ore and give("gray_ore",3):
+		frontier_ore=true
+		return true
+	if id=="frontier_herbs" and not frontier_herbs and give("silverleaf",3):
+		frontier_herbs=true
+		return true
+	return false
+
+func profession(id:String)->bool:
+	if region!="frontier" or not active_enemy.is_empty():
+		return false
+	if id=="smith_accept" and smith_stage==0:
+		smith_stage=1
+		return true
+	if id=="herb_accept" and herb_stage==0:
+		herb_stage=1
+		return true
+	if id=="smith_craft" and smith_stage==1 and frontier_ore and quantity("gray_ore")>=3 and quantity("forge_hammer")==0:
+		take("gray_ore",3)
+		give("forge_hammer")
+		smith_stage=2
+		award(45)
+		return true
+	if id=="herb_craft" and herb_stage==1 and frontier_herbs and quantity("silverleaf")>=3 and quantity("potion")<=97:
+		take("silverleaf",3)
+		give("silver_brew")
+		give("potion",2)
+		herb_stage=2
+		award(30)
+		return true
+	return false
+
+func city_unlocked()->bool:
+	return won and smith_stage==2 and int(enemy_hp.get("golem",1))==0
+
+func claim_city()->bool:
+	if region!="frontier" or not city_unlocked() or city_reward or not active_enemy.is_empty() or gold>99960 or quantity("iron_guard")>=99:
+		return false
+	city_reward=true
+	gold+=40
+	give("iron_guard")
+	award(55)
+	return true
+
+func talent_available(id:String)->bool:
+	return TALENTS.has(id) and not talents.has(id) and active_enemy.is_empty() and points>0 and level>=int(TALENTS[id].min) and (TALENTS[id].requires=="" or talents.has(TALENTS[id].requires))
+
+func learn_talent(id:String)->bool:
+	if not talent_available(id):
+		return false
+	talents[id]=true
+	points-=1
+	return true
+
 func save_data() -> Dictionary:
-	return {"version":VERSION,"hero_name":hero_name,"race":race_id,"class":class_id,"level":level,"xp":xp,"points":points,"gold":gold,"hp":hp,"mp":mp,"training":training.duplicate(),"inventory":inventory.duplicate(),"weapon":weapon,"armor":armor,"enemy_hp":enemy_hp.duplicate(),"quest":quest,"chest":chest_opened,"herbs":herbs_collected,"won":won}
+	return {"version":VERSION,"hero_name":hero_name,"race":race_id,"class":class_id,"level":level,"xp":xp,"points":points,"gold":gold,"hp":hp,"mp":mp,"training":training.duplicate(),"inventory":inventory.duplicate(),"weapon":weapon,"armor":armor,"enemy_hp":enemy_hp.duplicate(),"quest":quest,"chest":chest_opened,"herbs":herbs_collected,"won":won,"region":region,"frontier_ore":frontier_ore,"frontier_herbs":frontier_herbs,"smith_stage":smith_stage,"herb_stage":herb_stage,"city_reward":city_reward,"talents":talents.duplicate()}
 
 static func integer(value: Variant, lo: int, hi: int) -> bool:
 	return (typeof(value)==TYPE_INT or typeof(value)==TYPE_FLOAT) and is_finite(float(value)) and float(value)==floor(float(value)) and float(value)>=lo and float(value)<=hi
@@ -344,7 +438,7 @@ static func load_data(raw: Variant) -> ExpeditionState:
 	if typeof(raw)!=TYPE_DICTIONARY:
 		return null
 	var d: Dictionary=raw
-	if not integer(d.get("version"),VERSION,VERSION) or typeof(d.get("hero_name"))!=TYPE_STRING or str(d.hero_name).length()>24 or typeof(d.get("race"))!=TYPE_STRING or typeof(d.get("class"))!=TYPE_STRING or not RACES.has(d.race) or not CLASSES.has(d["class"]):
+	if not integer(d.get("version"),1,VERSION) or typeof(d.get("hero_name"))!=TYPE_STRING or str(d.hero_name).length()>24 or typeof(d.get("race"))!=TYPE_STRING or typeof(d.get("class"))!=TYPE_STRING or not RACES.has(d.race) or not CLASSES.has(d["class"]):
 		return null
 	for k in ["level","xp","points","gold","hp","mp","quest"]:
 		var limits: Dictionary={"level":[1,20],"xp":[0,10000],"points":[0,19],"gold":[0,100000],"hp":[1,500],"mp":[0,300],"quest":[0,2]}
@@ -384,9 +478,11 @@ static func load_data(raw: Variant) -> ExpeditionState:
 		return null
 	s.weapon=d.weapon
 	s.armor=d.armor
-	if d.enemy_hp.size()!=ENEMIES.size():
+	if d.enemy_hp.size()!=(ENEMIES.size()-1 if int(d.version)==1 else ENEMIES.size()):
 		return null
 	for id in ENEMIES:
+		if id=="golem" and int(d.version)==1:
+			continue
 		if not integer(d.enemy_hp.get(id),0,ENEMIES[id].hp):
 			return null
 		s.enemy_hp[id]=int(d.enemy_hp[id])
@@ -398,6 +494,33 @@ static func load_data(raw: Variant) -> ExpeditionState:
 		return null
 	if s.quantity("warden_blade")>0 and not s.gate_open():
 		return null
+	if int(d.version)==2:
+		if typeof(d.get("region"))!=TYPE_STRING or not d.region in ["dungeon","frontier"] or (d.region=="frontier" and not s.won):
+			return null
+		for k in ["frontier_ore","frontier_herbs","city_reward"]:
+			if typeof(d.get(k))!=TYPE_BOOL:
+				return null
+		for k in ["smith_stage","herb_stage"]:
+			if not integer(d.get(k),0,2):
+				return null
+		s.region=d.region
+		s.frontier_ore=d.frontier_ore
+		s.frontier_herbs=d.frontier_herbs
+		s.smith_stage=int(d.smith_stage)
+		s.herb_stage=int(d.herb_stage)
+		s.city_reward=d.city_reward
+		if (s.smith_stage==2 and not s.frontier_ore) or (s.herb_stage==2 and not s.frontier_herbs) or (s.city_reward and not s.city_unlocked()) or (not s.won and (s.frontier_ore or s.frontier_herbs or s.smith_stage>0 or s.herb_stage>0 or s.enemy_hp.golem!=ENEMIES.golem.hp)):
+			return null
+		if (s.quantity("forge_hammer")>0 and s.smith_stage!=2) or (s.quantity("silver_brew")>0 and s.herb_stage!=2) or (s.quantity("iron_guard")>0 and not s.city_reward):
+			return null
+		if typeof(d.get("talents"))!=TYPE_DICTIONARY:
+			return null
+		for id in d.talents:
+			if not TALENTS.has(id) or d.talents[id]!=true or s.level<int(TALENTS[id].min) or (TALENTS[id].requires!="" and not d.talents.has(TALENTS[id].requires)):
+				return null
+			s.talents[id]=true
+		if used_points+s.points+s.talents.size()>s.level-1:
+			return null
 	var t:=s.stats()
 	if not integer(d.hp,1,t.hp) or not integer(d.mp,0,t.mp):
 		return null

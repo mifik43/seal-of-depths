@@ -23,7 +23,8 @@ func key_action(id:String,keys:Array)->void:
 	for code in keys:
 		var event:=InputEventKey.new()
 		event.physical_keycode=code
-		InputMap.action_add_event(id,event)
+		if not InputMap.action_has_event(id,event):
+			InputMap.action_add_event(id,event)
 
 func configure_input()->void:
 	key_action("move_forward",[KEY_W,KEY_UP])
@@ -41,10 +42,22 @@ func configure_input()->void:
 	key_action("ether",[KEY_6])
 	key_action("retreat",[KEY_5])
 	key_action("inventory",[KEY_I])
+	key_action("map",[KEY_M])
 	key_action("save",[KEY_F5])
 	key_action("rest",[KEY_R])
 
 func _ready()->void:
+	var args:=OS.get_cmdline_user_args()
+	if "--local-server" in args:
+		if OS.has_feature("web") or OS.has_feature("mobile"):
+			get_tree().quit(1)
+			return
+		var host:=ExpeditionNetworkHost.new()
+		var ix:=args.find("--port")
+		if ix>=0 and ix+1<args.size() and args[ix+1].is_valid_int():
+			host.port=int(args[ix+1])
+		add_child(host)
+		return
 	configure_input()
 	rng.randomize()
 	mobile=OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios") or DisplayServer.is_touchscreen_available()
@@ -68,7 +81,7 @@ func resume_game()->void:
 	if next==null:
 		return
 	start(next)
-	hud.notify("Сохранение загружено. Ты вернулся к костру.")
+	hud.notify("Сохранение загружено. Ты вернулся к безопасному лагерю своей области.")
 
 func start(next:ExpeditionState)->void:
 	if is_instance_valid(player):
@@ -79,34 +92,37 @@ func start(next:ExpeditionState)->void:
 		dungeon.queue_free()
 	state=next
 	enemies={}
-	dungeon=ExpeditionDungeon.new()
+	dungeon=ExpeditionFrontier.new() if state.region=="frontier" else ExpeditionDungeon.new()
 	add_child(dungeon)
 	dungeon.build()
 	player=ExpeditionPlayer.new()
 	add_child(player)
 	player.build()
-	player.position=ExpeditionDungeon.cell_position(ExpeditionDungeon.START)+Vector3(0,0.90,0)
+	player.position=ExpeditionDungeon.cell_position(ExpeditionFrontier.ARRIVAL if state.region=="frontier" else ExpeditionDungeon.START)+Vector3(0,0.90,0)
 	player.rotation.y=-PI/2
 	player.mobile=mobile
 	player.action_pressed.connect(action)
 	player.set_visual_weapon(str(ExpeditionState.ITEMS[state.weapon].school))
-	for id in ExpeditionState.ENEMIES:
+	for id in (["golem"] if state.region=="frontier" else ExpeditionDungeon.ENEMY_CELLS.keys()):
 		if int(state.enemy_hp[id])>0:
 			var enemy:=ExpeditionEnemy.new()
 			dungeon.add_child(enemy)
-			enemy.setup(id,dungeon)
+			enemy.setup(id,dungeon,ExpeditionFrontier.BOSS_CELL if id=="golem" else Vector2i(-1,-1))
 			enemies[id]=enemy
-	if state.chest_opened:
-		dungeon.animate_chest(false)
-	dungeon.herbs_model.visible=not state.herbs_collected
-	if state.gate_open():
-		dungeon.open_gate(false)
+	if state.region=="frontier":
+		(dungeon as ExpeditionFrontier).sync_world(state)
+	else:
+		if state.chest_opened:
+			dungeon.animate_chest(false)
+		dungeon.herbs_model.visible=not state.herbs_collected
+		if state.gate_open():
+			dungeon.open_gate(false)
 	started=true
 	fight_delay=1.5
 	panel_id=""
 	hud.show_game()
 	player.lock_controls(false)
-	hud.notify("Подойди к капитану и поговори: E. Клик по сцене — захват мыши, Esc — курсор.")
+	hud.notify("Речная Гавань. Поговори с Лиарой, кузнецом и травницей." if state.region=="frontier" else "Подойди к капитану и поговори: E. Клик по сцене — захват мыши, Esc — курсор.")
 	update_target()
 	hud.refresh(state,near_target)
 
@@ -129,7 +145,7 @@ func update_target()->void:
 		return
 	var best:=2.35
 	for entry in dungeon.interactables:
-		if entry.id=="herbs" and state.herbs_collected or entry.id=="chest" and state.chest_opened:
+		if (entry.id=="herbs" and state.herbs_collected) or (entry.id=="chest" and state.chest_opened) or (entry.id=="frontier_ore" and state.frontier_ore) or (entry.id=="frontier_herbs" and state.frontier_herbs):
 			continue
 		var distance:=Vector2(player.position.x-entry.pos.x,player.position.z-entry.pos.z).length()
 		if distance<best and visible_between(entry.pos):
@@ -148,7 +164,7 @@ func _physics_process(delta:float)->void:
 	if not started:
 		return
 	fight_delay=maxf(0,fight_delay-delta)
-	var paused:=hud.service_open or not state.active_enemy.is_empty() or state.won
+	var paused:=hud.service_open or not state.active_enemy.is_empty()
 	for id in enemies:
 		if state.enemy_hp[id]<=0:
 			continue
@@ -197,13 +213,15 @@ func combat_action(id:String)->void:
 	if result.get("victory",false):
 		e.defeated()
 		sfx.play("loot")
-		if state.gate_open():
+		if state.region=="frontier":
+			(dungeon as ExpeditionFrontier).sync_world(state)
+		elif state.gate_open():
 			dungeon.open_gate(true)
 		player.lock_controls(false)
 		persist_silent()
 	elif result.get("defeat",false):
 		e.reset_position()
-		player.position=ExpeditionDungeon.cell_position(ExpeditionDungeon.START)+Vector3(0,0.90,0)
+		player.position=ExpeditionDungeon.cell_position(ExpeditionFrontier.ARRIVAL if state.region=="frontier" else ExpeditionDungeon.START)+Vector3(0,0.90,0)
 		player.rotation.y=-PI/2
 		player.lock_controls(false)
 		fight_delay=1.8
@@ -222,6 +240,10 @@ func outside_use(id:String)->bool:
 	if id=="ether" and state.mp<t.mp and state.take("ether"):
 		state.mp=mini(t.mp,state.mp+18)
 		return true
+	if id=="silver_brew" and (state.hp<t.hp or state.mp<t.mp) and state.take("silver_brew"):
+		state.hp=mini(t.hp,state.hp+45)
+		state.mp=mini(t.mp,state.mp+15)
+		return true
 	return false
 
 func action(id:String)->void:
@@ -233,19 +255,20 @@ func action(id:String)->void:
 		return
 	if id=="close":
 		panel_id=""
-		player.lock_controls(not state.active_enemy.is_empty() or state.won)
+		player.lock_controls(not state.active_enemy.is_empty())
 		return
 	if not state.active_enemy.is_empty():
 		combat_action(id)
 		return
-	if state.won and id!="inventory":
+	if id=="map":
+		open_panel("map")
 		return
 	if id=="inventory":
 		open_panel("inventory")
 		return
 	if id=="save":
-		if ExpeditionSave.save(state):
-			hud.notify("Сохранено. При загрузке герой начнёт у костра.")
+		if save_enabled and ExpeditionSave.save(state):
+			hud.notify("Сохранено. При загрузке герой начнёт в безопасном лагере.")
 		else:
 			hud.notify("Сохранение недоступно.")
 		return
@@ -277,11 +300,21 @@ func action(id:String)->void:
 		elif target=="gate":
 			hud.notify("Врата открыты. Иди к печати." if state.gate_open() else "Победи стража печати, прежде чем пройти.")
 		elif target=="exit":
-			if state.finish():
+			if state.finish() or state.won:
 				persist_silent()
 				open_panel("finish")
 			else:
 				hud.notify("Печать защищена стражем.")
+		elif target in ["frontier_ore","frontier_herbs"]:
+			if state.gather_frontier(target):
+				(dungeon as ExpeditionFrontier).sync_world(state)
+				hud.notify("Добыча получена: три единицы материала.")
+				sfx.play("loot")
+				persist_silent()
+		elif target=="city_gate":
+			hud.notify("Путь свободен." if state.city_unlocked() else "Для прохода нужны обучение кузнечному делу и победа над рудным големом.")
+		elif target=="return_dungeon":
+			open_panel("return_dungeon")
 		else:
 			open_panel(target)
 		hud.refresh(state,near_target)
@@ -295,6 +328,12 @@ func action(id:String)->void:
 	hud.refresh(state,near_target)
 
 func handle_service(id:String)->void:
+	if id=="travel:frontier" and panel_id=="finish" or id=="travel:dungeon" and panel_id=="return_dungeon":
+		if state.travel(id.trim_prefix("travel:")):
+			hud.close_service()
+			start(state)
+			persist_silent()
+		return
 	var ok:=false
 	if id=="accept" and panel_id=="guide":
 		ok=state.accept_quest()
@@ -314,6 +353,15 @@ func handle_service(id:String)->void:
 		ok=state.train(id.trim_prefix("train:"))
 	elif id.begins_with("use:") and panel_id=="inventory":
 		ok=outside_use(id.trim_prefix("use:"))
+	elif id.begins_with("talent:") and panel_id=="inventory":
+		ok=state.learn_talent(id.trim_prefix("talent:"))
+	elif (panel_id=="smith" and id in ["smith_accept","smith_craft"]) or (panel_id=="herbalist" and id in ["herb_accept","herb_craft"]):
+		ok=state.profession(id)
+		if ok:
+			(dungeon as ExpeditionFrontier).sync_world(state)
+			player.strike(true)
+	elif panel_id=="ironwatch" and id=="claim_city":
+		ok=state.claim_city()
 	if ok:
 		sfx.play("loot")
 		persist_silent()
@@ -368,16 +416,66 @@ func open_panel(id:String)->void:
 			hud.clear_service("Рюкзак и развитие")
 			hud.add_text("Надето: "+ExpeditionState.ITEMS[state.weapon].name+" · "+(ExpeditionState.ITEMS[state.armor].name if not state.armor.is_empty() else "Без доспеха"))
 			hud.add_text("Очки развития: "+str(state.points))
+			hud.add_action("Карта и журнал · M","map")
+			hud.add_text("Дерево талантов · три пути",20)
+			for talent in ExpeditionState.TALENTS:
+				var data:Dictionary=ExpeditionState.TALENTS[talent]
+				var req:String=" · требует "+ExpeditionState.TALENTS[data.requires].name if data.requires!="" else ""
+				hud.add_row(data.name,data.desc+" · уровень "+str(data.min)+req,"Изучено" if state.talents.has(talent) else "Изучить","talent:"+talent,not state.talent_available(talent))
 			for k in ["hp","mp","atk","def"]:
 				hud.add_action("Улучшить "+{"hp":"здоровье","mp":"ману","atk":"атаку","def":"защиту"}[k],"train:"+k,state.points<=0)
 			for id_item in state.inventory:
 				var item:Dictionary=ExpeditionState.ITEMS[id_item]
 				var can_equip:bool=item.type in ["weapon","armor"]
-				var can_use:bool=id_item in ["potion","ether"]
+				var can_use:bool=id_item in ["potion","ether","silver_brew"]
 				hud.add_row(item.name+" ×"+str(state.quantity(id_item)),item.desc+(" · Надето" if id_item in [state.weapon,state.armor] else ""),"Экипировать" if can_equip else "Использовать" if can_use else "Материал","equip:"+id_item if can_equip else "use:"+id_item,not can_equip and not can_use)
 		"finish":
 			hud.clear_service("Печать разрушена!")
-			hud.add_text("Ты прошёл первый настоящий 3D-поход на Godot. Уровень "+str(state.level)+", золото "+str(state.gold)+" ◉. Это вертикальный срез новой версии, далее перенесём города, профессии и онлайн.")
+			hud.add_text("Открылась дорога в Речную Гавань. За городом лес, шахта и закрытые ворота Железного Дозора. Вернуться в катакомбы можно через дорожный знак.")
+			hud.add_action("Выйти на дорогу в Речную Гавань","travel:frontier")
 			hud.add_action("Открыть рюкзак","inventory")
+		"return_dungeon":
+			hud.clear_service("Путь в катакомбы")
+			hud.add_text("Вернуться к лагерю в уже исследованных катакомбах? Добыча и задания сохраняются.")
+			hud.add_action("Вернуться","travel:dungeon")
+		"map":
+			hud.clear_service("Атлас и журнал")
+			var cell:=ExpeditionDungeon.world_cell(player.position)
+			hud.add_text("Твоя позиция: "+str(cell.x)+", "+str(cell.y)+" · север на верхней стороне карты.")
+			if state.region=="frontier":
+				hud.add_text("Речная Гавань (3,10) — дорога на восток — Железный Дозор (21,10).")
+				hud.add_text("Север: шахта (15,4), серая руда (16,3), голем (15,5).
+Юг: серебролист (10,14).")
+				hud.add_text("Профессии: кузнец "+str(state.smith_stage)+"/2, травница "+str(state.herb_stage)+"/2.
+Ворота: "+("открыты" if state.city_unlocked() else "закрыты")+" · Награда Дозора: "+("получена" if state.city_reward else "не получена"))
+			else:
+				hud.add_text("Катакомбы. Найди старинный сундук и победи стража печати. Северные врата — выход к городам.")
+			hud.add_map(dungeon.grid,cell)
+		"frontier_captain":
+			hud.clear_service("Лиара · Речная Гавань")
+			hud.add_text("«По старой дороге можно дойти до Железного Дозора. В шахте пробудился рудный голем. Научись работать у Борина и победи голема, чтобы город открыл врата. Элина научит травничеству».")
+			hud.add_text("Кузнечное дело: "+str(state.smith_stage)+"/2 · Голем: "+("побеждён" if state.enemy_hp.golem==0 else "жив"))
+		"smith":
+			hud.clear_service("Борин · обучение кузнечному делу")
+			hud.add_text("«Добудь три куска серой руды в шахте. Из них выплавим и выкуем молот ученика. Путь к шахте начинается на север от дороги».")
+			if state.smith_stage==0:
+				hud.add_action("Стать учеником кузнеца","smith_accept")
+			elif state.smith_stage==1:
+				hud.add_row("Молот ученика","Серая руда "+str(state.quantity("gray_ore"))+"/3 · +8 атака","Выковать","smith_craft",state.quantity("gray_ore")<3)
+			else:
+				hud.add_text("✓ Обучение завершено. Молот находится в рюкзаке.")
+		"herbalist":
+			hud.clear_service("Элина · обучение травничеству")
+			hud.add_text("«На юге от дороги растёт серебролист. Собери три стебля; я научу тебя готовить настой».")
+			if state.herb_stage==0:
+				hud.add_action("Начать обучение","herb_accept")
+			elif state.herb_stage==1:
+				hud.add_row("Настой серебролиста","Серебролист "+str(state.quantity("silverleaf"))+"/3 · два лечебных зелья","Приготовить","herb_craft",state.quantity("silverleaf")<3)
+			else:
+				hud.add_text("✓ Обучение завершено.")
+		"ironwatch":
+			hud.clear_service("Тарен · Железный Дозор")
+			hud.add_text("«Ты открыл дорогу между нашими городами. Прими доспех Дозора и награду за очищение шахты».")
+			hud.add_action("Получить доспех, 40 золота и 55 опыта","claim_city",not state.city_unlocked() or state.city_reward)
 		_:
 			hud.close_service()

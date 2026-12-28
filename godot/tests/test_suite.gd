@@ -72,10 +72,18 @@ func run()->void:
 	root.add_child(game)
 	await process_frame
 	game.save_enabled=false
+	game.sfx.enabled=false
 	game.new_game("Тест сцены","human","warrior")
 	await physics_frame
 	check(game.started and game.player is CharacterBody3D and game.player.camera is Camera3D,"live 3D scene/player")
 	check(game.dungeon.interactables.size()==8 and game.enemies.size()==3,"all real scene points and mobs")
+	var rig_parts:Dictionary=game.enemies.skeleton.parts
+	var sk:Skeleton3D=rig_parts.skeleton
+	check(sk is Skeleton3D and sk.get_bone_count()==6,"real six-bone actor skeleton")
+	check(sk.get_bone_parent(int(rig_parts.bones.right_arm))==int(rig_parts.bones.torso),"arm bound to torso")
+	MeshFactory.joint(rig_parts,"right_arm",0.7)
+	check(absf(sk.get_bone_pose_rotation(int(rig_parts.bones.right_arm)).get_angle()-0.7)<0.01,"actual bone pose changes")
+	MeshFactory.joint(rig_parts,"right_arm",0)
 	check(game.dungeon.grid.get_id_path(ExpeditionDungeon.START,ExpeditionDungeon.CHEST_CELL).size()>0,"reachable chest")
 	check(game.dungeon.grid.get_id_path(ExpeditionDungeon.START,ExpeditionDungeon.EXIT_CELL).is_empty(),"locked gate prevents navigation")
 	check(game.dungeon.gate_shape.disabled==false,"gate has real collision")
@@ -121,6 +129,140 @@ func run()->void:
 	await physics_frame
 	check(game.dungeon.gate_shape.disabled,"gate collision removed")
 	check(game.dungeon.grid.get_id_path(ExpeditionDungeon.START,ExpeditionDungeon.EXIT_CELL).size()>0,"gate unblocks navigation")
+	# Old Godot v1 save is migrated, preserving the first seal and items.
+	var old:=serialized.duplicate(true)
+	old.version=1
+	old.enemy_hp.erase("golem")
+	for k in ["region","frontier_ore","frontier_herbs","smith_stage","herb_stage","city_reward","talents"]:
+		old.erase(k)
+	var migrated:=ExpeditionState.load_data(old)
+	check(migrated!=null and migrated.won and migrated.region=="dungeon" and migrated.enemy_hp.golem==105,"version one save migrates with frontier locked until seal")
+	var fresh:=ExpeditionState.new()
+	fresh.new_hero("Мера","elf","mage")
+	check(not fresh.travel("frontier") and not fresh.begin_fight("golem"),"frontier cannot be jumped before seal")
+	check(not fresh.learn_talent("precision") and not fresh.learn_talent("bogus"),"level and talent identifiers validated")
+	check(migrated.travel("frontier") and not migrated.travel("frontier"),"valid region transition only once")
+	check(migrated.profession("smith_accept") and not migrated.profession("smith_accept"),"smith apprentice one time")
+	check(not migrated.profession("smith_craft"),"craft cannot skip ore")
+	check(migrated.gather_frontier("frontier_ore") and not migrated.gather_frontier("frontier_ore"),"ore harvest exact once")
+	check(migrated.profession("smith_craft") and not migrated.profession("smith_craft") and migrated.quantity("forge_hammer")==1 and migrated.quantity("gray_ore")==0,"craft exact ingredients, weapon awarded")
+	check(migrated.profession("herb_accept") and migrated.gather_frontier("frontier_herbs") and migrated.profession("herb_craft"),"second profession independent")
+	check(migrated.quantity("silverleaf")==0 and migrated.quantity("silver_brew")==1,"herbal recipe exact")
+	check(not migrated.city_unlocked() and not migrated.claim_city(),"city remains gated while golem alive")
+	check(migrated.begin_fight("golem"),"real new enemy unlocked in frontier")
+	migrated.enemy_hp.golem=1
+	check(migrated.turn("attack",20,1).victory and migrated.city_unlocked(),"golem victory enables city")
+	check(migrated.claim_city() and not migrated.claim_city() and migrated.quantity("iron_guard")==1,"city reward exactly once")
+	migrated.award(200)
+	check(migrated.level>=3 and not migrated.learn_talent("bulwark"),"prerequisite blocks advanced skill")
+	var base_hp:int=migrated.stats().hp
+	check(migrated.learn_talent("vigor") and migrated.stats().hp==base_hp+12,"talent changes actual health")
+	check(not migrated.learn_talent("vigor"),"talent cannot be granted twice")
+	var advanced:=migrated.learn_talent("bulwark")
+	check(advanced,"advanced talent follows predecessor")
+	var updated:=migrated.save_data()
+	check(ExpeditionState.load_data(JSON.parse_string(JSON.stringify(updated)))!=null,"frontier v2 full serialization")
+	var forged:=updated.duplicate(true)
+	forged.talents.erase("vigor")
+	check(ExpeditionState.load_data(forged)==null,"invalid talent prerequisite rejected")
+	forged=updated.duplicate(true)
+	forged.enemy_hp.golem=105
+	check(ExpeditionState.load_data(forged)==null,"locked city reward rejected on load")
+	forged=updated.duplicate(true)
+	forged.frontier_ore=false
+	check(ExpeditionState.load_data(forged)==null,"crafted profession cannot invent ore")
+	check(migrated.travel("dungeon") and migrated.enemy_hp.golem==0 and migrated.city_reward,"return preserves frontier progress")
+
+	# Real controller: start with state after first boss and move through the seal interactivity.
+	game.hud.close_service()
+	game.player.position=ExpeditionDungeon.cell_position(ExpeditionDungeon.EXIT_CELL)+Vector3(-1.35,0.9,0)
+	await physics_frame
+	game.action("interact")
+	check(game.state.won and game.panel_id=="finish","first seal is now an actual travel portal")
+	game.action("travel:frontier")
+	await physics_frame
+	check(game.dungeon is ExpeditionFrontier and game.state.region=="frontier" and game.enemies.has("golem"),"real world scene transition")
+	var frontier:ExpeditionFrontier=game.dungeon
+	check(frontier.grid.get_id_path(ExpeditionFrontier.ARRIVAL,ExpeditionFrontier.ORE_CELL).size()>0,"walkable mine from harbour")
+	check(frontier.grid.get_id_path(ExpeditionFrontier.ARRIVAL,ExpeditionFrontier.HERBS_CELL).size()>0,"walkable forest from harbour")
+	check(frontier.grid.get_id_path(ExpeditionFrontier.ARRIVAL,ExpeditionFrontier.CITY_CENTER).is_empty(),"physically partitioned city")
+	check(frontier.villagers.size()==5 and frontier.villagers[0].parts.skeleton is Skeleton3D,"five articulated NPCs")
+	game.action("map")
+	check(game.panel_id=="map" and game.hud.service_open,"live atlas opens")
+	game.hud.close_service()
+	game.state.give("silver_brew")
+	game.state.hp=1
+	game.state.mp=0
+	check(game.outside_use("silver_brew") and game.state.hp==mini(game.state.stats().hp,46) and game.state.mp==mini(game.state.stats().mp,15),"brew restores bounded health and mana")
+	check(not game.outside_use("silver_brew"),"brew consumption once")
+	check(ExpeditionNetworkRules.room_code("GUILD1") and not ExpeditionNetworkRules.room_code("../") and not ExpeditionNetworkRules.axis(123),"network inputs validated")
+	var position:=Vector2(4,4)
+	for i in range(80):
+		position=ExpeditionNetworkRules.move(position,Vector2(-1,0),0.05)
+	check(position.x>2.3 and position.x<2.6,"network wall collision cannot escape map")
+	check(ExpeditionNetworkRules.move(Vector2(8,20),Vector2(1,1),0.05).distance_to(Vector2(8,20))<0.171,"diagonal movement capped")
+	check(not frontier.city_barrier.disabled,"city gate collider active")
+	# Enter actual interactions using native positions, not direct reward calls.
+	for site in frontier.interactables:
+		if site.id=="smith":
+			game.player.position=site.pos+Vector3(-1.35,0.9,0)
+			await physics_frame
+			game.action("interact")
+			break
+	check(game.panel_id=="smith","smith NPC opens genuine dialogue")
+	game.action("smith_accept")
+	check(game.state.smith_stage==1,"controller starts profession")
+	game.hud.close_service()
+	game.player.position=ExpeditionDungeon.cell_position(ExpeditionFrontier.ORE_CELL)+Vector3(-1.35,0.9,0)
+	game.fight_delay=99
+	await physics_frame
+	game.action("interact")
+	check(game.state.frontier_ore and not frontier.gather_models.frontier_ore.visible,"real world ore gathering")
+	for site in frontier.interactables:
+		if site.id=="smith":
+			game.player.position=site.pos+Vector3(-1.35,0.9,0)
+			await physics_frame
+			game.action("interact")
+			break
+	game.action("smith_craft")
+	check(game.state.smith_stage==2 and game.state.quantity("forge_hammer")==1,"controller apprenticeship creates weapon")
+	game.hud.close_service()
+	check(not frontier.gate_opened,"smith alone cannot open second city")
+	game.player.position=ExpeditionDungeon.cell_position(ExpeditionFrontier.BOSS_CELL)+Vector3(-1.5,0.9,0)
+	await physics_frame
+	game.begin_fight("golem")
+	check(game.state.active_enemy=="golem" and game.player.controls_locked,"native golem battle")
+	game.state.enemy_hp.golem=1
+	game.rng.seed=42
+	for i in range(16):
+		if game.state.city_unlocked():
+			break
+		game.fight_delay=0
+		game.combat_action("attack")
+	await physics_frame
+	check(game.state.city_unlocked() and frontier.gate_opened and frontier.city_barrier.disabled,"physical second-city gate opens after both requirements")
+	check(frontier.grid.get_id_path(ExpeditionFrontier.ARRIVAL,ExpeditionFrontier.CITY_CENTER).size()>0,"route between cities is unlocked")
+	# At Ironwatch the physical gate and NPC award must both work.
+	for site in frontier.interactables:
+		if site.id=="ironwatch":
+			game.player.position=site.pos+Vector3(-1.4,0.9,0)
+			await physics_frame
+			game.action("interact")
+			break
+	check(game.panel_id=="ironwatch","second city NPC opens dialogue")
+	game.action("claim_city")
+	check(game.state.city_reward and game.state.quantity("iron_guard")==1,"real second city completion")
+	game.hud.close_service()
+	for site in frontier.interactables:
+		if site.id=="return_dungeon":
+			game.player.position=site.pos+Vector3(1.35,0.9,0)
+			await physics_frame
+			game.action("interact")
+			break
+	check(game.panel_id=="return_dungeon","return travel sign works")
+	game.action("travel:dungeon")
+	await physics_frame
+	check(game.state.region=="dungeon" and game.dungeon is ExpeditionDungeon and not game.dungeon is ExpeditionFrontier and game.state.city_reward,"travel returns without resetting progress")
 	game.queue_free()
 	await process_frame
 	print("GODOT TESTS: ",checks-failures,"/",checks," passed")

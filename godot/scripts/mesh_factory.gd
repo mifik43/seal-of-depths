@@ -85,38 +85,77 @@ static func sword(parent: Node3D, pos: Vector3=Vector3.ZERO, luminous: bool=fals
 		box(n,Vector3(0.022,0.52,0.052),Vector3(0,0.60,0),glow(Color("#eacb8b"),1.1))
 	return n
 
+static func add_joint(skeleton:Skeleton3D,id:String,parent:int,offset:Vector3)->int:
+	var index:=skeleton.get_bone_count()
+	skeleton.add_bone(id)
+	if parent>=0:
+		skeleton.set_bone_parent(index,parent)
+	skeleton.set_bone_rest(index,Transform3D(Basis.IDENTITY,offset))
+	# Pose translations are local bone transforms. Leave rotation independent.
+	skeleton.set_bone_pose_position(index,offset)
+	return index
+
+static func attachment(skeleton:Skeleton3D,id:String)->BoneAttachment3D:
+	var n:=BoneAttachment3D.new()
+	n.bone_name=id
+	skeleton.add_child(n)
+	return n
+
+static func joint(parts:Dictionary,id:String,angle:float,axis:Vector3=Vector3.RIGHT)->void:
+	if parts.has("skeleton") and parts.bones.has(id):
+		var sk:Skeleton3D=parts.skeleton
+		sk.set_bone_pose_rotation(int(parts.bones[id]),Quaternion(axis,angle))
+
+static func walk_pose(parts:Dictionary,phase:float,strength:float=0.46)->void:
+	var leg:=sin(phase)*strength
+	joint(parts,"left_leg",leg)
+	joint(parts,"right_leg",-leg)
+	joint(parts,"left_arm",-leg*0.52)
+	joint(parts,"right_arm",leg*0.52)
+	joint(parts,"torso",sin(phase*0.5)*0.025,Vector3.FORWARD)
+
 static func humanoid(parent: Node3D, style: String, tint: Color, steel_tex:Texture2D=null)->Dictionary:
-	# Character proportions approximately 1.8 m. Each arm and leg is a separate
-	# pivot for actual 3D idle, walking and strike animations.
+	# Rigid armour pieces attach to articulated Skeleton3D bones.
+	# The skeleton is shared by the procedural actors, not painted sprites.
 	var rig:=pivot(parent)
+	var skeleton:=Skeleton3D.new()
+	rig.add_child(skeleton)
+	var bones:Dictionary={}
+	bones.torso=add_joint(skeleton,"torso",-1,Vector3(0,0.97,0))
+	bones.left_arm=add_joint(skeleton,"left_arm",bones.torso,Vector3(-0.34,0.48,0))
+	bones.right_arm=add_joint(skeleton,"right_arm",bones.torso,Vector3(0.34,0.48,0))
+	bones.left_leg=add_joint(skeleton,"left_leg",-1,Vector3(-0.14,0.94,0))
+	bones.right_leg=add_joint(skeleton,"right_leg",-1,Vector3(0.14,0.94,0))
+	bones.head=add_joint(skeleton,"head",bones.torso,Vector3(0,0.74,0))
 	var metal:=material(Color("#777d83"),0.48,0.48,steel_tex)
 	var gold:=material(Color("#ad8950"),0.46,0.54)
 	var cloth:=material(tint,0.96)
 	var boots:=material(Color("#392e2b"),0.91)
 	var skin:=material(Color("#a58a72") if style=="npc" else Color("#d6ccb3"),0.9)
-	var upper:=pivot(rig,Vector3(0,0.97,0))
+	var upper:=attachment(skeleton,"torso")
+	var head:=attachment(skeleton,"head")
 	box(upper,Vector3(0.52,0.61,0.31),Vector3(0,0.26,0),cloth)
 	box(upper,Vector3(0.57,0.42,0.30),Vector3(0,0.29,-0.075),metal)
 	box(upper,Vector3(0.58,0.10,0.35),Vector3(0,-0.03,0),gold)
-	sphere(upper,0.23,Vector3(0,0.74,0),skin,Vector3(0.90,1.10,0.90))
-	box(upper,Vector3(0.29,0.105,0.20),Vector3(0,0.58,-0.06),skin)
+	sphere(head,0.23,Vector3(0,0,0),skin,Vector3(0.90,1.10,0.90))
+	box(head,Vector3(0.29,0.105,0.20),Vector3(0,-0.16,-0.06),skin)
 	if style!="npc":
-		cylinder(upper,0.16,0.25,0.19,Vector3(0,0.89,0),metal)
+		cylinder(head,0.16,0.25,0.19,Vector3(0,0.15,0),metal)
 		for x in [-0.09,0.09]:
-			sphere(upper,0.036,Vector3(x,0.76,-0.19),glow(Color("#e8a767") if style=="boss" else Color("#9fc9d3"),1.8))
+			sphere(head,0.036,Vector3(x,0.02,-0.19),glow(Color("#e8a767") if style=="boss" else Color("#9fc9d3"),1.8))
 	else:
-		cylinder(upper,0.22,0.27,0.12,Vector3(0,0.91,0),cloth)
+		cylinder(head,0.22,0.27,0.12,Vector3(0,0.17,0),cloth)
 		for x in [-0.085,0.085]:
-			box(upper,Vector3(0.045,0.023,0.02),Vector3(x,0.76,-0.205),boots)
-	var left_arm:=pivot(upper,Vector3(-0.34,0.48,0))
-	var right_arm:=pivot(upper,Vector3(0.34,0.48,0))
+			box(head,Vector3(0.045,0.023,0.02),Vector3(x,0.02,-0.205),boots)
+	var left_arm:=attachment(skeleton,"left_arm")
+	var right_arm:=attachment(skeleton,"right_arm")
 	for arm in [left_arm,right_arm]:
 		sphere(arm,0.15,Vector3(0,0.015,0),metal,Vector3(1.0,0.82,1.05))
 		cylinder(arm,0.095,0.085,0.31,Vector3(0,-0.18,0),cloth)
 		cylinder(arm,0.085,0.072,0.29,Vector3(0,-0.46,-0.035),metal)
 		sphere(arm,0.085,Vector3(0,-0.63,-0.04),skin)
-	var left_leg:=pivot(rig,Vector3(-0.14,0.94,0))
-	var right_leg:=pivot(rig,Vector3(0.14,0.94,0))
+	var left_leg:=attachment(skeleton,"left_leg")
+	var right_leg:=attachment(skeleton,"right_leg")
 	for leg in [left_leg,right_leg]:
 		cylinder(leg,0.12,0.10,0.43,Vector3(0,-0.25,0),cloth)
 		sphere(leg,0.10,Vector3(0,-0.48,0),metal)
@@ -129,7 +168,7 @@ static func humanoid(parent: Node3D, style: String, tint: Color, steel_tex:Textu
 		box(left_arm,Vector3(0.10,0.43,0.15),Vector3(-0.02,-0.34,-0.18),gold)
 	if style=="boss":
 		rig.scale=Vector3(1.30,1.30,1.30)
-		box(upper,Vector3(0.76,0.08,0.12),Vector3(0,0.99,-0.04),gold)
+		box(head,Vector3(0.76,0.08,0.12),Vector3(0,0.25,-0.04),gold)
 		for x in [-0.18,0.0,0.18]:
 			cylinder(upper,0,0.06,0.18,Vector3(x,1.10,0),gold)
-	return {"rig":rig,"left_arm":left_arm,"right_arm":right_arm,"left_leg":left_leg,"right_leg":right_leg}
+	return {"rig":rig,"skeleton":skeleton,"bones":bones,"left_arm":left_arm,"right_arm":right_arm,"left_leg":left_leg,"right_leg":right_leg}

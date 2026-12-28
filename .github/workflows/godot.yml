@@ -30,3 +30,18 @@ jobs:
           timeout 90s Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://tests/test_suite.gd --fixed-fps 60 2>&1 | tee /tmp/tests.log
           if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:' /tmp/tests.log; then exit 1; fi
           grep -E 'GODOT TESTS: [0-9]+/[0-9]+ passed' /tmp/tests.log
+      - name: Run dedicated local server and three real Godot clients
+        run: |
+          set -euo pipefail
+          Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://network/server.gd >/tmp/network-server.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if grep -q 'NETWORK LAB: listening' /tmp/network-server.log; then break; fi
+            if ! kill -0 "$SERVER_PID" 2>/dev/null; then cat /tmp/network-server.log; exit 1; fi
+            sleep 1
+          done
+          grep -q 'NETWORK LAB: listening' /tmp/network-server.log
+          timeout 40s Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://tests/network_suite.gd 2>&1 | tee /tmp/network-tests.log
+          if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:' /tmp/network-tests.log /tmp/network-server.log; then exit 1; fi
+          grep -E 'NETWORK TESTS: [0-9]+/[0-9]+ passed' /tmp/network-tests.log

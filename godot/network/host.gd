@@ -1,0 +1,135 @@
+class_name ExpeditionNetworkHost
+extends Node
+## Dedicated local host. Does not read solo saves, credentials, or account data.
+## Binding is intentionally loopback-only until a real authenticated WSS
+## deployment and authoritative combat/inventory are developed.
+var listener:=TCPServer.new()
+var peers:Dictionary={}
+var rooms:Dictionary={}
+var serial:int=0
+var accumulator:float=0
+var snapshot_clock:float=0
+const TICK:=0.05
+
+var port:int=9080
+
+func _ready()->void:
+	if port<1024 or port>65535 or listener.listen(port,"127.0.0.1")!=OK:
+		printerr("NETWORK LAB: failed to listen on local port")
+		get_tree().quit(1)
+		return
+	print("NETWORK LAB: listening on ws://127.0.0.1:",port)
+
+func send_packet(p:WebSocketPeer,payload:Dictionary)->void:
+	if p.get_ready_state()==WebSocketPeer.STATE_OPEN:
+		p.send_text(JSON.stringify(payload))
+
+func remove_peer(id:int)->void:
+	if not peers.has(id):
+		return
+	var session:Dictionary=peers[id]
+	var room:String=session.room
+	if rooms.has(room):
+		rooms[room].erase(id)
+		if rooms[room].is_empty():
+			rooms.erase(room)
+	(session.peer as WebSocketPeer).close()
+	peers.erase(id)
+
+func packet(id:int,raw:PackedByteArray)->void:
+	var session:Dictionary=peers[id]
+	var p:WebSocketPeer=session.peer
+	if raw.size()>512:
+		p.close(1009,"Packet too large")
+		return
+	var parsed:Variant=JSON.parse_string(raw.get_string_from_utf8())
+	if typeof(parsed)!=TYPE_DICTIONARY:
+		p.close(1008,"Invalid JSON")
+		return
+	var msg:Dictionary=parsed
+	if session.room=="":
+		if msg.get("type")!="join" or msg.get("version")!=ExpeditionNetworkRules.VERSION or not ExpeditionNetworkRules.room_code(msg.get("room")) or not ExpeditionNetworkRules.hero_name(msg.get("name")):
+			p.close(1008,"Invalid join")
+			return
+		var room:String=msg.room
+		if not rooms.has(room):
+			rooms[room]=[]
+		if rooms[room].size()>=ExpeditionNetworkRules.MAX_ROOM:
+			p.close(1008,"Room full")
+			return
+		var used:Array=[]
+		for other in rooms[room]:
+			used.append(peers[other].slot)
+		var slot:=0
+		while slot in used:
+			slot+=1
+		session.room=room
+		session.slot=slot
+		session.name=msg.name
+		session.pos=ExpeditionNetworkRules.spawn(slot)
+		rooms[room].append(id)
+		send_packet(p,{"type":"welcome","id":id,"version":ExpeditionNetworkRules.VERSION})
+	elif msg.get("type")=="input" and ExpeditionNetworkRules.axis(msg.get("x")) and ExpeditionNetworkRules.axis(msg.get("z")):
+		session.axis=Vector2(float(msg.x),float(msg.z))
+		session.last_input=Time.get_ticks_msec()
+	else:
+		p.close(1008,"Invalid input")
+
+func _process(delta:float)->void:
+	var now:=Time.get_ticks_msec()
+	while listener.is_connection_available():
+		var stream:=listener.take_connection()
+		if peers.size()>=ExpeditionNetworkRules.MAX_PEERS:
+			stream.disconnect_from_host()
+			continue
+		var ws:=WebSocketPeer.new()
+		ws.inbound_buffer_size=8192
+		ws.outbound_buffer_size=32768
+		ws.max_queued_packets=24
+		if ws.accept_stream(stream)==OK:
+			serial+=1
+			peers[serial]={"peer":ws,"room":"","name":"","slot":-1,"pos":Vector2.ZERO,"axis":Vector2.ZERO,"joined_at":now,"last_input":now,"rate_time":now,"rate":0}
+	for id in peers.keys():
+		var session:Dictionary=peers[id]
+		var ws:WebSocketPeer=session.peer
+		ws.poll()
+		if ws.get_ready_state()==WebSocketPeer.STATE_CLOSED or (session.room=="" and now-int(session.joined_at)>6000):
+			remove_peer(id)
+			continue
+		if ws.get_ready_state()!=WebSocketPeer.STATE_OPEN:
+			continue
+		if now-int(session.rate_time)>=1000:
+			session.rate_time=now
+			session.rate=0
+		while ws.get_available_packet_count()>0:
+			session.rate+=1
+			if session.rate>35:
+				ws.close(1008,"Input rate exceeded")
+				break
+			packet(id,ws.get_packet())
+			if ws.get_ready_state()!=WebSocketPeer.STATE_OPEN:
+				break
+	accumulator=minf(accumulator+delta,0.20)
+	while accumulator>=TICK:
+		accumulator-=TICK
+		for id in peers:
+			var session:Dictionary=peers[id]
+			if session.room=="":
+				continue
+			var axis:Vector2=session.axis if now-int(session.last_input)<750 else Vector2.ZERO
+			session.pos=ExpeditionNetworkRules.move(session.pos,axis,TICK)
+		snapshot_clock+=TICK
+		if snapshot_clock>=0.1:
+			snapshot_clock=0
+			for room in rooms:
+				var roster:Array=[]
+				for id in rooms[room]:
+					var s:Dictionary=peers[id]
+					roster.append({"id":id,"name":s.name,"x":s.pos.x,"z":s.pos.y})
+				for id in rooms[room]:
+					send_packet(peers[id].peer,{"type":"snapshot","players":roster})
+
+func _exit_tree()->void:
+	for id in peers.keys():
+		remove_peer(id)
+	listener.stop()

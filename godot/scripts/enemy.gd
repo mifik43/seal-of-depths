@@ -12,13 +12,13 @@ var reconsider:float=0
 var goal:Vector2i
 var attack_anim:Tween
 
-func setup(id:String,dungeon:ExpeditionDungeon)->void:
+func setup(id:String,dungeon:ExpeditionDungeon,spawn:Vector2i=Vector2i(-1,-1))->void:
 	identity=id
 	world=dungeon
 	mode=ExpeditionState.ENEMIES[id].style
-	home=ExpeditionDungeon.ENEMY_CELLS[id]
+	home=ExpeditionDungeon.ENEMY_CELLS[id] if spawn.x<0 else spawn
 	goal=home
-	var boss:=id=="warden"
+	var boss:=id in ["warden","golem"]
 	var height:=2.25 if boss else 1.15 if id=="slime" else 1.76
 	position=ExpeditionDungeon.cell_position(home)+Vector3(0,height/2.0,0)
 	collision_layer=4
@@ -39,11 +39,11 @@ func setup(id:String,dungeon:ExpeditionDungeon)->void:
 		for x in [-0.16,0.16]:
 			MeshFactory.sphere(root,0.065,Vector3(x,0.47,-0.43),MeshFactory.glow(Color("#e1e9a1"),0.7))
 	else:
-		parts=MeshFactory.humanoid(root,"boss" if boss else "skeleton",Color("#98734e") if boss else Color("#646e80"),dungeon.steel_tex)
+		parts=MeshFactory.humanoid(root,"boss" if boss else "skeleton",Color("#587e83") if id=="golem" else Color("#98734e") if boss else Color("#646e80"),dungeon.steel_tex)
 	label=world.marker(root,ExpeditionState.ENEMIES[id].name,height+0.33)
 
 func reset_position()->void:
-	var height:float=2.25 if identity=="warden" else 1.15 if identity=="slime" else 1.76
+	var height:float=2.25 if identity in ["warden","golem"] else 1.15 if identity=="slime" else 1.76
 	global_position=ExpeditionDungeon.cell_position(home)+Vector3(0,height/2.0,0)
 	velocity=Vector3.ZERO
 	goal=home
@@ -68,9 +68,15 @@ func update_motion(delta:float,player:ExpeditionPlayer,paused:bool)->bool:
 	var territorial:=mode=="territorial" and sees and distance<4.2
 	if (aggressive or territorial) and distance<1.85:
 		return true
-	if identity=="warden":
+	if identity in ["warden","golem"]:
 		if sees:
 			look_at(Vector3(player.global_position.x,global_position.y,player.global_position.z),Vector3.UP)
+			if distance>1.8 and distance<4.2 and global_position.distance_to(ExpeditionDungeon.cell_position(home))<4.4:
+				var step:=Vector3(horizontal.x,0,horizontal.y).normalized()
+				velocity=step*0.72+Vector3(0,-0.08,0)
+				move_and_slide()
+				if not parts.is_empty():
+					MeshFactory.walk_pose(parts,elapsed*5.0,0.30)
 		return false
 	if aggressive and current.distance_to(home)<5.0:
 		goal=target
@@ -80,7 +86,7 @@ func update_motion(delta:float,player:ExpeditionPlayer,paused:bool)->bool:
 		var choices:Array[Vector2i]=[]
 		for dir in [Vector2i.LEFT,Vector2i.RIGHT,Vector2i.UP,Vector2i.DOWN]:
 			var candidate:Vector2i=home+dir
-			if ExpeditionDungeon.walkable(candidate) and not world.grid.is_point_solid(candidate):
+			if world.grid.is_in_boundsv(candidate) and not world.grid.is_point_solid(candidate):
 				choices.append(candidate)
 		if not choices.is_empty() and current==home:
 			goal=choices[floori(elapsed/4.0)%choices.size()]
@@ -101,17 +107,14 @@ func update_motion(delta:float,player:ExpeditionPlayer,paused:bool)->bool:
 			look_at(global_position+direction,Vector3.UP)
 		move_and_slide()
 		if not parts.is_empty() and (attack_anim==null or not attack_anim.is_running()):
-			parts.left_leg.rotation.x=sin(elapsed*8.0)*0.46
-			parts.right_leg.rotation.x=-parts.left_leg.rotation.x
-			parts.left_arm.rotation.x=-parts.left_leg.rotation.x*0.52
-			parts.right_arm.rotation.x=-parts.right_leg.rotation.x*0.52
+			MeshFactory.walk_pose(parts,elapsed*8.0)
 		if slime:
 			slime.scale.y=0.86+sin(elapsed*5.0)*0.08
 	else:
 		velocity=Vector3.ZERO
 		if not parts.is_empty():
-			parts.left_leg.rotation.x=0
-			parts.right_leg.rotation.x=0
+			MeshFactory.walk_pose(parts,0,0)
+			MeshFactory.joint(parts,"head",sin(elapsed*1.3)*0.06,Vector3.UP)
 	return false
 
 func attack()->void:
@@ -119,13 +122,16 @@ func attack()->void:
 		attack_anim.kill()
 	attack_anim=create_tween()
 	if not parts.is_empty():
-		var arm:Node3D=parts.right_arm
-		attack_anim.tween_property(arm,"rotation:x",-1.3,0.16)
-		attack_anim.tween_property(arm,"rotation:x",0.7,0.12)
-		attack_anim.tween_property(arm,"rotation:x",0.0,0.22)
+		attack_anim.tween_method(pose_strike,0.0,-1.3,0.16)
+		attack_anim.tween_method(pose_strike,-1.3,0.7,0.12)
+		attack_anim.tween_method(pose_strike,0.7,0.0,0.22)
 	elif slime:
 		attack_anim.tween_property(slime,"scale",Vector3(1.14,0.65,1.22),0.16)
 		attack_anim.tween_property(slime,"scale",Vector3(1.0,0.86,1.0),0.23)
+
+func pose_strike(angle:float)->void:
+	MeshFactory.joint(parts,"right_arm",angle)
+	MeshFactory.joint(parts,"torso",angle*0.15,Vector3.UP)
 
 func defeated()->void:
 	collision_layer=0
