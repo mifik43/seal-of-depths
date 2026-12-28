@@ -1,6 +1,6 @@
 class_name ExpeditionHUD
 extends CanvasLayer
-signal new_requested(hero:String,race:String,school:String)
+signal new_requested(hero:String,race:String,school:String,kingdom:String)
 signal resume_requested
 signal action_requested(id:String)
 signal layout_requested(mode:String)
@@ -44,6 +44,8 @@ var service_open:bool=false
 var name_field:LineEdit
 var race_select:OptionButton
 var class_select:OptionButton
+var kingdom_select:OptionButton
+var kingdom_detail:Label
 var preview_label:Label
 var sound_button:Button
 var mobile:bool=false
@@ -445,10 +447,14 @@ func make_creation()->void:
 	var title:=text_label("ПЕЧАТЬ ГЛУБИН",36,Color("#f0d7a2"))
 	title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	c.add_child(title)
-	var subtitle:=text_label("GODOT 4.8  /  ВЕРСИЯ 0.22 · WEB + ANDROID",16,Color("#bccecb"))
+	var subtitle:=text_label("GODOT 4.8  /  ВЕРСИЯ 0.23 · WEB + ANDROID",16,Color("#bccecb"))
 	subtitle.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	c.add_child(subtitle)
-	c.add_child(text_label("Создай героя. Можно начать с катакомб или охотничьих угодий, тренироваться, развиваться и вернуться к сюжетным заданиям. Сохранения браузерной RPG не заменяются.",17))
+	c.add_child(button("Продолжить сохранение Godot",func():resume_requested.emit(),not ExpeditionSave.exists()))
+	c.add_child(button("Личный кабинет · облачные сохранения",func():action_requested.emit("cloud")))
+	c.add_child(text_label("ПРОЛОГ · ПЕРЕМИРИЕ ЧЕТЫРЁХ ПЕЧАТЕЙ",20,Color("#d6c498")))
+	for paragraph in ExpeditionKingdoms.PROLOGUE:c.add_child(text_label(paragraph,17))
+	c.add_child(text_label("Создай героя и выбери, какому царству присягнуть. Перемирие не закрывает дороги в другие царства.",17))
 	var control_row:=horizontal(c,8)
 	control_row.add_child(text_label("Управление",15,Color("#d6c498")))
 	var controls:=OptionButton.new()
@@ -492,6 +498,16 @@ func make_creation()->void:
 		class_select.add_item(ExpeditionState.CLASSES[id].name)
 		class_select.set_item_metadata(class_select.item_count-1,id)
 	cl.add_child(class_select)
+	c.add_child(text_label("Присяга царству",17,Color("#d6c498")))
+	kingdom_select=OptionButton.new()
+	kingdom_select.custom_minimum_size=Vector2(0,44)
+	for id in ExpeditionKingdoms.FACTIONS:
+		kingdom_select.add_item(ExpeditionKingdoms.KINGDOMS[id].name)
+		kingdom_select.set_item_metadata(kingdom_select.item_count-1,id)
+	c.add_child(kingdom_select)
+	kingdom_detail=text_label("",16,Color("#c1d9d2"))
+	c.add_child(kingdom_detail)
+	kingdom_select.item_selected.connect(func(_i):update_creation_preview())
 	preview_label=text_label("",19,Color("#d7d2bb"))
 	c.add_child(preview_label)
 	race_select.item_selected.connect(func(_i):update_creation_preview())
@@ -504,14 +520,12 @@ func make_creation()->void:
 			confirmation.dialog_text="Новый герой заменит локальное сохранение. Сначала можно перенести старый поход в отдельный код."
 			confirmation.ok_button_text="Начать новый"
 			root.add_child(confirmation)
-			confirmation.confirmed.connect(func():new_requested.emit(name_field.text,str(race_select.get_selected_metadata()),str(class_select.get_selected_metadata())))
+			confirmation.confirmed.connect(func():new_requested.emit(name_field.text,str(race_select.get_selected_metadata()),str(class_select.get_selected_metadata()),str(kingdom_select.get_selected_metadata())))
 			confirmation.confirmed.connect(confirmation.queue_free)
 			confirmation.canceled.connect(confirmation.queue_free)
 			confirmation.popup_centered()
 		else:
-			new_requested.emit(name_field.text,str(race_select.get_selected_metadata()),str(class_select.get_selected_metadata()))))
-	c.add_child(button("Продолжить сохранение Godot",func():resume_requested.emit(),not ExpeditionSave.exists()))
-	c.add_child(button("Личный кабинет · облачные сохранения",func():action_requested.emit("cloud")))
+			new_requested.emit(name_field.text,str(race_select.get_selected_metadata()),str(class_select.get_selected_metadata()),str(kingdom_select.get_selected_metadata()))))
 	if OS.get_name()=="Android" and not OS.has_feature("web"):
 		c.add_child(button("Android · обновление приложения",func():action_requested.emit("android_update")))
 	c.add_child(button("Перенос сохранения между устройствами",func():action_requested.emit("transfer")))
@@ -522,9 +536,16 @@ func make_creation()->void:
 
 func update_creation_preview()->void:
 	var s:=ExpeditionState.new()
-	s.new_hero("Арден",str(race_select.get_selected_metadata()),str(class_select.get_selected_metadata()))
+	var kingdom:String=str(kingdom_select.get_selected_metadata())
+	s.new_hero("Арден",str(race_select.get_selected_metadata()),str(class_select.get_selected_metadata()),kingdom)
+	var info:Dictionary=ExpeditionKingdoms.KINGDOMS[kingdom]
+	kingdom_detail.text=info.order+" · "+info.brief+"
+Царство: "+ExpeditionKingdoms.format_bonuses(info.bonus)+"
+Класс: "+ExpeditionKingdoms.format_bonuses(ExpeditionKingdoms.class_bonuses(s.class_id))
 	var t:=s.stats()
 	preview_label.text="%d HP  ·  %d MP  ·  АТК %d  ·  ЗАЩ %d\nНавык: %s (%d MP)"%[t.hp,t.mp,t.atk,t.def,s.skill_name(),ExpeditionState.CLASSES[s.class_id].cost]
+	var attrs:=s.attributes()
+	preview_label.text+="\nСила %d · Ловкость %d · Интеллект %d · Зоркость %d"%[attrs.strength,attrs.dexterity,attrs.intelligence,attrs.perception]
 	if s.has_bow():preview_label.text+="\nЛук: %.0f м · стреляй до сближения. Tab — выбрать цель."%s.bow_reach()
 
 func set_game_layers(value:bool)->void:
@@ -833,11 +854,12 @@ func open_group(group:String,s:ExpeditionState,sound:bool,building:bool)->void:
 			add_text("%s · уровень %d · %d золота"%[s.hero_name,s.level,s.gold],22)
 			add_text("%s · %s | АТК %d · ЗАЩ %d"%[ExpeditionState.RACES[s.race_id].name,ExpeditionState.CLASSES[s.class_id].name,stats.atk,stats.def])
 			add_action("Рюкзак · экипировка и припасы (I)","inventory")
+			add_action("Царства · присяга и служба","kingdoms")
 			add_action("Характеристики и таланты (K) · очки "+str(s.points),"skills")
 			add_action("Книга магии и активные приёмы (7 / 8)","spells")
 			add_text("Ремесленные профессии",19,Color("#d6c498"))
 			for role in ExpeditionCrafting.ROLES:
-				add_text(ExpeditionCrafting.ROLE_NAMES[role]+" · ранг "+str(s.crafting.rank(role))+"/5",15)
+				add_text(ExpeditionCrafting.ROLE_NAMES[role]+" · "+("ранг "+str(s.crafting.rank(role))+"/5" if s.profession_attributes().has(role) else "не изучено"),15)
 			add_text("Рецепты доступны у мастеров и на ремесленных алтарях.",14)
 		"party":
 			clear_service("♟ Отряд")
@@ -850,7 +872,7 @@ func open_group(group:String,s:ExpeditionState,sound:bool,building:bool)->void:
 			add_text(quest_label.text,18)
 			add_action("Карта и журнал заданий (M)","map")
 			add_action("Гильдии · репутация и поручения","guild_journal")
-			add_action("Небесное и подводное царства","realm_journal")
+			add_action("Три дальних царства","realm_journal")
 			add_action("Путевые истории · "+str(s.travel_stories.size())+"/"+str(ExpeditionStories.STORIES.size()),"story_journal")
 			add_action("Строительство (B)","build",s.region!="wilds")
 			add_action("Поселение · жители и производство","settlement",s.region!="wilds")

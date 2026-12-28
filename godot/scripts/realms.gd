@@ -2,6 +2,7 @@ class_name ExpeditionRealms
 extends RefCounted
 ## Quest-gated realms share ordinary equipment, travel and saved progression.
 const REALMS := {
+	"underworld":{"name":"Подземное царство","origin":"crypt","min":6,"item":"cinder_seal","need":{"ore":3,"gray_ore":3,"frost_shard":1},"normal":"nether_guard","boss":"magma_colossus","sites":["underworld_throne","underworld_truce","underworld_foundry"],"reward":"cinder_maul","cell":Vector2i(14,10),"quest":"Печать пепла","story":"Ардрах, царь Подземья, хочет сохранить перемирие. Исследуй тронный зал, мемориал и горную кузницу, усмири трёх взбунтовавшихся стражей и Магмового Колосса."},
 	"undersea":{"name":"Жемчужное царство","origin":"moonwood","min":5,"item":"breath_pearl","need":{"moon_crystal":1,"herb":3,"silverleaf":1},"normal":"reef_guard","boss":"abyssal_leviathan","sites":["reef_garden","drowned_palace","abyss_gate"],"reward":"tide_sabre","cell":Vector2i(14,10),"quest":"Дыхание глубин","story":"Нерей просит вернуть покой затонувшему дворцу. Отыщи три святилища, одолей трёх рифовых стражей и древнего левиафана."},
 	"skyrealm":{"name":"Небесное царство","origin":"highlands","min":4,"item":"sky_wings","need":{"frost_shard":2,"ram_horn":2,"timber":2},"normal":"cloud_guard","boss":"storm_eagle","sites":["sky_observatory","sky_sanctuary"],"reward":"storm_bow","cell":Vector2i(8,18),"quest":"Крылья ветров","story":"Аэлис хранит путь к звёздам. Посети обсерваторию и святилище ветра, победи трёх стражей облаков и грозового орла."}
 }
@@ -11,7 +12,7 @@ static func fresh()->Dictionary:
 	return out
 
 static func relic(id:String)->bool:
-	return id in ["sky_wings","breath_pearl"]
+	return id in ["sky_wings","breath_pearl","cinder_seal"]
 
 static func record_for_mob(kind:String)->String:
 	for id in REALMS:
@@ -23,7 +24,7 @@ static func is_boss(kind:String)->bool:
 	return not id.is_empty() and REALMS[id].boss==kind
 
 static func prereq(s:ExpeditionState,id:String)->bool:
-	return REALMS.has(id) and s.level>=int(REALMS[id].min) and (id!="undersea" or s.highland_quest==2)
+	return REALMS.has(id) and s.level>=int(REALMS[id].min) and (id!="undersea" or s.highland_quest==2) and (id!="underworld" or not s.deep_reward.is_empty())
 
 static func accept(s:ExpeditionState,id:String)->bool:
 	if not prereq(s,id) or s.region!=REALMS[id].origin or not s.active_enemy.is_empty() or s.realm_progress[id].stage!=0:return false
@@ -78,14 +79,14 @@ static func claim(s:ExpeditionState,id:String)->bool:
 	return true
 
 static func safe_cell(id:String,c:Vector2i)->bool:
-	return Rect2i(1,8,11,9).has_point(c) if id=="undersea" else c.x<=10 if id=="skyrealm" else false
+	return Rect2i(1,1,14,27).has_point(c) if id=="underworld" else Rect2i(1,8,11,9).has_point(c) if id=="undersea" else c.x<=10 if id=="skyrealm" else false
 
 static func valid(raw:Variant,s:ExpeditionState,version:int)->bool:
 	if typeof(raw)!=TYPE_DICTIONARY or raw.size()!=REALMS.size():return false
 	for id in REALMS:
 		var p:Variant=raw.get(id)
 		if typeof(p)!=TYPE_DICTIONARY or p.size()!=5 or not ExpeditionState.integer(p.get("stage"),0,2) or not ExpeditionState.integer(p.get("hunt"),0,2) or not ExpeditionState.integer(p.get("kills"),0,3) or typeof(p.get("boss"))!=TYPE_BOOL or typeof(p.get("sites"))!=TYPE_DICTIONARY:return false
-		if p.stage>0 and (version<16 or not prereq(s,id)):return false
+		if p.stage>0 and (version<16 or (id=="underworld" and version<17) or not prereq(s,id)):return false
 		for site in p.sites:
 			if not site in REALMS[id].sites or typeof(p.sites[site])!=TYPE_BOOL or not p.sites[site]:return false
 		if p.stage<2 and (p.hunt>0 or p.kills>0 or p.boss or not p.sites.is_empty()):return false

@@ -50,9 +50,9 @@ func setup(id:String,cell:Vector2i,area:ExpeditionDungeon)->void:
 	var shape:=CapsuleShape3D.new()
 	shape.radius=0.68 if visual_kind=="troll" else 0.44
 	shape.height=2.65 if visual_kind=="troll" else 1.5 if visual_kind in ["bandit","wisp"] else 1.2 if visual_kind=="ram" else 0.96
-	if id in ["reef_guard","abyssal_leviathan","cloud_guard","storm_eagle"]:
-		shape.radius=.75 if id=="abyssal_leviathan" else .62 if id=="storm_eagle" else .45
-		shape.height=2.4 if id=="abyssal_leviathan" else 1.8 if id=="cloud_guard" else 1.55
+	if id in ["reef_guard","abyssal_leviathan","cloud_guard","storm_eagle","nether_guard","magma_colossus"]:
+		shape.radius=.8 if id=="magma_colossus" else .75 if id=="abyssal_leviathan" else .62 if id=="storm_eagle" else .45
+		shape.height=3.3 if id=="magma_colossus" else 2.4 if id=="abyssal_leviathan" else 1.8 if id in ["cloud_guard","nether_guard"] else 1.55
 	if nocturnal:
 		shape.radius=.62
 		shape.height=2.65 if id=="moss_warden" else 1.55
@@ -67,6 +67,8 @@ func setup(id:String,cell:Vector2i,area:ExpeditionDungeon)->void:
 		realm_rig=ExpeditionUnderseaArt.build_enemy(model,id)
 	elif id in ["cloud_guard","storm_eagle"]:
 		realm_rig=ExpeditionSkyrealmArt.build(model,id)
+	elif id in ["nether_guard","magma_colossus"]:
+		realm_rig=ExpeditionUnderworldArt.build(model,id)
 	elif nocturnal:
 		night_rig=ExpeditionNightCreatureArt.build(model,id)
 	elif visual_kind=="wolf":
@@ -91,7 +93,7 @@ func setup(id:String,cell:Vector2i,area:ExpeditionDungeon)->void:
 		model.scale*=Vector3(1.09,1.08,1.09)
 	model_base_position=model.position
 	model_base_rotation=model.rotation
-	label=world.marker(model,"",2.8 if id=="abyssal_leviathan" else 2.2 if id in ["cloud_guard","storm_eagle"] else 1.7 if id=="reef_guard" else 2.3 if visual_kind=="troll" else 1.77 if visual_kind in ["bandit","wisp"] else 1.38 if visual_kind=="ram" else 1.22)
+	label=world.marker(model,"",3.7 if id=="magma_colossus" else 2.2 if id=="nether_guard" else 2.8 if id=="abyssal_leviathan" else 2.2 if id in ["cloud_guard","storm_eagle"] else 1.7 if id=="reef_guard" else 2.3 if visual_kind=="troll" else 1.77 if visual_kind in ["bandit","wisp"] else 1.38 if visual_kind=="ram" else 1.22)
 	telegraph=MeshFactory.pivot(model,Vector3(0,0.06,0))
 	var ring:=MeshFactory.glow(Color("#f09a61"),0.6)
 	for i in range(18):
@@ -114,6 +116,7 @@ func animate_creature(delta:float,motion:float,bite:float=0.0)->void:
 		creature_strength=move_toward(creature_strength,motion,delta*4.8)
 		creature_gait+=delta*lerpf(4.,11.,creature_strength)
 		if kind in ["reef_guard","abyssal_leviathan"]:ExpeditionUnderseaArt.pose_enemy(realm_rig,phase,creature_strength,maxf(attack_pose,bite))
+		elif kind in ["nether_guard","magma_colossus"]:ExpeditionUnderworldArt.pose(realm_rig,phase,creature_strength,hot,maxf(attack_pose,bite),creature_gait)
 		else:ExpeditionSkyrealmArt.pose(realm_rig,phase,creature_strength,hot,maxf(attack_pose,bite),creature_gait)
 		return
 	if not night_rig.is_empty():

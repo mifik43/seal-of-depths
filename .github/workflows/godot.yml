@@ -107,6 +107,14 @@ jobs:
           if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:|^FAIL:' /tmp/skyrealm_suite.log; then exit 1; fi
           timeout 160s Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://tests/realms_suite.gd --fixed-fps 60 2>&1 | tee /tmp/realms_suite.log
           if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:|^FAIL:' /tmp/realms_suite.log; then exit 1; fi
+          timeout 160s Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://tests/underworld_art_suite.gd --fixed-fps 60 2>&1 | tee /tmp/underworld_art_suite.log
+          if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:|^FAIL:' /tmp/underworld_art_suite.log; then exit 1; fi
+          timeout 160s Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://tests/underworld_suite.gd --fixed-fps 60 2>&1 | tee /tmp/underworld_suite.log
+          if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:|^FAIL:' /tmp/underworld_suite.log; then exit 1; fi
+          timeout 160s Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://tests/campaign_suite.gd --fixed-fps 60 2>&1 | tee /tmp/campaign_suite.log
+          if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:|^FAIL:' /tmp/campaign_suite.log; then exit 1; fi
+          timeout 160s Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://tests/kingdoms_suite.gd --fixed-fps 60 2>&1 | tee /tmp/kingdoms_suite.log
+          if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:|^FAIL:' /tmp/kingdoms_suite.log; then exit 1; fi
           timeout 160s Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://tests/damage_direction_suite.gd --fixed-fps 60 2>&1 | tee /tmp/damage_direction_suite.log
           if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:|^FAIL:' /tmp/damage_direction_suite.log; then exit 1; fi
           timeout 90s Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://tests/update_suite.gd --fixed-fps 60 2>&1 | tee /tmp/update_suite.log
@@ -296,6 +304,14 @@ jobs:
           if ($LASTEXITCODE -ne 0 -or (Select-String -Path skyrealm_suite.log -Pattern "SCRIPT ERROR|Parse Error|^ERROR:|^FAIL:")) { exit 1 }
           & $engine --headless --path godot --script res://tests/realms_suite.gd --fixed-fps 60 2>&1 | Tee-Object -FilePath realms_suite.log
           if ($LASTEXITCODE -ne 0 -or (Select-String -Path realms_suite.log -Pattern "SCRIPT ERROR|Parse Error|^ERROR:|^FAIL:")) { exit 1 }
+          & $engine --headless --path godot --script res://tests/underworld_art_suite.gd --fixed-fps 60 2>&1 | Tee-Object -FilePath underworld_art_suite.log
+          if ($LASTEXITCODE -ne 0 -or (Select-String -Path underworld_art_suite.log -Pattern "SCRIPT ERROR|Parse Error|^ERROR:|^FAIL:")) { exit 1 }
+          & $engine --headless --path godot --script res://tests/underworld_suite.gd --fixed-fps 60 2>&1 | Tee-Object -FilePath underworld_suite.log
+          if ($LASTEXITCODE -ne 0 -or (Select-String -Path underworld_suite.log -Pattern "SCRIPT ERROR|Parse Error|^ERROR:|^FAIL:")) { exit 1 }
+          & $engine --headless --path godot --script res://tests/campaign_suite.gd --fixed-fps 60 2>&1 | Tee-Object -FilePath campaign_suite.log
+          if ($LASTEXITCODE -ne 0 -or (Select-String -Path campaign_suite.log -Pattern "SCRIPT ERROR|Parse Error|^ERROR:|^FAIL:")) { exit 1 }
+          & $engine --headless --path godot --script res://tests/kingdoms_suite.gd --fixed-fps 60 2>&1 | Tee-Object -FilePath kingdoms_suite.log
+          if ($LASTEXITCODE -ne 0 -or (Select-String -Path kingdoms_suite.log -Pattern "SCRIPT ERROR|Parse Error|^ERROR:|^FAIL:")) { exit 1 }
           & $engine --headless --path godot --script res://tests/damage_direction_suite.gd --fixed-fps 60 2>&1 | Tee-Object -FilePath damage_direction_suite.log
           if ($LASTEXITCODE -ne 0 -or (Select-String -Path damage_direction_suite.log -Pattern "SCRIPT ERROR|Parse Error|^ERROR:|^FAIL:")) { exit 1 }
           & $engine --headless --path godot --script res://tests/waystone_suite.gd --fixed-fps 60 2>&1 | Tee-Object -FilePath waystone_suite.log

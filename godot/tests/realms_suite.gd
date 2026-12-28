@@ -24,7 +24,7 @@ func run()->void:
 	var old:=hero("skyrealm")
 	var legacy:=old.save_data();legacy.version=15;legacy.erase("realm_progress")
 	check(ExpeditionState.load_data(legacy)!=null,"v15 migration")
-	for id in ExpeditionRealms.REALMS:
+	for id in ["undersea","skyrealm"]:
 		var s:=hero(id)
 		var q:Dictionary=ExpeditionRealms.REALMS[id]
 		check(s.region==q.origin,"correct origin "+id)
@@ -61,7 +61,7 @@ func run()->void:
 	var app:Node=load("res://scenes/expedition.tscn").instantiate()
 	root.add_child(app);await process_frame
 	app.save_enabled=false;app.sfx.enabled=false
-	for id in ExpeditionRealms.REALMS:
+	for id in ["undersea","skyrealm"]:
 		var s:=hero(id);var q:Dictionary=ExpeditionRealms.REALMS[id]
 		app.start(s);await physics_frame
 		var gate:Dictionary={}

@@ -2,7 +2,7 @@ class_name ExpeditionState
 extends RefCounted
 ## Pure, testable campaign rules. World and UI may not invent item prices,
 ## damage, experience, or rewards. Separate from the legacy web campaign.
-const VERSION := 16
+const VERSION := 17
 const RACES := {
 	"human": {"name": "Человек", "hp": 6, "mp": 6, "atk": 1, "def": 0},
 	"elf": {"name": "Эльф", "hp": 0, "mp": 14, "atk": 2, "def": 0},
@@ -16,6 +16,10 @@ const CLASSES := {
 	"cleric": {"name": "Хранитель", "hp": 52, "mp": 30, "atk": 7, "def": 4, "skill": "Свет исцеления", "cost": 6, "school": "light", "weapon": "scepter"},
 }
 const ITEMS := {
+	"cinder_seal":{"name":"Печать пепла","type":"accessory","price":0,"sell":0,"def":3,"desc":"Квестовый предмет · защита от жара Подземья"},
+	"nether_iron":{"name":"Подземное железо","type":"material","price":0,"sell":10,"desc":"Руда глубинных мастеров"},
+	"magma_heart":{"name":"Сердце Колосса","type":"material","price":0,"sell":0,"desc":"Древняя реликвия Подземья"},
+	"cinder_maul":{"name":"Молот Пепельного Престола","type":"weapon","atk":23,"school":"impact","price":0,"sell":0,"desc":"+23 атака · награда Подземного царства"},
 	"sky_wings":{"name":"Крылья Ветров","type":"accessory","price":0,"sell":0,"def":2,"desc":"Квестовый предмет · надень, чтобы вознестись в Небесное царство"},
 	"breath_pearl":{"name":"Жемчужина дыхания","type":"accessory","price":0,"sell":0,"def":2,"desc":"Квестовый предмет · позволяет дышать под водой"},
 	"reef_scale":{"name":"Рифовая чешуя","type":"material","price":0,"sell":8,"desc":"Добыча из морских глубин"},
@@ -241,6 +245,9 @@ var contracts:Dictionary={}
 var field_discoveries:Dictionary={}
 var travel_stories:Dictionary={}
 var realm_progress:Dictionary=ExpeditionRealms.fresh()
+var kingdom_id:String=ExpeditionKingdoms.UNBOUND
+var kingdom_order:Dictionary={"kills":0,"claimed":false}
+var attribute_training:Dictionary=ExpeditionKingdoms.zero()
 var waystones:Dictionary={}
 const HUNTS:={
 	"wolf":{"title":"Стая у рощи","need":3,"xp":55,"gold":20},
@@ -248,6 +255,8 @@ const HUNTS:={
 	"bandit":{"title":"Засада разбойников","need":2,"xp":75,"gold":28}
 }
 const FIELD_MOBS:={
+	"nether_guard":{"name":"Мятежный страж глубин","hp":145,"atk":24,"def":7,"xp":65,"gold":12,"loot":"nether_iron","temper":"territorial","speed":2.4,"reach":2.6,"windup":.8},
+	"magma_colossus":{"name":"Магмовый Колосс","hp":390,"atk":35,"def":11,"xp":265,"gold":68,"loot":"magma_heart","temper":"aggressive","speed":1.85,"reach":3.5,"windup":1.25},
 	"reef_guard":{"name":"Рифовый страж","hp":112,"atk":20,"def":5,"xp":50,"gold":9,"loot":"reef_scale","temper":"territorial","speed":2.5,"reach":2.4,"windup":.8},
 	"abyssal_leviathan":{"name":"Левиафан Бездны","hp":310,"atk":32,"def":9,"xp":220,"gold":55,"loot":"abyss_shell","temper":"aggressive","speed":2.0,"reach":3.4,"windup":1.2},
 	"cloud_guard":{"name":"Страж облаков","hp":100,"atk":19,"def":5,"xp":46,"gold":9,"loot":"cloud_silk","temper":"territorial","speed":2.6,"reach":2.5,"windup":.75},
@@ -285,14 +294,17 @@ const TALENTS := {
 	"field_mage":{"name":"Дальняя руна","desc":"Навык в открытом мире достигает 6 м","requires":"focus","min":3},
 }
 
-func new_hero(hero: String, race: String, school: String) -> bool:
-	if not RACES.has(race) or not CLASSES.has(school):
+func new_hero(hero: String, race: String, school: String, kingdom:String=ExpeditionKingdoms.UNBOUND) -> bool:
+	if not RACES.has(race) or not CLASSES.has(school) or not ExpeditionKingdoms.valid_kingdom(kingdom,true):
 		return false
 	hero_name = hero.strip_edges().left(24)
 	if hero_name.is_empty():
 		hero_name = "Арден"
 	race_id = race
 	class_id = school
+	kingdom_id=kingdom
+	kingdom_order={"kills":0,"claimed":false}
+	attribute_training=ExpeditionKingdoms.zero()
 	level = 1
 	xp = 0
 	points = 0
@@ -369,13 +381,69 @@ func new_hero(hero: String, race: String, school: String) -> bool:
 	restore()
 	return true
 
+func profession_attributes()->Dictionary:
+	var ranks:Dictionary={}
+	for role in ExpeditionCrafting.ROLES:
+		if (role=="smith" and smith_stage==2) or (role=="herbalist" and herb_stage==2) or (role not in ["smith","herbalist"] and crafting.trained(role)):
+			ranks[role]=crafting.rank(role)
+	return ranks
+
+func attributes()->Dictionary:
+	var a:=ExpeditionKingdoms.attributes(kingdom_id,class_id,profession_attributes())
+	for key in a:a[key]+=int(attribute_training[key])
+	return a
+
+func attribute_effects()->Dictionary:
+	# Neutral legacy characters retain their old combat balance until they
+	# explicitly swear an oath. All new heroes choose a kingdom.
+	if kingdom_id==ExpeditionKingdoms.UNBOUND:return {"strength":0,"dexterity":0,"intelligence":0,"perception":0}
+	var a:=attributes()
+	for key in a:a[key]-=ExpeditionKingdoms.BASE
+	return a
+
+func choose_kingdom(id:String)->bool:
+	if not active_enemy.is_empty() or not ExpeditionKingdoms.can_choose(kingdom_id,id):return false
+	var old_mp:int=stats().mp
+	kingdom_id=id
+	mp+=stats().mp-old_mp
+	return true
+
+func train_attribute(id:String)->bool:
+	if kingdom_id==ExpeditionKingdoms.UNBOUND or not active_enemy.is_empty() or points<=0 or not attribute_training.has(id) or int(attribute_training[id])>=19:return false
+	attribute_training[id]+=1;points-=1
+	return true
+
+func stamina_limit()->float:
+	return (135.0 if talents.has("runner") else 100.0)+float(attribute_effects().dexterity)*3.0
+
+func sprint_modifier()->float:
+	return (0.8 if talents.has("swift") else 0.0)+float(attribute_effects().dexterity)*.08
+
+func kingdom_order_ready()->bool:
+	if kingdom_id==ExpeditionKingdoms.UNBOUND or kingdom_order.claimed or not active_enemy.is_empty():return false
+	match kingdom_id:
+		"earth":return kingdom_order.kills>=3
+		"sky":return field_discoveries.size()>=2
+		"water":return quantity("herb")>=3
+		"underworld":return quantity("ore")>=3
+	return false
+
+func claim_kingdom_order()->bool:
+	if not kingdom_order_ready():return false
+	if kingdom_id=="water":take("herb",3)
+	elif kingdom_id=="underworld":take("ore",3)
+	kingdom_order.claimed=true
+	award(60);gold=mini(100000,gold+25)
+	return true
+
 func stats() -> Dictionary:
 	var r: Dictionary = RACES[race_id]
 	var c: Dictionary = CLASSES[class_id]
 	var w: Dictionary = ITEMS.get(weapon, {})
 	var a: Dictionary = ITEMS.get(armor, {})
 	var trinket:Dictionary=ITEMS.get(accessory,{})
-	return {"hp": int(r.hp+c.hp+training.hp*8+(level-1)*5+(12 if talents.has("vigor") else 0)), "mp": int(r.mp+c.mp+training.mp*5+(level-1)*3+(8 if talents.has("focus") else 0)), "atk": int(r.atk+c.atk+training.atk*2+w.get("atk",0)+trinket.get("atk",0)+level-1+(2 if talents.has("channel") else 0)), "def": int(r.def+c.def+training.def+a.get("def",0)+trinket.get("def",0)+(level-1)/2.0+(2 if talents.has("bulwark") else 0))}
+	var attr:=attribute_effects()
+	return {"hp": int(r.hp+c.hp+training.hp*8+(level-1)*5+(12 if talents.has("vigor") else 0)), "mp": int(r.mp+c.mp+training.mp*5+int(attr.intelligence)*2+(level-1)*3+(8 if talents.has("focus") else 0)), "atk": int(r.atk+c.atk+training.atk*2+int(attr.strength/2.0)+w.get("atk",0)+trinket.get("atk",0)+level-1+(2 if talents.has("channel") else 0)), "def": int(r.def+c.def+training.def+a.get("def",0)+trinket.get("def",0)+(level-1)/2.0+(2 if talents.has("bulwark") else 0))}
 
 func quantity(id: String) -> int:
 	return int(inventory.get(id, 0))
@@ -625,7 +693,7 @@ func combat_preview(action: String) -> Dictionary:
 	var rune_bonus:=ExpeditionMagic.bonus(rune,int(e.def),false,"fire" in e.resist)
 	var amount:=maxi(1,roundi(power*multiplier(active_enemy,school)*float(stance.damage)))+rune_bonus
 	var attack_bonus:=mini(10,3+level+int(t.atk/5.0)+(1 if talents.has("precision") else 0))
-	attack_bonus+=int(stance.bonus)
+	attack_bonus+=int(stance.bonus)+int(attribute_effects().perception/2.0)
 	if has_bow() and skill and class_id=="ranger" and combat_distance>2.1:attack_bonus+=2
 	var dc:=int(e.ac)+(2 if active_enemy=="shade" and (round_number+1)%3==0 else 0)
 	var chance:=5+5*maxi(0,20-maxi(2,dc-attack_bonus))
@@ -971,7 +1039,7 @@ func hunt_claim(kind:String)->bool:
 	return true
 
 func is_field_region()->bool:
-	return region in ["wilds","highlands","moonwood","skyrealm","undersea"]
+	return region in ["wilds","highlands","moonwood","skyrealm","undersea","underworld"]
 
 func valid_field_kind(kind:String)->bool:
 	if not FIELD_MOBS.has(kind):return false
@@ -985,6 +1053,7 @@ func field_kill(kind:String)->bool:
 		return false
 	var mob:Dictionary=FIELD_MOBS[kind]
 	ExpeditionRealms.record_kill(self,kind)
+	if kingdom_id=="earth" and kind=="wolf":kingdom_order.kills=mini(3,int(kingdom_order.kills)+1)
 	guilds.record(kind)
 	gold=mini(100000,gold+int(mob.gold))
 	give(mob.loot)
@@ -1426,7 +1495,7 @@ func claim_moon_hunt(kind:String)->bool:
 	return true
 
 func save_data() -> Dictionary:
-	return {"version":VERSION,"realm_progress":realm_progress.duplicate(true),"hero_name":hero_name,"race":race_id,"class":class_id,"level":level,"xp":xp,"points":points,"gold":gold,"hp":hp,"mp":mp,"training":training.duplicate(),"inventory":inventory.duplicate(),"weapon":weapon,"armor":armor,"accessory":accessory,"enemy_hp":enemy_hp.duplicate(),"quest":quest,"chest":chest_opened,"herbs":herbs_collected,"won":won,"region":region,"frontier_ore":frontier_ore,"frontier_herbs":frontier_herbs,"smith_stage":smith_stage,"herb_stage":herb_stage,"city_reward":city_reward,"talents":talents.duplicate(),"deep_quest":deep_quest,"deep_clues":deep_clues.duplicate(),"deep_runes":deep_runes,"deep_attempts":deep_attempts,"deep_trap":deep_trap,"deep_cache":deep_cache,"deep_reward":deep_reward,"wild_origin":wild_origin,"contracts":contracts.duplicate(true),"field_discoveries":field_discoveries.duplicate(),"travel_stories":travel_stories.duplicate(true),"waystones":waystones.duplicate(),"world_destroyed":world_destroyed.duplicate(),"resource_ready":resource_ready.duplicate(),"npc_sim":npc_sim.save_data(),"crafting":crafting.save_data(),"guilds":guilds.save_data(),"settlement":settlement.save_data(),"pets":pets.duplicate(true),"field_spell_slots":field_spell_slots.duplicate(),"magic_studies":magic_studies.duplicate(),"weapon_enchant":weapon_enchant.duplicate(),"buildings":buildings.duplicate(),"companions":companions.duplicate(),"ally_roster":ally_roster.duplicate(true),"ally_focus":ally_focus.duplicate(),"world_minutes":world_minutes,"camp_stage":camp_stage,"camp_processed":camp_processed,"camp_night_kills":camp_night_kills,"survey_claimed":survey_claimed,"storage":storage.duplicate(true),"highland_quest":highland_quest,"highland_sites":highland_sites.duplicate(),"highland_boss":highland_boss,"highland_reward":highland_reward,"moon_quest":moon_quest,"moon_sites":moon_sites.duplicate(),"moon_reward":moon_reward,"moon_hunts":moon_hunts.duplicate(true)}
+	return {"version":VERSION,"kingdom_id":kingdom_id,"kingdom_order":kingdom_order.duplicate(),"attribute_training":attribute_training.duplicate(),"realm_progress":realm_progress.duplicate(true),"hero_name":hero_name,"race":race_id,"class":class_id,"level":level,"xp":xp,"points":points,"gold":gold,"hp":hp,"mp":mp,"training":training.duplicate(),"inventory":inventory.duplicate(),"weapon":weapon,"armor":armor,"accessory":accessory,"enemy_hp":enemy_hp.duplicate(),"quest":quest,"chest":chest_opened,"herbs":herbs_collected,"won":won,"region":region,"frontier_ore":frontier_ore,"frontier_herbs":frontier_herbs,"smith_stage":smith_stage,"herb_stage":herb_stage,"city_reward":city_reward,"talents":talents.duplicate(),"deep_quest":deep_quest,"deep_clues":deep_clues.duplicate(),"deep_runes":deep_runes,"deep_attempts":deep_attempts,"deep_trap":deep_trap,"deep_cache":deep_cache,"deep_reward":deep_reward,"wild_origin":wild_origin,"contracts":contracts.duplicate(true),"field_discoveries":field_discoveries.duplicate(),"travel_stories":travel_stories.duplicate(true),"waystones":waystones.duplicate(),"world_destroyed":world_destroyed.duplicate(),"resource_ready":resource_ready.duplicate(),"npc_sim":npc_sim.save_data(),"crafting":crafting.save_data(),"guilds":guilds.save_data(),"settlement":settlement.save_data(),"pets":pets.duplicate(true),"field_spell_slots":field_spell_slots.duplicate(),"magic_studies":magic_studies.duplicate(),"weapon_enchant":weapon_enchant.duplicate(),"buildings":buildings.duplicate(),"companions":companions.duplicate(),"ally_roster":ally_roster.duplicate(true),"ally_focus":ally_focus.duplicate(),"world_minutes":world_minutes,"camp_stage":camp_stage,"camp_processed":camp_processed,"camp_night_kills":camp_night_kills,"survey_claimed":survey_claimed,"storage":storage.duplicate(true),"highland_quest":highland_quest,"highland_sites":highland_sites.duplicate(),"highland_boss":highland_boss,"highland_reward":highland_reward,"moon_quest":moon_quest,"moon_sites":moon_sites.duplicate(),"moon_reward":moon_reward,"moon_hunts":moon_hunts.duplicate(true)}
 
 static func integer(value: Variant, lo: int, hi: int) -> bool:
 	return (typeof(value)==TYPE_INT or typeof(value)==TYPE_FLOAT) and is_finite(float(value)) and float(value)==floor(float(value)) and float(value)>=lo and float(value)<=hi
@@ -1499,7 +1568,7 @@ static func load_data(raw: Variant) -> ExpeditionState:
 	if s.quantity("warden_blade")>0 and not s.gate_open():
 		return null
 	if int(d.version)>=2:
-		if typeof(d.get("region"))!=TYPE_STRING or not d.region in (["dungeon","frontier"] if int(d.version)==2 else ["dungeon","frontier","crypt"] if int(d.version)==3 else ["dungeon","frontier","crypt","wilds"] if int(d.version)<7 else ["dungeon","frontier","crypt","wilds","highlands"] if int(d.version)<12 else ["dungeon","frontier","crypt","wilds","highlands","moonwood","obsidian"] if int(d.version)<16 else ["dungeon","frontier","crypt","wilds","highlands","moonwood","obsidian","undersea","skyrealm"]) or ((d.region=="crypt" or (int(d.version)<9 and d.region=="frontier")) and not s.won):
+		if typeof(d.get("region"))!=TYPE_STRING or not d.region in (["dungeon","frontier"] if int(d.version)==2 else ["dungeon","frontier","crypt"] if int(d.version)==3 else ["dungeon","frontier","crypt","wilds"] if int(d.version)<7 else ["dungeon","frontier","crypt","wilds","highlands"] if int(d.version)<12 else ["dungeon","frontier","crypt","wilds","highlands","moonwood","obsidian"] if int(d.version)<16 else ["dungeon","frontier","crypt","wilds","highlands","moonwood","obsidian","undersea","skyrealm"] if int(d.version)<17 else ["dungeon","frontier","crypt","wilds","highlands","moonwood","obsidian","undersea","skyrealm","underworld"]) or ((d.region=="crypt" or (int(d.version)<9 and d.region=="frontier")) and not s.won):
 			return null
 		for k in ["frontier_ore","frontier_herbs","city_reward"]:
 			if typeof(d.get(k))!=TYPE_BOOL:
@@ -1724,7 +1793,23 @@ static func load_data(raw: Variant) -> ExpeditionState:
 	if int(d.version)>=15:
 		if not ExpeditionStories.valid(d.get("travel_stories"),s):return null
 		s.travel_stories=d.travel_stories.duplicate(true)
+	if int(d.version)>=17:
+		if not ExpeditionKingdoms.valid_kingdom(d.get("kingdom_id"),true):return null
+		var order:Variant=d.get("kingdom_order")
+		if typeof(order)!=TYPE_DICTIONARY or order.size()!=2 or not integer(order.get("kills"),0,3) or typeof(order.get("claimed"))!=TYPE_BOOL:return null
+		if d.kingdom_id!= "earth" and int(order.kills)!=0 or (d.kingdom_id==ExpeditionKingdoms.UNBOUND and order.claimed):return null
+		if order.claimed and ((d.kingdom_id=="earth" and int(order.kills)!=3) or (d.kingdom_id=="sky" and s.field_discoveries.size()<2)):return null
+		var extra:Variant=d.get("attribute_training")
+		if typeof(extra)!=TYPE_DICTIONARY or extra.size()!=4:return null
+		var extra_used:=0
+		for k in ExpeditionKingdoms.ATTRIBUTES:
+			if not integer(extra.get(k),0,19):return null
+			s.attribute_training[k]=int(extra[k]);extra_used+=int(extra[k])
+		if extra_used+used_points+s.points+s.talents.size()>s.level-1 or (d.kingdom_id==ExpeditionKingdoms.UNBOUND and extra_used>0):return null
+		s.kingdom_id=d.kingdom_id;s.kingdom_order={"kills":int(order.kills),"claimed":order.claimed}
 	var realms:Variant=d.get("realm_progress") if int(d.version)>=16 else ExpeditionRealms.fresh()
+	if int(d.version)==16 and typeof(realms)==TYPE_DICTIONARY and realms.size()==2 and not realms.has("underworld"):
+		realms=realms.duplicate(true);realms.underworld=ExpeditionRealms.fresh().underworld
 	if not ExpeditionRealms.valid(realms,s,int(d.version)):return null
 	s.realm_progress=realms.duplicate(true)
 	var t:=s.stats()
