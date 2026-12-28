@@ -86,3 +86,8 @@ test('v9 living world save and older v8 are accepted without overwriting other s
  assert.equal((await call(db,'/slots/1','PUT',{revision:0,code:code('Тестер',{version:9,npc_sim:{schema:1,turn:5}})},a.token)).status,200);
  assert.equal((await call(db,'/slots/2','PUT',{revision:0,code:code('Тестер',{version:8})},a.token)).status,200);
 });
+test('v10 professions and accessory save accepted while prior v9 remains readable',async()=>{
+ const db=makeDB(),a=await register(db);
+ assert.equal((await call(db,'/slots/1','PUT',{revision:0,code:code('Тестер',{version:10,accessory:'copper_band',crafting:{schema:1}})},a.token)).status,200);
+ assert.equal((await call(db,'/slots/2','PUT',{revision:0,code:code('Тестер',{version:9})},a.token)).status,200);
+});
