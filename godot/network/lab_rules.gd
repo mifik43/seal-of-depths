@@ -2,7 +2,7 @@ class_name ExpeditionNetworkRules
 extends RefCounted
 ## Local co-op sandbox, separate from solo saves and the commercial economy.
 ## Map, movement speed and input validation are shared by client and server.
-const VERSION:=4
+const VERSION:=5
 const SIZE:=Vector2i(21,11)
 const CELL:=4.0
 const SPEED:=3.4
@@ -53,8 +53,8 @@ static func walkable(p:Vector2,gate_open:bool=false)->bool:
 			return false
 	return true
 
-static func move(p:Vector2,axis_value:Vector2,delta:float,gate_open:bool=false)->Vector2:
-	var v:=axis_value.limit_length(1.0)*SPEED*clampf(delta,0,0.1)
+static func move(p:Vector2,axis_value:Vector2,delta:float,gate_open:bool=false,running:bool=false)->Vector2:
+	var v:=axis_value.limit_length(1.0)*(5.7 if running else SPEED)*clampf(delta,0,0.1)
 	var next:=p+Vector2(v.x,0)
 	if walkable(next,gate_open):
 		p=next

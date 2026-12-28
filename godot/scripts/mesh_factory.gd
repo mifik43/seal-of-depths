@@ -102,7 +102,7 @@ static func attachment(skeleton:Skeleton3D,id:String)->BoneAttachment3D:
 	return n
 
 static func joint(parts:Dictionary,id:String,angle:float,axis:Vector3=Vector3.RIGHT)->void:
-	if parts.has("skeleton") and parts.bones.has(id):
+	if parts.has("skeleton") and is_instance_valid(parts.skeleton) and parts.bones.has(id):
 		var sk:Skeleton3D=parts.skeleton
 		sk.set_bone_pose_rotation(int(parts.bones[id]),Quaternion(axis,angle))
 

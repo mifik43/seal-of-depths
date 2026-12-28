@@ -18,6 +18,9 @@ var target_label:Label
 var health_bar:ProgressBar
 var mana_bar:ProgressBar
 var xp_bar:ProgressBar
+var stamina_bar:ProgressBar
+var stamina_text:Label
+var service_scroll:ScrollContainer
 var combat_label:Label
 var buttons:Dictionary={}
 var touch_controls:PanelContainer
@@ -116,7 +119,7 @@ func build(is_mobile:bool)->void:
 	root.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	add_child(root)
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	top_left=panel_at(Control.PRESET_TOP_LEFT,Vector4(14,14,342,194))
+	top_left=panel_at(Control.PRESET_TOP_LEFT,Vector4(14,14,342,235))
 	var tl:=vertical(top_left,4)
 	tl.add_child(text_label("ПЕЧАТЬ ГЛУБИН   /   GODOT 3D",19,Color("#e7cb8f")))
 	status_label=text_label("",16)
@@ -124,6 +127,9 @@ func build(is_mobile:bool)->void:
 	health_bar=bar(tl,Color("#bc6660"),"Здоровье")
 	mana_bar=bar(tl,Color("#639fc2"),"Мана")
 	xp_bar=bar(tl,Color("#cba269"),"Опыт")
+	stamina_bar=bar(tl,Color("#82b68d"),"Выносливость · Shift")
+	stamina_text=text_label("",14,Color("#c9d6c3"))
+	tl.add_child(stamina_text)
 	top_right=panel_at(Control.PRESET_TOP_RIGHT,Vector4(-339,14,-14,150))
 	var tr:=vertical(top_right,5)
 	tr.add_child(text_label("ЗАДАНИЕ · ПЕРВАЯ ПЕЧАТЬ",17,Color("#d9c18d")))
@@ -148,7 +154,7 @@ func build(is_mobile:bool)->void:
 	combat_label=text_label("",16,Color("#f4bca3"))
 	combat_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(combat_label)
-	message_label=text_label("WASD · мышь / стрелки · E / I · Esc — освободить курсор",16,Color("#bcd0cf"))
+	message_label=text_label("WASD · Shift — бег · ЛКМ — удар · E · I · K · Esc",16,Color("#bcd0cf"))
 	message_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(message_label)
 	var action_row:=horizontal(v,6)
@@ -165,6 +171,7 @@ func build(is_mobile:bool)->void:
 	touch_controls=panel_at(Control.PRESET_BOTTOM_LEFT,Vector4(12,-315,228,-190))
 	var t:=vertical(touch_controls,4)
 	t.add_child(text_label("Движение / свайп обзор",14))
+	t.add_child(button("Бег / шаг",func():action_requested.emit("run_toggle")))
 	var row:=horizontal(t)
 	for dir in [["move_left","A"],["move_forward","W"],["move_back","S"],["move_right","D"]]:
 		var move_id:=str(dir[0])
@@ -178,7 +185,7 @@ func build(is_mobile:bool)->void:
 	touch_controls.visible=mobile
 
 	make_creation()
-	dialog=panel_at(Control.PRESET_CENTER,Vector4(-345,-290,345,290))
+	dialog=panel_at(Control.PRESET_CENTER,Vector4(-435,-300,435,300))
 	var outer:=vertical(dialog,7)
 	var header:=horizontal(outer)
 	dialog_title=text_label("",24,Color("#e9cc90"))
@@ -186,6 +193,7 @@ func build(is_mobile:bool)->void:
 	header.add_child(dialog_title)
 	header.add_child(button("Закрыть",func():close_service()))
 	var scroll:=ScrollContainer.new()
+	service_scroll=scroll
 	scroll.custom_minimum_size=Vector2(0,480)
 	scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
@@ -203,10 +211,10 @@ func make_creation()->void:
 	var title:=text_label("ПЕЧАТЬ ГЛУБИН",36,Color("#f0d7a2"))
 	title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	c.add_child(title)
-	var subtitle:=text_label("GODOT 4.8  /  3D-ПРОТОТИП  ·  ПЕРВАЯ ПЕЧАТЬ",16,Color("#bccecb"))
+	var subtitle:=text_label("GODOT 4.8  /  ЛЕСНЫЕ УГОДЬЯ · 0.6",16,Color("#bccecb"))
 	subtitle.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	c.add_child(subtitle)
-	c.add_child(text_label("Создай героя. Исследуй каменные катакомбы, победи стража, найди добычу и открой врата. Это отдельный поход: сохранения браузерной RPG не заменяются.",17))
+	c.add_child(text_label("Создай героя. Можно начать с катакомб или охотничьих угодий, тренироваться, развиваться и вернуться к сюжетным заданиям. Сохранения браузерной RPG не заменяются.",17))
 	c.add_child(text_label("Имя героя",15,Color("#d6c498")))
 	name_field=LineEdit.new()
 	name_field.max_length=24
@@ -240,7 +248,7 @@ func make_creation()->void:
 	c.add_child(button("Начать новый поход",func():new_requested.emit(name_field.text,str(race_select.get_selected_metadata()),str(class_select.get_selected_metadata()))))
 	c.add_child(button("Продолжить сохранение Godot",func():resume_requested.emit(),not ExpeditionSave.exists()))
 	c.add_child(button("Совместный поход · локальный сервер",func():get_tree().change_scene_to_file("res://scenes/network_lab.tscn")))
-	c.add_child(text_label("ПК: WASD, мышь/стрелки, E, I, клавиши 1–6. Смартфон: экранные кнопки, свайп обзор; удобнее горизонтально.",15,Color("#9eb6b7")))
+	c.add_child(text_label("ПК: WASD, Shift, ЛКМ, E, I, K, клавиши 1–6. Смартфон: экранные кнопки, свайп обзор; удобнее горизонтально.",15,Color("#9eb6b7")))
 
 func update_creation_preview()->void:
 	var s:=ExpeditionState.new()
@@ -281,7 +289,15 @@ func refresh(s:ExpeditionState,target:Dictionary)->void:
 	xp_bar.value=s.xp
 	xp_bar.tooltip_text="%d/%d XP · очки %d"%[s.xp,s.xp_need(),s.points]
 	quest_label.text="Поговори с капитаном Раданом." if s.quest==0 else "Сундук: %s  ·  Страж: %s\n%s"%["✓" if s.chest_opened else "—","✓" if s.gate_open() else "—","Вернись к Раданy." if s.quest_ready() else "Открой печать." if s.quest==1 else "✓ Поручение завершено!"]
-	if s.region=="frontier":
+	if s.region=="wilds":
+		var lines:PackedStringArray=["Лесные угодья · "+str(s.field_discoveries.size())+"/3 мест"]
+		for kind in ExpeditionState.HUNTS:
+			if s.contracts[kind].active:
+				lines.append(ExpeditionState.HUNTS[kind].title+" "+str(s.contracts[kind].count)+"/"+str(ExpeditionState.HUNTS[kind].need))
+		if lines.size()==1:
+			lines.append("Возьми контракт у Эрвина")
+		quest_label.text="\n".join(lines)
+	elif s.region=="frontier":
 		quest_label.text="Речная Гавань → Железный Дозор
 Кузнец %d/2 · Травница %d/2
 Голем %s · Ворота %s"%[s.smith_stage,s.herb_stage,"✓" if s.enemy_hp.golem==0 else "—","✓" if s.city_unlocked() else "закрыты"]
@@ -299,9 +315,10 @@ func refresh(s:ExpeditionState,target:Dictionary)->void:
 	else:
 		target_label.text=str(target.get("title","Исследуй дорогу и поселения · E" if s.region=="frontier" else "Исследуй катакомбы · E у объекта"))
 	buttons.interact.disabled=fighting or target.is_empty()
-	buttons.attack.disabled=not fighting
-	buttons.skill.disabled=not fighting or s.mp<int(ExpeditionState.CLASSES[s.class_id].cost)
-	buttons.guard.disabled=not fighting
+	buttons.attack.disabled=false
+	buttons.attack.text="1 · Атака" if fighting else "1 · Замах"
+	buttons.skill.disabled=(not fighting and s.region!="wilds") or s.mp<int(ExpeditionState.CLASSES[s.class_id].cost)
+	buttons.guard.disabled=false
 	buttons.retreat.disabled=not fighting
 	buttons.potion.disabled=s.quantity("potion")==0 or s.hp>=t.hp
 	buttons.ether.disabled=s.quantity("ether")==0 or s.mp>=t.mp
@@ -317,6 +334,58 @@ func clear_service(title:String)->void:
 		dialog_body.remove_child(child)
 		child.queue_free()
 	dialog.show()
+	service_scroll.set_deferred("scroll_vertical",0)
+
+func update_stamina(value:float,maximum:float,running:bool)->void:
+	stamina_bar.max_value=maximum
+	stamina_bar.value=value
+	stamina_text.text="%d/%d · %s"%[value,maximum,"Бег" if running else "Шаг"]
+
+func add_tabs(values:Array,selected:String)->void:
+	var row:=horizontal(dialog_body,4)
+	for pair in values:
+		var id:String=pair[1]
+		var b:=button(pair[0],func():action_requested.emit("filter:"+id),id==selected)
+		b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		row.add_child(b)
+
+func add_inventory(s:ExpeditionState,category:String)->void:
+	var grid:=GridContainer.new()
+	grid.columns=2
+	grid.add_theme_constant_override("h_separation",10)
+	grid.add_theme_constant_override("v_separation",10)
+	dialog_body.add_child(grid)
+	var count:int=0
+	for id in s.inventory:
+		var item:Dictionary=ExpeditionState.ITEMS[id]
+		if category!="all" and item.type!=category:
+			continue
+		count+=1
+		var card:=PanelContainer.new()
+		card.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		card.add_theme_stylebox_override("panel",style(Color("#1a2930"),Color("#53645b"),8))
+		grid.add_child(card)
+		var box:=vertical(card,4)
+		var heading:=horizontal(box,5)
+		var badge:=text_label({"weapon":"⚔","armor":"⬟","supply":"✚","material":"◆"}[item.type],25,Color("#ddc68b"))
+		heading.add_child(badge)
+		var title:=text_label(item.name+" ×"+str(s.quantity(id)),18,Color("#eddaa7"))
+		title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		heading.add_child(title)
+		box.add_child(text_label(item.desc,15,Color("#bfcdcd")))
+		var equipped:bool=id in [s.weapon,s.armor]
+		if item.type in ["weapon","armor"]:
+			var key:="atk" if item.type=="weapon" else "def"
+			var old_item:String=s.weapon if item.type=="weapon" else s.armor
+			var diff:int=int(item.get(key,0))-int(ExpeditionState.ITEMS.get(old_item,{}).get(key,0))
+			box.add_child(text_label("Надето" if equipped else ("%+d к текущему "+("урону" if key=="atk" else "защите"))%diff,15,Color("#8ac89b") if diff>=0 else Color("#dc9687")))
+			box.add_child(button("Надето" if equipped else "Экипировать",func():action_requested.emit("equip:"+id),equipped))
+		elif item.type=="supply":
+			box.add_child(button("Использовать",func():action_requested.emit("use:"+id)))
+		else:
+			box.add_child(text_label("Материал для ремесла",14))
+	if count==0:
+		add_text("В этой категории пока пусто.")
 
 func add_text(value:String,size:int=18,color:Color=Color("#e9e9dc"))->void:
 	dialog_body.add_child(text_label(value,size,color))
@@ -342,7 +411,7 @@ func add_map(map_grid:AStarGrid2D,hero:Vector2i)->void:
 		for x in range(region.position.x,region.end.x):
 			var cell:=Vector2i(x,y)
 			var tile:=ColorRect.new()
-			tile.custom_minimum_size=Vector2(18,13)
+			tile.custom_minimum_size=Vector2(15 if region.size.x>30 else 18,10 if region.size.y>24 else 13)
 			tile.mouse_filter=Control.MOUSE_FILTER_IGNORE
 			tile.color=Color("#e2af59") if cell==hero else Color("#323a43") if map_grid.is_point_solid(cell) else Color("#859787")
 			box.add_child(tile)

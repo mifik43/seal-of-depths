@@ -2,7 +2,7 @@ class_name ExpeditionState
 extends RefCounted
 ## Pure, testable campaign rules. World and UI may not invent item prices,
 ## damage, experience, or rewards. Separate from the legacy web campaign.
-const VERSION := 3
+const VERSION := 4
 const RACES := {
 	"human": {"name": "Человек", "hp": 6, "mp": 6, "atk": 1, "def": 0},
 	"elf": {"name": "Эльф", "hp": 0, "mp": 14, "atk": 2, "def": 0},
@@ -35,12 +35,21 @@ const ITEMS := {
 	"iron_guard": {"name": "Доспех Железного Дозора", "type": "armor", "def": 6, "price": 0, "sell": 0, "desc": "+6 ЗАЩ · печать города"},
 	"deep_mail": {"name":"Кольчуга Забытых","type":"armor","def":9,"price":0,"sell":0,"desc":"+9 ЗАЩ · единственная награда"},
 	"deep_edge": {"name":"Сумеречный клинок","type":"weapon","atk":15,"school":"blade","price":0,"sell":0,"desc":"+15 АТК · единственная награда"},
+	"wolf_pelt":{"name":"Шкура лесного волка","type":"material","price":0,"sell":4,"desc":"Добыча охотника"},
+	"bog_essence":{"name":"Болотная эссенция","type":"material","price":0,"sell":3,"desc":"Алхимический реагент"},
+	"bandit_badge":{"name":"Знак разбойника","type":"material","price":0,"sell":5,"desc":"Доказательство победы"},
+	"hunter_bow":{"name":"Клинок охотника","type":"weapon","atk":5,"school":"blade","price":0,"sell":12,"desc":"+5 АТК"},
+	"scout_coat":{"name":"Куртка разведчика","type":"armor","def":4,"price":0,"sell":9,"desc":"+4 защиты"},
+	"field_tonic":{"name":"Полевой настой","type":"supply","price":0,"sell":3,"desc":"До +22 HP и +8 MP"},
 }
 const SHOP := ["potion", "ether", "herb", "ore", "mace", "staff", "dagger", "scepter", "armor"]
 const RECIPES := {
 	"potion": {"need": {"herb": 2}, "count": 2},
 	"sword": {"need": {"ore": 4, "crystal": 1}, "count": 1},
 	"armor": {"need": {"ore": 3, "herb": 2}, "count": 1},
+	"field_tonic":{"need":{"herb":1,"bog_essence":1},"count":2},
+	"scout_coat":{"need":{"wolf_pelt":3,"ore":1},"count":1},
+	"hunter_bow":{"need":{"bandit_badge":2,"ore":2},"count":1},
 }
 const ENEMIES := {
 	"slime": {"name": "Пещерная слизь", "hp": 28, "atk": 6, "def": 1, "ac": 10, "weak": ["fire"], "resist": ["pierce"], "xp": 20, "gold": 10, "style": "calm"},
@@ -88,6 +97,20 @@ var deep_attempts:int=0
 var deep_trap:int=0
 var deep_cache:bool=false
 var deep_reward:String=""
+var wild_origin:String="dungeon"
+var contracts:Dictionary={}
+var field_discoveries:Dictionary={}
+const HUNTS:={
+	"wolf":{"title":"Стая у рощи","need":3,"xp":55,"gold":20},
+	"bog":{"title":"Болотные огоньки","need":4,"xp":60,"gold":22},
+	"bandit":{"title":"Засада разбойников","need":2,"xp":75,"gold":28}
+}
+const FIELD_MOBS:={
+	"wolf":{"name":"Лесной волк","hp":34,"atk":9,"def":1,"xp":18,"gold":3,"loot":"wolf_pelt","temper":"aggressive","speed":3.0},
+	"bog":{"name":"Болотная слизь","hp":25,"atk":7,"def":2,"xp":14,"gold":2,"loot":"bog_essence","temper":"calm","speed":1.65},
+	"bandit":{"name":"Лесной разбойник","hp":52,"atk":13,"def":4,"xp":28,"gold":6,"loot":"bandit_badge","temper":"territorial","speed":2.5}
+}
+const LOCATIONS:={"grove":"Волчья роща","marsh":"Серебряные топи","ruins":"Сторожевая башня"}
 const RUNE_ORDER:=["dawn","river","stone"]
 const DEEP_ENEMIES:=["shade","reaver","lich"]
 const TALENTS := {
@@ -98,6 +121,11 @@ const TALENTS := {
 	"precision": {"name":"Точный удар","desc":"+1 к броску D20","requires":"","min":2},
 	"execution": {"name":"Смертоносный удар","desc":"+15% к критическому урону","requires":"precision","min":3},
 	"trap_sense": {"name":"Чутьё ловушек","desc":"Видит нажимные плиты и позволяет обезвредить","requires":"","min":2},
+	"runner":{"name":"Долгий путь","desc":"+35 к выносливости","requires":"","min":2},
+	"swift":{"name":"Быстроногий","desc":"+0,8 м/с при беге","requires":"runner","min":4},
+	"field_blade":{"name":"Мастер выпадов","desc":"+20% урона свободных атак","requires":"precision","min":3},
+	"field_guard":{"name":"Стойка стража","desc":"Свободная защита длится дольше","requires":"bulwark","min":4},
+	"field_mage":{"name":"Дальняя руна","desc":"Навык в открытом мире достигает 6 м","requires":"focus","min":3},
 }
 
 func new_hero(hero: String, race: String, school: String) -> bool:
@@ -138,6 +166,11 @@ func new_hero(hero: String, race: String, school: String) -> bool:
 	deep_trap=0
 	deep_cache=false
 	deep_reward=""
+	wild_origin="dungeon"
+	field_discoveries={}
+	contracts={}
+	for k in HUNTS:
+		contracts[k]={"active":false,"count":0,"completed":0}
 	active_enemy = ""
 	round_number = 0
 	bleeding=0
@@ -179,7 +212,7 @@ func xp_need() -> int:
 	return 45+level*15
 
 func award(amount: int) -> void:
-	xp += amount
+	xp = mini(10000,xp+maxi(0,amount))
 	while level < 20 and xp >= xp_need():
 		xp -= xp_need()
 		level += 1
@@ -409,7 +442,13 @@ func turn(action: String, attack_roll: int, enemy_roll: int) -> Dictionary:
 	return result
 
 func can_travel(destination:String)->bool:
-	if not active_enemy.is_empty() or not won or region==destination:
+	if not active_enemy.is_empty() or region==destination:
+		return false
+	if destination=="wilds":
+		return region in ["dungeon","frontier"]
+	if region=="wilds":
+		return destination==wild_origin
+	if not won:
 		return false
 	if destination=="crypt":
 		return region=="frontier" and city_unlocked() and city_reward
@@ -420,6 +459,8 @@ func can_travel(destination:String)->bool:
 func travel(destination:String)->bool:
 	if not can_travel(destination):
 		return false
+	if destination=="wilds":
+		wild_origin=region
 	region=destination
 	return true
 
@@ -537,8 +578,60 @@ func learn_talent(id:String)->bool:
 	points-=1
 	return true
 
+func hunt_accept(kind:String)->bool:
+	if region!="wilds" or not HUNTS.has(kind) or contracts[kind].active or contracts[kind].completed>=999:
+		return false
+	contracts[kind].active=true
+	contracts[kind].count=0
+	return true
+
+func hunt_claim(kind:String)->bool:
+	if region!="wilds" or not HUNTS.has(kind) or not contracts[kind].active or int(contracts[kind].count)<int(HUNTS[kind].need):
+		return false
+	contracts[kind].active=false
+	contracts[kind].count=0
+	contracts[kind].completed+=1
+	gold=mini(100000,gold+int(HUNTS[kind].gold))
+	award(HUNTS[kind].xp)
+	return true
+
+func field_kill(kind:String)->bool:
+	if region!="wilds" or not FIELD_MOBS.has(kind):
+		return false
+	var mob:Dictionary=FIELD_MOBS[kind]
+	gold=mini(100000,gold+int(mob.gold))
+	give(mob.loot)
+	award(mob.xp)
+	if contracts[kind].active:
+		contracts[kind].count=mini(int(HUNTS[kind].need),int(contracts[kind].count)+1)
+	return true
+
+func discover_field(id:String)->bool:
+	if region!="wilds" or not LOCATIONS.has(id) or field_discoveries.has(id):
+		return false
+	field_discoveries[id]=true
+	award(18)
+	return true
+
+func field_damage(kind:String,skill:bool,roll:int)->int:
+	if region!="wilds" or not FIELD_MOBS.has(kind) or roll<1 or roll>20:
+		return 0
+	var cost:int=int(CLASSES[class_id].cost)
+	if skill and mp<cost:
+		return 0
+	if skill:
+		mp-=cost
+		if class_id=="cleric":
+			hp=mini(stats().hp,hp+8)
+	if roll==1:
+		return 0
+	var power:=float(stats().atk)+(5.0 if skill else 0.0)-float(FIELD_MOBS[kind].def)
+	if talents.has("field_blade"):
+		power*=1.2
+	return maxi(1,roundi(power*(1.6 if roll==20 else 1.0)))
+
 func save_data() -> Dictionary:
-	return {"version":VERSION,"hero_name":hero_name,"race":race_id,"class":class_id,"level":level,"xp":xp,"points":points,"gold":gold,"hp":hp,"mp":mp,"training":training.duplicate(),"inventory":inventory.duplicate(),"weapon":weapon,"armor":armor,"enemy_hp":enemy_hp.duplicate(),"quest":quest,"chest":chest_opened,"herbs":herbs_collected,"won":won,"region":region,"frontier_ore":frontier_ore,"frontier_herbs":frontier_herbs,"smith_stage":smith_stage,"herb_stage":herb_stage,"city_reward":city_reward,"talents":talents.duplicate(),"deep_quest":deep_quest,"deep_clues":deep_clues.duplicate(),"deep_runes":deep_runes,"deep_attempts":deep_attempts,"deep_trap":deep_trap,"deep_cache":deep_cache,"deep_reward":deep_reward}
+	return {"version":VERSION,"hero_name":hero_name,"race":race_id,"class":class_id,"level":level,"xp":xp,"points":points,"gold":gold,"hp":hp,"mp":mp,"training":training.duplicate(),"inventory":inventory.duplicate(),"weapon":weapon,"armor":armor,"enemy_hp":enemy_hp.duplicate(),"quest":quest,"chest":chest_opened,"herbs":herbs_collected,"won":won,"region":region,"frontier_ore":frontier_ore,"frontier_herbs":frontier_herbs,"smith_stage":smith_stage,"herb_stage":herb_stage,"city_reward":city_reward,"talents":talents.duplicate(),"deep_quest":deep_quest,"deep_clues":deep_clues.duplicate(),"deep_runes":deep_runes,"deep_attempts":deep_attempts,"deep_trap":deep_trap,"deep_cache":deep_cache,"deep_reward":deep_reward,"wild_origin":wild_origin,"contracts":contracts.duplicate(true),"field_discoveries":field_discoveries.duplicate()}
 
 static func integer(value: Variant, lo: int, hi: int) -> bool:
 	return (typeof(value)==TYPE_INT or typeof(value)==TYPE_FLOAT) and is_finite(float(value)) and float(value)==floor(float(value)) and float(value)>=lo and float(value)<=hi
@@ -605,7 +698,7 @@ static func load_data(raw: Variant) -> ExpeditionState:
 	if s.quantity("warden_blade")>0 and not s.gate_open():
 		return null
 	if int(d.version)>=2:
-		if typeof(d.get("region"))!=TYPE_STRING or not d.region in (["dungeon","frontier"] if int(d.version)==2 else ["dungeon","frontier","crypt"]) or (d.region!="dungeon" and not s.won):
+		if typeof(d.get("region"))!=TYPE_STRING or not d.region in (["dungeon","frontier"] if int(d.version)==2 else ["dungeon","frontier","crypt"] if int(d.version)==3 else ["dungeon","frontier","crypt","wilds"]) or (d.region in ["frontier","crypt"] and not s.won):
 			return null
 		for k in ["frontier_ore","frontier_herbs","city_reward"]:
 			if typeof(d.get(k))!=TYPE_BOOL:
@@ -631,7 +724,7 @@ static func load_data(raw: Variant) -> ExpeditionState:
 			s.talents[id]=true
 		if used_points+s.points+s.talents.size()>s.level-1:
 			return null
-	if int(d.version)==3:
+	if int(d.version)>=3:
 		if typeof(d.get("deep_quest"))!=TYPE_BOOL or typeof(d.get("deep_cache"))!=TYPE_BOOL or typeof(d.get("deep_clues"))!=TYPE_DICTIONARY or typeof(d.get("deep_reward"))!=TYPE_STRING:
 			return null
 		for k in ["deep_runes","deep_attempts","deep_trap"]:
@@ -659,6 +752,21 @@ static func load_data(raw: Variant) -> ExpeditionState:
 			return null
 	elif s.quantity("deep_mail")>0 or s.quantity("deep_edge")>0:
 		return null
+	if int(d.version)>=4:
+		if typeof(d.get("wild_origin"))!=TYPE_STRING or not d.wild_origin in ["dungeon","frontier"] or (d.wild_origin=="frontier" and not s.won):
+			return null
+		if typeof(d.get("contracts"))!=TYPE_DICTIONARY or d.contracts.size()!=HUNTS.size() or typeof(d.get("field_discoveries"))!=TYPE_DICTIONARY:
+			return null
+		s.wild_origin=d.wild_origin
+		for k in HUNTS:
+			var v:Variant=d.contracts.get(k)
+			if typeof(v)!=TYPE_DICTIONARY or typeof(v.get("active"))!=TYPE_BOOL or not integer(v.get("count"),0,HUNTS[k].need) or not integer(v.get("completed"),0,999) or (not v.active and int(v.count)!=0):
+				return null
+			s.contracts[k]={"active":v.active,"count":int(v.count),"completed":int(v.completed)}
+		for k in d.field_discoveries:
+			if not LOCATIONS.has(k) or d.field_discoveries[k]!=true:
+				return null
+			s.field_discoveries[k]=true
 	var t:=s.stats()
 	if not integer(d.hp,1,t.hp) or not integer(d.mp,0,t.mp):
 		return null

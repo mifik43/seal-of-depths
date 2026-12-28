@@ -159,6 +159,10 @@ func packet(id:int,raw:PackedByteArray)->void:
 		parties[room].add(id,role,saved)
 		send_packet(p,{"type":"welcome","id":id,"version":ExpeditionNetworkRules.VERSION})
 	elif msg.get("type")=="input" and ExpeditionNetworkRules.axis(msg.get("x")) and ExpeditionNetworkRules.axis(msg.get("z")):
+		if typeof(msg.get("run",false))!=TYPE_BOOL:
+			p.close(1008,"Invalid run flag")
+			return
+		session.run=msg.get("run",false)
 		session.axis=Vector2(float(msg.x),float(msg.z))
 		session.last_input=Time.get_ticks_msec()
 	elif msg.get("type")=="trade":
@@ -219,7 +223,7 @@ func _process(delta:float)->void:
 		ws.max_queued_packets=24
 		if ws.accept_stream(stream)==OK:
 			serial+=1
-			peers[serial]={"peer":ws,"room":"","name":"","slot":-1,"pos":Vector2.ZERO,"axis":Vector2.ZERO,"joined_at":now,"last_input":now,"rate_time":now,"rate":0,"account":"","character":-1}
+			peers[serial]={"peer":ws,"room":"","name":"","slot":-1,"pos":Vector2.ZERO,"axis":Vector2.ZERO,"joined_at":now,"last_input":now,"rate_time":now,"rate":0,"account":"","character":-1,"stamina":100.0,"run":false,"exhausted":false,"running":false}
 	for id in peers.keys():
 		var session:Dictionary=peers[id]
 		var ws:WebSocketPeer=session.peer
@@ -250,7 +254,14 @@ func _process(delta:float)->void:
 			if session.room=="":
 				continue
 			var axis:Vector2=session.axis if now-int(session.last_input)<750 and parties[session.room].can_move(id) else Vector2.ZERO
-			session.pos=ExpeditionNetworkRules.move(session.pos,axis,TICK,parties[session.room].quest>=3)
+			var wants:bool=session.run and axis.length()>0.05
+			if session.exhausted and (not wants or float(session.stamina)>=35):
+				session.exhausted=false
+			session.running=wants and not session.exhausted and float(session.stamina)>0
+			session.stamina=clampf(float(session.stamina)+(-14.0 if session.running else 10.0)*TICK,0,100)
+			if session.stamina<=0:
+				session.exhausted=true
+			session.pos=ExpeditionNetworkRules.move(session.pos,axis,TICK,parties[session.room].quest>=3,session.running)
 		snapshot_clock+=TICK
 		if snapshot_clock>=0.1:
 			snapshot_clock=0
@@ -261,7 +272,7 @@ func _process(delta:float)->void:
 				var roster:Array=[]
 				for id in rooms[room]:
 					var s:Dictionary=peers[id]
-					roster.append({"id":id,"name":s.name,"x":s.pos.x,"z":s.pos.y,"account":s.account!=""})
+					roster.append({"id":id,"name":s.name,"x":s.pos.x,"z":s.pos.y,"account":s.account!="","running":s.running,"stamina":roundi(s.stamina)})
 				for id in rooms[room]:
 					send_packet(peers[id].peer,{"type":"snapshot","players":roster,"adventure":party.snapshot(now,id),"offers":exchanges[room].for_member(id,now)})
 

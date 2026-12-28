@@ -105,6 +105,14 @@ func run()->void:
 		await create_timer(0.075).timeout
 	check(await wait_for(func():return b.position_targets[a.own_id].x>initial+0.6),"server-authoritative movement visible to second player")
 	check(b.position_targets[a.own_id].x<initial+4.0,"movement speed bounded")
+	c.send_clock=-999
+	var c_start:float=c.position_targets[c.own_id].x
+	for _i in range(10):
+		c.peer.send_text(JSON.stringify({"type":"input","x":1,"z":0,"run":true}))
+		await create_timer(0.075).timeout
+	c.peer.send_text(JSON.stringify({"type":"input","x":0,"z":0,"run":false}))
+	check(c.position_targets[c.own_id].x>c_start+3.1 and c.net_stamina<100,"real sprint bounded by server and drains stamina")
+
 	# Use peer movement packets only; no server test teleport. Third same-room
 	# hero spawns by the camp and starts the shared quest.
 	check(await wait_for(func():return d.my_hero.get("role","")=="cleric" and d.local_pos().distance_to(ExpeditionParty.CAMP)<0.2),"class selected and camp spawn recognized")

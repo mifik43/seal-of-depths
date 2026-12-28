@@ -76,7 +76,7 @@ func run()->void:
 	game.new_game("Тест сцены","human","warrior")
 	await physics_frame
 	check(game.started and game.player is CharacterBody3D and game.player.camera is Camera3D,"live 3D scene/player")
-	check(game.dungeon.interactables.size()==8 and game.enemies.size()==3,"all real scene points and mobs")
+	check(game.dungeon.interactables.size()==9 and game.enemies.size()==3,"all real scene points and mobs")
 	var rig_parts:Dictionary=game.enemies.skeleton.parts
 	var sk:Skeleton3D=rig_parts.skeleton
 	check(sk is Skeleton3D and sk.get_bone_count()==6,"real six-bone actor skeleton")

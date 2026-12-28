@@ -30,6 +30,10 @@ jobs:
           timeout 90s Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://tests/test_suite.gd --fixed-fps 60 2>&1 | tee /tmp/tests.log
           if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:' /tmp/tests.log; then exit 1; fi
           grep -E 'GODOT TESTS: [0-9]+/[0-9]+ passed' /tmp/tests.log
+          timeout 90s Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://tests/wild_suite.gd --fixed-fps 60 2>&1 | tee /tmp/wild-tests.log
+          if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:' /tmp/wild-tests.log; then exit 1; fi
+          grep -E 'WILD TESTS: [0-9]+/[0-9]+ passed' /tmp/wild-tests.log
+
       - name: Run dedicated local server and real Godot clients, then restart accounts
         run: |
           set -euo pipefail

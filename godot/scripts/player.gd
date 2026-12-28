@@ -8,6 +8,14 @@ var controls_locked:bool=true
 var look_sensitivity:float=0.0026
 var attack_anim:Tween
 var touch_index:int=-1
+var stamina:float=100
+var max_stamina:float=100
+var sprint_bonus:float=0
+var running:bool=false
+var exhausted:bool=false
+var stride:float=0
+var mobile_run:bool=false
+
 
 func build() -> void:
 	collision_layer=2
@@ -22,7 +30,7 @@ func build() -> void:
 	camera.position=Vector3(0,0.65,0)
 	camera.fov=75
 	camera.near=0.06
-	camera.far=75
+	camera.far=185
 	add_child(camera)
 	camera.current=true
 	weapon_pivot=MeshFactory.pivot(camera,Vector3(0.47,-0.43,-0.76))
@@ -50,6 +58,7 @@ func lock_controls(locked:bool)->void:
 		Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 		touch_index=-1
 		velocity=Vector3.ZERO
+		running=false
 
 func capture_mouse()->void:
 	if not mobile and not controls_locked:
@@ -65,7 +74,10 @@ func _unhandled_input(event:InputEvent)->void:
 	if event.is_action_pressed("ui_cancel"):
 		Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 	elif event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT and not controls_locked and not mobile:
-		capture_mouse()
+		if Input.mouse_mode==Input.MOUSE_MODE_CAPTURED:
+			action_pressed.emit("attack")
+		else:
+			capture_mouse()
 	elif event is InputEventMouseMotion and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED:
 		look(event.relative)
 	elif event is InputEventScreenTouch:
@@ -75,7 +87,7 @@ func _unhandled_input(event:InputEvent)->void:
 			touch_index=-1
 	elif event is InputEventScreenDrag and event.index==touch_index:
 		look(event.relative*1.6)
-	for id in ["interact","attack","skill","guard","potion","ether","retreat","inventory","map","save","rest"]:
+	for id in ["interact","attack","skill","guard","potion","ether","retreat","inventory","skills","map","save","rest"]:
 		if event.is_action_pressed(id) and not event.is_echo():
 			action_pressed.emit(id)
 
@@ -89,9 +101,22 @@ func _physics_process(delta:float)->void:
 		velocity.y=-0.1
 	var input:=Input.get_vector("move_left","move_right","move_forward","move_back")
 	var direction:=basis*Vector3(input.x,0,input.y)
-	var speed:=4.0 if Input.is_action_pressed("sprint") else 2.85
-	velocity.x=direction.x*speed
-	velocity.z=direction.z*speed
+	var wants_run:bool=(Input.is_action_pressed("sprint") or mobile_run) and input.length()>0.05
+	if exhausted and (not wants_run or stamina>=max_stamina*0.35):
+		exhausted=false
+	running=wants_run and not exhausted and stamina>0.1
+	if running:
+		stamina=maxf(0,stamina-delta*14.0)
+		if stamina<=0:
+			exhausted=true
+	else:
+		stamina=minf(max_stamina,stamina+delta*10.0)
+	var speed:=6.15+sprint_bonus if running else 3.15
+	velocity.x=move_toward(velocity.x,direction.x*speed,delta*24)
+	velocity.z=move_toward(velocity.z,direction.z*speed,delta*24)
+	stride+=delta*(11.0 if running else 7.0) if input.length()>0.05 else 0.0
+	camera.position.y=lerpf(camera.position.y,0.65+sin(stride)*(0.035 if running else 0.018) if input.length()>0.05 else 0.65,minf(1,delta*12))
+	camera.fov=lerpf(camera.fov,82.0 if running else 75.0,minf(1,delta*7))
 	var turn:=Input.get_axis("look_left","look_right")
 	if absf(turn)>0.01:
 		rotate_y(-turn*delta*1.65)

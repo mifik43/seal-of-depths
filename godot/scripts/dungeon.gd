@@ -30,6 +30,7 @@ const EXIT_CELL:=Vector2i(13,1)
 const ENEMY_CELLS:={"slime":Vector2i(3,6),"skeleton":Vector2i(10,7),"warden":Vector2i(10,5)}
 var grid:=AStarGrid2D.new()
 var interactables:Array[Dictionary]=[]
+var npcs:Dictionary={}
 var chest_lid:Node3D
 var herbs_model:Node3D
 var gate:StaticBody3D
@@ -111,6 +112,11 @@ func build() -> void:
 	add_environment()
 	add_npc(NPC_CELL,"guide",Color("#7f5251"),"Радан · капитан")
 	add_npc(MERCHANT_CELL,"merchant",Color("#506b57"),"Мира · торговка")
+	var wild_sign:=MeshFactory.pivot(self,cell_position(Vector2i(2,3)))
+	MeshFactory.box(wild_sign,Vector3(0.19,1.9,0.19),Vector3(0,0.95,0),wood_mat)
+	MeshFactory.box(wild_sign,Vector3(1.05,0.46,0.15),Vector3(0,1.55,0),wood_mat)
+	marker(wild_sign,"Путь к охотничьим угодьям",2.0)
+	interactables.append({"id":"enter_wilds","pos":wild_sign.position,"title":"Лесные угодья · выход"})
 	add_camp()
 	add_chest()
 	add_altar()
@@ -183,8 +189,10 @@ func add_npc(cell:Vector2i,id:String,tint:Color,label:String)->void:
 	MeshFactory.solid_box(n,Vector3(0.63,1.65,0.53),Vector3(0,0.82,0),MeshFactory.material(Color(0,0,0,0)))
 	# Collision is real, but the invisible box should not obscure the model.
 	(n.get_child(n.get_child_count()-1).get_child(0) as MeshInstance3D).visible=false
-	marker(n,label)
-	interactables.append({"id":id,"pos":n.position,"title":label})
+	var lbl:=marker(n,label)
+	var entry:Dictionary={"id":id,"pos":n.position,"title":label}
+	interactables.append(entry)
+	npcs[id]={"node":n,"parts":model,"entry":entry,"home":n.position,"label":lbl,"title":label,"provoked":false,"timer":0.0,"cooldown":0.0}
 
 func add_camp()->void:
 	var n:=MeshFactory.pivot(self,cell_position(CAMP_CELL))

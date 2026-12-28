@@ -33,6 +33,10 @@ var last_epoch:int=-1
 var weapon:Node3D
 var touch_move:Vector2=Vector2.ZERO
 var touch_index:int=-1
+var net_stamina:int=100
+var net_running:bool=false
+var net_swing_wait:float=0
+var net_mobile_run:bool=false
 var key_field:LineEdit
 var register_button:Button
 var login_button:Button
@@ -364,6 +368,7 @@ func build_ui()->void:
 	if DisplayServer.is_touchscreen_available() or OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios"):
 		var move_row:=HBoxContainer.new()
 		stack.add_child(move_row)
+		move_row.add_child(ui_button("Бег/шаг",func():net_mobile_run=not net_mobile_run))
 		for pair in [["←",Vector2.LEFT],["↑",Vector2.UP],["↓",Vector2.DOWN],["→",Vector2.RIGHT]]:
 			var direction:Vector2=pair[1]
 			var b:=ui_button(pair[0],func():pass)
@@ -501,7 +506,7 @@ func _unhandled_input(event:InputEvent)->void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.physical_keycode:
 			KEY_E:send_action("engage")
-			KEY_1:send_action("attack")
+			KEY_1:free_network_swing()
 			KEY_2:send_action("skill")
 			KEY_3:send_action("guard")
 			KEY_4:send_action("potion")
@@ -518,13 +523,28 @@ func _unhandled_input(event:InputEvent)->void:
 	if event.is_action_pressed("ui_cancel"):
 		Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 	elif event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
-		Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
+		if Input.mouse_mode==Input.MOUSE_MODE_CAPTURED:
+			free_network_swing()
+		else:
+			Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
 	elif event is InputEventMouseMotion and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED:
 		yaw-=event.relative.x*0.0026
 		camera.rotation.y=yaw
 		camera.rotation.x=clampf(camera.rotation.x-event.relative.y*0.0026,-1.15,1.15)
 
+func free_network_swing()->void:
+	if not joined or net_swing_wait>0:
+		return
+	net_swing_wait=0.46
+	weapon.rotation=Vector3(-0.88,0,-0.96)
+	create_tween().tween_property(weapon,"rotation",Vector3(-0.25,0,-0.45),0.38)
+	if str(adventure.get("combat",""))!="":
+		send_action("attack")
+	elif nearest_monster()!="":
+		send_action("engage")
+
 func _process(delta:float)->void:
+	net_swing_wait=maxf(0,net_swing_wait-delta)
 	if peer==null:
 		return
 	peer.poll()
@@ -599,7 +619,7 @@ func _process(delta:float)->void:
 		local=(local+touch_move).limit_length()
 		var transformed:=Basis(Vector3.UP,yaw)*Vector3(local.x,0,local.y)
 		# Server accepts only discrete axes and normalizes diagonal speed.
-		peer.send_text(JSON.stringify({"type":"input","x":roundi(transformed.x),"z":roundi(transformed.z)}))
+		peer.send_text(JSON.stringify({"type":"input","x":roundi(transformed.x),"z":roundi(transformed.z),"run":Input.is_physical_key_pressed(KEY_SHIFT) or net_mobile_run}))
 	for id in position_targets:
 		var target:Vector3=position_targets[id]
 		if id==own_id:
@@ -629,6 +649,8 @@ func snapshot(roster:Array)->void:
 		var pos:=Vector3(float(player.x),0,float(player.z))
 		position_targets[id]=pos
 		if id==own_id:
+			net_stamina=int(player.get("stamina",100))
+			net_running=player.get("running",false)
 			continue
 		if not avatars.has(id):
 			var n:=MeshFactory.pivot(self,pos)
@@ -659,7 +681,7 @@ func snapshot(roster:Array)->void:
 			trade_target.set_item_metadata(i,value[0])
 			if value[0]==previous:
 				trade_target.select(i)
-	status.text="Комната "+room_field.text.to_upper()+" · игроков "+str(present.size())+"/4 · WASD, мышь, Esc · сервер управляет боем и перемещением"
+	status.text="Комната "+room_field.text.to_upper()+" · игроков "+str(present.size())+"/4 · WASD, Shift, мышь, Esc · выносливость "+str(net_stamina)+"% · "+("бег" if net_running else "шаг")+""
 
 func local_pos()->Vector2:
 	if not position_targets.has(own_id):

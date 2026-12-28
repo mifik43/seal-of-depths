@@ -56,6 +56,7 @@ func build()->void:
 	npc(Vector2i(21,9),"ironwatch","Тарен · комендант",Color("#83768f"),Vector3.ZERO)
 	service(Vector2i(21,11),"enter_crypt","Крипта Забытых · вход")
 	service(Vector2i(2,10),"return_dungeon","Путь к катакомбам")
+	service(Vector2i(2,9),"enter_wilds","Лесные угодья · дорога")
 	service(Vector2i(3,11),"camp","Трактир · отдых")
 	service(Vector2i(7,12),"altar","Кузница · ремесло")
 	# Forest with real tree trunks and rock collisions. The main road stays clear.
@@ -128,10 +129,12 @@ func npc(c:Vector2i,id:String,caption:String,tint:Color,drift:Vector3)->void:
 	var rig:=MeshFactory.humanoid(n,"npc",tint,steel_tex)
 	var body:=MeshFactory.solid_box(n,Vector3(0.64,1.75,0.60),Vector3(0,0.875,0),wood_mat)
 	(body.get_child(0) as MeshInstance3D).hide()
-	marker(n,caption)
+	var lbl:=marker(n,caption)
 	var entry:Dictionary={"id":id,"pos":n.position,"title":caption}
 	interactables.append(entry)
-	villagers.append({"node":n,"parts":rig,"home":n.position,"drift":drift,"entry":entry})
+	var record:Dictionary={"node":n,"parts":rig,"home":n.position,"drift":drift,"entry":entry,"label":lbl,"title":caption,"provoked":false,"timer":0.0,"cooldown":0.0}
+	villagers.append(record)
+	npcs[id]=record
 
 func service(c:Vector2i,id:String,label:String)->void:
 	var n:=MeshFactory.pivot(self,cell_position(c))
@@ -200,6 +203,8 @@ func environment_outside()->void:
 func _process(delta:float)->void:
 	elapsed_world+=delta
 	for v in villagers:
+		if v.get("provoked",false):
+			continue
 		# Short, bounded idle patrols inside the NPC's own square.
 		var n:Node3D=v.node
 		var d:Vector3=v.drift
