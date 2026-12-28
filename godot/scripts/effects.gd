@@ -1,19 +1,20 @@
 class_name ExpeditionEffects
 extends RefCounted
 ## Low-cost mesh particles and readable feedback, not screen-space sprites.
-static func impact(parent:Node3D,pos:Vector3,amount:int,magic:bool=false)->void:
+static func impact(parent:Node3D,pos:Vector3,amount:int,magic:bool=false,critical:bool=false)->void:
 	var pivot:=MeshFactory.pivot(parent,pos)
-	var color:=Color("#7fd6f3") if magic else Color("#ffd199")
-	var mat:=MeshFactory.glow(color,1.1)
-	for i in range(7):
-		var a:=float(i)*TAU/7.0
+	var color:=Color("#aeb6bc") if amount<=0 else Color("#ffb75a") if critical else Color("#7fd6f3") if magic else Color("#ffd199")
+	var mat:=MeshFactory.glow(color,1.25 if critical else .82)
+	var count:=0 if amount<=0 else 10 if critical else 5
+	for i in range(count):
+		var a:=float(i)*TAU/float(count)
 		var m:=MeshFactory.sphere(pivot,0.045,Vector3.ZERO,mat,Vector3(0.7,1.5,0.8))
 		var tween:=m.create_tween()
 		tween.tween_property(m,"position",Vector3(cos(a),0.3+float(i%3)*0.2,sin(a))*0.85,0.24)
 		tween.parallel().tween_property(m,"scale",Vector3.ZERO,0.28)
 	var text:=Label3D.new()
-	text.text=str(amount) if amount>0 else "Промах"
-	text.font_size=42
+	text.text=("КРИТ!  " if critical else "")+str(amount) if amount>0 else "Промах"
+	text.font_size=48 if critical else 38
 	text.pixel_size=0.005
 	text.modulate=color
 	text.outline_size=8
@@ -51,7 +52,7 @@ static func arrow_mesh(parent:Node3D,enhanced:bool=false)->void:
 		vane.rotation.z=TAU*float(i)/3.0
 		MeshFactory.box(vane,Vector3(.013,.07,.095),Vector3(0,.035,0),feather)
 
-static func arrow(parent:Node3D,start:Vector3,finish:Vector3,amount:int=-1,enhanced:bool=false)->void:
+static func arrow(parent:Node3D,start:Vector3,finish:Vector3,amount:int=-1,enhanced:bool=false,critical:bool=false)->void:
 	if start.distance_to(finish)<.05:return
 	var pivot:=MeshFactory.pivot(parent,start)
 	pivot.name="FlyingArrow"
@@ -63,7 +64,7 @@ static func arrow(parent:Node3D,start:Vector3,finish:Vector3,amount:int=-1,enhan
 	tween.tween_interval(.17)
 	tween.tween_callback(pivot.show)
 	tween.tween_property(pivot,"global_position",finish,clampf(start.distance_to(finish)*.02,.08,.28))
-	if amount>=0:tween.tween_callback(func():impact(parent,finish,amount,enhanced))
+	if amount>=0:tween.tween_callback(func():impact(parent,finish,amount,enhanced,critical))
 	tween.tween_callback(pivot.queue_free)
 
 ## A genuine 3D blade arc across the target plane, not a screen overlay.

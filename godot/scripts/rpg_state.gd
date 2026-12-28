@@ -2,7 +2,7 @@ class_name ExpeditionState
 extends RefCounted
 ## Pure, testable campaign rules. World and UI may not invent item prices,
 ## damage, experience, or rewards. Separate from the legacy web campaign.
-const VERSION := 14
+const VERSION := 15
 const RACES := {
 	"human": {"name": "Человек", "hp": 6, "mp": 6, "atk": 1, "def": 0},
 	"elf": {"name": "Эльф", "hp": 0, "mp": 14, "atk": 2, "def": 0},
@@ -230,6 +230,7 @@ var companion_guard:bool=false
 var wild_origin:String="dungeon"
 var contracts:Dictionary={}
 var field_discoveries:Dictionary={}
+var travel_stories:Dictionary={}
 var waystones:Dictionary={}
 const HUNTS:={
 	"wolf":{"title":"Стая у рощи","need":3,"xp":55,"gold":20},
@@ -341,6 +342,7 @@ func new_hero(hero: String, race: String, school: String) -> bool:
 	ally_focus={"guardian":50,"mystic":50}
 	companion_guard=false
 	field_discoveries={}
+	travel_stories={}
 	waystones={}
 	contracts={}
 	for k in HUNTS:
@@ -682,6 +684,7 @@ func turn(action: String, attack_roll: int, enemy_roll: int, pet_support:bool=fa
 		if hit and not arcana.is_empty() and arcana.kind=="slow":frost_factor=.70
 		enemy_hp[id]=maxi(0,int(enemy_hp[id])-damage)
 		result.hero_hit=damage
+		result["hero_critical"]=hit and attack_roll==20
 		lines.append(("Крит! " if attack_roll==20 else "")+str(damage)+" урона · D20 "+str(attack_roll)) 
 		if int(enemy_hp[id])==0:
 			active_enemy=""
@@ -763,6 +766,7 @@ func turn(action: String, attack_roll: int, enemy_roll: int, pet_support:bool=fa
 			lines.append("Питомец прикрыл · −"+str(support.amount)+" урона")
 	hp=maxi(0,hp-enemy_damage)
 	result.enemy_hit=enemy_damage
+	result["enemy_critical"]=enemy_damage>0 and enemy_roll==20
 	if not approaching or enemy_damage>0:lines.append(e.name+": −"+str(enemy_damage)+" HP · D20 "+str(enemy_roll))
 	if hp==0:
 		enemy_hp[id]=e.hp
@@ -1400,7 +1404,7 @@ func claim_moon_hunt(kind:String)->bool:
 	return true
 
 func save_data() -> Dictionary:
-	return {"version":VERSION,"hero_name":hero_name,"race":race_id,"class":class_id,"level":level,"xp":xp,"points":points,"gold":gold,"hp":hp,"mp":mp,"training":training.duplicate(),"inventory":inventory.duplicate(),"weapon":weapon,"armor":armor,"accessory":accessory,"enemy_hp":enemy_hp.duplicate(),"quest":quest,"chest":chest_opened,"herbs":herbs_collected,"won":won,"region":region,"frontier_ore":frontier_ore,"frontier_herbs":frontier_herbs,"smith_stage":smith_stage,"herb_stage":herb_stage,"city_reward":city_reward,"talents":talents.duplicate(),"deep_quest":deep_quest,"deep_clues":deep_clues.duplicate(),"deep_runes":deep_runes,"deep_attempts":deep_attempts,"deep_trap":deep_trap,"deep_cache":deep_cache,"deep_reward":deep_reward,"wild_origin":wild_origin,"contracts":contracts.duplicate(true),"field_discoveries":field_discoveries.duplicate(),"waystones":waystones.duplicate(),"world_destroyed":world_destroyed.duplicate(),"resource_ready":resource_ready.duplicate(),"npc_sim":npc_sim.save_data(),"crafting":crafting.save_data(),"guilds":guilds.save_data(),"settlement":settlement.save_data(),"pets":pets.duplicate(true),"field_spell_slots":field_spell_slots.duplicate(),"magic_studies":magic_studies.duplicate(),"weapon_enchant":weapon_enchant.duplicate(),"buildings":buildings.duplicate(),"companions":companions.duplicate(),"ally_roster":ally_roster.duplicate(true),"ally_focus":ally_focus.duplicate(),"world_minutes":world_minutes,"camp_stage":camp_stage,"camp_processed":camp_processed,"camp_night_kills":camp_night_kills,"survey_claimed":survey_claimed,"storage":storage.duplicate(true),"highland_quest":highland_quest,"highland_sites":highland_sites.duplicate(),"highland_boss":highland_boss,"highland_reward":highland_reward,"moon_quest":moon_quest,"moon_sites":moon_sites.duplicate(),"moon_reward":moon_reward,"moon_hunts":moon_hunts.duplicate(true)}
+	return {"version":VERSION,"hero_name":hero_name,"race":race_id,"class":class_id,"level":level,"xp":xp,"points":points,"gold":gold,"hp":hp,"mp":mp,"training":training.duplicate(),"inventory":inventory.duplicate(),"weapon":weapon,"armor":armor,"accessory":accessory,"enemy_hp":enemy_hp.duplicate(),"quest":quest,"chest":chest_opened,"herbs":herbs_collected,"won":won,"region":region,"frontier_ore":frontier_ore,"frontier_herbs":frontier_herbs,"smith_stage":smith_stage,"herb_stage":herb_stage,"city_reward":city_reward,"talents":talents.duplicate(),"deep_quest":deep_quest,"deep_clues":deep_clues.duplicate(),"deep_runes":deep_runes,"deep_attempts":deep_attempts,"deep_trap":deep_trap,"deep_cache":deep_cache,"deep_reward":deep_reward,"wild_origin":wild_origin,"contracts":contracts.duplicate(true),"field_discoveries":field_discoveries.duplicate(),"travel_stories":travel_stories.duplicate(true),"waystones":waystones.duplicate(),"world_destroyed":world_destroyed.duplicate(),"resource_ready":resource_ready.duplicate(),"npc_sim":npc_sim.save_data(),"crafting":crafting.save_data(),"guilds":guilds.save_data(),"settlement":settlement.save_data(),"pets":pets.duplicate(true),"field_spell_slots":field_spell_slots.duplicate(),"magic_studies":magic_studies.duplicate(),"weapon_enchant":weapon_enchant.duplicate(),"buildings":buildings.duplicate(),"companions":companions.duplicate(),"ally_roster":ally_roster.duplicate(true),"ally_focus":ally_focus.duplicate(),"world_minutes":world_minutes,"camp_stage":camp_stage,"camp_processed":camp_processed,"camp_night_kills":camp_night_kills,"survey_claimed":survey_claimed,"storage":storage.duplicate(true),"highland_quest":highland_quest,"highland_sites":highland_sites.duplicate(),"highland_boss":highland_boss,"highland_reward":highland_reward,"moon_quest":moon_quest,"moon_sites":moon_sites.duplicate(),"moon_reward":moon_reward,"moon_hunts":moon_hunts.duplicate(true)}
 
 static func integer(value: Variant, lo: int, hi: int) -> bool:
 	return (typeof(value)==TYPE_INT or typeof(value)==TYPE_FLOAT) and is_finite(float(value)) and float(value)==floor(float(value)) and float(value)>=lo and float(value)<=hi
@@ -1695,6 +1699,9 @@ static func load_data(raw: Variant) -> ExpeditionState:
 	if int(d.version)>=13:
 		if not ExpeditionWaystones.validate(d.get("waystones"),s):return null
 		s.waystones=d.waystones.duplicate()
+	if int(d.version)>=15:
+		if not ExpeditionStories.valid(d.get("travel_stories"),s):return null
+		s.travel_stories=d.travel_stories.duplicate(true)
 	var t:=s.stats()
 	if not integer(d.hp,1,t.hp) or not integer(d.mp,0,t.mp):
 		return null

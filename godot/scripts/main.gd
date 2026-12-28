@@ -8,6 +8,7 @@ var player:ExpeditionPlayer
 var hud:ExpeditionHUD
 var travel_overlay:ExpeditionTravelTransition
 var waystone_models:Dictionary={}
+var story_models:Dictionary={}
 var target_glint:ExpeditionTargetIndicator
 var pet_actor:ExpeditionPetActor
 var pet_clock:float=0.0
@@ -277,6 +278,7 @@ func start(next:ExpeditionState,from_crypt:bool=false,from_highlands:bool=false,
 	add_child(dungeon)
 	dungeon.show_markers=full_hints
 	dungeon.build()
+	story_models=ExpeditionStories.spawn(dungeon,state)
 	if is_instance_valid(graphics_budget):graphics_budget.bind_world(dungeon)
 	player=ExpeditionPlayer.new()
 	add_child(player)
@@ -363,6 +365,48 @@ func visible_between(pos:Vector3)->bool:
 	# may be the ray's endpoint. Only hits well BEFORE the target block.
 	var hit:Dictionary=player.get_world_3d().direct_space_state.intersect_ray(query)
 	return hit.is_empty() or origin.distance_to(hit.position)>=origin.distance_to(target)-0.65
+
+func at_story(id:String)->bool:
+	if not started or not story_models.has(id) or not waystone_safe():return false
+	var entry:Dictionary=story_models[id].entry
+	var pos:Vector3=entry.pos
+	return Vector2(player.position.x-pos.x,player.position.z-pos.z).length()<=2.35 and absf(player.position.y-pos.y)<2.1 and visible_between(pos)
+
+func draw_story(id:String)->void:
+	var event:Dictionary=ExpeditionStories.STORIES[id]
+	hud.clear_service("Путевая история · "+event.title)
+	hud.add_text(event.text,18)
+	if state.travel_stories.has(id):
+		var r:Dictionary=state.travel_stories[id]
+		var opt:=ExpeditionStories.option(id,r.choice)
+		hud.add_text(opt.title+" · "+("Успех" if r.success else "Неудача"),20,Color("#a6c58e") if r.success else Color("#dcaa86"))
+		hud.add_text(opt.success if r.success else opt.failure)
+		if int(r.roll)>0:hud.add_text("D20 %d + %d / %d"%[r.roll,r.bonus,opt.dc],15)
+		hud.add_text("Эта история завершена; решение сохранено в журнале.",14)
+		return
+	if state.level<int(event.level):hud.add_text("Нужен уровень "+str(event.level),16,Color("#d6bf8c"))
+	for opt in event.options:
+		var desc:String=opt.desc
+		if not opt.check.is_empty():desc+=" · "+ExpeditionStories.CHECK_NAMES[opt.check]+" +"+str(ExpeditionStories.bonus(state,opt.check))+" · сложность "+str(opt.dc)
+		if not opt.cost.is_empty():
+			var need:PackedStringArray=[]
+			for item in opt.cost:need.append(ExpeditionState.ITEMS[item].name+" "+str(state.quantity(item))+"/"+str(opt.cost[item]))
+			desc+=" · "+"; ".join(need)
+		hud.add_row(opt.title,desc,"Выбрать","story_choice:"+id+":"+opt.id,not at_story(id) or not ExpeditionStories.can_resolve(state,id,opt.id))
+	hud.add_text("Одно решение на героя. Можно уйти и вернуться позже. Проверка не перебрасывается после перезагрузки.",14)
+
+func draw_story_journal()->void:
+	hud.clear_service("Журнал путевых историй")
+	hud.add_text("Завершено %d/%d. Ищи небольшие события за пределами городов."%[state.travel_stories.size(),ExpeditionStories.STORIES.size()],17)
+	for id in ExpeditionStories.STORIES:
+		var event:Dictionary=ExpeditionStories.STORIES[id]
+		var suffix:=" · "+("решено" if state.travel_stories.has(id) else "ур. "+str(event.level))
+		hud.add_text(ExpeditionStories.REGION_NAMES[event.region]+" · "+event.title+suffix,18,Color("#e7c98f"))
+		if state.travel_stories.has(id):
+			var record:Dictionary=state.travel_stories[id]
+			var opt:=ExpeditionStories.option(id,record.choice)
+			hud.add_text(opt.title+": "+(opt.success if record.success else opt.failure),15)
+		else:hud.add_text(event.hint,15)
 
 func at_magic_altar()->bool:
 	if not started or state.region!="frontier" or not waystone_safe():return false
@@ -460,6 +504,7 @@ func update_target()->void:
 		return
 	var best:=2.35
 	for entry in dungeon.interactables:
+		if str(entry.id).begins_with("story:") and state.travel_stories.has(str(entry.id).trim_prefix("story:")):continue
 		if entry.id=="chest" and state.chest_opened:
 			continue
 		if (entry.id=="deep_trap" and (state.deep_trap!=0 or not state.talents.has("trap_sense"))) or (entry.id=="deep_cache" and state.deep_cache):
@@ -508,9 +553,9 @@ func bow_targetable(target:CollisionObject3D,reach:float,locked:bool=false)->boo
 	if direction.length()<.05:return false
 	return (locked or direction.normalized().dot(-player.camera.global_transform.basis.z)>=.80) and bow_clear(target)
 
-func bow_effect(point:Vector3,damage:int=-1,skill:bool=false)->void:
+func bow_effect(point:Vector3,damage:int=-1,skill:bool=false,critical:bool=false)->void:
 	var origin:=player.camera.global_position-player.camera.global_transform.basis.z*.45
-	ExpeditionEffects.arrow(dungeon,origin,point,damage,skill)
+	ExpeditionEffects.arrow(dungeon,origin,point,damage,skill,critical)
 
 func free_bow_swing(skill:bool)->void:
 	if fight_delay>0:return
@@ -557,13 +602,14 @@ func free_bow_swing(skill:bool)->void:
 		hud.notify("Нет видимой цели в радиусе %.1f м. Наведи прицел или выбери цель."%reach)
 		return
 	var distance:=player.global_position.distance_to(target.global_position)
-	var damage:=state.field_damage(target.kind,skill,rng.randi_range(1,20),distance)
+	var roll:=rng.randi_range(1,20)
+	var damage:=state.field_damage(target.kind,skill,roll,distance)
 	var point:=target.global_position
 	target.hero_engaged=true
 	var killed:=target.hit(damage)
 	rune_hit(target,damage)
 	if skill and damage>0 and state.class_id=="ranger":target.slow_timer=maxf(target.slow_timer,1.8)
-	bow_effect(point,damage,skill)
+	bow_effect(point,damage,skill,damage>0 and roll==20)
 	if killed and state.field_kill(target.kind):
 		hud.notify("%s повержен · +%d XP · добыча в рюкзаке"%[ExpeditionState.FIELD_MOBS[target.kind].name,ExpeditionState.FIELD_MOBS[target.kind].xp])
 	else:hud.notify("%s · %.1f м · %d урона"%[ExpeditionState.FIELD_MOBS[target.kind].name,distance,damage])
@@ -625,11 +671,12 @@ func free_swing(skill:bool=false)->void:
 	match target_type:
 		"wild":
 			var mob:ExpeditionWildMob=target
-			var damage:=state.field_damage(mob.kind,skill,rng.randi_range(1,20))
+			var roll:=rng.randi_range(1,20)
+			var damage:=state.field_damage(mob.kind,skill,roll)
 			mob.hero_engaged=true
 			var killed:=mob.hit(damage)
 			rune_hit(mob,damage)
-			ExpeditionEffects.impact(dungeon,mob.position,damage,skill)
+			ExpeditionEffects.impact(dungeon,mob.position,damage,skill,damage>0 and roll==20)
 			if damage>0 and not skill:ExpeditionEffects.slash(dungeon,mob.position,player.global_position,damage)
 			if skill:
 				ExpeditionEffects.projectile(dungeon,player.camera.global_position-player.camera.global_transform.basis.z*.45,mob.position)
@@ -1059,7 +1106,7 @@ func update_field(delta:float,paused:bool)->void:
 					damage-=int(support.amount)
 					pet_effect(support,player.position)
 			state.hp=maxi(0,state.hp-damage)
-			hud.hit_feedback(damage)
+			hud.hit_feedback(damage,ExpeditionDamageDirection.bearing(player.camera.global_transform,mob.global_position))
 			player.impact_recoil()
 			hud.notify("%s атакует · −%d HP"%[ExpeditionState.FIELD_MOBS[mob.kind].name,damage])
 			ExpeditionEffects.impact(dungeon,player.position,damage,mob.visual_kind=="wisp")
@@ -1426,9 +1473,9 @@ func combat_action(id:String)->void:
 	hud.notify(result.text)
 	if id in ["attack","skill"]:
 		player.strike(id=="skill")
-		if state.has_bow():bow_effect(e.global_position,int(result.get("hero_hit",0)),id=="skill")
+		if state.has_bow():bow_effect(e.global_position,int(result.get("hero_hit",0)),id=="skill",bool(result.get("hero_critical",false)))
 		else:
-			ExpeditionEffects.impact(dungeon,e.position,int(result.get("hero_hit",0)),id=="skill")
+			ExpeditionEffects.impact(dungeon,e.position,int(result.get("hero_hit",0)),id=="skill",bool(result.get("hero_critical",false)))
 			if id=="skill":ExpeditionEffects.projectile(dungeon,player.camera.global_position-player.camera.global_transform.basis.z*.45,e.position,state.class_id=="cleric")
 			elif result.get("hero_hit",0)>0:ExpeditionEffects.slash(dungeon,e.position,player.global_position,result.hero_hit)
 		sfx.play("hit" if result.get("hero_hit",0)>0 else "swing")
@@ -1442,7 +1489,8 @@ func combat_action(id:String)->void:
 		else:
 			player.strike(true)
 			ExpeditionEffects.projectile(dungeon,player.camera.global_position,e.position,ability.kind=="slow")
-			ExpeditionEffects.ward(dungeon,e.position,tint)
+			ExpeditionEffects.impact(dungeon,e.position,int(result.get("hero_hit",0)),true,bool(result.get("hero_critical",false)))
+			if int(result.get("hero_hit",0))>0:ExpeditionEffects.ward(dungeon,e.position,tint)
 			sfx.play("hit" if result.get("hero_hit",0)>0 else "swing")
 	elif id=="guard":
 		sfx.play("guard")
@@ -1451,7 +1499,7 @@ func combat_action(id:String)->void:
 		ExpeditionEffects.ward(dungeon,player.position,Color("#8acc97") if id=="potion" else Color("#81c5ef"))
 	if result.get("enemy_hit",0)>0:
 		e.attack()
-		hud.hit_feedback(result.enemy_hit)
+		hud.hit_feedback(result.enemy_hit,ExpeditionDamageDirection.bearing(player.camera.global_transform,e.global_position),bool(result.get("enemy_critical",false)))
 		player.impact_recoil()
 		sfx.play("dragon" if enemy_id=="obsidian_dragon" else "hurt")
 	if result.get("victory",false):
@@ -1586,6 +1634,9 @@ func action(id:String)->void:
 	if id in ["field_ability_1","field_ability_2"]:
 		field_cast(0 if id=="field_ability_1" else 1)
 		return
+	if id=="story_journal":
+		open_panel("story_journal")
+		return
 	if id=="guild_journal":
 		open_panel("guild_journal")
 		return
@@ -1659,6 +1710,10 @@ func action(id:String)->void:
 		var target:=str(near_target.id)
 		if target.begins_with("enemy:"):
 			begin_fight(target.trim_prefix("enemy:"))
+		elif target.begins_with("story:"):
+			var story:=target.trim_prefix("story:")
+			if at_story(story):open_panel(target)
+			else:hud.notify("Сначала выйди из боя и подойди к месту истории.")
 		elif target=="chest":
 			if state.open_chest():
 				dungeon.animate_chest()
@@ -1754,6 +1809,18 @@ func action(id:String)->void:
 	hud.refresh(state,near_target)
 
 func handle_service(id:String)->void:
+	if id.begins_with("story_choice:"):
+		var parts:=id.split(":")
+		if parts.size()!=3 or panel_id!="story:"+parts[1] or not at_story(parts[1]):return
+		var result:=ExpeditionStories.resolve(state,parts[1],parts[2])
+		if result.is_empty():return
+		ExpeditionStories.refresh(story_models,parts[1],state)
+		persist_silent()
+		ExpeditionEffects.ward(dungeon,player.position,Color("#9ace8d") if result.success else Color("#d6aa73"))
+		sfx.play("loot" if result.success else "rune")
+		draw_story(parts[1])
+		hud.notify("%s · +%d XP · %d золота%s"%[result.text,result.xp,result.gold," · −%d HP"%result.damage if result.damage>0 else ""])
+		return
 	if id.begins_with("magic_learn:") or id.begins_with("magic_enchant:"):
 		if panel_id!="magic_altar" or not at_magic_altar():return
 		var school:=id.get_slice(":",1)
@@ -2061,6 +2128,17 @@ func artisan_catalog(role:String)->void:
 func open_panel(id:String)->void:
 	panel_id=id
 	player.lock_controls(true)
+	if id=="story_journal":
+		draw_story_journal()
+		return
+	if id.begins_with("story:"):
+		var story:=id.trim_prefix("story:")
+		if ExpeditionStories.STORIES.has(story) and at_story(story):
+			draw_story(story)
+			return
+		panel_id=""
+		player.lock_controls(false)
+		return
 	if id.begins_with("waystone:") and ExpeditionWaystones.STONES.has(id.trim_prefix("waystone:")):
 		draw_waystone(id.trim_prefix("waystone:"))
 		return

@@ -58,6 +58,7 @@ var field_target:Button
 var tame_button:Button
 var stance_buttons:Dictionary={}
 var damage_flash:ColorRect
+var damage_direction:ExpeditionDamageDirection
 var flash_tween:Tween
 var action_grid:GridContainer
 var category_buttons:Dictionary={}
@@ -183,6 +184,9 @@ func build(is_mobile:bool,mode:String="auto")->void:
 	damage_flash.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	root.add_child(damage_flash)
 	damage_flash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	damage_direction=ExpeditionDamageDirection.new()
+	root.add_child(damage_direction)
+	damage_direction.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	top_left=panel_at(Control.PRESET_TOP_LEFT,Vector4(10,10,290,168))
 	var tl:=vertical(top_left,3)
 	status_label=text_label("",15,Color("#efdbad"))
@@ -441,7 +445,7 @@ func make_creation()->void:
 	var title:=text_label("ПЕЧАТЬ ГЛУБИН",36,Color("#f0d7a2"))
 	title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	c.add_child(title)
-	var subtitle:=text_label("GODOT 4.8  /  ВЕРСИЯ 0.20 · WEB + ANDROID",16,Color("#bccecb"))
+	var subtitle:=text_label("GODOT 4.8  /  ВЕРСИЯ 0.21 · WEB + ANDROID",16,Color("#bccecb"))
 	subtitle.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	c.add_child(subtitle)
 	c.add_child(text_label("Создай героя. Можно начать с катакомб или охотничьих угодий, тренироваться, развиваться и вернуться к сюжетным заданиям. Сохранения браузерной RPG не заменяются.",17))
@@ -632,10 +636,13 @@ func update_field_bar(s:ExpeditionState,cooldowns:Dictionary,locked:ExpeditionWi
 		field_target.text="Цель · Tab"
 		quest_label.visible=full_hints
 
-func hit_feedback(amount:int)->void:
+func hit_feedback(amount:int,angle:float=0.0,critical:bool=false)->void:
 	if amount<=0 or not is_instance_valid(damage_flash):return
+	if is_instance_valid(damage_direction):
+		damage_direction.reduced=ui_motion.reduced
+		damage_direction.push(amount,angle,critical)
 	if is_instance_valid(flash_tween) and flash_tween.is_running():flash_tween.kill()
-	damage_flash.color=Color(0.66,0.035,0.025,clampf(float(amount)/120.0,.06,.24))
+	damage_flash.color=Color(0.66,0.035,0.025,0.0 if ui_motion.reduced else clampf(float(amount)/220.0,.035,.095))
 	flash_tween=create_tween()
 	flash_tween.tween_property(damage_flash,"color:a",0.0,.35)
 
@@ -840,6 +847,7 @@ func open_group(group:String,s:ExpeditionState,sound:bool,building:bool)->void:
 			add_text(quest_label.text,18)
 			add_action("Карта и журнал заданий (M)","map")
 			add_action("Гильдии · репутация и поручения","guild_journal")
+			add_action("Путевые истории · "+str(s.travel_stories.size())+"/"+str(ExpeditionStories.STORIES.size()),"story_journal")
 			add_action("Строительство (B)","build",s.region!="wilds")
 			add_action("Поселение · жители и производство","settlement",s.region!="wilds")
 			if building:add_action("Отменить строительство (X)","cancel_build")
