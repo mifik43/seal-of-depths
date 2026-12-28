@@ -9,6 +9,9 @@ var camera:Camera3D
 var status:Label
 var lobby:PanelContainer
 var name_field:LineEdit
+var endpoint_field:LineEdit
+var remote_confirm:CheckButton
+var connected_endpoint:String=""
 var room_field:LineEdit
 var connect_button:Button
 var send_clock:float=0
@@ -231,19 +234,31 @@ func build_ui()->void:
 	lobby.set_anchors_preset(Control.PRESET_CENTER)
 	lobby.offset_left=-375
 	lobby.offset_right=375
-	lobby.offset_top=-300
-	lobby.offset_bottom=300
+	lobby.offset_top=-342
+	lobby.offset_bottom=342
 	var column:=VBoxContainer.new()
-	column.add_theme_constant_override("separation",10)
+	column.add_theme_constant_override("separation",7)
 	lobby.add_child(column)
 	var title:=Label.new()
 	title.text="СОВМЕСТНЫЙ ПОХОД · до 4 игроков"
 	title.add_theme_font_size_override("font_size",22)
 	column.add_child(title)
 	var info:=Label.new()
-	info.text="Локальный сервер · 4 личных персонажа или временный гость.\nКлюч доступа храните отдельно: восстановить его без копии нельзя."
+	info.text="Локальный сервер или проверенный WSS · 4 героя или гость.\nКлюч доступа относится к конкретному серверу и не восстанавливается."
 	info.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(info)
+	endpoint_field=LineEdit.new()
+	endpoint_field.text="ws://127.0.0.1:9080"
+	endpoint_field.max_length=300
+	endpoint_field.placeholder_text="Адрес сервера: wss://..."
+	column.add_child(endpoint_field)
+	remote_confirm=CheckButton.new()
+	remote_confirm.text="Я доверяю этому серверу и разрешаю отправить ему ключ"
+	remote_confirm.hide()
+	column.add_child(remote_confirm)
+	endpoint_field.text_changed.connect(func(value:String):
+		remote_confirm.button_pressed=false
+		remote_confirm.visible=value.begins_with("wss://"))
 	name_field=LineEdit.new()
 	name_field.text="Странник"
 	name_field.max_length=24
@@ -390,6 +405,13 @@ func connect_account(request:String)->void:
 
 func start_connection()->void:
 	var room:=room_field.text.strip_edges().to_upper()
+	var endpoint:=endpoint_field.text.strip_edges()
+	if not ExpeditionNetworkRules.valid_endpoint(endpoint):
+		status.text="Допустим локальный ws://127.0.0.1:порт или защищённый wss://сервер."
+		return
+	if endpoint.begins_with("wss://") and mode!="guest" and not remote_confirm.button_pressed:
+		status.text="Проверь адрес и подтверди доверие серверу для передачи ключа."
+		return
 	if not ExpeditionNetworkRules.room_code(room) or (mode=="guest" and not ExpeditionNetworkRules.hero_name(name_field.text.strip_edges())):
 		status.text="Код: 3–12 латинских букв/цифр. Имя: до 24 символов."
 		return
@@ -404,13 +426,17 @@ func start_connection()->void:
 	my_hero={}
 	opened=false
 	closed=false
-	if peer.connect_to_url("ws://127.0.0.1:9080")!=OK:
+	connected_endpoint=endpoint
+	# Default TLSOptions verifies the certificate and hostname; never use unsafe TLS.
+	if peer.connect_to_url(connected_endpoint)!=OK:
 		status.text="Не удалось начать соединение."
 		return
 	connect_button.disabled=true
+	endpoint_field.editable=false
+	remote_confirm.disabled=true
 	register_button.disabled=true
 	login_button.disabled=true
-	status.text="Подключение..."
+	status.text="Подключение к "+connected_endpoint
 
 func refresh_slot()->void:
 	if not account_ready or slots.size()!=4:
@@ -553,6 +579,8 @@ func _process(delta:float)->void:
 			closed=true
 			joined=false
 			connect_button.disabled=false
+			endpoint_field.editable=true
+			remote_confirm.disabled=false
 			register_button.disabled=false
 			login_button.disabled=false
 			account_ready=false
@@ -564,7 +592,7 @@ func _process(delta:float)->void:
 			lobby.show()
 			combat_panel.hide()
 			Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
-			status.text="Соединение закрыто. Проверь локальный сервер."
+			status.text="Соединение закрыто. Проверь адрес, сервер и сертификат TLS."
 			for node in avatars.values():
 				node.queue_free()
 			avatars.clear()

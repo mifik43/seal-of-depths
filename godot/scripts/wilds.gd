@@ -15,6 +15,8 @@ var world_rng:=RandomNumberGenerator.new()
 var soil:StandardMaterial3D
 var structures:Dictionary={}
 var preview:MeshInstance3D
+var field_env:Environment
+var clock_last:int=-1
 
 func build()->void:
 	world_rng.seed=47363
@@ -100,17 +102,42 @@ func build()->void:
 	for j in range(8):
 		var rad:=float(j)*TAU/8
 		MeshFactory.box(tower,Vector3(0.65,0.65,0.6),Vector3(cos(rad)*1.6,5.23,sin(rad)*1.6),wall_mat,Vector3(0,-rad,0))
+	npc(Vector2i(37,14),"settler","Леона · мастер лагеря",Color("#98764f"),Vector3.ZERO)
 	service(Vector2i(38,14),"build_plot","Северный участок · строительство")
 	service(Vector2i(8,29),"build_plot","Южный участок · строительство")
 	service(Vector2i(35,35),"camp","Южный костёр")
 	grass_clumps()
 	environment_outside()
+	for child in get_children():
+		if child is WorldEnvironment:
+			field_env=child.environment
+	apply_daylight(480)
 	for kind in SPAWNS:
 		for cell in SPAWNS[kind]:
 			var mob:=ExpeditionWildMob.new()
 			add_child(mob)
 			mob.setup(kind,cell,self)
 			field_mobs.append(mob)
+
+func apply_daylight(minutes:int)->void:
+	var minute:int=minutes%1440
+	if minute==clock_last or not is_instance_valid(daylight):
+		return
+	clock_last=minute
+	var hour:=float(minute)/60.0
+	var sun:=maxf(0.0,sin((hour-6.0)*PI/12.0))
+	daylight.rotation_degrees=Vector3(-maxf(8.0,65.0*sun),-36+(hour-12.0)*10.0,0)
+	daylight.light_energy=0.09+1.12*sun
+	daylight.light_color=Color("#9ab6de").lerp(Color("#ffe3c3"),sun)
+	if field_env!=null:
+		field_env.ambient_light_color=Color("#7f9bbb").lerp(Color("#c1cbd2"),sun)
+		field_env.ambient_light_energy=0.30+0.38*sun
+		field_env.fog_light_color=Color("#4a5b82").lerp(Color("#a2adb0"),sun)
+		if field_env.sky and field_env.sky.sky_material is ProceduralSkyMaterial:
+			var sky:=field_env.sky.sky_material as ProceduralSkyMaterial
+			sky.sky_top_color=Color("#131d38").lerp(Color("#456b91"),sun)
+			sky.sky_horizon_color=Color("#40506b").lerp(Color("#d6c6a1"),sun)
+			sky.ground_horizon_color=Color("#35483f").lerp(Color("#a8b48d"),sun)
 
 func path(points:Array,width:float)->void:
 	var curve:=Curve3D.new()
@@ -269,6 +296,30 @@ func spawn_building(kind:String,c:Vector2i)->void:
 			MeshFactory.solid_box(n,Vector3(2.6,1.55,2.5),Vector3(0,0.77,0),wood_mat).get_child(0).hide()
 			for side in [-1,1]:
 				MeshFactory.box(n,Vector3(2.12,0.12,3.2),Vector3(side*0.9,1.35,0),fabric,Vector3(0,0,-side*0.7))
+		"sawmill":
+			MeshFactory.solid_box(n,Vector3(2.5,0.82,1.3),Vector3(0,0.41,0),wood_mat)
+			for x in [-0.75,0.65]:
+				MeshFactory.cylinder(n,0.18,0.18,1.75,Vector3(x,0.99,0),wood_mat,Vector3(PI/2,0,0))
+			MeshFactory.box(n,Vector3(1.35,0.08,0.22),Vector3(0,1.13,-0.42),bronze_mat)
+		"forge":
+			MeshFactory.solid_box(n,Vector3(1.8,1.25,1.65),Vector3(0,0.63,0),wall_mat)
+			MeshFactory.box(n,Vector3(1.45,0.13,1.28),Vector3(0,1.33,0),MeshFactory.glow(Color("#ed874b"),1.1))
+			MeshFactory.cylinder(n,0.35,0.42,1.4,Vector3(0.55,1.9,0.35),wall_mat)
+			MeshFactory.box(n,Vector3(0.85,0.20,0.46),Vector3(-0.25,1.53,-0.52),bronze_mat)
+		"storehouse":
+			MeshFactory.solid_box(n,Vector3(1.7,0.78,1.12),Vector3(0,0.39,0),wood_mat)
+			MeshFactory.box(n,Vector3(1.76,0.21,1.16),Vector3(0,0.9,0),wood_mat)
+			for x in [-0.57,0.57]:
+				MeshFactory.box(n,Vector3(0.15,0.95,1.19),Vector3(x,0.5,0),bronze_mat)
+			MeshFactory.box(n,Vector3(0.22,0.25,0.09),Vector3(0,0.71,-0.60),bronze_mat)
+		"cookpot":
+			for i in range(3):
+				var a:=float(i)*TAU/3
+				MeshFactory.cylinder(n,0.05,0.06,1.5,Vector3(cos(a)*0.4,0.78,sin(a)*0.4),wood_mat,Vector3(sin(a)*0.18,0,-cos(a)*0.18))
+			MeshFactory.cylinder(n,0.44,0.29,0.38,Vector3(0,0.82,0),stone_mat)
+			MeshFactory.sphere(n,0.27,Vector3(0,0.22,0),MeshFactory.glow(Color("#ff994a"),1.1),Vector3(1.0,0.7,1.0))
+	if kind in ["sawmill","forge","cookpot","storehouse"]:
+		interactables.append({"id":("built_store:" if kind=="storehouse" else "built_station:")+ExpeditionBuildRules.cell_key(c),"pos":n.position,"title":str(def.name)+" · использовать"})
 	register_structure(c,kind,n,false)
 
 func strike_structure(key:String,damage:int,s:ExpeditionState)->String:
@@ -282,9 +333,9 @@ func strike_structure(key:String,damage:int,s:ExpeditionState)->String:
 	var success:bool=s.break_natural(rec.cell) if rec.natural else s.demolish(rec.cell)
 	if not success:
 		rec.hp=1
-		return "Нет места для добычи или объект уже разобран."
+		return "Сначала освободи склад или рюкзак; объект пока нельзя разобрать."
 	for i in range(interactables.size()-1,-1,-1):
-		if interactables[i].id=="built_camp:"+key:
+		if interactables[i].id in ["built_camp:"+key,"built_station:"+key,"built_store:"+key]:
 			interactables.remove_at(i)
 	remove_structure(key)
 	return def.name+" разрушен"+(" · материал в рюкзаке" if rec.natural else " · участок свободен")

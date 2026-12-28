@@ -36,6 +36,10 @@ jobs:
           timeout 90s Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://tests/build_companion_suite.gd --fixed-fps 60 2>&1 | tee /tmp/world-tests.log
           if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:' /tmp/world-tests.log; then exit 1; fi
           grep -E 'WORLD TESTS: [0-9]+/[0-9]+ passed' /tmp/world-tests.log
+          timeout 90s Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://tests/camp_suite.gd --fixed-fps 60 2>&1 | tee /tmp/camp-tests.log
+          if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:' /tmp/camp-tests.log; then exit 1; fi
+          grep -E 'CAMP TESTS: [0-9]+/[0-9]+ passed' /tmp/camp-tests.log
+
 
 
       - name: Run dedicated local server and real Godot clients, then restart accounts
@@ -71,6 +75,22 @@ jobs:
           timeout 45s Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://tests/account_suite.gd -- --reload 2>&1 | tee /tmp/account-reload.log
           grep -E 'ACCOUNT TESTS: [0-9]+/[0-9]+ passed' /tmp/account-reload.log
           if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:' /tmp/account-tests.log /tmp/account-reload.log /tmp/network-server.log /tmp/network-restart.log; then exit 1; fi
+          export SEAL_TEST_CERT="$TEST_STORE/tls.crt"
+          export SEAL_TEST_KEY="$TEST_STORE/tls.key"
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=localhost' -addext 'subjectAltName=IP:127.0.0.1,DNS:localhost' -keyout "$SEAL_TEST_KEY" -out "$SEAL_TEST_CERT" >/dev/null 2>&1
+          python3 godot/tooling/tls_relay_test.py >/tmp/tls-relay.log 2>&1 &
+          TLS_PID=$!
+          trap 'kill "$TLS_PID" "$SERVER_PID" 2>/dev/null || true; rm -rf "$TEST_STORE"' EXIT
+          for i in $(seq 1 15); do
+            if grep -q 'TLS relay listening' /tmp/tls-relay.log; then break; fi
+            sleep 1
+          done
+          grep -q 'TLS relay listening' /tmp/tls-relay.log
+          timeout 25s Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://tests/tls_suite.gd 2>&1 | tee /tmp/tls-tests.log
+          grep -q 'TLS TESTS: 1/1 passed' /tmp/tls-tests.log
+          if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:' /tmp/tls-tests.log; then exit 1; fi
+          kill "$TLS_PID" 2>/dev/null || true
+
           kill "$SERVER_PID"
           wait "$SERVER_PID" || true
           timeout 210s Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://tests/chapter_suite.gd 2>&1 | tee /tmp/chapter-tests.log
@@ -98,3 +118,6 @@ jobs:
           if ($LASTEXITCODE -ne 0 -or (Select-String -Path tests.log -Pattern 'SCRIPT ERROR|Parse Error|^ERROR:')) { exit 1 }
           & $engine --headless --path godot --script res://tests/build_companion_suite.gd --fixed-fps 60 2>&1 | Tee-Object -FilePath world.log
           if ($LASTEXITCODE -ne 0 -or (Select-String -Path world.log -Pattern 'SCRIPT ERROR|Parse Error|^ERROR:')) { exit 1 }
+
+          & $engine --headless --path godot --script res://tests/camp_suite.gd --fixed-fps 60 2>&1 | Tee-Object -FilePath camp.log
+          if ($LASTEXITCODE -ne 0 -or (Select-String -Path camp.log -Pattern 'SCRIPT ERROR|Parse Error|^ERROR:')) { exit 1 }

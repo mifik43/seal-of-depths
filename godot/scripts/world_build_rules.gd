@@ -15,9 +15,28 @@ const BLUEPRINTS:={
 	"wall":{"name":"Каменная стена","need":{"stone_chunk":3,"timber":1},"hp":60,"solid":true},
 	"fence":{"name":"Деревянный частокол","need":{"timber":3},"hp":32,"solid":true},
 	"campfire":{"name":"Костёр","need":{"stone_chunk":2,"timber":2},"hp":20,"solid":false},
-	"tent":{"name":"Шатёр путника","need":{"timber":4,"wolf_pelt":2},"hp":40,"solid":true}
+	"tent":{"name":"Шатёр путника","need":{"timber":4,"wolf_pelt":2},"hp":40,"solid":true},
+	"sawmill":{"name":"Верстак плотника","need":{"timber":4,"stone_chunk":2},"hp":42,"solid":true},
+	"forge":{"name":"Кузница лагеря","need":{"stone_chunk":5,"timber":2},"hp":55,"solid":true},
+	"storehouse":{"name":"Складской сундук","need":{"planks":3,"timber":2},"hp":42,"solid":true},
+	"cookpot":{"name":"Походная кухня","need":{"stone_chunk":3,"timber":3},"hp":30,"solid":false}
 }
 const MAX_BUILDINGS:=120
+const STORAGE_TYPES:=24
+const PROCESS:={
+	"planks":{"station":"sawmill","need":{"timber":2},"count":3},
+	"brick":{"station":"forge","need":{"stone_chunk":2},"count":2},
+	"iron_ingot":{"station":"forge","need":{"ore":2,"timber":1},"count":2},
+	"camp_axe":{"station":"forge","need":{"iron_ingot":2,"planks":2},"count":1},
+	"stew":{"station":"cookpot","need":{"herb":1,"wolf_meat":1},"count":2},
+	"iron_helm":{"station":"forge","need":{"iron_ingot":3,"brick":1},"count":1}
+}
+const CAMP_STAGES:=[
+	"Основание лагеря: настил, шатёр и костёр в одном участке.",
+	"Мастерские: верстак, кузница, склад; выполни три операции переработки.",
+	"Ночной дозор: одолей 3 монстров после заката (18:00–06:00)."
+]
+const CAMP_REWARDS:=[{"xp":65,"gold":20},{"xp":95,"gold":35},{"xp":130,"gold":55}]
 static func cell_key(c:Vector2i)->String:
 	return "%d,%d"%[c.x,c.y]
 static func parse_cell(value:Variant)->Vector2i:

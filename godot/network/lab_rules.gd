@@ -22,6 +22,27 @@ const MAP:=[
 	"#...........#.......#",
 	"#####################",
 ]
+static func valid_endpoint(value:Variant)->bool:
+	if typeof(value)!=TYPE_STRING or value.strip_edges()!=value or value.length()>300:
+		return false
+	# Plain WS is strictly loopback, including custom local server ports.
+	var pattern:=RegEx.new()
+	if value.begins_with("ws://"):
+		pattern.compile("^ws://(127\\.0\\.0\\.1|localhost):([0-9]{1,5})$")
+		var match_local:=pattern.search(value)
+		return match_local!=null and int(match_local.get_string(2))>=1024 and int(match_local.get_string(2))<=65535
+	# Remote connection must use verified TLS. No credentials, query, fragments,
+	# encoded path, arbitrary URL schemes, or whitespace are accepted.
+	pattern.compile("^wss://([A-Za-z0-9.-]{1,253})(?::([0-9]{1,5}))?(/[A-Za-z0-9._/-]{0,128})?$")
+	var m:=pattern.search(value)
+	if m==null:
+		return false
+	for label in m.get_string(1).split("."):
+		if label.is_empty() or label.length()>63 or label.begins_with("-") or label.ends_with("-"):
+			return false
+	var port:=m.get_string(2)
+	return (port=="" or int(port)>=1 and int(port)<=65535) and not m.get_string(3).contains("..")
+
 static func room_code(value:Variant)->bool:
 	if typeof(value)!=TYPE_STRING or value.length()<3 or value.length()>12:
 		return false

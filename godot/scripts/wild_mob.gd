@@ -106,7 +106,7 @@ func animate_attack()->void:
 	if not parts.is_empty():
 		MeshFactory.joint(parts,"right_arm",-1.1)
 
-func update_motion(delta:float,player:ExpeditionPlayer,paused:bool)->bool:
+func update_motion(delta:float,player:ExpeditionPlayer,paused:bool,night:bool=false)->bool:
 	if paused:
 		velocity=Vector3.ZERO
 		return false
@@ -130,7 +130,7 @@ func update_motion(delta:float,player:ExpeditionPlayer,paused:bool)->bool:
 	attack_cooldown=maxf(0,attack_cooldown-delta)
 	timer=maxf(0,timer-delta)
 	var data:Dictionary=ExpeditionState.FIELD_MOBS[kind]
-	var sees:=distance<11 and can_see(player.global_position)
+	var sees:=distance<(14.0 if night and kind!="bog" else 11.0) and can_see(player.global_position)
 	var leash:=Vector2(position.x-home_pos.x,position.z-home_pos.z).length()
 	if sees and (data.temper=="aggressive" or (data.temper=="territorial" and distance<5.5)) and leash<18:
 		hot=true

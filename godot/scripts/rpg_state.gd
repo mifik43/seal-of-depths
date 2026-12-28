@@ -2,7 +2,7 @@ class_name ExpeditionState
 extends RefCounted
 ## Pure, testable campaign rules. World and UI may not invent item prices,
 ## damage, experience, or rewards. Separate from the legacy web campaign.
-const VERSION := 5
+const VERSION := 6
 const RACES := {
 	"human": {"name": "Человек", "hp": 6, "mp": 6, "atk": 1, "def": 0},
 	"elf": {"name": "Эльф", "hp": 0, "mp": 14, "atk": 2, "def": 0},
@@ -36,15 +36,22 @@ const ITEMS := {
 	"deep_mail": {"name":"Кольчуга Забытых","type":"armor","def":9,"price":0,"sell":0,"desc":"+9 ЗАЩ · единственная награда"},
 	"deep_edge": {"name":"Сумеречный клинок","type":"weapon","atk":15,"school":"blade","price":0,"sell":0,"desc":"+15 АТК · единственная награда"},
 	"wolf_pelt":{"name":"Шкура лесного волка","type":"material","price":0,"sell":4,"desc":"Добыча охотника"},
+	"wolf_meat":{"name":"Мясо дичи","type":"material","price":0,"sell":2,"desc":"Для походной кухни"},
 	"bog_essence":{"name":"Болотная эссенция","type":"material","price":0,"sell":3,"desc":"Алхимический реагент"},
 	"bandit_badge":{"name":"Знак разбойника","type":"material","price":0,"sell":5,"desc":"Доказательство победы"},
 	"hunter_bow":{"name":"Клинок охотника","type":"weapon","atk":5,"school":"blade","price":0,"sell":12,"desc":"+5 АТК"},
 	"scout_coat":{"name":"Куртка разведчика","type":"armor","def":4,"price":0,"sell":9,"desc":"+4 защиты"},
 	"field_tonic":{"name":"Полевой настой","type":"supply","price":0,"sell":3,"desc":"До +22 HP и +8 MP"},
-	"timber":{"name":"Древесина","type":"material","price":0,"sell":2,"desc":"Строительный материал"},
-	"stone_chunk":{"name":"Строительный камень","type":"material","price":0,"sell":2,"desc":"Каменная кладка"},
+	"timber":{"name":"Древесина","type":"material","price":6,"sell":2,"desc":"Строительный материал"},
+	"stone_chunk":{"name":"Строительный камень","type":"material","price":5,"sell":2,"desc":"Каменная кладка"},
+	"planks":{"name":"Строганые доски","type":"material","price":0,"sell":3,"desc":"Изготовлено на верстаке"},
+	"brick":{"name":"Каменные блоки","type":"material","price":0,"sell":3,"desc":"Переработанный камень"},
+	"iron_ingot":{"name":"Железный слиток","type":"material","price":0,"sell":6,"desc":"Кузнечная заготовка"},
+	"camp_axe":{"name":"Молот поселенца","type":"weapon","atk":9,"school":"impact","price":0,"sell":18,"desc":"+9 АТК · кузница лагеря"},
+	"stew":{"name":"Походная похлёбка","type":"supply","price":0,"sell":4,"desc":"До +35 HP и +10 MP"},
+	"iron_helm":{"name":"Доспех поселенца","type":"armor","def":5,"price":0,"sell":13,"desc":"+5 ЗАЩ · кузница лагеря"},
 }
-const SHOP := ["potion", "ether", "herb", "ore", "mace", "staff", "dagger", "scepter", "armor"]
+const SHOP := ["potion", "ether", "herb", "ore", "mace", "staff", "dagger", "scepter", "armor", "timber", "stone_chunk"]
 const RECIPES := {
 	"potion": {"need": {"herb": 2}, "count": 2},
 	"sword": {"need": {"ore": 4, "crystal": 1}, "count": 1},
@@ -99,6 +106,12 @@ var deep_attempts:int=0
 var deep_trap:int=0
 var deep_cache:bool=false
 var deep_reward:String=""
+var world_minutes:int=480
+var camp_stage:int=0
+var camp_processed:int=0
+var camp_night_kills:int=0
+var survey_claimed:bool=false
+var storage:Dictionary={}
 var world_destroyed:Dictionary={}
 var buildings:Dictionary={}
 var companions:Dictionary={"guardian":true,"mystic":true}
@@ -174,6 +187,12 @@ func new_hero(hero: String, race: String, school: String) -> bool:
 	deep_cache=false
 	deep_reward=""
 	wild_origin="dungeon"
+	world_minutes=480
+	camp_stage=0
+	camp_processed=0
+	camp_night_kills=0
+	survey_claimed=false
+	storage={}
 	world_destroyed={}
 	buildings={}
 	companions={"guardian":true,"mystic":true}
@@ -618,9 +637,13 @@ func field_kill(kind:String)->bool:
 	var mob:Dictionary=FIELD_MOBS[kind]
 	gold=mini(100000,gold+int(mob.gold))
 	give(mob.loot)
+	if kind=="wolf":
+		give("wolf_meat")
 	award(mob.xp)
 	if contracts[kind].active:
 		contracts[kind].count=mini(int(HUNTS[kind].need),int(contracts[kind].count)+1)
+	if camp_stage==3 and is_night():
+		camp_night_kills=mini(3,camp_night_kills+1)
 	return true
 
 func discover_field(id:String)->bool:
@@ -665,6 +688,8 @@ func construct(kind:String,c:Vector2i)->bool:
 	for item in ExpeditionBuildRules.BLUEPRINTS[kind].need:
 		take(item,ExpeditionBuildRules.BLUEPRINTS[kind].need[item])
 	buildings[ExpeditionBuildRules.cell_key(c)]=kind
+	if kind=="storehouse":
+		storage[ExpeditionBuildRules.cell_key(c)]={}
 	return true
 
 func break_natural(c:Vector2i)->bool:
@@ -683,6 +708,9 @@ func demolish(c:Vector2i)->bool:
 	var key:=ExpeditionBuildRules.cell_key(c)
 	if region!="wilds" or not buildings.has(key):
 		return false
+	if storage.has(key) and not storage[key].is_empty():
+		return false
+	storage.erase(key)
 	buildings.erase(key)
 	return true
 
@@ -703,8 +731,105 @@ func ally_action(role:String,action:String)->bool:
 		enemy_hp[active_enemy]=maxi(1,int(enemy_hp[active_enemy])-(6 if role=="guardian" else 4))
 	return true
 
+func advance_world(minutes:int)->void:
+	world_minutes=mini(1000000000,world_minutes+clampi(minutes,0,1440))
+
+func is_night()->bool:
+	var hour:=int(world_minutes%1440)/60
+	return hour<6 or hour>=18
+
+func clock_label()->String:
+	return "День %d · %02d:%02d"%[(world_minutes/1440)+1,(world_minutes%1440)/60,world_minutes%60]
+
+func camp_requirements(required:Array)->bool:
+	for plot in ExpeditionBuildRules.PLOTS:
+		var types:Dictionary={}
+		for key in buildings:
+			if plot.has_point(ExpeditionBuildRules.parse_cell(key)):
+				types[buildings[key]]=true
+		var ready:=true
+		for kind in required:
+			if not types.has(kind):
+				ready=false
+		if ready:
+			return true
+	return false
+
+func camp_ready()->bool:
+	match camp_stage:
+		1:return camp_requirements(["floor","tent","campfire"])
+		2:return camp_requirements(["sawmill","forge","storehouse"]) and camp_processed>=3
+		3:return camp_night_kills>=3
+	return false
+
+func camp_advance()->bool:
+	if region!="wilds":
+		return false
+	if camp_stage==0:
+		camp_stage=1
+		return true
+	if not camp_ready():
+		return false
+	var reward:Dictionary=ExpeditionBuildRules.CAMP_REWARDS[camp_stage-1]
+	camp_stage+=1
+	gold=mini(100000,gold+int(reward.gold))
+	award(reward.xp)
+	return true
+
+func claim_survey()->bool:
+	if region!="wilds" or survey_claimed or field_discoveries.size()!=LOCATIONS.size():
+		return false
+	survey_claimed=true
+	gold=mini(100000,gold+40)
+	award(90)
+	return true
+
+func process_resource(cell:String,recipe_id:String)->bool:
+	if region!="wilds" or not buildings.has(cell) or not ExpeditionBuildRules.PROCESS.has(recipe_id):
+		return false
+	var recipe:Dictionary=ExpeditionBuildRules.PROCESS[recipe_id]
+	if buildings[cell]!=recipe.station or quantity(recipe_id)+int(recipe.count)>99:
+		return false
+	for item in recipe.need:
+		if quantity(item)<int(recipe.need[item]):
+			return false
+	for item in recipe.need:
+		take(item,recipe.need[item])
+	give(recipe_id,int(recipe.count))
+	if camp_stage==2:
+		camp_processed=mini(3,camp_processed+1)
+	return true
+
+func storage_transfer(cell:String,item:String,amount:int,deposit:bool)->bool:
+	if region!="wilds" or buildings.get(cell)!="storehouse" or not storage.has(cell) or not ITEMS.has(item) or amount<1 or amount>99:
+		return false
+	var box:Dictionary=storage[cell]
+	var current:int=int(box.get(item,0))
+	if deposit:
+		if (item in [weapon,armor] and quantity(item)-amount<1) or quantity(item)<amount or current+amount>99 or (current==0 and box.size()>=ExpeditionBuildRules.STORAGE_TYPES):
+			return false
+		take(item,amount)
+		box[item]=current+amount
+	else:
+		if current<amount or quantity(item)+amount>99:
+			return false
+		give(item,amount)
+		if current==amount:
+			box.erase(item)
+		else:
+			box[item]=current-amount
+	return true
+
+func gather_by_ally(role:String,cell:Vector2i)->bool:
+	if region!="wilds" or not companions.get(role,false) or int(ally_focus.get(role,0))<6:
+		return false
+	if not break_natural(cell):
+		return false
+	ally_focus[role]-=6
+	return true
+
 func save_data() -> Dictionary:
-	return {"version":VERSION,"hero_name":hero_name,"race":race_id,"class":class_id,"level":level,"xp":xp,"points":points,"gold":gold,"hp":hp,"mp":mp,"training":training.duplicate(),"inventory":inventory.duplicate(),"weapon":weapon,"armor":armor,"enemy_hp":enemy_hp.duplicate(),"quest":quest,"chest":chest_opened,"herbs":herbs_collected,"won":won,"region":region,"frontier_ore":frontier_ore,"frontier_herbs":frontier_herbs,"smith_stage":smith_stage,"herb_stage":herb_stage,"city_reward":city_reward,"talents":talents.duplicate(),"deep_quest":deep_quest,"deep_clues":deep_clues.duplicate(),"deep_runes":deep_runes,"deep_attempts":deep_attempts,"deep_trap":deep_trap,"deep_cache":deep_cache,"deep_reward":deep_reward,"wild_origin":wild_origin,"contracts":contracts.duplicate(true),"field_discoveries":field_discoveries.duplicate(),"world_destroyed":world_destroyed.duplicate(),"buildings":buildings.duplicate(),"companions":companions.duplicate(),"ally_focus":ally_focus.duplicate()}
+	return {"version":VERSION,"hero_name":hero_name,"race":race_id,"class":class_id,"level":level,"xp":xp,"points":points,"gold":gold,"hp":hp,"mp":mp,"training":training.duplicate(),"inventory":inventory.duplicate(),"weapon":weapon,"armor":armor,"enemy_hp":enemy_hp.duplicate(),"quest":quest,"chest":chest_opened,"herbs":herbs_collected,"won":won,"region":region,"frontier_ore":frontier_ore,"frontier_herbs":frontier_herbs,"smith_stage":smith_stage,"herb_stage":herb_stage,"city_reward":city_reward,"talents":talents.duplicate(),"deep_quest":deep_quest,"deep_clues":deep_clues.duplicate(),"deep_runes":deep_runes,"deep_attempts":deep_attempts,"deep_trap":deep_trap,"deep_cache":deep_cache,"deep_reward":deep_reward,"wild_origin":wild_origin,"contracts":contracts.duplicate(true),"field_discoveries":field_discoveries.duplicate(),"world_destroyed":world_destroyed.duplicate(),"buildings":buildings.duplicate(),"companions":companions.duplicate(),"ally_focus":ally_focus.duplicate(),"world_minutes":world_minutes,"camp_stage":camp_stage,"camp_processed":camp_processed,"camp_night_kills":camp_night_kills,"survey_claimed":survey_claimed,"storage":storage.duplicate(true)}
 
 static func integer(value: Variant, lo: int, hi: int) -> bool:
 	return (typeof(value)==TYPE_INT or typeof(value)==TYPE_FLOAT) and is_finite(float(value)) and float(value)==floor(float(value)) and float(value)>=lo and float(value)<=hi
@@ -858,6 +983,28 @@ static func load_data(raw: Variant) -> ExpeditionState:
 				return null
 			s.companions[role]=d.companions[role]
 			s.ally_focus[role]=int(d.ally_focus[role])
+	if int(d.version)>=6:
+		if not integer(d.get("world_minutes"),0,1000000000) or not integer(d.get("camp_stage"),0,4) or not integer(d.get("camp_processed"),0,3) or not integer(d.get("camp_night_kills"),0,3) or typeof(d.get("survey_claimed"))!=TYPE_BOOL or typeof(d.get("storage"))!=TYPE_DICTIONARY:
+			return null
+		s.world_minutes=int(d.world_minutes)
+		s.camp_stage=int(d.camp_stage)
+		s.camp_processed=int(d.camp_processed)
+		s.camp_night_kills=int(d.camp_night_kills)
+		s.survey_claimed=d.survey_claimed
+		if (s.camp_stage<2 and s.camp_processed!=0) or (s.camp_stage>=3 and s.camp_processed!=3) or (s.camp_stage<3 and s.camp_night_kills!=0) or (s.camp_stage==4 and s.camp_night_kills!=3) or (s.survey_claimed and s.field_discoveries.size()!=LOCATIONS.size()):
+			return null
+		for cell in d.storage:
+			if s.buildings.get(cell)!="storehouse" or typeof(d.storage[cell])!=TYPE_DICTIONARY or d.storage[cell].size()>ExpeditionBuildRules.STORAGE_TYPES:
+				return null
+			var box:Dictionary={}
+			for item in d.storage[cell]:
+				if not ITEMS.has(item) or not integer(d.storage[cell][item],1,99):
+					return null
+				box[item]=int(d.storage[cell][item])
+			s.storage[cell]=box
+		for cell in s.buildings:
+			if s.buildings[cell]=="storehouse" and not s.storage.has(cell):
+				return null
 	var t:=s.stats()
 	if not integer(d.hp,1,t.hp) or not integer(d.mp,0,t.mp):
 		return null

@@ -324,11 +324,11 @@ func refresh(s:ExpeditionState,target:Dictionary)->void:
 	xp_bar.tooltip_text="%d/%d XP · очки %d"%[s.xp,s.xp_need(),s.points]
 	quest_label.text="Поговори с капитаном Раданом." if s.quest==0 else "Сундук: %s  ·  Страж: %s\n%s"%["✓" if s.chest_opened else "—","✓" if s.gate_open() else "—","Вернись к Раданy." if s.quest_ready() else "Открой печать." if s.quest==1 else "✓ Поручение завершено!"]
 	if s.region=="wilds":
-		var lines:PackedStringArray=["Лесные угодья · "+str(s.field_discoveries.size())+"/"+str(ExpeditionState.LOCATIONS.size())+" мест"]
+		var lines:PackedStringArray=["Лесные угодья · "+str(s.field_discoveries.size())+"/"+str(ExpeditionState.LOCATIONS.size())+" мест",s.clock_label()]
 		for kind in ExpeditionState.HUNTS:
 			if s.contracts[kind].active:
 				lines.append(ExpeditionState.HUNTS[kind].title+" "+str(s.contracts[kind].count)+"/"+str(ExpeditionState.HUNTS[kind].need))
-		if lines.size()==1:
+		if lines.size()==2:
 			lines.append("Возьми контракт у Эрвина")
 		quest_label.text="\n".join(lines)
 	elif s.region=="frontier":

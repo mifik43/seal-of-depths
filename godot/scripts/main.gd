@@ -24,6 +24,9 @@ var build_mode:String=""
 var allies:Dictionary={}
 var companion_notice:float=0
 var assist_turn:int=0
+var world_clock:float=0
+var gather_orders:Dictionary={}
+var active_workstation:String=""
 
 func key_action(id:String,keys:Array)->void:
 	if not InputMap.has_action(id):
@@ -114,6 +117,9 @@ func start(next:ExpeditionState,from_crypt:bool=false)->void:
 	state=next
 	enemies={}
 	allies={}
+	gather_orders={}
+	active_workstation=""
+	world_clock=0
 	build_mode=""
 	companion_notice=0
 	assist_turn=0
@@ -142,6 +148,7 @@ func start(next:ExpeditionState,from_crypt:bool=false)->void:
 			enemies[id]=enemy
 	if state.region=="wilds":
 		(dungeon as ExpeditionWilds).sync_construction(state)
+		(dungeon as ExpeditionWilds).apply_daylight(state.world_minutes)
 	elif state.region=="frontier":
 		(dungeon as ExpeditionFrontier).sync_world(state)
 	elif state.region=="crypt":
@@ -336,6 +343,60 @@ func cancel_build()->void:
 		(dungeon as ExpeditionWilds).hide_preview()
 	hud.notify("Строительство завершено.")
 
+func assign_gather(role:String,kind:String)->bool:
+	if state.region!="wilds" or not state.companions.get(role,false) or int(state.ally_focus.get(role,0))<6 or not kind in ["tree","rock","crate"]:
+		return false
+	var area:=dungeon as ExpeditionWilds
+	var best:float=19.0
+	var selected:String=""
+	for key in area.structures:
+		var rec:Dictionary=area.structures[key]
+		var distance:=player.position.distance_to(rec.node.position)
+		if rec.natural and rec.kind==kind and distance<best and key not in gather_orders.values():
+			selected=key
+			best=distance
+	if selected=="":
+		return false
+	gather_orders[role]=selected
+	return true
+
+func execute_gather(role:String,ally:ExpeditionCompanion,delta:float)->bool:
+	if state.region!="wilds" or not gather_orders.has(role):
+		return false
+	var area:=dungeon as ExpeditionWilds
+	var key:String=gather_orders[role]
+	if not area.structures.has(key) or not state.companions[role] or int(state.ally_focus[role])<6:
+		gather_orders.erase(role)
+		return false
+	var rec:Dictionary=area.structures[key]
+	var pos:Vector3=rec.node.position
+	if player.position.distance_to(pos)>24:
+		gather_orders.erase(role)
+		hud.notify("Спутник вернулся: ресурс слишком далеко.")
+		return false
+	ally.visible=true
+	ally.phase+=delta
+	ally.action_clock=maxf(0,ally.action_clock-delta)
+	ally.label.text=ExpeditionCompanion.NAMES[role]+" · добывает ресурсы"
+	if ally.position.distance_to(pos)>2.8:
+		ally.move_toward_point(delta,pos,3.8)
+		return true
+	ally.velocity=Vector3.ZERO
+	if ally.action_clock<=0:
+		ally.action_clock=1.0
+		ally.animate("attack")
+		rec.hp=maxi(0,int(rec.hp)-12)
+		if rec.hp==0:
+			if state.gather_by_ally(role,rec.cell):
+				area.remove_structure(key)
+				hud.notify(ExpeditionCompanion.NAMES[role]+" принёс материал · в рюкзаке")
+				persist_silent()
+			else:
+				rec.hp=1
+				hud.notify("Добыча отменена: недостаточно места или сил.")
+			gather_orders.erase(role)
+	return true
+
 func update_companions(delta:float,paused:bool)->void:
 	var target:ExpeditionWildMob=null
 	var best:float=10.0
@@ -348,6 +409,8 @@ func update_companions(delta:float,paused:bool)->void:
 	companion_notice=maxf(0,companion_notice-delta)
 	for role in allies:
 		var ally:ExpeditionCompanion=allies[role]
+		if not paused and target==null and execute_gather(role,ally,delta):
+			continue
 		ally.update_motion(delta,player,state.companions[role],paused,target)
 		if paused or target==null or not state.companions[role] or ally.action_clock>0 or ally.position.distance_to(player.position)>9:
 			continue
@@ -447,7 +510,7 @@ func update_field(delta:float,paused:bool)->void:
 			hud.notify("Открыта локация: "+ExpeditionState.LOCATIONS[id]+" · +18 XP")
 			persist_silent()
 	for mob in area.field_mobs:
-		if mob.update_motion(delta,player,paused):
+		if mob.update_motion(delta,player,paused,state.is_night()):
 			var damage:=maxi(1,int(ExpeditionState.FIELD_MOBS[mob.kind].atk)-int(state.stats().def))
 			if field_guard_time>0:
 				damage=maxi(1,ceili(damage*0.33))
@@ -472,6 +535,14 @@ func _physics_process(delta:float)->void:
 	update_npcs(delta,paused)
 	update_companions(delta,paused)
 	if state.region=="wilds":
+		if not paused:
+			world_clock+=delta
+			if world_clock>=0.5:
+				world_clock-=0.5
+				state.advance_world(1)
+				(dungeon as ExpeditionWilds).apply_daylight(state.world_minutes)
+				if state.world_minutes%30==0:
+					persist_silent()
 		if build_mode!="" and not paused:
 			var area:=dungeon as ExpeditionWilds
 			var c:=build_cursor()
@@ -568,6 +639,10 @@ func outside_use(id:String)->bool:
 		return true
 	if id=="ether" and state.mp<t.mp and state.take("ether"):
 		state.mp=mini(t.mp,state.mp+18)
+		return true
+	if id=="stew" and (state.hp<t.hp or state.mp<t.mp) and state.take("stew"):
+		state.hp=mini(t.hp,state.hp+35)
+		state.mp=mini(t.mp,state.mp+10)
 		return true
 	if id=="field_tonic" and (state.hp<t.hp or state.mp<t.mp) and state.take("field_tonic"):
 		state.hp=mini(t.hp,state.hp+22)
@@ -679,6 +754,12 @@ func action(id:String)->void:
 			open_panel("build")
 		elif target.begins_with("built_camp:"):
 			open_panel("camp")
+		elif target.begins_with("built_station:"):
+			active_workstation=target.trim_prefix("built_station:")
+			open_panel("workstation")
+		elif target.begins_with("built_store:"):
+			active_workstation=target.trim_prefix("built_store:")
+			open_panel("storehouse")
 		elif target=="enter_wilds" or target=="exit_wilds":
 			open_panel(target)
 		elif target.begins_with("discover:"):
@@ -709,6 +790,9 @@ func action(id:String)->void:
 		hud.refresh(state,near_target)
 	elif id=="rest" and (panel_id=="camp" or near_target.get("id","")=="camp"):
 		state.restore()
+		if state.region=="wilds":
+			state.advance_world(120)
+			(dungeon as ExpeditionWilds).apply_daylight(state.world_minutes)
 		if state.region=="crypt":
 			state.deep_attempts=0
 		hud.notify("Костёр восстановил здоровье и ману.")
@@ -727,6 +811,18 @@ func handle_service(id:String)->void:
 			persist_silent()
 		return
 	var ok:=false
+	if id.begins_with("gather:") and panel_id=="party":
+		var parts:PackedStringArray=id.split(":")
+		if parts.size()==3 and assign_gather(parts[1],parts[2]):
+			hud.close_service()
+			hud.notify("Спутник отправился за ближайшим ресурсом.")
+		else:
+			hud.notify("Нет подходящего ресурса поблизости или сил у спутника.")
+		return
+	if id=="cancel_order" and panel_id=="party":
+		gather_orders.clear()
+		open_panel("party")
+		return
 	if id.begins_with("blueprint:") and panel_id=="build":
 		var kind:=id.trim_prefix("blueprint:")
 		if ExpeditionBuildRules.BLUEPRINTS.has(kind):
@@ -745,7 +841,25 @@ func handle_service(id:String)->void:
 		inventory_category=id.trim_prefix("filter:")
 		open_panel("inventory")
 		return
-	if id.begins_with("hunt_accept:") and panel_id=="hunter":
+	if id=="camp_advance" and panel_id=="settler":
+		ok=state.camp_advance()
+	elif id=="survey_claim" and panel_id=="settler":
+		ok=state.claim_survey()
+	elif id.begins_with("process:") and panel_id=="workstation":
+		ok=state.process_resource(active_workstation,id.trim_prefix("process:"))
+	elif id.begins_with("deposit:") and panel_id=="storehouse":
+		var parts:PackedStringArray=id.split(":")
+		if parts.size()==3 and parts[2].is_valid_int():
+			ok=state.storage_transfer(active_workstation,parts[1],int(parts[2]),true)
+	elif id.begins_with("withdraw:") and panel_id=="storehouse":
+		var parts:PackedStringArray=id.split(":")
+		if parts.size()==3 and parts[2].is_valid_int():
+			ok=state.storage_transfer(active_workstation,parts[1],int(parts[2]),false)
+	elif id=="wait_dusk" and panel_id=="camp" and state.region=="wilds":
+		state.advance_world((18*60-state.world_minutes%1440+1440)%1440)
+		(dungeon as ExpeditionWilds).apply_daylight(state.world_minutes)
+		ok=true
+	elif id.begins_with("hunt_accept:") and panel_id=="hunter":
 		ok=state.hunt_accept(id.trim_prefix("hunt_accept:"))
 	elif id.begins_with("hunt_claim:") and panel_id=="hunter":
 		ok=state.hunt_claim(id.trim_prefix("hunt_claim:"))
@@ -845,7 +959,59 @@ func open_panel(id:String)->void:
 			hud.clear_service("Костёр путника")
 			hud.add_text("Тепло костра восстанавливает силы. Здесь безопасно.")
 			hud.add_action("Отдохнуть и сохраниться","rest")
+			if state.region=="wilds":
+				hud.add_text(state.clock_label())
+				hud.add_action("Дождаться 18:00 · ночной дозор","wait_dusk")
 			hud.add_action("Сохранить поход","save")
+		"settler":
+			hud.clear_service("Леона · развитие поселения")
+			hud.add_text("«Здесь вырастет наш лагерь. Сначала поставь укрытие, потом мастерские; ночью придётся охранять участок».")
+			if state.camp_stage==0:
+				hud.add_action("Принять поручение · основание лагеря","camp_advance")
+			elif state.camp_stage<=3:
+				hud.add_text("Этап %d/3 · %s"%[state.camp_stage,ExpeditionBuildRules.CAMP_STAGES[state.camp_stage-1]],20)
+				if state.camp_stage==2:
+					hud.add_text("Переработано: %d/3 операции"%state.camp_processed)
+				if state.camp_stage==3:
+					hud.add_text("Ночные победы: %d/3 · %s"%[state.camp_night_kills,state.clock_label()])
+				var reward:Dictionary=ExpeditionBuildRules.CAMP_REWARDS[state.camp_stage-1]
+				hud.add_action("Сдать: +%d XP · %d золота"%[reward.xp,reward.gold],"camp_advance",not state.camp_ready())
+			else:
+				hud.add_text("✓ Поселение основано и защищено. Продолжай развивать хозяйство.")
+			hud.add_text("Карта долины: %d/%d мест"%[state.field_discoveries.size(),ExpeditionState.LOCATIONS.size()],18)
+			hud.add_action("Сдать карту · +90 XP и 40 золота","survey_claim",state.survey_claimed or state.field_discoveries.size()!=ExpeditionState.LOCATIONS.size())
+		"workstation":
+			var station:String=state.buildings.get(active_workstation,"")
+			if not station in ["sawmill","forge","cookpot"]:
+				hud.close_service()
+				return
+			hud.clear_service(ExpeditionBuildRules.BLUEPRINTS[station].name)
+			for recipe_id in ExpeditionBuildRules.PROCESS:
+				var entry:Dictionary=ExpeditionBuildRules.PROCESS[recipe_id]
+				if entry.station!=station:
+					continue
+				var req:PackedStringArray=[]
+				var available:=true
+				for key in entry.need:
+					req.append(ExpeditionState.ITEMS[key].name+" "+str(state.quantity(key))+"/"+str(entry.need[key]))
+					if state.quantity(key)<int(entry.need[key]):
+						available=false
+				hud.add_row(ExpeditionState.ITEMS[recipe_id].name+" ×"+str(entry.count)," · ".join(req),"Изготовить","process:"+recipe_id,not available or state.quantity(recipe_id)+int(entry.count)>99)
+		"storehouse":
+			if not state.storage.has(active_workstation):
+				hud.close_service()
+				return
+			hud.clear_service("Склад · "+active_workstation)
+			var box:Dictionary=state.storage[active_workstation]
+			hud.add_text("Отдельное хранилище · %d/%d видов. Перед разрушением забери вещи."%[box.size(),ExpeditionBuildRules.STORAGE_TYPES])
+			hud.add_text("Забрать со склада",20)
+			for item in box:
+				var quantity:int=mini(int(box[item]),99-state.quantity(item))
+				hud.add_row(ExpeditionState.ITEMS[item].name,"×"+str(box[item]),"Забрать "+str(quantity),"withdraw:"+item+":"+str(quantity),quantity<=0)
+			hud.add_text("Переложить из рюкзака",20)
+			for item in state.inventory:
+				var amount:int=mini(state.quantity(item)-(1 if item in [state.weapon,state.armor] else 0),99-int(box.get(item,0)))
+				hud.add_row(ExpeditionState.ITEMS[item].name,"В сумке "+str(state.quantity(item)),"Сложить "+str(amount),"deposit:"+item+":"+str(amount),amount<=0 or (not box.has(item) and box.size()>=ExpeditionBuildRules.STORAGE_TYPES))
 		"build":
 			hud.clear_service("Строительство · B")
 			hud.add_text("Два больших участка в долине. Разрушай деревья, валуны и ящики ударами; материалы расходуются при постройке. Наведи зелёный контур, ЛКМ/E поставить, X отменить. Постройки можно разобрать ударами без возврата ресурсов.")
@@ -864,6 +1030,11 @@ func open_panel(id:String)->void:
 			hud.add_text("Две обученные локальные нейросети выбирают действия без интернета. Спутники помогают в боях, но не убивают сюжетных боссов вместо героя. Концентрация восстанавливается у костра.")
 			for role in ["guardian","mystic"]:
 				hud.add_row(ExpeditionCompanion.NAMES[role],"Концентрация %d/50 · %s"%[state.ally_focus[role], "прикрывает и атакует" if role=="guardian" else "лечит и атакует"],"Отпустить" if state.companions[role] else "Позвать","ally:"+role)
+				if state.region=="wilds" and state.companions[role]:
+					hud.add_action("Отправить "+ExpeditionCompanion.NAMES[role]+" за деревом","gather:"+role+":tree",state.ally_focus[role]<6)
+					hud.add_action("Отправить за камнем","gather:"+role+":rock",state.ally_focus[role]<6)
+			if not gather_orders.is_empty():
+				hud.add_action("Отменить заказы","cancel_order")
 		"inventory":
 			hud.clear_service("Рюкзак · снаряжение и припасы")
 			hud.add_text("%d золота · %d видов предметов · уровень %d"%[state.gold,state.inventory.size(),state.level],17)

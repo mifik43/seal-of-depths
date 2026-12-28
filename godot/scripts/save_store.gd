@@ -1,7 +1,7 @@
 class_name ExpeditionSave
 extends RefCounted
 const PATH:="user://seal_godot_lab_v1.json"
-const LIMIT:=64*1024
+const LIMIT:=256*1024
 
 static func exists()->bool:
 	return FileAccess.file_exists(PATH)
