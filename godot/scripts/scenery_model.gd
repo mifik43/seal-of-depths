@@ -348,22 +348,8 @@ static func circular_loft(parent:Node3D,profile:Array,mat:Material,label:String)
 	st.generate_tangents();return mesh_material(mat,parent,st,label)
 
 static func water_material()->ShaderMaterial:
-	var shader:=Shader.new()
-	shader.code="""shader_type spatial;
-		render_mode cull_disabled;
-		varying vec3 wp;
-		void vertex(){wp=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;}
-		void fragment(){
-			float w=sin(wp.x*8.6+wp.z*6.4-TIME*3.1)*.5+.5;
-			float b=sin(wp.z*18.0-wp.x*3.8+TIME*3.7)*.5+.5;
-			float c=sin(wp.x*27.0+wp.z*21.0-TIME*1.17)*.5+.5;
-			float fresnel=pow(1.0-clamp(abs(dot(NORMAL,VIEW)),0.0,1.0),4.0);
-			vec3 deep=mix(vec3(.055,.105,.112),vec3(.14,.21,.23),w*.35+b*.12+c*.05);
-			ALBEDO=mix(deep,vec3(.32,.39,.45),fresnel*.72);
-			ROUGHNESS=.16;METALLIC=0.0;SPECULAR=.52;
-			NORMAL_MAP=vec3(.5+(b-.5)*.24,.5+(w-.5)*.25,.97);NORMAL_MAP_DEPTH=.8;}
-	"""
-	var mat:=ShaderMaterial.new();mat.shader=shader
+	var mat:=ShaderMaterial.new()
+	mat.shader=preload("res://assets/shaders/flowing_water.gdshader")
 	return mat
 
 static func fountain(root:Node3D,stone:StandardMaterial3D)->void:

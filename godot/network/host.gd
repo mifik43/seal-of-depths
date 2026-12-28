@@ -1,7 +1,7 @@
 class_name ExpeditionNetworkHost
 extends Node
-## Dedicated local host. Account keys are never logged or sent to other peers.
-## Binding stays loopback-only; this is not a public WSS deployment.
+## Dedicated room host. Account keys are never logged or sent to other peers.
+## Binding stays loopback-only, including behind the private TLS sidecar.
 var listener:=TCPServer.new()
 var peers:Dictionary={}
 var rooms:Dictionary={}
@@ -16,14 +16,22 @@ var port:int=9080
 var store:ExpeditionAccountStore
 var account_sessions:Dictionary={}
 var registration_clock:int=-60000
+var public_mode:bool=false
+var heartbeat_path:String=""
+var heartbeat_at:int=-60000
+const HEARTBEAT_INTERVAL_MS:=5000
+const PUBLIC_ACTION_INTERVAL_MS:=200
 
 func persist_room(room:String)->bool:
 	var dirty:=false
 	for peer_id in rooms[room]:
 		var session:Dictionary=peers[peer_id]
 		if session.account!="" and session.character>=0:
-			store.accounts[session.account][session.character].hero=ExpeditionParty.persistent(parties[room].heroes[peer_id])
-			dirty=true
+			var next:Dictionary=ExpeditionParty.persistent(parties[room].heroes[peer_id])
+			var record:Dictionary=store.accounts[session.account][session.character]
+			if record.hero!=next:
+				record.hero=next
+				dirty=true
 	if dirty and not store.flush():
 		printerr("NETWORK LAB: account storage unavailable; shutting down")
 		get_tree().quit(1)
@@ -46,6 +54,9 @@ func account_request(id:int,msg:Dictionary)->bool:
 				return true
 			var key:String=""
 			if msg.type=="register":
+				if public_mode:
+					send_packet(p,{"type":"notice","text":"Регистрация закрыта. Получи ключ доступа у администратора сервера."})
+					return true
 				var now:=Time.get_ticks_msec()
 				if now-registration_clock>=1500:
 					registration_clock=now
@@ -70,11 +81,22 @@ func account_request(id:int,msg:Dictionary)->bool:
 	return false
 
 func _ready()->void:
+	var mode:=OS.get_environment("SEAL_PUBLIC_MODE")
+	if mode not in ["","0","1"]:
+		printerr("NETWORK LAB: invalid SEAL_PUBLIC_MODE (use 0 or 1)")
+		get_tree().quit(1)
+		return
+	public_mode=mode=="1"
+	heartbeat_path=OS.get_environment("SEAL_HEARTBEAT_PATH")
 	if port<1024 or port>65535 or listener.listen(port,"127.0.0.1")!=OK:
 		printerr("NETWORK LAB: failed to listen on local port")
 		get_tree().quit(1)
 		return
 	var file_path:=OS.get_environment("SEAL_ACCOUNT_STORE")
+	if public_mode and (file_path.is_empty() or not file_path.is_absolute_path() or file_path.begins_with("user://") or file_path.begins_with("res://")):
+		printerr("NETWORK LAB: public server requires explicit absolute SEAL_ACCOUNT_STORE")
+		get_tree().quit(1)
+		return
 	if file_path.is_empty():
 		file_path="user://network_accounts_%d.json"%port
 	store=ExpeditionAccountStore.new(file_path)
@@ -82,7 +104,28 @@ func _ready()->void:
 		printerr("NETWORK LAB: account store is damaged; no overwrite")
 		get_tree().quit(1)
 		return
+	# Verify the public deployment volume is writable before readiness.
+	# A malformed store was rejected above and is never overwritten.
+	if public_mode and not store.flush():
+		printerr("NETWORK LAB: public account volume is not writable")
+		get_tree().quit(1)
+		return
+	if public_mode:
+		print("NETWORK LAB: invite-only login; guest and public registration disabled")
+	_heartbeat(Time.get_ticks_msec())
 	print("NETWORK LAB: listening on ws://127.0.0.1:",port)
+
+func _heartbeat(now:int)->void:
+	if heartbeat_path.is_empty() or now-heartbeat_at<HEARTBEAT_INTERVAL_MS:return
+	if store==null or not store.healthy or not listener.is_listening():return
+	var handle:=FileAccess.open(heartbeat_path,FileAccess.WRITE)
+	if handle==null:
+		printerr("NETWORK LAB: heartbeat path unavailable")
+		get_tree().quit(1)
+		return
+	handle.store_string("ok\n")
+	handle.close()
+	heartbeat_at=now
 
 func send_packet(p:WebSocketPeer,payload:Dictionary)->void:
 	if p.get_ready_state()==WebSocketPeer.STATE_OPEN:
@@ -130,7 +173,7 @@ func packet(id:int,raw:PackedByteArray)->void:
 				hero_name=record.name
 				role=record.hero.role
 				saved=record.hero
-		elif msg.get("type")=="join" and session.account=="" and ExpeditionNetworkRules.hero_name(msg.get("name")) and typeof(msg.get("role"))==TYPE_STRING:
+		elif msg.get("type")=="join" and not public_mode and session.account=="" and ExpeditionNetworkRules.hero_name(msg.get("name")) and typeof(msg.get("role"))==TYPE_STRING:
 			hero_name=msg.name
 			role=msg.role
 		if msg.get("version")!=ExpeditionNetworkRules.VERSION or not ExpeditionNetworkRules.room_code(msg.get("room")) or hero_name=="" or not ExpeditionParty.ROLES.has(role):
@@ -166,6 +209,7 @@ func packet(id:int,raw:PackedByteArray)->void:
 		session.axis=Vector2(float(msg.x),float(msg.z))
 		session.last_input=Time.get_ticks_msec()
 	elif msg.get("type")=="trade":
+		if not permit_mutation(session):return
 		var party:ExpeditionParty=parties[session.room]
 		var exchange:ExpeditionExchange=exchanges[session.room]
 		var positions:Dictionary={}
@@ -191,6 +235,7 @@ func packet(id:int,raw:PackedByteArray)->void:
 		if not accepted:
 			send_packet(p,{"type":"notice","text":"Обмен недоступен: проверь участников, предмет, цену и дистанцию."})
 	elif msg.get("type")=="action" and typeof(msg.get("action"))==TYPE_STRING and typeof(msg.get("target",""))==TYPE_STRING and str(msg.action) in ["quest","rest","revive","claim","engage","attack","skill","guard","potion","retreat","buy","sell","equip","craft","commission","chapter","rune","claim_blade","claim_armor","survey","trail_claim"]:
+		if not permit_mutation(session):return
 		var party:ExpeditionParty=parties[session.room]
 		var positions:Dictionary={}
 		for member in rooms[session.room]:
@@ -207,11 +252,19 @@ func packet(id:int,raw:PackedByteArray)->void:
 	else:
 		p.close(1008,"Invalid input")
 
+func permit_mutation(session:Dictionary)->bool:
+	if not public_mode:return true
+	var now:=Time.get_ticks_msec()
+	if now-int(session.last_action)<PUBLIC_ACTION_INTERVAL_MS:return false
+	session.last_action=now
+	return true
+
 func _process(delta:float)->void:
-	if not store.healthy:
+	if store==null or not store.healthy:
 		get_tree().quit(1)
 		return
 	var now:=Time.get_ticks_msec()
+	_heartbeat(now)
 	while listener.is_connection_available():
 		var stream:=listener.take_connection()
 		if peers.size()>=ExpeditionNetworkRules.MAX_PEERS:
@@ -223,7 +276,7 @@ func _process(delta:float)->void:
 		ws.max_queued_packets=24
 		if ws.accept_stream(stream)==OK:
 			serial+=1
-			peers[serial]={"peer":ws,"room":"","name":"","slot":-1,"pos":Vector2.ZERO,"axis":Vector2.ZERO,"joined_at":now,"last_input":now,"rate_time":now,"rate":0,"account":"","character":-1,"stamina":100.0,"run":false,"exhausted":false,"running":false}
+			peers[serial]={"peer":ws,"room":"","name":"","slot":-1,"pos":Vector2.ZERO,"axis":Vector2.ZERO,"joined_at":now,"last_input":now,"rate_time":now,"rate":0,"last_action":-60000,"account":"","character":-1,"stamina":100.0,"run":false,"exhausted":false,"running":false}
 	for id in peers.keys():
 		var session:Dictionary=peers[id]
 		var ws:WebSocketPeer=session.peer

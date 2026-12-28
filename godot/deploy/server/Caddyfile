@@ -1,0 +1,50 @@
+{
+	admin off
+	email {$SEAL_ACME_EMAIL}
+	http_port 8080
+	https_port 8443
+	servers {
+		protocols h1 h2
+		max_header_size 8KB
+		timeouts {
+			read_header 10s
+			read_body 10s
+			idle 30s
+		}
+	}
+}
+
+# Explicit redirect avoids advertising the private container port 8443.
+http://{$SEAL_DOMAIN} {
+	redir https://{$SEAL_DOMAIN}{uri} permanent
+}
+
+{$SEAL_DOMAIN} {
+	header {
+		-Server
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		Strict-Transport-Security "max-age=31536000"
+	}
+	@bad_origin {
+		header Origin *
+		not header Origin {$SEAL_WEB_ORIGIN}
+	}
+	@game_ws {
+		method GET
+		path /rpg
+		header Upgrade websocket
+	}
+	route {
+		respond @bad_origin 403
+		reverse_proxy @game_ws 127.0.0.1:9080 {
+			stream_timeout 12h
+			stream_close_delay 5s
+			transport http {
+				dial_timeout 3s
+				response_header_timeout 5s
+			}
+		}
+		respond 404
+	}
+}

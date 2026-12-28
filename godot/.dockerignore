@@ -1,0 +1,20 @@
+# The server image only needs the engine project and its immutable assets.
+**/.git
+**/.godot
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+**/*.keystore
+**/*.db
+**/*.sqlite*
+**/accounts*.json
+**/network_accounts*.json
+**/backups/
+**/saves/
+**/__pycache__/
+**/build/
+**/*.apk
+**/*.log
+tests/
+tooling/

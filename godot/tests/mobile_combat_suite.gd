@@ -164,6 +164,27 @@ func run()->void:
 		hud.refresh(hero,{})
 		hud.update_mobile_timing(hero,{},0,0,0,0,false,false)
 		check(not arena.orbs.attack.enabled and not arena.orbs.skill.enabled and arena.target_detail.contains("закрыто"),"blocked line of sight clearly indicated")
+		# A school-trained hero can cast two learned spells in the same D20
+		# palette without leaving the battle page or overlapping controls.
+		hero.turn("retreat",1,1)
+		hero.level=2
+		hero.magic_studies={"ember":true,"ward":true}
+		hero.equip_field_spell(0,"ember_bolt")
+		hero.equip_field_spell(1,"runic_aegis")
+		hero.restore()
+		hero.begin_fight("warden")
+		hero.set_combat_space(5.5,true)
+		hud.refresh(hero,{})
+		hud.update_field_bar(hero,{},null,null)
+		hud.update_mobile_timing(hero,{},0,0,0,0,false,false)
+		await settle()
+		check_geometry(hud,profile,"D20 schools")
+		for id in ["field_ability_1","field_ability_2"]:
+			check(arena.orbs[id].visible and arena.orbs[id].enabled,"learned battle magic touch: "+id)
+			var pos:Vector2=arena.orbs[id].get_global_rect().get_center()
+			touch(pos,2,true);touch(pos,2,false)
+			await process_frame
+			check(received[-1]==id,"actual D20 magic dispatch: "+id)
 		hud.queue_free()
 		await settle()
 	# Actual game scene and controller, rather than only testing presentation.

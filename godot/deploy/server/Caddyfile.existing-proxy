@@ -1,0 +1,25 @@
+# Add a distinct site block to your EXISTING Caddyfile after taking a backup.
+# Replace these placeholder names; do not overwrite existing IT Inventory routes.
+coop.example.org {
+	@bad_origin {
+		header Origin *
+		not header Origin https://seal-of-depths-3d.maroonstoat4096.chatgpt.site
+	}
+	@game_ws {
+		method GET
+		path /rpg
+		header Upgrade websocket
+	}
+	route {
+		respond @bad_origin 403
+		reverse_proxy @game_ws 127.0.0.1:19080 {
+			stream_timeout 12h
+			stream_close_delay 5s
+			transport http {
+				dial_timeout 3s
+				response_header_timeout 5s
+			}
+		}
+		respond 404
+	}
+}

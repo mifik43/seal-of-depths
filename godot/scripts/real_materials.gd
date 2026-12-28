@@ -13,6 +13,24 @@ const MAPS:Dictionary={
 	"cobble":[preload("res://assets/real/cobble_diff.webp"),preload("res://assets/real/cobble_normal.webp"),preload("res://assets/real/cobble_arm.webp")],
 	"oak":[preload("res://assets/real/oak_diff.webp"),preload("res://assets/real/oak_normal.webp"),preload("res://assets/real/oak_arm.webp")]
 }
+const HEIGHTS:Dictionary={
+	"wall":preload("res://assets/real/wall_height.webp"),
+	"cobble":preload("res://assets/real/cobble_height.webp"),
+	"oak":preload("res://assets/real/oak_height.webp"),
+	"slate":preload("res://assets/real/slate_height.webp"),
+	"tile":preload("res://assets/real/tile_height.webp")
+}
+# Godot's POM requires UVs, not triplanar. The image is a true measured
+# displacement channel, not an approximation generated from roughness.
+static func apply_relief(mat:StandardMaterial3D,key:String,enabled:bool)->void:
+	if not enabled or mat.uv1_triplanar or not HEIGHTS.has(key):return
+	mat.heightmap_enabled=true
+	mat.heightmap_texture=HEIGHTS[key]
+	mat.heightmap_scale=3.0 if key in ["wall","cobble"] else 1.8
+	mat.heightmap_deep_parallax=true
+	mat.heightmap_min_layers=8
+	mat.heightmap_max_layers=18
+
 static func apply_maps(mat:StandardMaterial3D,key:String)->void:
 	var maps:Array=MAPS[key]
 	mat.albedo_texture=maps[0]
@@ -27,6 +45,7 @@ static func apply_maps(mat:StandardMaterial3D,key:String)->void:
 	mat.ao_texture_channel=BaseMaterial3D.TEXTURE_CHANNEL_RED
 	mat.ao_light_affect=.26
 	mat.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	apply_relief(mat,key,ExpeditionGraphicsProfile.native_quality(RenderingServer.get_current_rendering_method(),OS.get_name(),DisplayServer.get_name()=="headless"))
 
 static func material(key:String,tint:Color=Color.WHITE,uv:Vector3=Vector3.ONE,triplanar:bool=false)->StandardMaterial3D:
 	var m:=StandardMaterial3D.new()

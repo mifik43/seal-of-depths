@@ -286,7 +286,7 @@ func start(next:ExpeditionState,from_crypt:bool=false,from_highlands:bool=false,
 	swing_wait=0.0
 	field_guard_time=0.0
 	player.action_pressed.connect(action)
-	player.set_visual_weapon(state.weapon_visual(),state.weapon)
+	player.set_visual_weapon(state.weapon_visual(),state.weapon,ExpeditionMagic.active(state))
 	for id in ([] if state.is_field_region() else (["golem"] if state.won else []) if state.region=="frontier" else ExpeditionCrypt.MOB_CELLS.keys() if state.region=="crypt" else ExpeditionObsidian.MOB_CELLS.keys() if state.region=="obsidian" else ExpeditionDungeon.ENEMY_CELLS.keys()):
 		if int(state.enemy_hp[id])>0:
 			var enemy:=ExpeditionEnemy.new()
@@ -305,6 +305,7 @@ func start(next:ExpeditionState,from_crypt:bool=false,from_highlands:bool=false,
 	elif state.region=="frontier":
 		(dungeon as ExpeditionFrontier).sync_world(state)
 		(dungeon as ExpeditionFrontier).apply_daylight(state.world_minutes)
+		ExpeditionMagic.spawn_altar(dungeon)
 	elif state.region=="crypt":
 		(dungeon as ExpeditionCrypt).sync_crypt(state)
 	elif state.region=="obsidian":
@@ -354,6 +355,26 @@ func visible_between(pos:Vector3)->bool:
 	# may be the ray's endpoint. Only hits well BEFORE the target block.
 	var hit:Dictionary=player.get_world_3d().direct_space_state.intersect_ray(query)
 	return hit.is_empty() or origin.distance_to(hit.position)>=origin.distance_to(target)-0.65
+
+func at_magic_altar()->bool:
+	if not started or state.region!="frontier" or not waystone_safe():return false
+	for entry in dungeon.interactables:
+		if entry.id=="magic_altar":
+			var pos:Vector3=entry.pos
+			return Vector2(player.position.x-pos.x,player.position.z-pos.z).length()<=2.35 and absf(player.position.y-pos.y)<2.1 and visible_between(pos)
+	return false
+
+func magic_cost_text(materials:Dictionary,price:int)->String:
+	var parts:PackedStringArray=[str(price)+" золота"]
+	for item in materials:
+		parts.append(ExpeditionState.ITEMS[item].name+" "+str(state.quantity(item))+"/"+str(materials[item]))
+	return " · ".join(parts)
+
+func rune_hit(mob:ExpeditionWildMob,damage:int)->void:
+	var rune:=ExpeditionMagic.active(state)
+	if damage<=0 or rune.is_empty():return
+	if rune=="frost" and mob.live:mob.slow_timer=maxf(mob.slow_timer,2.0)
+	ExpeditionEffects.ward(dungeon,mob.position,Color(ExpeditionMagic.SCHOOLS[rune].color))
 
 func at_waystone(id:String)->bool:
 	if not started or not waystone_models.has(id) or not ExpeditionWaystones.permitted(id,state):return false
@@ -532,6 +553,7 @@ func free_bow_swing(skill:bool)->void:
 	var point:=target.global_position
 	target.hero_engaged=true
 	var killed:=target.hit(damage)
+	rune_hit(target,damage)
 	if skill and damage>0 and state.class_id=="ranger":target.slow_timer=maxf(target.slow_timer,1.8)
 	bow_effect(point,damage,skill)
 	if killed and state.field_kill(target.kind):
@@ -598,6 +620,7 @@ func free_swing(skill:bool=false)->void:
 			var damage:=state.field_damage(mob.kind,skill,rng.randi_range(1,20))
 			mob.hero_engaged=true
 			var killed:=mob.hit(damage)
+			rune_hit(mob,damage)
 			ExpeditionEffects.impact(dungeon,mob.position,damage,skill)
 			if damage>0 and not skill:ExpeditionEffects.slash(dungeon,mob.position,player.global_position,damage)
 			if skill:
@@ -1127,7 +1150,7 @@ func field_cast(index:int)->bool:
 		field_guard_time=maxf(field_guard_time,5.0 if key=="mirror_ward" else 4.0)
 		ExpeditionEffects.ward(dungeon,player.position,Color("#d9c18d"))
 	elif kind=="heal":
-		state.hp=mini(state.stats().hp,state.hp+(34 if key=="moon_font" else 22))
+		state.hp=mini(state.stats().hp,state.hp+int(ability.get("heal",34 if key=="moon_font" else 22)))
 		ExpeditionEffects.ward(dungeon,player.position,Color("#8acc97"))
 	elif kind=="evade":
 		player.stamina=minf(player.max_stamina,player.stamina+(45 if key=="star_step" else 35))
@@ -1138,9 +1161,13 @@ func field_cast(index:int)->bool:
 		var total:=0
 		for mob in targets:
 			var power:float=float(ability.power)*(state.bow_damage_factor(player.global_position.distance_to(mob.global_position)) if arrow_skill else 1.0)
-			var damage:=ExpeditionFieldAbilities.damage(state,mob.kind,power,rng.randi_range(1,20))
+			var roll:=rng.randi_range(1,20)
+			var damage:=ExpeditionFieldAbilities.damage(state,mob.kind,power,roll)
+			if arrow_skill and damage>0:damage+=state.field_rune_bonus(mob.kind,roll)
 			mob.hero_engaged=true
 			var dead:=mob.hit(damage)
+			if arrow_skill:rune_hit(mob,damage)
+			elif damage>0 and ExpeditionMagic.known(key,state.magic_studies):ExpeditionEffects.ward(dungeon,mob.position,Color(ExpeditionMagic.SCHOOLS[ability.school].color))
 			total+=damage
 			if kind=="slow" and damage>0:mob.slow_timer=maxf(mob.slow_timer,3.8)
 			if arrow_skill:bow_effect(mob.global_position,damage,true)
@@ -1355,7 +1382,7 @@ func combat_action(id:String)->void:
 	if enemy_id.is_empty() or fight_delay>0:
 		return
 	var e:ExpeditionEnemy=enemies[enemy_id]
-	if state.has_bow():update_battle_space(e)
+	if state.has_bow() or id.begins_with("magic:"):update_battle_space(e)
 	if id in ["attack","skill"] and not state.bow_attack_ready(id=="skill"):
 		hud.notify("Цель вне дальности лука или закрыта препятствием. Защищайся или отступи.")
 		return
@@ -1378,6 +1405,18 @@ func combat_action(id:String)->void:
 			if id=="skill":ExpeditionEffects.projectile(dungeon,player.camera.global_position-player.camera.global_transform.basis.z*.45,e.position,state.class_id=="cleric")
 			elif result.get("hero_hit",0)>0:ExpeditionEffects.slash(dungeon,e.position,player.global_position,result.hero_hit)
 		sfx.play("hit" if result.get("hero_hit",0)>0 else "swing")
+		if result.has("rune"):ExpeditionEffects.ward(dungeon,e.position,Color(ExpeditionMagic.SCHOOLS[result.rune].color))
+	elif result.has("magic"):
+		var ability:=ExpeditionMagic.spell(result.magic)
+		var tint:=Color(ExpeditionMagic.SCHOOLS[ability.school].color)
+		if ability.kind in ["heal","guard"]:
+			ExpeditionEffects.ward(dungeon,player.position,tint)
+			sfx.play("rune")
+		else:
+			player.strike(true)
+			ExpeditionEffects.projectile(dungeon,player.camera.global_position,e.position,ability.kind=="slow")
+			ExpeditionEffects.ward(dungeon,e.position,tint)
+			sfx.play("hit" if result.get("hero_hit",0)>0 else "swing")
 	elif id=="guard":
 		sfx.play("guard")
 		ExpeditionEffects.ward(dungeon,player.position,Color("#d9c18d"))
@@ -1500,7 +1539,7 @@ func action(id:String)->void:
 		if id.begins_with("stance:"):
 			if state.choose_stance(id.trim_prefix("stance:")):hud.refresh(state,near_target)
 			return
-		combat_action(id)
+		combat_action("magic:0" if id=="field_ability_1" else "magic:1" if id=="field_ability_2" else id)
 		return
 	if id=="target_lock":
 		select_field_target()
@@ -1676,6 +1715,20 @@ func action(id:String)->void:
 	hud.refresh(state,near_target)
 
 func handle_service(id:String)->void:
+	if id.begins_with("magic_learn:") or id.begins_with("magic_enchant:"):
+		if panel_id!="magic_altar" or not at_magic_altar():return
+		var school:=id.get_slice(":",1)
+		var learning:=id.begins_with("magic_learn:")
+		var done:=ExpeditionMagic.learn(state,school) if learning else ExpeditionMagic.enchant(state,school)
+		if done:
+			if not learning:player.set_visual_enchant(ExpeditionMagic.active(state))
+			ExpeditionEffects.ward(dungeon,player.position,Color(ExpeditionMagic.SCHOOLS[school].color))
+			sfx.play("rune")
+			persist_silent()
+			hud.notify("Школа освоена. Назначь приём в книгу магии." if learning else "Оружие зачаровано. Действует только одна руна.")
+		else:hud.notify("Не хватает материалов, золота или уровня.")
+		open_panel("magic_altar")
+		return
 	if panel_id.begins_with("waystone:"):
 		var origin:=panel_id.trim_prefix("waystone:")
 		if not ExpeditionWaystones.STONES.has(origin):return
@@ -1883,7 +1936,7 @@ func handle_service(id:String)->void:
 	elif id.begins_with("equip:") and panel_id=="inventory":
 		ok=state.equip(id.trim_prefix("equip:"))
 		if ok:
-			player.set_visual_weapon(state.weapon_visual(),state.weapon)
+			player.set_visual_weapon(state.weapon_visual(),state.weapon,ExpeditionMagic.active(state))
 	elif id.begins_with("train:") and panel_id in ["inventory","skills"]:
 		ok=state.train(id.trim_prefix("train:"))
 	elif id.begins_with("use:") and panel_id=="inventory":
@@ -2041,6 +2094,22 @@ func open_panel(id:String)->void:
 					if state.quantity(key)<int(recipe.need[key]):
 						ready=false
 				hud.add_row(ExpeditionState.ITEMS[id_item].name+" ×"+str(recipe.count)," · ".join(req),"Создать","craft:"+id_item,not ready)
+		"magic_altar":
+			hud.clear_service("Алтарь школ магии · Речная Гавань")
+			hud.add_text("Учись магии у четырёх рун. Изученные заклинания работают в полевом и пошаговом бою (слоты 7/8). Зачарование связывает одну руну с текущим оружием; новая руна заменяет прежнюю. Не складываются.")
+			hud.add_text("Оружие: "+ExpeditionState.ITEMS[state.weapon].name+" · Золото: "+str(state.gold))
+			var active:=ExpeditionMagic.active(state)
+			hud.add_text("Активная руна: "+("нет" if active.is_empty() else str(ExpeditionMagic.SCHOOLS[active].rune)),17,Color("#dcca8b"))
+			for school in ExpeditionMagic.SCHOOLS:
+				var rule:Dictionary=ExpeditionMagic.SCHOOLS[school]
+				hud.add_text(rule.name+" · "+("изучено" if state.magic_studies.has(school) else "уровень "+str(rule.level)),19,Color(rule.color))
+				for ability in ExpeditionMagic.SPELLS:
+					if ability.school==school:hud.add_text(ability.name+" · "+ability.desc+" · "+str(ability.cost)+" MP",15)
+				if not state.magic_studies.has(school):
+					hud.add_row("Изучить школу",magic_cost_text(rule.lesson,rule.tuition),"Обучиться","magic_learn:"+school,not at_magic_altar() or not ExpeditionMagic.can_learn(state,school))
+				else:
+					hud.add_row("Руна «"+rule.rune+"»",rule.desc+" · "+magic_cost_text(rule.need,rule.fee),"Зачаровать","magic_enchant:"+school,not at_magic_altar() or not ExpeditionMagic.can_enchant(state,school))
+			hud.add_action("Книга магии · назначить изученные приёмы","spells")
 		"camp":
 			hud.clear_service("Костёр путника")
 			hud.add_text("Тепло костра восстанавливает силы. Здесь безопасно.")
@@ -2186,17 +2255,18 @@ func open_panel(id:String)->void:
 				hud.add_row(entry.name," · ".join(req),"Выбрать","blueprint:"+kind,not available)
 		"spells":
 			hud.clear_service("Книга магии · активные приёмы")
-			hud.add_text("Два активных слота (7 и 8). Классовые приёмы доступны сразу; четыре общие школы открываются на 4, 5, 6 и 8 уровнях. Назначай любую изученную магию, у каждой свой расход и восстановление.")
+			hud.add_text("Два активных слота (7 и 8). Классовые приёмы доступны сразу; древние приёмы открываются на уровнях. Новые школы изучаются у алтаря в Гавани (8,8), работают в поле и D20.")
 			for i in range(2):hud.add_text("Слот "+str(i+7)+": "+str(state.field_spell(i).name),19,Color("#dcca8b"))
-			var known:=ExpeditionFieldAbilities.available(state.class_id,state.level)
+			var known:=state.available_spells()
 			var all:Array=[]
 			all.append_array(ExpeditionFieldAbilities.SKILLS[state.class_id])
 			all.append_array(ExpeditionFieldAbilities.ARCANA)
+			all.append_array(ExpeditionMagic.SPELLS)
 			for spell in all:
 				hud.add_text(spell.name,19)
 				hud.add_text(str(spell.desc)+" · "+str(spell.cost)+" MP · "+str(spell.cd)+" сек.",15)
 				if not spell in known:
-					hud.add_text("Откроется на уровне "+str(spell.get("level",1)),15)
+					hud.add_text("Изучи школу «"+ExpeditionMagic.SCHOOLS[spell.school].name+"» у алтаря (8,8)." if spell.has("school") else "Откроется на уровне "+str(spell.get("level",1)),15)
 					continue
 				for slot in range(2):hud.add_action("Назначить в слот "+str(slot+7),"spell_equip:"+str(slot)+":"+str(spell.id),state.field_spell_slots[slot]==spell.id)
 		"pets":
@@ -2335,7 +2405,7 @@ func open_panel(id:String)->void:
 				hud.add_text("Катакомбы. Найди старинный сундук и победи стража печати. У лагеря: выход в Гавань (3,3), выход в лес (2,3). Северные врата — печать сюжета.")
 			var waypoints:Dictionary={}
 			for entry in dungeon.interactables:
-				if entry.id in ["enter_wilds","exit_wilds","enter_highlands","exit_highlands","enter_harbour","return_dungeon","return_frontier","enter_crypt","exit","city_gate","guild_board","enter_moonwood","exit_moonwood","enter_obsidian","exit_obsidian","obsidian_relic","moon_guide"] or entry.id in ExpeditionCrafting.ROLES or entry.id.begins_with("waystone:"):
+				if entry.id in ["enter_wilds","exit_wilds","enter_highlands","exit_highlands","enter_harbour","return_dungeon","return_frontier","enter_crypt","exit","city_gate","guild_board","magic_altar","enter_moonwood","exit_moonwood","enter_obsidian","exit_obsidian","obsidian_relic","moon_guide"] or entry.id in ExpeditionCrafting.ROLES or entry.id.begins_with("waystone:"):
 					waypoints[ExpeditionDungeon.world_cell(entry.pos)]=str(entry.title)
 			hud.add_map(dungeon.grid,cell,waypoints)
 			hud.add_text("Сеть путевых камней · %d/%d настроено"%[state.waystones.size(),ExpeditionWaystones.STONES.size()],18)

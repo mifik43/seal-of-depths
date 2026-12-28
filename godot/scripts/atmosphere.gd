@@ -54,6 +54,7 @@ static func grade(env:Environment,indoor:bool=false)->void:
 		env.ambient_light_energy=.34
 		env.ambient_light_color=Color("#b7c1cc")
 		env.fog_density=.018
+	ExpeditionGraphicsProfile.apply(env,indoor)
 
 static func exterior(env:Environment,light:DirectionalLight3D,minutes:int)->void:
 	var h:=float(posmod(minutes,1440))/60.0

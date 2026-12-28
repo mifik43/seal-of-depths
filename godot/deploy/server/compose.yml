@@ -1,0 +1,50 @@
+name: seal-depths
+services:
+  game:
+    extends:
+      file: compose.backend.yml
+      service: game
+    # These are Caddy's ports in the shared network namespace, not Godot.
+    # No raw 9080 published or exposed.
+    ports:
+      - "${SEAL_BIND_IP:-0.0.0.0}:80:8080/tcp"
+      - "${SEAL_BIND_IP:-0.0.0.0}:443:8443/tcp"
+  caddy:
+    build:
+      context: .
+      dockerfile: Dockerfile.caddy
+    image: seal-depths/proxy:caddy-2.11.9
+    user: "10002:10002"
+    network_mode: service:game
+    depends_on:
+      game:
+        condition: service_healthy
+        restart: true
+    environment:
+      SEAL_DOMAIN: "${SEAL_DOMAIN:?Set SEAL_DOMAIN to your game hostname}"
+      SEAL_WEB_ORIGIN: "${SEAL_WEB_ORIGIN:?Set the exact HTTPS browser game origin}"
+      SEAL_ACME_EMAIL: "${SEAL_ACME_EMAIL:?Set your ACME contact email}"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=32m,mode=1777
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    init: true
+    restart: unless-stopped
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 128
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+volumes:
+  accounts:
+  caddy_data:
+  caddy_config:

@@ -537,15 +537,21 @@ func notify(message:String)->void:
 
 func update_field_bar(s:ExpeditionState,cooldowns:Dictionary,locked:ExpeditionWildMob,tame:ExpeditionWildMob,classic_lock:String="")->void:
 	if is_instance_valid(mobile_arena):mobile_arena.sync_field(s,cooldowns,locked,tame,classic_lock)
-	field_bar.visible=(s.is_field_region() or s.has_bow()) and s.active_enemy.is_empty()
+	var fighting:=not s.active_enemy.is_empty()
+	var battle_magic:=not s.battle_magic("magic:0").is_empty() or not s.battle_magic("magic:1").is_empty()
+	field_bar.visible=battle_magic if fighting else s.is_field_region() or s.has_bow()
 	if not field_bar.visible:return
 	for i in range(2):
-		field_buttons[i].visible=s.is_field_region()
+		field_buttons[i].visible=not s.battle_magic("magic:"+str(i)).is_empty() if fighting else s.is_field_region()
 		var a:Dictionary=s.field_spell(i)
-		var left:float=float(cooldowns.get(a.id,0.0))
+		var left:float=0.0 if fighting else float(cooldowns.get(a.id,0.0))
 		field_buttons[i].text=(str(i+7)+" · " if not mobile else "")+str(a.name)+(" "+str(ceili(left))+"с" if left>0 else "")
 		field_buttons[i].tooltip_text=str(a.desc)+" · "+str(a.cost)+" MP"
-		field_buttons[i].disabled=left>0 or s.mp<int(a.cost) or (a.id=="arrow" and not s.has_bow())
+		field_buttons[i].disabled=not s.can_battle_magic(i) if fighting else left>0 or s.mp<int(a.cost) or (a.id=="arrow" and not s.has_bow())
+	field_target.visible=not fighting
+	if fighting:
+		tame_button.hide()
+		return
 	tame_button.visible=s.is_field_region() and is_instance_valid(tame)
 	if is_instance_valid(locked) and locked.live:
 		quest_label.show()
@@ -975,6 +981,9 @@ func _inventory_inspect(s:ExpeditionState,id:String,detail:VBoxContainer,grid:Gr
 			var school:String=str(ExpeditionState.SCHOOLS.get(str(item.get("school","")),"—"))
 			var previous_school:String=str(ExpeditionState.SCHOOLS.get(str(old.get("school","")),"—"))
 			detail.add_child(text_label("Тип урона: "+(school if equipped or school==previous_school else previous_school+" → "+school),15,Color("#bfcdcd")))
+			if s.weapon_enchant.get("weapon","")==id:
+				var rune:Dictionary=ExpeditionMagic.SCHOOLS[s.weapon_enchant.school]
+				detail.add_child(text_label("Руна «"+rune.rune+"» · "+("активна" if equipped else "неактивна до экипировки")+" · "+rune.desc,15,Color(rune.color)))
 			if item.has("bow_range") or old.has("bow_range"):
 				var reach:float=float(item.get("bow_range",2.45))
 				var old_reach:float=float(old.get("bow_range",2.45))
@@ -1075,6 +1084,7 @@ func add_inventory(s:ExpeditionState,category:String)->void:
 		var id:=_inventory_slot(s,kind)
 		var quality:=inventory_quality(id)
 		var label:String={"weapon":"Оружие","armor":"Броня","accessory":"Украшение"}[kind]+"\n"+_inventory_name(id)
+		if kind=="weapon" and s.weapon_enchant.get("weapon","")==id:label+=" · "+str(ExpeditionMagic.SCHOOLS[s.weapon_enchant.school].rune)
 		var slot:=button(label,func():
 			if id.is_empty():action_requested.emit("filter:"+kind)
 			else:_inventory_inspect(s,id,detail,grid,slot_buttons,count,true))
@@ -1092,6 +1102,7 @@ func add_inventory(s:ExpeditionState,category:String)->void:
 		var quality:=inventory_quality(id)
 		var equipped:bool=id in [s.weapon,s.armor,s.accessory]
 		var caption:String=str(item.name)+"\n"+BAG_QUALITY[quality]+" · ×"+str(s.quantity(id))+(" · Надето" if equipped else "")
+		if s.weapon_enchant.get("weapon","")==id:caption+=" · Руна"
 		var card:=button(caption,func():_inventory_inspect(s,id,detail,grid,slot_buttons,count,true))
 		card.icon=_inventory_icon(id,str(item.type))
 		card.toggle_mode=true

@@ -1,0 +1,13 @@
+# Existing Docker TLS edge, including an IT Inventory Caddy container.
+# Game shares its private loopback. Recreate game after edge is recreated.
+name: seal-depths
+services:
+  game:
+    extends:
+      file: compose.backend.yml
+      service: game
+    network_mode: "container:${SEAL_EDGE_CONTAINER:?Set exact existing proxy container name}"
+    environment:
+      SEAL_PORT: "19080"
+volumes:
+  accounts:

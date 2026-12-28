@@ -132,7 +132,7 @@ class Orb extends Control:
 				draw_circle(p,u*.13,c,true,-1,true)
 
 const COLORS:={"attack":"#e5bf74","skill":"#8bcfda","guard":"#a0c9a7","dodge":"#a0c9a7","field_ability_1":"#a8b7ee","field_ability_2":"#a8b7ee","target_lock":"#a8c9d3","interact":"#e8c08a","pet_tame":"#acd3a1","potion":"#dda18a","ether":"#7ec2f0","retreat":"#e0a38f","run_toggle":"#a0c9a7"}
-const SHORT_SPELLS:={"whirl":"Вихрь","fortress":"Крепость","ice":"Лёд","meteor":"Метеор","arrow":"Стрела","windstep":"Шаг","renew":"Лечение","sanctuary":"Свет","mirror_ward":"Печать","star_step":"Шаг","amber_spark":"Разряд","moon_font":"Источник"}
+const SHORT_SPELLS:={"whirl":"Вихрь","fortress":"Крепость","ice":"Лёд","meteor":"Метеор","arrow":"Стрела","windstep":"Шаг","renew":"Лечение","sanctuary":"Свет","mirror_ward":"Печать","star_step":"Шаг","amber_spark":"Разряд","moon_font":"Источник","ember_bolt":"Огонь","glacier_shard":"Мороз","storm_chain":"Гроза","light_mend":"Лечение","runic_aegis":"Оберег"}
 var stick:ExpeditionMobileStick
 var orbs:Dictionary={}
 var menus:Dictionary={}
@@ -304,8 +304,8 @@ func sync_snapshot(s:ExpeditionState,target:Dictionary,quest:String="")->void:
 	orbs.retreat.visible=fighting
 	orbs.potion.visible=fighting or base_potion_ready
 	orbs.ether.visible=fighting or base_ether_ready
-	orbs.field_ability_1.visible=not fighting and field
-	orbs.field_ability_2.visible=not fighting and field
+	orbs.field_ability_1.visible=not s.battle_magic("magic:0").is_empty() if fighting else field
+	orbs.field_ability_2.visible=not s.battle_magic("magic:1").is_empty() if fighting else field
 	orbs.target_lock.visible=not fighting and (field or bow)
 	if fighting:orbs.pet_tame.hide()
 	base_title=""
@@ -342,7 +342,14 @@ func sync_snapshot(s:ExpeditionState,target:Dictionary,quest:String="")->void:
 	queue_redraw()
 
 func sync_field(s:ExpeditionState,cooldowns:Dictionary,locked:ExpeditionWildMob,tame:ExpeditionWildMob,classic_lock:String)->void:
-	if fighting:return
+	if fighting:
+		for i in range(2):
+			var ability:=s.battle_magic("magic:"+str(i))
+			if ability.is_empty():continue
+			var orb:Orb=orbs["field_ability_"+str(i+1)]
+			orb.set_status(str(SHORT_SPELLS.get(ability.id,ability.name)),s.can_battle_magic(i))
+			orb.tooltip_text=ability.name+" · "+str(ability.cost)+" MP"
+		return
 	for i in range(2):
 		var ability:Dictionary=s.field_spell(i)
 		var id:String=str(ability.id)
@@ -390,6 +397,10 @@ func sync_timing(s:ExpeditionState,field_cooldowns:Dictionary,dodge_left:float,s
 			var left:=float(field_cooldowns.get(id,0.0))
 			if id=="arrow":left=maxf(left,swing_left)
 			orbs["field_ability_"+str(i+1)].set_status(str(SHORT_SPELLS.get(id,"Приём "+str(i+1))),spell_ready[i] and left<=.025,false,left,float(ability.cd))
+	elif fighting:
+		for i in range(2):
+			var ability:=s.battle_magic("magic:"+str(i))
+			if not ability.is_empty():orbs["field_ability_"+str(i+1)].set_status(str(SHORT_SPELLS.get(ability.id,ability.name)),s.can_battle_magic(i) and turn_left<=.025,false,turn_left,.95)
 
 func set_stamina(value:float,maximum:float)->void:
 	if is_equal_approx(stamina,value) and is_equal_approx(max_stamina,maximum):return

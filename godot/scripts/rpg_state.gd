@@ -2,7 +2,7 @@ class_name ExpeditionState
 extends RefCounted
 ## Pure, testable campaign rules. World and UI may not invent item prices,
 ## damage, experience, or rewards. Separate from the legacy web campaign.
-const VERSION := 13
+const VERSION := 14
 const RACES := {
 	"human": {"name": "Человек", "hp": 6, "mp": 6, "atk": 1, "def": 0},
 	"elf": {"name": "Эльф", "hp": 0, "mp": 14, "atk": 2, "def": 0},
@@ -146,7 +146,7 @@ const ENEMIES := {
 	"obsidian_mage":{"name":"Певец Чёрной звезды","hp":245,"atk":28,"def":8,"ac":19,"weak":["light","pierce"],"resist":["fire"],"xp":190,"gold":90,"style":"territorial"},
 	"obsidian_dragon":{"name":"Дракон обсидиана","hp":380,"atk":34,"def":11,"ac":21,"weak":["light","impact"],"resist":["fire","blade"],"xp":300,"gold":150,"style":"territorial"},
 }
-const SCHOOLS := {"blade": "рубящий", "impact": "дробящий", "fire": "огонь", "pierce": "колющий", "light": "свет"}
+const SCHOOLS := {"blade": "рубящий", "impact": "дробящий", "fire": "огонь", "pierce": "колющий", "light": "свет", "ice":"холод", "shock":"молния"}
 
 var hero_name: String = "Арден"
 var race_id: String = "human"
@@ -220,6 +220,8 @@ var guilds:=ExpeditionGuilds.new()
 var settlement:=ExpeditionSettlement.new()
 var pets:=ExpeditionPetRules.fresh()
 var field_spell_slots:Array[String]=[]
+var magic_studies:Dictionary={}
+var weapon_enchant:Dictionary={}
 var buildings:Dictionary={}
 var companions:Dictionary={"guardian":false,"mystic":false}
 var ally_roster:Dictionary=ExpeditionCompanionRules.fresh()
@@ -330,6 +332,8 @@ func new_hero(hero: String, race: String, school: String) -> bool:
 	settlement=ExpeditionSettlement.new()
 	pets=ExpeditionPetRules.fresh()
 	field_spell_slots=[]
+	magic_studies={}
+	weapon_enchant={}
 	for a in ExpeditionFieldAbilities.SKILLS[class_id]:field_spell_slots.append(a.id)
 	buildings={}
 	companions={"guardian":false,"mystic":false}
@@ -394,6 +398,7 @@ func take(id: String, count: int=1) -> bool:
 	var left := quantity(id)-count
 	if left==0:
 		inventory.erase(id)
+		if weapon_enchant.get("weapon","")==id:weapon_enchant.clear()
 	else:
 		inventory[id] = left
 	return true
@@ -592,23 +597,42 @@ func combat_preview(action: String) -> Dictionary:
 	var e: Dictionary=ENEMIES[active_enemy]
 	var t:=stats()
 	var skill:=action=="skill"
-	var school:=str(ITEMS[weapon].school if has_bow() else CLASSES[class_id].school if skill else ITEMS.get(weapon,{}).get("school","blade"))
-	var power: float=(float(t.atk)*1.6+3.0-float(e.def)*0.5) if skill else (float(t.atk)-float(e.def))
-	if has_bow():power*=bow_damage_factor(combat_distance)
+	var arcana:=battle_magic(action)
+	var school:=str(arcana.element if not arcana.is_empty() else ITEMS[weapon].school if has_bow() else CLASSES[class_id].school if skill else ITEMS.get(weapon,{}).get("school","blade"))
+	var power: float=float(t.atk)*float(arcana.power)-float(e.def)*(.5 if arcana.element=="shock" else 1.0) if not arcana.is_empty() else (float(t.atk)*1.6+3.0-float(e.def)*0.5) if skill else (float(t.atk)-float(e.def))
+	if has_bow() and arcana.is_empty():power*=bow_damage_factor(combat_distance)
 	var stance:Dictionary=STANCES.get(combat_stance,STANCES.balanced)
-	var amount:=maxi(1,roundi(power*multiplier(active_enemy,school)*float(stance.damage)))
+	var rune:=ExpeditionMagic.active(self) if arcana.is_empty() else ""
+	var rune_bonus:=ExpeditionMagic.bonus(rune,int(e.def),false,"fire" in e.resist)
+	var amount:=maxi(1,roundi(power*multiplier(active_enemy,school)*float(stance.damage)))+rune_bonus
 	var attack_bonus:=mini(10,3+level+int(t.atk/5.0)+(1 if talents.has("precision") else 0))
 	attack_bonus+=int(stance.bonus)
 	if has_bow() and skill and class_id=="ranger" and combat_distance>2.1:attack_bonus+=2
 	var dc:=int(e.ac)+(2 if active_enemy=="shade" and (round_number+1)%3==0 else 0)
 	var chance:=5+5*maxi(0,20-maxi(2,dc-attack_bonus))
-	return {"school":school,"damage":amount,"bonus":attack_bonus,"dc":dc,"chance":clampi(chance,5,95),"multiplier":multiplier(active_enemy,school),"cost":int(CLASSES[class_id].cost) if skill else 0}
+	return {"school":school,"damage":amount,"bonus":attack_bonus,"dc":dc,"chance":clampi(chance,5,95),"multiplier":multiplier(active_enemy,school),"cost":int(arcana.cost) if not arcana.is_empty() else int(CLASSES[class_id].cost) if skill else 0,"rune":rune,"rune_bonus":rune_bonus}
+
+func battle_magic(action:String)->Dictionary:
+	if not action in ["magic:0","magic:1"]:return {}
+	var slot:=int(action.trim_prefix("magic:"))
+	var spell:=field_spell(slot)
+	return spell if ExpeditionMagic.known(str(spell.get("id","")),magic_studies) else {}
+
+func can_battle_magic(slot:int)->bool:
+	if active_enemy.is_empty():return false
+	var ability:=battle_magic("magic:"+str(slot))
+	if ability.is_empty() or mp<int(ability.cost):return false
+	if ability.kind=="heal":return hp<stats().hp
+	if ability.kind=="guard":return true
+	return combat_visible and combat_distance<=float(ability.range)
 
 ## Supplied D20 rolls are generated exactly once by the controller. No
 ## wall-clock or renderer dependency: the turn transaction is deterministic.
 func turn(action: String, attack_roll: int, enemy_roll: int, pet_support:bool=false) -> Dictionary:
-	if active_enemy.is_empty() or attack_roll<1 or attack_roll>20 or enemy_roll<1 or enemy_roll>20 or not action in ["attack","skill","guard","potion","ether","retreat"]:
+	var arcana:=battle_magic(action)
+	if active_enemy.is_empty() or attack_roll<1 or attack_roll>20 or enemy_roll<1 or enemy_roll>20 or (not action in ["attack","skill","guard","potion","ether","retreat"] and arcana.is_empty()):
 		return {}
+	if not arcana.is_empty() and not can_battle_magic(int(action.trim_prefix("magic:"))):return {}
 	var e: Dictionary=ENEMIES[active_enemy]
 	var id:=active_enemy
 	var t:=stats()
@@ -627,14 +651,35 @@ func turn(action: String, attack_roll: int, enemy_roll: int, pet_support:bool=fa
 		return {"text":"Ты отступил. Раны врага сохранились.","retreat":true}
 	var result := {"hero_hit":0,"enemy_hit":0,"victory":false,"defeat":false,"text":""}
 	var lines: PackedStringArray=[]
-	if action in ["attack","skill"]:
+	var frost_factor:=1.0
+	var magic_guard:=false
+	if not arcana.is_empty() and arcana.kind in ["heal","guard"]:
+		mp-=int(arcana.cost)
+		result["magic"]=arcana.id
+		if arcana.kind=="heal":
+			var healed:=mini(int(arcana.heal),int(t.hp)-hp)
+			hp+=healed
+			lines.append(arcana.name+" · +"+str(healed)+" HP")
+		else:
+			magic_guard=true
+			lines.append(arcana.name+" · ответный урон вдвое меньше")
+	elif action in ["attack","skill"] or not arcana.is_empty():
 		var p:=combat_preview(action)
-		if action=="skill":
+		if not arcana.is_empty():
+			mp-=p.cost
+			result["magic"]=arcana.id
+		elif action=="skill":
 			mp-=p.cost
 			if class_id=="cleric":
 				hp=mini(t.hp,hp+12)
 		var hit: bool=attack_roll==20 or (attack_roll!=1 and attack_roll+int(p.bonus)>=int(p.dc))
-		var damage:int=roundi(float(p.damage)*((1.75 if talents.has("execution") else 1.6) if attack_roll==20 else 1.0)) if hit else 0
+		var damage:int=roundi(float(p.damage-p.rune_bonus)*((1.75 if talents.has("execution") else 1.6) if attack_roll==20 else 1.0))+ExpeditionMagic.bonus(p.rune,int(e.def),attack_roll==20,"fire" in e.resist) if hit else 0
+		if hit and not str(p.rune).is_empty():
+			result["rune"]=p.rune
+			lines.append("Руна · "+str(ExpeditionMagic.SCHOOLS[p.rune].rune))
+			if p.rune=="frost":frost_factor=.75
+			if p.rune=="ward":hp=mini(int(t.hp),hp+2)
+		if hit and not arcana.is_empty() and arcana.kind=="slow":frost_factor=.70
 		enemy_hp[id]=maxi(0,int(enemy_hp[id])-damage)
 		result.hero_hit=damage
 		lines.append(("Крит! " if attack_roll==20 else "")+str(damage)+" урона · D20 "+str(attack_roll)) 
@@ -681,7 +726,7 @@ func turn(action: String, attack_roll: int, enemy_roll: int, pet_support:bool=fa
 	round_number+=1
 	var approaching:=has_bow() and combat_distance>2.1
 	if approaching:
-		result["enemy_advance"]=minf(3.2,maxf(0.0,combat_distance-1.6))
+		result["enemy_advance"]=minf(3.2,maxf(0.0,combat_distance-1.6))*frost_factor
 		lines.append(e.name+" сокращает дистанцию вместо атаки")
 	var power:=1.6 if round_number%3==0 else 1.0
 	var enemy_damage:=0
@@ -692,6 +737,8 @@ func turn(action: String, attack_roll: int, enemy_roll: int, pet_support:bool=fa
 		enemy_damage=maxi(1,roundi(enemy_damage*float(STANCES.get(combat_stance,STANCES.balanced).incoming)))
 		if action=="guard":
 			enemy_damage=maxi(1,roundi(enemy_damage*0.33))
+		if magic_guard:enemy_damage=maxi(1,roundi(enemy_damage*.5))
+		enemy_damage=maxi(1,roundi(enemy_damage*frost_factor))
 	if bleeding>0:
 		var tick_damage:=1 if action=="guard" else 3
 		enemy_damage+=tick_damage
@@ -954,7 +1001,13 @@ func field_damage(kind:String,skill:bool,roll:int,distance:float=1.8)->int:
 	if has_bow():power*=bow_damage_factor(distance)
 	if talents.has("field_blade"):
 		power*=1.2
-	return maxi(1,roundi(power*(1.6 if roll==20 else 1.0)))
+	return maxi(1,roundi(power*(1.6 if roll==20 else 1.0)))+field_rune_bonus(kind,roll)
+
+func field_rune_bonus(kind:String,roll:int)->int:
+	if roll<2 or roll>20 or not FIELD_MOBS.has(kind):return 0
+	var rune:=ExpeditionMagic.active(self)
+	if rune=="ward":hp=mini(int(stats().hp),hp+2)
+	return ExpeditionMagic.bonus(rune,int(FIELD_MOBS[kind].def),roll==20)
 
 func can_build(kind:String,c:Vector2i)->bool:
 	var key:=ExpeditionBuildRules.cell_key(c)
@@ -1273,12 +1326,20 @@ func claim_highland(reward:String)->bool:
 
 func field_spell(slot:int)->Dictionary:
 	if slot<0 or slot>=field_spell_slots.size():return {}
-	return ExpeditionFieldAbilities.find(class_id,field_spell_slots[slot])
+	var id:=field_spell_slots[slot]
+	if ExpeditionMagic.known(id,magic_studies):return ExpeditionMagic.spell(id)
+	return ExpeditionFieldAbilities.find(class_id,id)
+
+func available_spells()->Array[Dictionary]:
+	var result:=ExpeditionFieldAbilities.available(class_id,level)
+	for ability in ExpeditionMagic.SPELLS:
+		if magic_studies.has(ability.school):result.append(ability)
+	return result
 
 func equip_field_spell(slot:int,id:String)->bool:
 	if slot<0 or slot>=2 or not active_enemy.is_empty():return false
 	var allowed:=false
-	for a in ExpeditionFieldAbilities.available(class_id,level):
+	for a in available_spells():
 		if a.id==id:allowed=true;break
 	if not allowed:return false
 	var from:=field_spell_slots.find(id)
@@ -1339,7 +1400,7 @@ func claim_moon_hunt(kind:String)->bool:
 	return true
 
 func save_data() -> Dictionary:
-	return {"version":VERSION,"hero_name":hero_name,"race":race_id,"class":class_id,"level":level,"xp":xp,"points":points,"gold":gold,"hp":hp,"mp":mp,"training":training.duplicate(),"inventory":inventory.duplicate(),"weapon":weapon,"armor":armor,"accessory":accessory,"enemy_hp":enemy_hp.duplicate(),"quest":quest,"chest":chest_opened,"herbs":herbs_collected,"won":won,"region":region,"frontier_ore":frontier_ore,"frontier_herbs":frontier_herbs,"smith_stage":smith_stage,"herb_stage":herb_stage,"city_reward":city_reward,"talents":talents.duplicate(),"deep_quest":deep_quest,"deep_clues":deep_clues.duplicate(),"deep_runes":deep_runes,"deep_attempts":deep_attempts,"deep_trap":deep_trap,"deep_cache":deep_cache,"deep_reward":deep_reward,"wild_origin":wild_origin,"contracts":contracts.duplicate(true),"field_discoveries":field_discoveries.duplicate(),"waystones":waystones.duplicate(),"world_destroyed":world_destroyed.duplicate(),"resource_ready":resource_ready.duplicate(),"npc_sim":npc_sim.save_data(),"crafting":crafting.save_data(),"guilds":guilds.save_data(),"settlement":settlement.save_data(),"pets":pets.duplicate(true),"field_spell_slots":field_spell_slots.duplicate(),"buildings":buildings.duplicate(),"companions":companions.duplicate(),"ally_roster":ally_roster.duplicate(true),"ally_focus":ally_focus.duplicate(),"world_minutes":world_minutes,"camp_stage":camp_stage,"camp_processed":camp_processed,"camp_night_kills":camp_night_kills,"survey_claimed":survey_claimed,"storage":storage.duplicate(true),"highland_quest":highland_quest,"highland_sites":highland_sites.duplicate(),"highland_boss":highland_boss,"highland_reward":highland_reward,"moon_quest":moon_quest,"moon_sites":moon_sites.duplicate(),"moon_reward":moon_reward,"moon_hunts":moon_hunts.duplicate(true)}
+	return {"version":VERSION,"hero_name":hero_name,"race":race_id,"class":class_id,"level":level,"xp":xp,"points":points,"gold":gold,"hp":hp,"mp":mp,"training":training.duplicate(),"inventory":inventory.duplicate(),"weapon":weapon,"armor":armor,"accessory":accessory,"enemy_hp":enemy_hp.duplicate(),"quest":quest,"chest":chest_opened,"herbs":herbs_collected,"won":won,"region":region,"frontier_ore":frontier_ore,"frontier_herbs":frontier_herbs,"smith_stage":smith_stage,"herb_stage":herb_stage,"city_reward":city_reward,"talents":talents.duplicate(),"deep_quest":deep_quest,"deep_clues":deep_clues.duplicate(),"deep_runes":deep_runes,"deep_attempts":deep_attempts,"deep_trap":deep_trap,"deep_cache":deep_cache,"deep_reward":deep_reward,"wild_origin":wild_origin,"contracts":contracts.duplicate(true),"field_discoveries":field_discoveries.duplicate(),"waystones":waystones.duplicate(),"world_destroyed":world_destroyed.duplicate(),"resource_ready":resource_ready.duplicate(),"npc_sim":npc_sim.save_data(),"crafting":crafting.save_data(),"guilds":guilds.save_data(),"settlement":settlement.save_data(),"pets":pets.duplicate(true),"field_spell_slots":field_spell_slots.duplicate(),"magic_studies":magic_studies.duplicate(),"weapon_enchant":weapon_enchant.duplicate(),"buildings":buildings.duplicate(),"companions":companions.duplicate(),"ally_roster":ally_roster.duplicate(true),"ally_focus":ally_focus.duplicate(),"world_minutes":world_minutes,"camp_stage":camp_stage,"camp_processed":camp_processed,"camp_night_kills":camp_night_kills,"survey_claimed":survey_claimed,"storage":storage.duplicate(true),"highland_quest":highland_quest,"highland_sites":highland_sites.duplicate(),"highland_boss":highland_boss,"highland_reward":highland_reward,"moon_quest":moon_quest,"moon_sites":moon_sites.duplicate(),"moon_reward":moon_reward,"moon_hunts":moon_hunts.duplicate(true)}
 
 static func integer(value: Variant, lo: int, hi: int) -> bool:
 	return (typeof(value)==TYPE_INT or typeof(value)==TYPE_FLOAT) and is_finite(float(value)) and float(value)==floor(float(value)) and float(value)>=lo and float(value)<=hi
@@ -1562,13 +1623,17 @@ static func load_data(raw: Variant) -> ExpeditionState:
 	if int(d.version)>=10:
 		s.crafting=ExpeditionCrafting.from_data(d.get("crafting"))
 		if s.crafting==null:return null
+	if int(d.version)>=14:
+		if not ExpeditionMagic.validate(d.get("magic_studies"),d.get("weapon_enchant"),s):return null
+		s.magic_studies=d.magic_studies.duplicate()
+		s.weapon_enchant=d.weapon_enchant.duplicate()
 	if int(d.version)>=12:
 		s.guilds=ExpeditionGuilds.from_data(d.get("guilds"))
 		s.settlement=ExpeditionSettlement.from_data(d.get("settlement"),s.buildings)
 		s.pets=ExpeditionPetRules.validate(d.get("pets"))
 		if s.guilds==null or s.settlement==null or s.pets.is_empty() or typeof(d.get("field_spell_slots"))!=TYPE_ARRAY or d.field_spell_slots.size()!=2 or d.field_spell_slots[0]==d.field_spell_slots[1]:return null
 		var available:Dictionary={}
-		for spell in ExpeditionFieldAbilities.available(s.class_id,s.level):available[spell.id]=true
+		for spell in s.available_spells():available[spell.id]=true
 		s.field_spell_slots.clear()
 		for id in d.field_spell_slots:
 			if typeof(id)!=TYPE_STRING or not available.has(id):return null

@@ -1,0 +1,13 @@
+# Linux only: existing reverse proxy on the host. The game listens only on
+# host loopback 19080; there are no new published ports.
+name: seal-depths
+services:
+  game:
+    extends:
+      file: compose.backend.yml
+      service: game
+    network_mode: host
+    environment:
+      SEAL_PORT: "19080"
+volumes:
+  accounts:

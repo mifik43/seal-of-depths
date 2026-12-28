@@ -16,3 +16,11 @@ The 2K WebP backgrounds are derived from official CC0 tone-mapped equirectangula
 - [Kloppenheim 03 pure sky](https://polyhaven.com/a/kloppenheim_03_puresky) — MD5 `05c8325777aa95286a57370ca0dd9b65`.
 - [Kloppenheim 06 pure sky](https://polyhaven.com/a/kloppenheim_06_puresky) — MD5 `958a8792cecb20d602dab110ebc23e06`.
 - [Kloppenheim 02 pure sky](https://polyhaven.com/a/kloppenheim_02_puresky) — MD5 `8b52a7ae1836960ec85e2ad50451b7c7`.
+
+## Native high-quality displacement
+Original 1K JPG height maps from the same five CC0 material sets, verified against provider MD5 and resized to 512px lossless WebP. Parallax occlusion mapping is opt-in via the Forward+ Vulkan profile; no triplanar or browser materials use it, and it does not change collision geometry.
+- medieval_blocks_02: `7b1cbccb24e0424c9bfaec5d36e807e9`
+- mossy_cobblestone: `2a5920ac5ac0ca964b46cbd9a24e3413`
+- medieval_wood: `8418a74968b546c3d9022b27c77f9563`
+- roof_slates_03: `b63d99508f6e18bd282e32dade8e0478`
+- clay_roof_tiles_03: `7f11efea5ffecc8925dd5716875b1b77`

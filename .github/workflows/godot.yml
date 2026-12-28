@@ -85,6 +85,10 @@ jobs:
           timeout 90s Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://tests/scenery_suite.gd --fixed-fps 60 2>&1 | tee /tmp/scenery_suite.log
           if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:' /tmp/scenery_suite.log; then exit 1; fi
           grep -E 'SCENERY TESTS: [0-9]+/[0-9]+ PASS' /tmp/scenery_suite.log
+          timeout 160s Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://tests/magic_suite.gd --fixed-fps 60 2>&1 | tee /tmp/magic_suite.log
+          if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:|^FAIL:' /tmp/magic_suite.log; then exit 1; fi
+          timeout 90s Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://tests/graphics_profile_suite.gd --fixed-fps 60 2>&1 | tee /tmp/graphics_profile_suite.log
+          if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:|^FAIL:' /tmp/graphics_profile_suite.log; then exit 1; fi
           timeout 90s Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://tests/update_suite.gd --fixed-fps 60 2>&1 | tee /tmp/update_suite.log
           if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:' /tmp/update_suite.log; then exit 1; fi
           grep -E 'ANDROID UPDATE TESTS: [0-9]+/[0-9]+ passed' /tmp/update_suite.log

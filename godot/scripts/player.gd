@@ -10,6 +10,8 @@ var attack_anim:Tween
 var recoil_anim:Tween
 var visual_school:String="blade"
 var visual_item:String=""
+var visual_enchant:String=""
+var rune_marks:Node3D
 var tool_active:bool=false
 var touch_index:int=-1
 var stamina:float=100
@@ -64,15 +66,17 @@ func refresh_hand_frame()->void:
 		weapon_pivot.position=hand_rest_position()
 		weapon_pivot.rotation=hand_rest_rotation()
 
-func set_visual_weapon(school:String,item_id:String="")->void:
+func set_visual_weapon(school:String,item_id:String="",enchantment:String="")->void:
 	visual_school=school
 	visual_item=item_id
 	tool_active=false
 	clear_hand()
 	build_weapon(school)
 	build_grip()
+	set_visual_enchant(enchantment)
 
 func clear_hand()->void:
+	rune_marks=null
 	bow_strings.clear()
 	bow_arrow=null
 	for child in weapon_pivot.get_children():
@@ -92,6 +96,44 @@ func build_weapon(school:String)->void:
 		MeshFactory.weapon_mace(weapon_pivot,visual_item in ["forge_hammer","camp_axe"])
 	else:
 		MeshFactory.sword(weapon_pivot)
+
+## Small inlaid runes are attached to the weapon, not to the camera or
+## player world position. They survive a gathering animation but are hidden
+## on tools. A school change replaces all previous geometry/materials.
+func set_visual_enchant(school:String)->void:
+	visual_enchant=school if ExpeditionMagic.SCHOOLS.has(school) else ""
+	if is_instance_valid(rune_marks):
+		weapon_pivot.remove_child(rune_marks)
+		rune_marks.queue_free()
+	rune_marks=null
+	if visual_enchant.is_empty() or tool_active:return
+	rune_marks=MeshFactory.pivot(weapon_pivot)
+	rune_marks.name="WeaponRuneInlay"
+	var tint:=Color(ExpeditionMagic.SCHOOLS[visual_enchant].color)
+	var m:=MeshFactory.glow(tint,.85)
+	m.roughness=.38
+	m.metallic=.18
+	# Different physical placement for shaped weapons; no large light attached
+	# to the camera (it would wash out nearby walls).
+	if visual_school=="bow":
+		for side in [-1,1]:
+			for y in [.18,.27,.36]:
+				var mark:=MeshFactory.box(rune_marks,Vector3(.034,.009,.006),Vector3(0,side*y,-.076),m,Vector3(0,0,side*.5))
+				mark.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	elif visual_school in ["fire","light","impact"] and not visual_item in ["warden_blade","moon_edge"]:
+		for y in [.24,.33,.41]:
+			for side in [-1,1]:
+				var mark:=MeshFactory.box(rune_marks,Vector3(.027,.027,.005),Vector3(0,y,side*.030),m,Vector3(0,0,PI/4))
+				mark.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	else:
+		var short_blade:=visual_school=="pierce"
+		var count:=2 if short_blade else 5
+		for i in range(count):
+			var y:=.215+float(i)*(.045 if short_blade else .073)
+			for side in [-1,1]:
+				for angle in [-.57,.57]:
+					var mark:=MeshFactory.box(rune_marks,Vector3(.021 if short_blade else .028,.003,.002),Vector3(0,y,side*.012),m,Vector3(0,0,angle))
+					mark.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 func bow_link(mesh:MeshInstance3D,a:Vector3,b:Vector3)->void:
 	var direction:=b-a
@@ -264,10 +306,10 @@ func gather_swing(tool:String)->void:
 		MeshFactory.sphere(weapon_pivot,.085,Vector3(0,.11,0),MeshFactory.material(Color("#bd9270")),Vector3(.8,1.3,1.0))
 	build_grip()
 	animate_hand(false)
-	attack_anim.tween_callback(func():set_visual_weapon(visual_school,visual_item))
+	attack_anim.tween_callback(func():set_visual_weapon(visual_school,visual_item,visual_enchant))
 
 func strike(magic:bool=false)->void:
-	if tool_active:set_visual_weapon(visual_school,visual_item)
+	if tool_active:set_visual_weapon(visual_school,visual_item,visual_enchant)
 	animate_hand(magic)
 
 func animate_hand(magic:bool=false)->void:

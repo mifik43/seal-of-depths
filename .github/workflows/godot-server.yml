@@ -1,0 +1,54 @@
+name: Godot dedicated WSS deployment
+on:
+  push:
+    branches: [engine/godot]
+    paths:
+      - 'godot/**'
+      - '.github/workflows/godot-server.yml'
+  pull_request:
+    branches: [engine/godot]
+    paths:
+      - 'godot/**'
+      - '.github/workflows/godot-server.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  public-wss:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch and verify exact official test binaries
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/seal-bin"
+          cd "$RUNNER_TEMP/seal-bin"
+          curl -fL --retry 3 --proto '=https' https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip -o godot.zip
+          echo 'df6cc1aa1dab73ae61bfe9607a4cbcd8e9d8312f1c2792bc7234c2c3bb3b8893  godot.zip' | sha256sum -c
+          unzip -q godot.zip
+          curl -fL --retry 3 --proto '=https' https://github.com/caddyserver/caddy/releases/download/v2.11.9/caddy_2.11.9_linux_amd64.tar.gz -o caddy.tar.gz
+          echo '5b8cb7faf8726a2028ad96a66e54e6e81e8f361bc6177fb  caddy.tar.gz' | sha256sum -c
+          tar xzf caddy.tar.gz caddy
+          echo "GODOT_BIN=$RUNNER_TEMP/seal-bin/Godot_v4.8-stable_linux.x86_64" >> "$GITHUB_ENV"
+          echo "CADDY_BIN=$RUNNER_TEMP/seal-bin/caddy" >> "$GITHUB_ENV"
+      - name: Real Godot clients through private verified WSS
+        run: bash godot/deploy/server/test-public-wss.sh
+      - name: Validate Compose files and build both pinned images
+        working-directory: godot/deploy/server
+        env:
+          SEAL_DOMAIN: coop.example.org
+          SEAL_WEB_ORIGIN: https://seal-of-depths-3d.maroonstoat4096.chatgpt.site
+          SEAL_ACME_EMAIL: operator@example.org
+          SEAL_EDGE_CONTAINER: test-existing-proxy
+        run: |
+          set -euo pipefail
+          for file in compose.yml compose.backend.yml compose.host-proxy.yml compose.edge-container.yml; do
+            docker compose -f "$file" config --quiet
+          done
+          docker compose -f compose.yml build --pull
+      - name: Real non-root game container, WSS and backup/restore
+        env:
+          SEAL_TEST_MODE: container
+        run: bash godot/deploy/server/test-public-wss.sh
