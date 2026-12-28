@@ -127,7 +127,7 @@ static func humanoid(parent: Node3D, style: String, tint: Color, steel_tex:Textu
 	bones.left_leg=add_joint(skeleton,"left_leg",-1,Vector3(-0.14,0.94,0))
 	bones.right_leg=add_joint(skeleton,"right_leg",-1,Vector3(0.14,0.94,0))
 	bones.head=add_joint(skeleton,"head",bones.torso,Vector3(0,0.74,0))
-	var metal:=material(Color("#777d83"),0.48,0.48,steel_tex)
+	var metal:=material(Color("#576070") if style=="shade" else Color("#5d4e75") if style=="lich" else Color("#8d7660") if style=="reaver" else Color("#777d83"),0.48,0.48,steel_tex)
 	var gold:=material(Color("#ad8950"),0.46,0.54)
 	var cloth:=material(tint,0.96)
 	var boots:=material(Color("#392e2b"),0.91)
@@ -142,7 +142,7 @@ static func humanoid(parent: Node3D, style: String, tint: Color, steel_tex:Textu
 	if style!="npc":
 		cylinder(head,0.16,0.25,0.19,Vector3(0,0.15,0),metal)
 		for x in [-0.09,0.09]:
-			sphere(head,0.036,Vector3(x,0.02,-0.19),glow(Color("#e8a767") if style=="boss" else Color("#9fc9d3"),1.8))
+			sphere(head,0.036,Vector3(x,0.02,-0.19),glow(Color("#e8a767") if style=="boss" else Color("#d6a5ff") if style=="lich" else Color("#e88e73") if style=="reaver" else Color("#9fc9d3"),1.8))
 	else:
 		cylinder(head,0.22,0.27,0.12,Vector3(0,0.17,0),cloth)
 		for x in [-0.085,0.085]:
@@ -161,14 +161,33 @@ static func humanoid(parent: Node3D, style: String, tint: Color, steel_tex:Textu
 		sphere(leg,0.10,Vector3(0,-0.48,0),metal)
 		cylinder(leg,0.085,0.11,0.33,Vector3(0,-0.68,0),metal)
 		box(leg,Vector3(0.19,0.15,0.32),Vector3(0,-0.86,-0.065),boots)
-	if style!="npc":
-		var blade:=sword(right_arm,Vector3(0,-0.60,-0.05),style=="boss")
+	if style=="lich":
+		var staff:=pivot(right_arm,Vector3(0,-0.62,-0.09))
+		cylinder(staff,0.045,0.060,1.55,Vector3(0,0.35,0),metal)
+		cylinder(staff,0.19,0.08,0.19,Vector3(0,1.17,0),gold)
+		sphere(staff,0.14,Vector3(0,1.34,0),glow(Color("#d8a2ff"),2.0))
+		box(upper,Vector3(0.78,1.10,0.10),Vector3(0,0.05,0.23),cloth,Vector3(0.15,0,0))
+		cylinder(head,0.07,0.31,0.38,Vector3(0,0.36,0),gold)
+	elif style=="reaver":
+		var axe:=pivot(right_arm,Vector3(0,-0.62,-0.06))
+		cylinder(axe,0.04,0.05,1.35,Vector3(0,0.37,0),boots)
+		box(axe,Vector3(0.55,0.36,0.11),Vector3(0.14,0.95,0),metal,Vector3(0,0,0.13))
+		box(axe,Vector3(0.08,0.39,0.13),Vector3(0.42,0.95,0),gold)
+		axe.rotation.x=-1.1
+		for x in [-0.37,0.37]:
+			cylinder(upper,0,0.10,0.30,Vector3(x,0.65,0),metal,Vector3(0,0,x*1.1))
+	elif style!="npc":
+		var blade:=sword(right_arm,Vector3(0,-0.60,-0.05),style=="boss" or style=="shade")
 		blade.rotation.x=-1.42
 		box(left_arm,Vector3(0.33,0.53,0.12),Vector3(-0.02,-0.34,-0.15),metal)
 		box(left_arm,Vector3(0.10,0.43,0.15),Vector3(-0.02,-0.34,-0.18),gold)
-	if style=="boss":
+	if style=="shade":
+		cylinder(head,0.05,0.29,0.30,Vector3(0,0.25,0),cloth)
+		box(upper,Vector3(0.69,0.94,0.08),Vector3(0,0.05,0.22),cloth,Vector3(0.12,0,0))
+	if style in ["boss","lich","reaver"]:
 		rig.scale=Vector3(1.30,1.30,1.30)
-		box(head,Vector3(0.76,0.08,0.12),Vector3(0,0.25,-0.04),gold)
-		for x in [-0.18,0.0,0.18]:
-			cylinder(upper,0,0.06,0.18,Vector3(x,1.10,0),gold)
+		if style=="boss":
+			box(head,Vector3(0.76,0.08,0.12),Vector3(0,0.25,-0.04),gold)
+			for x in [-0.18,0.0,0.18]:
+				cylinder(upper,0,0.06,0.18,Vector3(x,1.10,0),gold)
 	return {"rig":rig,"skeleton":skeleton,"bones":bones,"left_arm":left_arm,"right_arm":right_arm,"left_leg":left_leg,"right_leg":right_leg}

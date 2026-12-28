@@ -239,7 +239,7 @@ func make_creation()->void:
 	update_creation_preview()
 	c.add_child(button("Начать новый поход",func():new_requested.emit(name_field.text,str(race_select.get_selected_metadata()),str(class_select.get_selected_metadata()))))
 	c.add_child(button("Продолжить сохранение Godot",func():resume_requested.emit(),not ExpeditionSave.exists()))
-	c.add_child(button("Сетевой полигон · локальный сервер",func():get_tree().change_scene_to_file("res://scenes/network_lab.tscn")))
+	c.add_child(button("Совместный поход · локальный сервер",func():get_tree().change_scene_to_file("res://scenes/network_lab.tscn")))
 	c.add_child(text_label("ПК: WASD, мышь/стрелки, E, I, клавиши 1–6. Смартфон: экранные кнопки, свайп обзор; удобнее горизонтально.",15,Color("#9eb6b7")))
 
 func update_creation_preview()->void:
@@ -285,6 +285,8 @@ func refresh(s:ExpeditionState,target:Dictionary)->void:
 		quest_label.text="Речная Гавань → Железный Дозор
 Кузнец %d/2 · Травница %d/2
 Голем %s · Ворота %s"%[s.smith_stage,s.herb_stage,"✓" if s.enemy_hp.golem==0 else "—","✓" if s.city_unlocked() else "закрыты"]
+	elif s.region=="crypt":
+		quest_label.text="Крипта Забытых · руны %d/3\nНадписи %d/3 · врата %s"%[s.deep_runes,s.deep_clues.size(),"открыты" if s.deep_gate_open() else "закрыты"]
 	elif s.won:
 		quest_label.text="Печать разрушена. Дорога в Гавань открыта."
 	var fighting:=not s.active_enemy.is_empty()

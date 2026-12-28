@@ -18,7 +18,7 @@ func setup(id:String,dungeon:ExpeditionDungeon,spawn:Vector2i=Vector2i(-1,-1))->
 	mode=ExpeditionState.ENEMIES[id].style
 	home=ExpeditionDungeon.ENEMY_CELLS[id] if spawn.x<0 else spawn
 	goal=home
-	var boss:=id in ["warden","golem"]
+	var boss:=id in ["warden","golem","lich","reaver"]
 	var height:=2.25 if boss else 1.15 if id=="slime" else 1.76
 	position=ExpeditionDungeon.cell_position(home)+Vector3(0,height/2.0,0)
 	collision_layer=4
@@ -39,11 +39,11 @@ func setup(id:String,dungeon:ExpeditionDungeon,spawn:Vector2i=Vector2i(-1,-1))->
 		for x in [-0.16,0.16]:
 			MeshFactory.sphere(root,0.065,Vector3(x,0.47,-0.43),MeshFactory.glow(Color("#e1e9a1"),0.7))
 	else:
-		parts=MeshFactory.humanoid(root,"boss" if boss else "skeleton",Color("#587e83") if id=="golem" else Color("#98734e") if boss else Color("#646e80"),dungeon.steel_tex)
+		parts=MeshFactory.humanoid(root,id if id in ["shade","reaver","lich"] else "boss" if boss else "skeleton",Color("#587e83") if id=="golem" else Color("#6a477e") if id=="lich" else Color("#9b644b") if id=="reaver" else Color("#7d7a9a") if id=="shade" else Color("#98734e") if boss else Color("#646e80"),dungeon.steel_tex)
 	label=world.marker(root,ExpeditionState.ENEMIES[id].name,height+0.33)
 
 func reset_position()->void:
-	var height:float=2.25 if identity in ["warden","golem"] else 1.15 if identity=="slime" else 1.76
+	var height:float=2.25 if identity in ["warden","golem","lich","reaver"] else 1.15 if identity=="slime" else 1.76
 	global_position=ExpeditionDungeon.cell_position(home)+Vector3(0,height/2.0,0)
 	velocity=Vector3.ZERO
 	goal=home
@@ -68,7 +68,7 @@ func update_motion(delta:float,player:ExpeditionPlayer,paused:bool)->bool:
 	var territorial:=mode=="territorial" and sees and distance<4.2
 	if (aggressive or territorial) and distance<1.85:
 		return true
-	if identity in ["warden","golem"]:
+	if identity in ["warden","golem","lich","reaver"]:
 		if sees:
 			look_at(Vector3(player.global_position.x,global_position.y,player.global_position.z),Vector3.UP)
 			if distance>1.8 and distance<4.2 and global_position.distance_to(ExpeditionDungeon.cell_position(home))<4.4:

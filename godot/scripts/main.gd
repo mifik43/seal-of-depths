@@ -83,7 +83,14 @@ func resume_game()->void:
 	start(next)
 	hud.notify("Сохранение загружено. Ты вернулся к безопасному лагерю своей области.")
 
-func start(next:ExpeditionState)->void:
+func arrival_cell()->Vector2i:
+	if state.region=="frontier":
+		return ExpeditionFrontier.ARRIVAL
+	if state.region=="crypt":
+		return ExpeditionCrypt.ARRIVAL
+	return ExpeditionDungeon.START
+
+func start(next:ExpeditionState,from_crypt:bool=false)->void:
 	if is_instance_valid(player):
 		remove_child(player)
 		player.queue_free()
@@ -92,25 +99,27 @@ func start(next:ExpeditionState)->void:
 		dungeon.queue_free()
 	state=next
 	enemies={}
-	dungeon=ExpeditionFrontier.new() if state.region=="frontier" else ExpeditionDungeon.new()
+	dungeon=ExpeditionFrontier.new() if state.region=="frontier" else ExpeditionCrypt.new() if state.region=="crypt" else ExpeditionDungeon.new()
 	add_child(dungeon)
 	dungeon.build()
 	player=ExpeditionPlayer.new()
 	add_child(player)
 	player.build()
-	player.position=ExpeditionDungeon.cell_position(ExpeditionFrontier.ARRIVAL if state.region=="frontier" else ExpeditionDungeon.START)+Vector3(0,0.90,0)
+	player.position=ExpeditionDungeon.cell_position(ExpeditionFrontier.CITY_CENTER if from_crypt and state.region=="frontier" else arrival_cell())+Vector3(0,0.90,0)
 	player.rotation.y=-PI/2
 	player.mobile=mobile
 	player.action_pressed.connect(action)
 	player.set_visual_weapon(str(ExpeditionState.ITEMS[state.weapon].school))
-	for id in (["golem"] if state.region=="frontier" else ExpeditionDungeon.ENEMY_CELLS.keys()):
+	for id in (["golem"] if state.region=="frontier" else ExpeditionCrypt.MOB_CELLS.keys() if state.region=="crypt" else ExpeditionDungeon.ENEMY_CELLS.keys()):
 		if int(state.enemy_hp[id])>0:
 			var enemy:=ExpeditionEnemy.new()
 			dungeon.add_child(enemy)
-			enemy.setup(id,dungeon,ExpeditionFrontier.BOSS_CELL if id=="golem" else Vector2i(-1,-1))
+			enemy.setup(id,dungeon,ExpeditionFrontier.BOSS_CELL if id=="golem" else ExpeditionCrypt.MOB_CELLS[id] if state.region=="crypt" else Vector2i(-1,-1))
 			enemies[id]=enemy
 	if state.region=="frontier":
 		(dungeon as ExpeditionFrontier).sync_world(state)
+	elif state.region=="crypt":
+		(dungeon as ExpeditionCrypt).sync_crypt(state)
 	else:
 		if state.chest_opened:
 			dungeon.animate_chest(false)
@@ -122,7 +131,7 @@ func start(next:ExpeditionState)->void:
 	panel_id=""
 	hud.show_game()
 	player.lock_controls(false)
-	hud.notify("Речная Гавань. Поговори с Лиарой, кузнецом и травницей." if state.region=="frontier" else "Подойди к капитану и поговори: E. Клик по сцене — захват мыши, Esc — курсор.")
+	hud.notify("Речная Гавань. Поговори с Лиарой, кузнецом и травницей." if state.region=="frontier" else "Крипта Забытых. Поговори с архивариусом, найди надписи." if state.region=="crypt" else "Подойди к капитану и поговори: E. Клик по сцене — захват мыши, Esc — курсор.")
 	update_target()
 	hud.refresh(state,near_target)
 
@@ -147,6 +156,8 @@ func update_target()->void:
 	for entry in dungeon.interactables:
 		if (entry.id=="herbs" and state.herbs_collected) or (entry.id=="chest" and state.chest_opened) or (entry.id=="frontier_ore" and state.frontier_ore) or (entry.id=="frontier_herbs" and state.frontier_herbs):
 			continue
+		if (entry.id=="deep_trap" and (state.deep_trap!=0 or not state.talents.has("trap_sense"))) or (entry.id=="deep_cache" and state.deep_cache):
+			continue
 		var distance:=Vector2(player.position.x-entry.pos.x,player.position.z-entry.pos.z).length()
 		if distance<best and visible_between(entry.pos):
 			best=distance
@@ -165,6 +176,13 @@ func _physics_process(delta:float)->void:
 		return
 	fight_delay=maxf(0,fight_delay-delta)
 	var paused:=hud.service_open or not state.active_enemy.is_empty()
+	if state.region=="crypt" and not paused and state.deep_trap==0:
+		var trap:=ExpeditionDungeon.cell_position(ExpeditionCrypt.PRESSURE)
+		if Vector2(player.position.x-trap.x,player.position.z-trap.z).length()<0.72 and state.trigger_trap():
+			(dungeon as ExpeditionCrypt).sync_crypt(state)
+			hud.notify("Нажимная ловушка сработала. −14 HP.")
+			sfx.play("hit")
+			persist_silent()
 	for id in enemies:
 		if state.enemy_hp[id]<=0:
 			continue
@@ -215,13 +233,15 @@ func combat_action(id:String)->void:
 		sfx.play("loot")
 		if state.region=="frontier":
 			(dungeon as ExpeditionFrontier).sync_world(state)
+		elif state.region=="crypt":
+			(dungeon as ExpeditionCrypt).sync_crypt(state)
 		elif state.gate_open():
 			dungeon.open_gate(true)
 		player.lock_controls(false)
 		persist_silent()
 	elif result.get("defeat",false):
 		e.reset_position()
-		player.position=ExpeditionDungeon.cell_position(ExpeditionFrontier.ARRIVAL if state.region=="frontier" else ExpeditionDungeon.START)+Vector3(0,0.90,0)
+		player.position=ExpeditionDungeon.cell_position(arrival_cell())+Vector3(0,0.90,0)
 		player.rotation.y=-PI/2
 		player.lock_controls(false)
 		fight_delay=1.8
@@ -315,11 +335,30 @@ func action(id:String)->void:
 			hud.notify("Путь свободен." if state.city_unlocked() else "Для прохода нужны обучение кузнечному делу и победа над рудным големом.")
 		elif target=="return_dungeon":
 			open_panel("return_dungeon")
+		elif target.begins_with("clue:"):
+			state.read_clue(target.trim_prefix("clue:"))
+			persist_silent()
+			open_panel(target)
+		elif target=="deep_trap":
+			if state.disarm_trap():
+				(dungeon as ExpeditionCrypt).sync_crypt(state)
+				hud.notify("Ловушка обезврежена. +18 опыта.")
+				persist_silent()
+		elif target=="deep_cache":
+			if state.open_deep_cache():
+				(dungeon as ExpeditionCrypt).sync_crypt(state)
+				hud.notify("Тайник: два зелья и 28 золота.")
+				sfx.play("loot")
+				persist_silent()
+		elif target=="deep_gate":
+			hud.notify("Врата открыты." if state.deep_gate_open() else "Нужны три верные руны и победа над двумя стражами.")
 		else:
 			open_panel(target)
 		hud.refresh(state,near_target)
 	elif id=="rest" and (panel_id=="camp" or near_target.get("id","")=="camp"):
 		state.restore()
+		if state.region=="crypt":
+			state.deep_attempts=0
 		hud.notify("Костёр восстановил здоровье и ману.")
 		sfx.play("rune")
 		persist_silent()
@@ -328,10 +367,11 @@ func action(id:String)->void:
 	hud.refresh(state,near_target)
 
 func handle_service(id:String)->void:
-	if id=="travel:frontier" and panel_id=="finish" or id=="travel:dungeon" and panel_id=="return_dungeon":
+	if (id=="travel:frontier" and panel_id in ["finish","return_frontier"]) or (id=="travel:dungeon" and panel_id=="return_dungeon") or (id=="travel:crypt" and panel_id=="enter_crypt"):
+		var from_crypt:=state.region=="crypt"
 		if state.travel(id.trim_prefix("travel:")):
 			hud.close_service()
-			start(state)
+			start(state,from_crypt)
 			persist_silent()
 		return
 	var ok:=false
@@ -355,6 +395,23 @@ func handle_service(id:String)->void:
 		ok=outside_use(id.trim_prefix("use:"))
 	elif id.begins_with("talent:") and panel_id=="inventory":
 		ok=state.learn_talent(id.trim_prefix("talent:"))
+		if ok and state.region=="crypt":
+			(dungeon as ExpeditionCrypt).sync_crypt(state)
+	elif panel_id=="archivist" and id=="accept_deep":
+		ok=state.accept_deep_quest()
+	elif panel_id=="deep_altar" and id.begins_with("rune:"):
+		var previous:int=state.deep_attempts
+		ok=state.place_rune(id.trim_prefix("rune:"))
+		(dungeon as ExpeditionCrypt).sync_crypt(state)
+		if state.deep_attempts>previous:
+			persist_silent()
+			hud.notify("Неверная руна. Последовательность сброшена, −3 MP.")
+			open_panel(panel_id)
+			return
+	elif panel_id=="deep_core" and id.begins_with("deep_reward:"):
+		ok=state.claim_deep(id.trim_prefix("deep_reward:"))
+		if ok:
+			(dungeon as ExpeditionCrypt).sync_crypt(state)
 	elif (panel_id=="smith" and id in ["smith_accept","smith_craft"]) or (panel_id=="herbalist" and id in ["herb_accept","herb_craft"]):
 		ok=state.profession(id)
 		if ok:
@@ -448,6 +505,9 @@ func open_panel(id:String)->void:
 Юг: серебролист (10,14).")
 				hud.add_text("Профессии: кузнец "+str(state.smith_stage)+"/2, травница "+str(state.herb_stage)+"/2.
 Ворота: "+("открыты" if state.city_unlocked() else "закрыты")+" · Награда Дозора: "+("получена" if state.city_reward else "не получена"))
+			elif state.region=="crypt":
+				hud.add_text("Крипта: надписи "+str(state.deep_clues.size())+"/3 · руны "+str(state.deep_runes)+"/3 · стражи "+str(int(state.enemy_hp.shade==0)+int(state.enemy_hp.reaver==0))+"/2 · Сердце "+("очищено" if state.deep_reward!="" else "не очищено"))
+				hud.add_text("Врата в центре (8,8). Архивариус у лагеря.")
 			else:
 				hud.add_text("Катакомбы. Найди старинный сундук и победи стража печати. Северные врата — выход к городам.")
 			hud.add_map(dungeon.grid,cell)
@@ -473,6 +533,43 @@ func open_panel(id:String)->void:
 				hud.add_row("Настой серебролиста","Серебролист "+str(state.quantity("silverleaf"))+"/3 · два лечебных зелья","Приготовить","herb_craft",state.quantity("silverleaf")<3)
 			else:
 				hud.add_text("✓ Обучение завершено.")
+		"enter_crypt":
+			hud.clear_service("Крипта Забытых")
+			hud.add_text("За городом лежит закрытая усыпальница: надписи, ловушки и Владыка Забытых. До входа нужно получить награду коменданта.")
+			hud.add_action("Войти в крипту","travel:crypt",not state.can_travel("crypt"))
+		"return_frontier":
+			hud.clear_service("Путь к Железному Дозору")
+			hud.add_action("Вернуться в город","travel:frontier")
+		"archivist":
+			hud.clear_service("Илейн · архивариус")
+			hud.add_text("«Найди три древних надписи в западных комнатах. Сложи руны в правильном порядке, победи Тень и Жнеца — тогда врата Владыки откроются. За Сердце крипты выбери один дар».")
+			if not state.deep_quest:
+				hud.add_action("Принять поручение","accept_deep")
+			else:
+				hud.add_text("Подсказки "+str(state.deep_clues.size())+"/3 · Руны "+str(state.deep_runes)+"/3")
+		"clue:dawn":
+			hud.clear_service("Надпись · Рассвет")
+			hud.add_text("«Первым свет коснулся пустоты; за ним потекли реки». Подсказка добавлена в журнал.")
+		"clue:river":
+			hud.clear_service("Надпись · Река")
+			hud.add_text("«Воды омыли скалу, но не были прежде света». Подсказка добавлена в журнал.")
+		"clue:stone":
+			hud.clear_service("Надпись · Камень")
+			hud.add_text("«Последним камень принял печать, когда свет и воды встретились». Подсказка добавлена в журнал.")
+		"deep_altar":
+			hud.clear_service("Руны Забытых")
+			hud.add_text("Надписи "+str(state.deep_clues.size())+"/3 · Верная цепочка "+str(state.deep_runes)+"/3 · Ошибки "+str(state.deep_attempts)+"/3. После трёх ошибок отдохни в убежище.")
+			for k in ExpeditionState.RUNE_ORDER:
+				if state.deep_clues.has(k):
+					hud.add_text({"dawn":"Свет прежде воды.","river":"Вода после света, до камня.","stone":"Камень завершает цепь."}[k])
+				hud.add_action("Руна "+{"dawn":"Рассвета","river":"Реки","stone":"Камня"}[k],"rune:"+k,not state.deep_quest or state.deep_clues.size()!=3 or state.deep_runes==3 or state.deep_attempts>=3)
+		"deep_core":
+			hud.clear_service("Сердце крипты")
+			hud.add_text("Выбери один дар. Второй станет недоступен. Победа над Владыкой обязательна.")
+			for k in ["deep_mail","deep_edge"]:
+				hud.add_row(ExpeditionState.ITEMS[k].name,ExpeditionState.ITEMS[k].desc,"Выбрать","deep_reward:"+k,state.deep_reward!="" or state.enemy_hp.lich!=0)
+			if state.deep_reward!="":
+				hud.add_text("Получено: "+ExpeditionState.ITEMS[state.deep_reward].name)
 		"ironwatch":
 			hud.clear_service("Тарен · Железный Дозор")
 			hud.add_text("«Ты открыл дорогу между нашими городами. Прими доспех Дозора и награду за очищение шахты».")

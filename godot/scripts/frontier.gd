@@ -54,6 +54,7 @@ func build()->void:
 	npc(Vector2i(7,9),"merchant","Мира · торговка",Color("#567c61"),Vector3.ZERO)
 	npc(Vector2i(4,12),"herbalist","Элина · травница",Color("#5e789f"),Vector3(0,0,-0.8))
 	npc(Vector2i(21,9),"ironwatch","Тарен · комендант",Color("#83768f"),Vector3.ZERO)
+	service(Vector2i(21,11),"enter_crypt","Крипта Забытых · вход")
 	service(Vector2i(2,10),"return_dungeon","Путь к катакомбам")
 	service(Vector2i(3,11),"camp","Трактир · отдых")
 	service(Vector2i(7,12),"altar","Кузница · ремесло")

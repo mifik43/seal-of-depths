@@ -2,7 +2,7 @@ class_name ExpeditionState
 extends RefCounted
 ## Pure, testable campaign rules. World and UI may not invent item prices,
 ## damage, experience, or rewards. Separate from the legacy web campaign.
-const VERSION := 2
+const VERSION := 3
 const RACES := {
 	"human": {"name": "Человек", "hp": 6, "mp": 6, "atk": 1, "def": 0},
 	"elf": {"name": "Эльф", "hp": 0, "mp": 14, "atk": 2, "def": 0},
@@ -33,6 +33,8 @@ const ITEMS := {
 	"forge_hammer": {"name": "Молот ученика", "type": "weapon", "atk": 8, "school": "impact", "price": 0, "sell": 0, "desc": "+8 АТК · кузнечный молот"},
 	"silver_brew": {"name": "Настой серебролиста", "type": "supply", "price": 0, "sell": 0, "desc": "До +45 HP и +15 MP вне боя"},
 	"iron_guard": {"name": "Доспех Железного Дозора", "type": "armor", "def": 6, "price": 0, "sell": 0, "desc": "+6 ЗАЩ · печать города"},
+	"deep_mail": {"name":"Кольчуга Забытых","type":"armor","def":9,"price":0,"sell":0,"desc":"+9 ЗАЩ · единственная награда"},
+	"deep_edge": {"name":"Сумеречный клинок","type":"weapon","atk":15,"school":"blade","price":0,"sell":0,"desc":"+15 АТК · единственная награда"},
 }
 const SHOP := ["potion", "ether", "herb", "ore", "mace", "staff", "dagger", "scepter", "armor"]
 const RECIPES := {
@@ -45,6 +47,9 @@ const ENEMIES := {
 	"skeleton": {"name": "Костяной дозорный", "hp": 40, "atk": 8, "def": 3, "ac": 12, "weak": ["impact", "light"], "resist": ["pierce"], "xp": 28, "gold": 16, "style": "aggressive"},
 	"warden": {"name": "Страж печати", "hp": 80, "atk": 11, "def": 4, "ac": 14, "weak": ["light", "impact"], "resist": ["fire"], "xp": 75, "gold": 35, "style": "territorial"},
 	"golem": {"name": "Рудный голем", "hp": 105, "atk": 15, "def": 6, "ac": 15, "weak": ["impact"], "resist": ["pierce","fire"], "xp": 95, "gold": 42, "style": "territorial"},
+	"shade": {"name":"Тень архивариуса","hp":90,"atk":13,"def":5,"ac":14,"weak":["light","fire"],"resist":["blade"],"xp":65,"gold":28,"style":"aggressive"},
+	"reaver": {"name":"Костяной жнец","hp":115,"atk":17,"def":6,"ac":15,"weak":["impact"],"resist":["pierce"],"xp":85,"gold":38,"style":"territorial"},
+	"lich": {"name":"Владыка Забытых","hp":155,"atk":20,"def":8,"ac":17,"weak":["light"],"resist":["fire","pierce"],"xp":140,"gold":70,"style":"territorial"},
 }
 const SCHOOLS := {"blade": "рубящий", "impact": "дробящий", "fire": "огонь", "pierce": "колющий", "light": "свет"}
 
@@ -68,6 +73,7 @@ var herbs_collected: bool = false
 var won: bool = false
 var active_enemy: String = ""
 var round_number: int = 0
+var bleeding:int=0
 var region: String = "dungeon"
 var frontier_ore: bool = false
 var frontier_herbs: bool = false
@@ -75,6 +81,15 @@ var smith_stage: int = 0
 var herb_stage: int = 0
 var city_reward: bool = false
 var talents: Dictionary = {}
+var deep_quest:bool=false
+var deep_clues:Dictionary={}
+var deep_runes:int=0
+var deep_attempts:int=0
+var deep_trap:int=0
+var deep_cache:bool=false
+var deep_reward:String=""
+const RUNE_ORDER:=["dawn","river","stone"]
+const DEEP_ENEMIES:=["shade","reaver","lich"]
 const TALENTS := {
 	"vigor": {"name":"Живучесть","desc":"+12 HP","requires":"","min":2},
 	"bulwark": {"name":"Несокрушимость","desc":"+2 защиты","requires":"vigor","min":3},
@@ -82,6 +97,7 @@ const TALENTS := {
 	"channel": {"name":"Проводник рун","desc":"+2 к атаке","requires":"focus","min":3},
 	"precision": {"name":"Точный удар","desc":"+1 к броску D20","requires":"","min":2},
 	"execution": {"name":"Смертоносный удар","desc":"+15% к критическому урону","requires":"precision","min":3},
+	"trap_sense": {"name":"Чутьё ловушек","desc":"Видит нажимные плиты и позволяет обезвредить","requires":"","min":2},
 }
 
 func new_hero(hero: String, race: String, school: String) -> bool:
@@ -115,8 +131,16 @@ func new_hero(hero: String, race: String, school: String) -> bool:
 	herb_stage=0
 	city_reward=false
 	talents={}
+	deep_quest=false
+	deep_clues={}
+	deep_runes=0
+	deep_attempts=0
+	deep_trap=0
+	deep_cache=false
+	deep_reward=""
 	active_enemy = ""
 	round_number = 0
+	bleeding=0
 	restore()
 	return true
 
@@ -253,14 +277,21 @@ func finish() -> bool:
 	return true
 
 func begin_fight(id: String) -> bool:
-	if not active_enemy.is_empty() or not ENEMIES.has(id) or int(enemy_hp.get(id,0))<=0 or (id=="golem" and (region!="frontier" or not won)) or (id!="golem" and region!="dungeon"):
+	if not active_enemy.is_empty() or not ENEMIES.has(id) or int(enemy_hp.get(id,0))<=0 or (id=="golem" and (region!="frontier" or not won)) or (id in DEEP_ENEMIES and (region!="crypt" or not city_reward or (id=="lich" and not deep_gate_open()))) or (id!="golem" and not id in DEEP_ENEMIES and region!="dungeon"):
 		return false
 	active_enemy=id
 	round_number=0
+	bleeding=0
 	return true
 
 func intent() -> String:
-	return "Мощный замах" if (round_number+1)%3==0 else "Обычная атака"
+	if (round_number+1)%3==0:
+		match active_enemy:
+			"shade":return "Тень рассеивается · +2 КД"
+			"reaver":return "Жнец рубит · кровотечение"
+			"lich":return "Проклятие · истощает ману"
+		return "Мощный замах"
+	return "Обычная атака"+(" · кровь "+str(bleeding) if bleeding>0 else "")
 
 func multiplier(id: String, school: String) -> float:
 	var e: Dictionary=ENEMIES[id]
@@ -280,7 +311,7 @@ func combat_preview(action: String) -> Dictionary:
 	var power: float=(float(t.atk)*1.6+3.0-float(e.def)*0.5) if skill else (float(t.atk)-float(e.def))
 	var amount:=maxi(1,roundi(power*multiplier(active_enemy,school)))
 	var attack_bonus:=mini(10,3+level+int(t.atk/5.0)+(1 if talents.has("precision") else 0))
-	return {"school":school,"damage":amount,"bonus":attack_bonus,"dc":e.ac,"multiplier":multiplier(active_enemy,school),"cost":int(CLASSES[class_id].cost) if skill else 0}
+	return {"school":school,"damage":amount,"bonus":attack_bonus,"dc":int(e.ac)+(2 if active_enemy=="shade" and (round_number+1)%3==0 else 0),"multiplier":multiplier(active_enemy,school),"cost":int(CLASSES[class_id].cost) if skill else 0}
 
 ## Supplied D20 rolls are generated exactly once by the controller. No
 ## wall-clock or renderer dependency: the turn transaction is deterministic.
@@ -299,6 +330,7 @@ func turn(action: String, attack_roll: int, enemy_roll: int) -> Dictionary:
 	if action=="retreat":
 		active_enemy=""
 		round_number=0
+		bleeding=0
 		return {"text":"Ты отступил. Раны врага сохранились.","retreat":true}
 	var result := {"hero_hit":0,"enemy_hit":0,"victory":false,"defeat":false,"text":""}
 	var lines: PackedStringArray=[]
@@ -316,6 +348,7 @@ func turn(action: String, attack_roll: int, enemy_roll: int) -> Dictionary:
 		if int(enemy_hp[id])==0:
 			active_enemy=""
 			round_number=0
+			bleeding=0
 			gold=mini(100000,gold+int(e.gold))
 			give("ore")
 			if id=="warden":
@@ -347,6 +380,19 @@ func turn(action: String, attack_roll: int, enemy_roll: int) -> Dictionary:
 			enemy_damage=roundi(enemy_damage*1.5)
 		if action=="guard":
 			enemy_damage=maxi(1,roundi(enemy_damage*0.33))
+	if bleeding>0:
+		var tick_damage:=1 if action=="guard" else 3
+		enemy_damage+=tick_damage
+		bleeding-=1
+		lines.append("Кровотечение · −"+str(tick_damage)+" HP")
+	if round_number%3==0 and enemy_damage>0 and action!="guard":
+		if id=="reaver":
+			bleeding=2
+			lines.append("Рана: кровотечение два хода")
+		elif id=="lich":
+			var drain:=mini(mp,6)
+			mp-=drain
+			lines.append("Проклятие · −"+str(drain)+" MP")
 	hp=maxi(0,hp-enemy_damage)
 	result.enemy_hit=enemy_damage
 	lines.append(e.name+": −"+str(enemy_damage)+" HP · D20 "+str(enemy_roll))
@@ -354,6 +400,7 @@ func turn(action: String, attack_roll: int, enemy_roll: int) -> Dictionary:
 		enemy_hp[id]=e.hp
 		active_enemy=""
 		round_number=0
+		bleeding=0
 		gold-=floori(gold*0.2)
 		restore()
 		result.defeat=true
@@ -362,7 +409,13 @@ func turn(action: String, attack_roll: int, enemy_roll: int) -> Dictionary:
 	return result
 
 func can_travel(destination:String)->bool:
-	return active_enemy.is_empty() and won and destination in ["dungeon","frontier"] and region!=destination
+	if not active_enemy.is_empty() or not won or region==destination:
+		return false
+	if destination=="crypt":
+		return region=="frontier" and city_unlocked() and city_reward
+	if region=="crypt":
+		return destination=="frontier"
+	return destination in ["dungeon","frontier"]
 
 func travel(destination:String)->bool:
 	if not can_travel(destination):
@@ -417,6 +470,63 @@ func claim_city()->bool:
 	award(55)
 	return true
 
+func accept_deep_quest()->bool:
+	if region!="crypt" or deep_quest or not active_enemy.is_empty():
+		return false
+	deep_quest=true
+	return true
+
+func read_clue(id:String)->bool:
+	if region!="crypt" or not active_enemy.is_empty() or not id in RUNE_ORDER or deep_clues.has(id):
+		return false
+	deep_clues[id]=true
+	return true
+
+func place_rune(id:String)->bool:
+	if region!="crypt" or not deep_quest or not active_enemy.is_empty() or deep_runes>=3 or deep_clues.size()!=3 or deep_attempts>=3 or not id in RUNE_ORDER:
+		return false
+	if RUNE_ORDER[deep_runes]!=id:
+		deep_runes=0
+		deep_attempts+=1
+		mp=maxi(0,mp-3)
+		return false
+	deep_runes+=1
+	return true
+
+func deep_gate_open()->bool:
+	return deep_quest and deep_runes==3 and int(enemy_hp.get("shade",1))==0 and int(enemy_hp.get("reaver",1))==0
+
+func trigger_trap()->bool:
+	if region!="crypt" or not active_enemy.is_empty() or deep_trap!=0:
+		return false
+	deep_trap=1
+	hp=maxi(1,hp-14)
+	return true
+
+func disarm_trap()->bool:
+	if region!="crypt" or not talents.has("trap_sense") or deep_trap!=0 or not active_enemy.is_empty():
+		return false
+	deep_trap=2
+	award(18)
+	return true
+
+func open_deep_cache()->bool:
+	if region!="crypt" or deep_cache or not active_enemy.is_empty() or quantity("potion")>97 or gold>99972:
+		return false
+	deep_cache=true
+	give("potion",2)
+	gold+=28
+	return true
+
+func claim_deep(id:String)->bool:
+	if region!="crypt" or not deep_gate_open() or int(enemy_hp.get("lich",1))!=0 or deep_reward!="" or not active_enemy.is_empty() or not id in ["deep_mail","deep_edge"] or quantity(id)>=99:
+		return false
+	if not give(id):
+		return false
+	deep_reward=id
+	award(75)
+	return true
+
 func talent_available(id:String)->bool:
 	return TALENTS.has(id) and not talents.has(id) and active_enemy.is_empty() and points>0 and level>=int(TALENTS[id].min) and (TALENTS[id].requires=="" or talents.has(TALENTS[id].requires))
 
@@ -428,7 +538,7 @@ func learn_talent(id:String)->bool:
 	return true
 
 func save_data() -> Dictionary:
-	return {"version":VERSION,"hero_name":hero_name,"race":race_id,"class":class_id,"level":level,"xp":xp,"points":points,"gold":gold,"hp":hp,"mp":mp,"training":training.duplicate(),"inventory":inventory.duplicate(),"weapon":weapon,"armor":armor,"enemy_hp":enemy_hp.duplicate(),"quest":quest,"chest":chest_opened,"herbs":herbs_collected,"won":won,"region":region,"frontier_ore":frontier_ore,"frontier_herbs":frontier_herbs,"smith_stage":smith_stage,"herb_stage":herb_stage,"city_reward":city_reward,"talents":talents.duplicate()}
+	return {"version":VERSION,"hero_name":hero_name,"race":race_id,"class":class_id,"level":level,"xp":xp,"points":points,"gold":gold,"hp":hp,"mp":mp,"training":training.duplicate(),"inventory":inventory.duplicate(),"weapon":weapon,"armor":armor,"enemy_hp":enemy_hp.duplicate(),"quest":quest,"chest":chest_opened,"herbs":herbs_collected,"won":won,"region":region,"frontier_ore":frontier_ore,"frontier_herbs":frontier_herbs,"smith_stage":smith_stage,"herb_stage":herb_stage,"city_reward":city_reward,"talents":talents.duplicate(),"deep_quest":deep_quest,"deep_clues":deep_clues.duplicate(),"deep_runes":deep_runes,"deep_attempts":deep_attempts,"deep_trap":deep_trap,"deep_cache":deep_cache,"deep_reward":deep_reward}
 
 static func integer(value: Variant, lo: int, hi: int) -> bool:
 	return (typeof(value)==TYPE_INT or typeof(value)==TYPE_FLOAT) and is_finite(float(value)) and float(value)==floor(float(value)) and float(value)>=lo and float(value)<=hi
@@ -478,10 +588,10 @@ static func load_data(raw: Variant) -> ExpeditionState:
 		return null
 	s.weapon=d.weapon
 	s.armor=d.armor
-	if d.enemy_hp.size()!=(ENEMIES.size()-1 if int(d.version)==1 else ENEMIES.size()):
+	if d.enemy_hp.size()!=(3 if int(d.version)==1 else 4 if int(d.version)==2 else ENEMIES.size()):
 		return null
 	for id in ENEMIES:
-		if id=="golem" and int(d.version)==1:
+		if (id=="golem" and int(d.version)==1) or (id in DEEP_ENEMIES and int(d.version)<3):
 			continue
 		if not integer(d.enemy_hp.get(id),0,ENEMIES[id].hp):
 			return null
@@ -494,8 +604,8 @@ static func load_data(raw: Variant) -> ExpeditionState:
 		return null
 	if s.quantity("warden_blade")>0 and not s.gate_open():
 		return null
-	if int(d.version)==2:
-		if typeof(d.get("region"))!=TYPE_STRING or not d.region in ["dungeon","frontier"] or (d.region=="frontier" and not s.won):
+	if int(d.version)>=2:
+		if typeof(d.get("region"))!=TYPE_STRING or not d.region in (["dungeon","frontier"] if int(d.version)==2 else ["dungeon","frontier","crypt"]) or (d.region!="dungeon" and not s.won):
 			return null
 		for k in ["frontier_ore","frontier_herbs","city_reward"]:
 			if typeof(d.get(k))!=TYPE_BOOL:
@@ -521,6 +631,34 @@ static func load_data(raw: Variant) -> ExpeditionState:
 			s.talents[id]=true
 		if used_points+s.points+s.talents.size()>s.level-1:
 			return null
+	if int(d.version)==3:
+		if typeof(d.get("deep_quest"))!=TYPE_BOOL or typeof(d.get("deep_cache"))!=TYPE_BOOL or typeof(d.get("deep_clues"))!=TYPE_DICTIONARY or typeof(d.get("deep_reward"))!=TYPE_STRING:
+			return null
+		for k in ["deep_runes","deep_attempts","deep_trap"]:
+			if not integer(d.get(k),0,2 if k=="deep_trap" else 3):
+				return null
+		s.deep_quest=d.deep_quest
+		s.deep_cache=d.deep_cache
+		s.deep_trap=int(d.deep_trap)
+		s.deep_runes=int(d.deep_runes)
+		s.deep_attempts=int(d.deep_attempts)
+		s.deep_reward=d.deep_reward
+		for key in d.deep_clues:
+			if not key in RUNE_ORDER or d.deep_clues[key]!=true:
+				return null
+			s.deep_clues[key]=true
+		if not s.deep_reward in ["","deep_mail","deep_edge"] or (s.deep_runes>0 and (not s.deep_quest or s.deep_clues.size()!=3)) or (s.deep_attempts>0 and not s.deep_quest) or (s.region=="crypt" and not s.city_reward):
+			return null
+		if not s.city_reward and (s.deep_quest or s.deep_cache or s.deep_trap>0 or s.deep_clues.size()>0 or s.deep_runes>0 or s.deep_reward!="" or s.enemy_hp.shade!=ENEMIES.shade.hp or s.enemy_hp.reaver!=ENEMIES.reaver.hp or s.enemy_hp.lich!=ENEMIES.lich.hp):
+			return null
+		if s.enemy_hp.lich<ENEMIES.lich.hp and not s.deep_gate_open():
+			return null
+		if s.deep_reward!="" and (not s.deep_gate_open() or s.enemy_hp.lich!=0 or s.quantity(s.deep_reward)!=1):
+			return null
+		if (s.quantity("deep_mail")>0 and s.deep_reward!="deep_mail") or (s.quantity("deep_edge")>0 and s.deep_reward!="deep_edge"):
+			return null
+	elif s.quantity("deep_mail")>0 or s.quantity("deep_edge")>0:
+		return null
 	var t:=s.stats()
 	if not integer(d.hp,1,t.hp) or not integer(d.mp,0,t.mp):
 		return null

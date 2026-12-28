@@ -2,10 +2,11 @@ class_name ExpeditionNetworkHost
 extends Node
 ## Dedicated local host. Does not read solo saves, credentials, or account data.
 ## Binding is intentionally loopback-only until a real authenticated WSS
-## deployment and authoritative combat/inventory are developed.
+## deployment and persistent authenticated character storage are developed.
 var listener:=TCPServer.new()
 var peers:Dictionary={}
 var rooms:Dictionary={}
+var parties:Dictionary={}
 var serial:int=0
 var accumulator:float=0
 var snapshot_clock:float=0
@@ -31,8 +32,11 @@ func remove_peer(id:int)->void:
 	var room:String=session.room
 	if rooms.has(room):
 		rooms[room].erase(id)
+		if parties.has(room):
+			parties[room].remove(id,Time.get_ticks_msec())
 		if rooms[room].is_empty():
 			rooms.erase(room)
+			parties.erase(room)
 	(session.peer as WebSocketPeer).close()
 	peers.erase(id)
 
@@ -48,12 +52,13 @@ func packet(id:int,raw:PackedByteArray)->void:
 		return
 	var msg:Dictionary=parsed
 	if session.room=="":
-		if msg.get("type")!="join" or msg.get("version")!=ExpeditionNetworkRules.VERSION or not ExpeditionNetworkRules.room_code(msg.get("room")) or not ExpeditionNetworkRules.hero_name(msg.get("name")):
+		if msg.get("type")!="join" or msg.get("version")!=ExpeditionNetworkRules.VERSION or not ExpeditionNetworkRules.room_code(msg.get("room")) or not ExpeditionNetworkRules.hero_name(msg.get("name")) or typeof(msg.get("role"))!=TYPE_STRING or not ExpeditionParty.ROLES.has(msg.role):
 			p.close(1008,"Invalid join")
 			return
 		var room:String=msg.room
 		if not rooms.has(room):
 			rooms[room]=[]
+			parties[room]=ExpeditionParty.new()
 		if rooms[room].size()>=ExpeditionNetworkRules.MAX_ROOM:
 			p.close(1008,"Room full")
 			return
@@ -68,10 +73,23 @@ func packet(id:int,raw:PackedByteArray)->void:
 		session.name=msg.name
 		session.pos=ExpeditionNetworkRules.spawn(slot)
 		rooms[room].append(id)
+		parties[room].add(id,msg.role)
 		send_packet(p,{"type":"welcome","id":id,"version":ExpeditionNetworkRules.VERSION})
 	elif msg.get("type")=="input" and ExpeditionNetworkRules.axis(msg.get("x")) and ExpeditionNetworkRules.axis(msg.get("z")):
 		session.axis=Vector2(float(msg.x),float(msg.z))
 		session.last_input=Time.get_ticks_msec()
+	elif msg.get("type")=="action" and typeof(msg.get("action"))==TYPE_STRING and typeof(msg.get("target",""))==TYPE_STRING and str(msg.action) in ["quest","rest","revive","claim","engage","attack","skill","guard","potion","retreat"]:
+		var party:ExpeditionParty=parties[session.room]
+		var positions:Dictionary={}
+		for member in rooms[session.room]:
+			positions[member]=peers[member].pos
+		if party.act(id,msg.action,msg.get("target",""),msg.get("epoch"),positions,Time.get_ticks_msec()):
+			if msg.action=="revive":
+				session.pos=ExpeditionParty.CAMP
+				session.axis=Vector2.ZERO
+			session.last_input=0
+		else:
+			send_packet(p,{"type":"notice","text":"Действие недоступно: дистанция, очередь хода или условия задания."})
 	else:
 		p.close(1008,"Invalid input")
 
@@ -116,18 +134,20 @@ func _process(delta:float)->void:
 			var session:Dictionary=peers[id]
 			if session.room=="":
 				continue
-			var axis:Vector2=session.axis if now-int(session.last_input)<750 else Vector2.ZERO
+			var axis:Vector2=session.axis if now-int(session.last_input)<750 and parties[session.room].can_move(id) else Vector2.ZERO
 			session.pos=ExpeditionNetworkRules.move(session.pos,axis,TICK)
 		snapshot_clock+=TICK
 		if snapshot_clock>=0.1:
 			snapshot_clock=0
 			for room in rooms:
+				var party:ExpeditionParty=parties[room]
+				party.tick(now)
 				var roster:Array=[]
 				for id in rooms[room]:
 					var s:Dictionary=peers[id]
 					roster.append({"id":id,"name":s.name,"x":s.pos.x,"z":s.pos.y})
 				for id in rooms[room]:
-					send_packet(peers[id].peer,{"type":"snapshot","players":roster})
+					send_packet(peers[id].peer,{"type":"snapshot","players":roster,"adventure":party.snapshot(now)})
 
 func _exit_tree()->void:
 	for id in peers.keys():

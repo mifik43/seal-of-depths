@@ -133,6 +133,8 @@ func run()->void:
 	var old:=serialized.duplicate(true)
 	old.version=1
 	old.enemy_hp.erase("golem")
+	for k in ExpeditionState.DEEP_ENEMIES:
+		old.enemy_hp.erase(k)
 	for k in ["region","frontier_ore","frontier_herbs","smith_stage","herb_stage","city_reward","talents"]:
 		old.erase(k)
 	var migrated:=ExpeditionState.load_data(old)
@@ -253,6 +255,141 @@ func run()->void:
 	game.action("claim_city")
 	check(game.state.city_reward and game.state.quantity("iron_guard")==1,"real second city completion")
 	game.hud.close_service()
+	# Version two migration adds a new dungeon without resetting prior loot.
+	var legacy2:Dictionary=game.state.save_data()
+	legacy2.version=2
+	for key in ExpeditionState.DEEP_ENEMIES:
+		legacy2.enemy_hp.erase(key)
+	for key in ["deep_quest","deep_clues","deep_runes","deep_attempts","deep_trap","deep_cache","deep_reward"]:
+		legacy2.erase(key)
+	var deep_state:=ExpeditionState.load_data(legacy2)
+	check(deep_state!=null and deep_state.city_reward and deep_state.enemy_hp.lich==155,"v2 save migrates to deep campaign")
+	check(not fresh.travel("crypt"),"unearned crypt entry denied")
+	check(deep_state.travel("crypt") and not deep_state.travel("dungeon"),"crypt transition requires city and returns via frontier")
+	check(not deep_state.place_rune("dawn") and deep_state.accept_deep_quest(),"rune puzzle locked before quest and clues")
+	for k in ExpeditionState.RUNE_ORDER:
+		check(deep_state.read_clue(k) and not deep_state.read_clue(k),"unique rune clue "+k)
+	var prior_mp:int=deep_state.mp
+	check(not deep_state.place_rune("stone") and deep_state.deep_attempts==1 and deep_state.mp==maxi(0,prior_mp-3),"wrong rune costs mana and tracks attempts")
+	deep_state.place_rune("stone")
+	deep_state.place_rune("stone")
+	check(not deep_state.place_rune("dawn") and deep_state.deep_attempts==3,"three attempt lock")
+	deep_state.deep_attempts=0
+	for k in ExpeditionState.RUNE_ORDER:
+		check(deep_state.place_rune(k),"correct rune "+k)
+	check(not deep_state.deep_gate_open() and not deep_state.begin_fight("lich"),"runes alone do not open boss")
+	deep_state.award(200)
+	check(deep_state.learn_talent("trap_sense") and deep_state.disarm_trap() and not deep_state.trigger_trap(),"trap sense reveals and removes hazard exactly once")
+	check(deep_state.open_deep_cache() and not deep_state.open_deep_cache(),"optional treasure once")
+	for key in ["shade","reaver"]:
+		check(deep_state.begin_fight(key),"new enemy begins "+key)
+		deep_state.enemy_hp[key]=1
+		check(deep_state.turn("attack",20,1).victory,"new enemy defeated "+key)
+	check(deep_state.deep_gate_open() and deep_state.begin_fight("lich"),"two enemies and rune puzzle unlock boss")
+	deep_state.enemy_hp.lich=1
+	check(deep_state.turn("attack",20,1).victory and deep_state.claim_deep("deep_edge") and not deep_state.claim_deep("deep_mail"),"exclusive deep reward")
+	check(ExpeditionState.load_data(JSON.parse_string(JSON.stringify(deep_state.save_data())))!=null,"v3 deep campaign roundtrip")
+	var tactics:=ExpeditionState.load_data(legacy2)
+	tactics.travel("crypt")
+	tactics.begin_fight("shade")
+	tactics.round_number=2
+	check(tactics.combat_preview("attack").dc==16 and tactics.intent().contains("рассеивается"),"shade telegraphed evasive phase")
+	tactics.turn("retreat",1,1)
+	tactics.begin_fight("reaver")
+	tactics.round_number=2
+	tactics.turn("attack",1,20)
+	check(tactics.bleeding==2,"reaver inflicts bleeding on special round")
+	var wounded_hp:int=tactics.hp
+	tactics.turn("guard",1,1)
+	check(tactics.hp==wounded_hp-1 and tactics.bleeding==1,"guard reduces bleeding tick")
+	tactics.turn("retreat",1,1)
+	check(tactics.bleeding==0,"effects clear on retreat")
+	var forged_deep:=deep_state.save_data()
+	forged_deep.enemy_hp.lich=155
+	check(ExpeditionState.load_data(forged_deep)==null,"impossible crypt reward denied")
+	# Actual controller and 3D geometry.
+	for site in frontier.interactables:
+		if site.id=="enter_crypt":
+			game.player.position=site.pos+Vector3(-1.35,0.9,0)
+			await physics_frame
+			game.action("interact")
+			break
+	check(game.panel_id=="enter_crypt","Ironwatch crypt portal dialogue")
+	game.action("travel:crypt")
+	await physics_frame
+	check(game.state.region=="crypt" and game.dungeon is ExpeditionCrypt and game.enemies.size()==3,"real new crypt and three monsters")
+	var crypt:ExpeditionCrypt=game.dungeon
+	check(crypt.grid.get_id_path(ExpeditionCrypt.ARRIVAL,ExpeditionCrypt.MOB_CELLS.lich).is_empty() and not crypt.gate_shape.disabled,"physical crypt gate blocks boss")
+	check(not crypt.trap_model.visible,"trap hidden without talent")
+	game.player.position=ExpeditionDungeon.cell_position(ExpeditionCrypt.PRESSURE)+Vector3(0,0.9,0)
+	var trap_hp:int=game.state.hp
+	await physics_frame
+	await physics_frame
+	check(game.state.deep_trap==1 and game.state.hp==maxi(1,trap_hp-14),"real trigger damages player once")
+	for site in crypt.interactables:
+		if site.id=="archivist":
+			game.player.position=site.pos+Vector3(-1.35,0.9,0)
+			await physics_frame
+			game.action("interact")
+			break
+	game.action("accept_deep")
+	check(game.state.deep_quest,"archivist quest accepted through UI")
+	game.hud.close_service()
+	game.fight_delay=999
+	for site in crypt.interactables:
+		if str(site.id).begins_with("clue:"):
+			game.player.position=site.pos+Vector3(-1.35,0.9,0)
+			await physics_frame
+			game.action("interact")
+			game.hud.close_service()
+	check(game.state.deep_clues.size()==3,"three actual clues interact")
+	for site in crypt.interactables:
+		if site.id=="deep_altar":
+			game.player.position=site.pos+Vector3(-1.35,0.9,0)
+			await physics_frame
+			game.action("interact")
+			break
+	check(game.panel_id=="deep_altar","native rune altar dialogue")
+	for k in ExpeditionState.RUNE_ORDER:
+		game.action("rune:"+k)
+	check(game.state.deep_runes==3 and not crypt.gate_opened,"actual rune puzzle correct, enemies still alive")
+	game.hud.close_service()
+	for key in ["shade","reaver","lich"]:
+		game.player.position=ExpeditionDungeon.cell_position(ExpeditionCrypt.MOB_CELLS[key])+Vector3(-1.45,0.9,0)
+		await physics_frame
+		game.begin_fight(key)
+		check(game.state.active_enemy==key,"actual crypt battle "+key)
+		game.state.enemy_hp[key]=1
+		game.rng.seed=42
+		for i in range(16):
+			if game.state.active_enemy.is_empty():
+				break
+			game.fight_delay=0
+			game.combat_action("attack")
+		check(game.state.enemy_hp[key]==0,"actual crypt victory "+key)
+		await physics_frame
+	check(crypt.gate_opened and crypt.gate_shape.disabled and crypt.grid.get_id_path(ExpeditionCrypt.ARRIVAL,ExpeditionCrypt.MOB_CELLS.lich).size()>0,"real crypt gate opens after both challenges")
+	for site in crypt.interactables:
+		if site.id=="deep_core":
+			game.player.position=site.pos+Vector3(-1.55,0.9,0)
+			await physics_frame
+			game.action("interact")
+			break
+	check(game.panel_id=="deep_core","physical crypt core interaction")
+	game.action("deep_reward:deep_mail")
+	check(game.state.deep_reward=="deep_mail" and game.state.quantity("deep_mail")==1,"actual chosen reward")
+	game.hud.close_service()
+	for site in crypt.interactables:
+		if site.id=="return_frontier":
+			game.player.position=site.pos+Vector3(1.35,0.9,0)
+			await physics_frame
+			game.action("interact")
+			break
+	check(game.panel_id=="return_frontier","crypt return portal")
+	game.action("travel:frontier")
+	await physics_frame
+	check(game.state.region=="frontier" and game.state.deep_reward=="deep_mail","return to Ironwatch preserves deep progress")
+	frontier=game.dungeon
 	for site in frontier.interactables:
 		if site.id=="return_dungeon":
 			game.player.position=site.pos+Vector3(1.35,0.9,0)
