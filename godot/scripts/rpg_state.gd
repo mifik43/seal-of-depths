@@ -2,7 +2,7 @@ class_name ExpeditionState
 extends RefCounted
 ## Pure, testable campaign rules. World and UI may not invent item prices,
 ## damage, experience, or rewards. Separate from the legacy web campaign.
-const VERSION := 11
+const VERSION := 12
 const RACES := {
 	"human": {"name": "Человек", "hp": 6, "mp": 6, "atk": 1, "def": 0},
 	"elf": {"name": "Эльф", "hp": 0, "mp": 14, "atk": 2, "def": 0},
@@ -103,6 +103,14 @@ const ITEMS := {
 	"frost_brew":{"name":"Ледяной эликсир","type":"supply","price":0,"sell":5,"desc":"До +18 HP и +22 MP"},
 	"ridge_edge":{"name":"Клинок Северного перевала","type":"weapon","atk":13,"school":"blade","price":0,"sell":0,"desc":"+13 АТК · награда экспедиции"},
 	"ridge_mail":{"name":"Панцирь Северного перевала","type":"armor","def":8,"price":0,"sell":0,"desc":"+8 ЗАЩ · награда экспедиции"},
+	"moon_edge":{"name":"Звёздный клинок","type":"weapon","atk":19,"school":"light","price":0,"sell":0,"desc":"+19 АТК · дар Лунолесья"},
+	"moon_ward":{"name":"Лунная кираса","type":"armor","def":12,"price":0,"sell":0,"desc":"+12 защиты · дар Лунолесья"},
+	"moon_fang":{"name":"Клык лунного волка","type":"material","price":0,"sell":6,"desc":"Редкая добыча Лунолесья"},
+	"moon_badge":{"name":"Герб изгнанника","type":"material","price":0,"sell":8,"desc":"Доказательство победы над изгнанником"},
+	"moon_crystal":{"name":"Светящийся кристалл","type":"material","price":0,"sell":8,"desc":"Осколок ночного духа"},
+	"moss_heart":{"name":"Сердце мшистого стража","type":"material","price":0,"sell":9,"desc":"Редкий ночной материал"},
+	"night_hide":{"name":"Шкура полуночи","type":"material","price":0,"sell":12,"desc":"Редкая добыча ночного хищника"},
+	"night_amulet":{"name":"Оберег сумерек","type":"accessory","atk":3,"def":3,"price":0,"sell":15,"desc":"+3 АТК · +3 ЗАЩ · ночное ремесло"},
 }
 const SHOP := ["pickaxe", "herbal_knife", "hatchet", "potion", "ether", "herb", "ore", "mace", "staff", "dagger", "scepter", "armor", "timber", "stone_chunk"]
 const RECIPES := {
@@ -115,6 +123,7 @@ const RECIPES := {
 	"armor": {"need": {"ore": 3, "herb": 2}, "count": 1},
 	"field_tonic":{"need":{"herb":1,"bog_essence":1},"count":2},
 	"frost_brew":{"need":{"frost_shard":1,"herb":2},"count":2},
+	"night_amulet":{"need":{"moss_heart":2,"night_hide":1},"count":1},
 	"scout_coat":{"need":{"wolf_pelt":3,"ore":1},"count":1},
 	"hunter_bow":{"need":{"bandit_badge":2,"ore":2},"count":1},
 }
@@ -126,6 +135,9 @@ const ENEMIES := {
 	"shade": {"name":"Тень архивариуса","hp":90,"atk":13,"def":5,"ac":14,"weak":["light","fire"],"resist":["blade"],"xp":65,"gold":28,"style":"aggressive"},
 	"reaver": {"name":"Костяной жнец","hp":115,"atk":17,"def":6,"ac":15,"weak":["impact"],"resist":["pierce"],"xp":85,"gold":38,"style":"territorial"},
 	"lich": {"name":"Владыка Забытых","hp":155,"atk":20,"def":8,"ac":17,"weak":["light"],"resist":["fire","pierce"],"xp":140,"gold":70,"style":"territorial"},
+	"obsidian_guard":{"name":"Обсидиановый рыцарь","hp":210,"atk":24,"def":9,"ac":18,"weak":["impact"],"resist":["blade","pierce"],"xp":170,"gold":80,"style":"aggressive"},
+	"obsidian_mage":{"name":"Певец Чёрной звезды","hp":245,"atk":28,"def":8,"ac":19,"weak":["light","pierce"],"resist":["fire"],"xp":190,"gold":90,"style":"territorial"},
+	"obsidian_dragon":{"name":"Дракон обсидиана","hp":380,"atk":34,"def":11,"ac":21,"weak":["light","impact"],"resist":["fire","blade"],"xp":300,"gold":150,"style":"territorial"},
 }
 const SCHOOLS := {"blade": "рубящий", "impact": "дробящий", "fire": "огонь", "pierce": "колющий", "light": "свет"}
 
@@ -151,6 +163,13 @@ var won: bool = false
 var active_enemy: String = ""
 var round_number: int = 0
 var bleeding:int=0
+var combat_stance:String="balanced"
+const STANCES:={
+	"balanced":{"name":"Баланс","damage":1.0,"bonus":0,"incoming":1.0},
+	"assault":{"name":"Натиск","damage":1.25,"bonus":-2,"incoming":1.20},
+	"defense":{"name":"Оборона","damage":0.84,"bonus":0,"incoming":0.78},
+	"precision":{"name":"Точность","damage":0.90,"bonus":3,"incoming":1.0}
+}
 var region: String = "dungeon"
 var frontier_ore: bool = false
 var frontier_herbs: bool = false
@@ -169,6 +188,12 @@ var highland_quest:int=0
 var highland_sites:Dictionary={}
 var highland_boss:bool=false
 var highland_reward:String=""
+var moon_quest:int=0
+var moon_sites:Dictionary={}
+var moon_reward:String=""
+var moon_hunts:Dictionary={}
+const MOON_LOCATIONS:={"moon_lake":"Зеркальное озеро","moon_ruin":"Руины Лунной башни","moon_watch":"Каменный дозор"}
+const MOON_HUNTS:={"moon_wolf":{"title":"Ночная стая","need":3,"xp":95,"gold":40},"moon_bandit":{"title":"Изгнанники у дороги","need":2,"xp":120,"gold":52},"moon_wisp":{"title":"Ночные огни","need":2,"xp":130,"gold":58}}
 const HIGHLAND_MOBS:=["ram","wisp","troll"]
 const HIGHLAND_LOCATIONS:={"lookout":"Орлиная площадка","cascade":"Ледяной каскад","shrine":"Круг Великана"}
 var world_minutes:int=480
@@ -181,6 +206,10 @@ var world_destroyed:Dictionary={}
 var resource_ready:Dictionary={}
 var npc_sim:=ExpeditionNpcSimulation.new()
 var crafting:=ExpeditionCrafting.new()
+var guilds:=ExpeditionGuilds.new()
+var settlement:=ExpeditionSettlement.new()
+var pets:=ExpeditionPetRules.fresh()
+var field_spell_slots:Array[String]=[]
 var buildings:Dictionary={}
 var companions:Dictionary={"guardian":false,"mystic":false}
 var ally_roster:Dictionary=ExpeditionCompanionRules.fresh()
@@ -200,12 +229,18 @@ const FIELD_MOBS:={
 	"bandit":{"name":"Лесной разбойник","hp":52,"atk":13,"def":4,"xp":28,"gold":6,"loot":"bandit_badge","temper":"territorial","speed":2.5},
 	"ram":{"name":"Горный баран","hp":56,"atk":12,"def":3,"xp":30,"gold":5,"loot":"ram_horn","temper":"territorial","speed":3.2,"reach":2.3,"windup":0.55},
 	"wisp":{"name":"Морозный дух","hp":42,"atk":13,"def":2,"xp":35,"gold":7,"loot":"frost_shard","temper":"aggressive","speed":2.25,"reach":6.2,"windup":0.80},
-	"troll":{"name":"Каменный великан","hp":180,"atk":25,"def":8,"xp":145,"gold":52,"loot":"troll_core","temper":"aggressive","speed":1.7,"reach":3.2,"windup":1.18}
+	"troll":{"name":"Каменный великан","hp":180,"atk":25,"def":8,"xp":145,"gold":52,"loot":"troll_core","temper":"aggressive","speed":1.7,"reach":3.2,"windup":1.18},
+	"moon_wolf":{"name":"Лунный волк","hp":95,"atk":20,"def":5,"xp":52,"gold":10,"loot":"moon_fang","temper":"aggressive","speed":3.35,"reach":2.2,"windup":.62},
+	"moon_bandit":{"name":"Лунный изгнанник","hp":135,"atk":25,"def":8,"xp":76,"gold":16,"loot":"moon_badge","temper":"territorial","speed":2.9,"reach":2.4,"windup":.68},
+	"moon_wisp":{"name":"Дух Чёрной звезды","hp":110,"atk":23,"def":6,"xp":70,"gold":14,"loot":"moon_crystal","temper":"aggressive","speed":2.5,"reach":6.2,"windup":.80},
+	"moss_warden":{"name":"Мшистый страж","hp":135,"atk":23,"def":7,"xp":85,"gold":18,"loot":"moss_heart","temper":"aggressive","speed":2.25,"reach":2.9,"windup":.85,"night_only":true},
+	"midnight_beast":{"name":"Полуночный зверь","hp":200,"atk":30,"def":9,"xp":120,"gold":28,"loot":"night_hide","temper":"aggressive","speed":3.4,"reach":2.7,"windup":.7,"night_only":true}
 
 }
 const LOCATIONS:={"grove":"Волчья роща","marsh":"Серебряные топи","ruins":"Сторожевая башня","ridge":"Северный кряж","quarry":"Заброшенный карьер","south":"Южная долина"}
 const RUNE_ORDER:=["dawn","river","stone"]
 const DEEP_ENEMIES:=["shade","reaver","lich"]
+const OBSIDIAN_ENEMIES:=["obsidian_guard","obsidian_mage","obsidian_dragon"]
 const TALENTS := {
 	"vigor": {"name":"Живучесть","desc":"+12 HP","requires":"","min":2},
 	"bulwark": {"name":"Несокрушимость","desc":"+2 защиты","requires":"vigor","min":3},
@@ -265,6 +300,11 @@ func new_hero(hero: String, race: String, school: String) -> bool:
 	highland_sites={}
 	highland_boss=false
 	highland_reward=""
+	moon_quest=0
+	moon_sites={}
+	moon_reward=""
+	moon_hunts={}
+	for k in MOON_HUNTS:moon_hunts[k]={"count":0,"claimed":false}
 	world_minutes=480
 	camp_stage=0
 	camp_processed=0
@@ -275,6 +315,11 @@ func new_hero(hero: String, race: String, school: String) -> bool:
 	resource_ready={}
 	npc_sim=ExpeditionNpcSimulation.new()
 	crafting=ExpeditionCrafting.new()
+	guilds=ExpeditionGuilds.new()
+	settlement=ExpeditionSettlement.new()
+	pets=ExpeditionPetRules.fresh()
+	field_spell_slots=[]
+	for a in ExpeditionFieldAbilities.SKILLS[class_id]:field_spell_slots.append(a.id)
 	buildings={}
 	companions={"guardian":false,"mystic":false}
 	ally_roster=ExpeditionCompanionRules.fresh()
@@ -356,10 +401,15 @@ func equip(id: String) -> bool:
 		return false
 	return true
 
+func shop_price(id:String)->int:
+	if not SHOP.has(id):return 0
+	var raw:=int(ITEMS[id].price)
+	return maxi(1,ceili(float(raw)*0.90)) if guilds.rank("craft")>=2 and ITEMS[id].type in ["tool","supply"] else raw
+
 func buy(id: String) -> bool:
-	if not active_enemy.is_empty() or not SHOP.has(id) or gold<int(ITEMS[id].price) or quantity(id)>=99:
+	if not active_enemy.is_empty() or not SHOP.has(id) or gold<shop_price(id) or quantity(id)>=99:
 		return false
-	gold-=ITEMS[id].price
+	gold-=shop_price(id)
 	return give(id)
 
 func sell(id: String) -> bool:
@@ -462,11 +512,23 @@ func finish() -> bool:
 	return true
 
 func begin_fight(id: String) -> bool:
-	if not active_enemy.is_empty() or not ENEMIES.has(id) or int(enemy_hp.get(id,0))<=0 or (id=="golem" and (region!="frontier" or not won)) or (id in DEEP_ENEMIES and (region!="crypt" or not city_reward or (id=="lich" and not deep_gate_open()))) or (id!="golem" and not id in DEEP_ENEMIES and region!="dungeon"):
-		return false
+	if not active_enemy.is_empty() or not ENEMIES.has(id) or int(enemy_hp.get(id,0))<=0:return false
+	if id in OBSIDIAN_ENEMIES:
+		if region!="obsidian" or moon_quest<1 or (id=="obsidian_dragon" and not obsidian_gate_open()):return false
+	elif id=="golem":
+		if region!="frontier" or not won:return false
+	elif id in DEEP_ENEMIES:
+		if region!="crypt" or not city_reward or (id=="lich" and not deep_gate_open()):return false
+	elif region!="dungeon":return false
 	active_enemy=id
+	combat_stance="balanced"
 	round_number=0
 	bleeding=0
+	return true
+
+func choose_stance(id:String)->bool:
+	if active_enemy.is_empty() or not STANCES.has(id):return false
+	combat_stance=id
 	return true
 
 func intent() -> String:
@@ -474,7 +536,8 @@ func intent() -> String:
 		match active_enemy:
 			"shade":return "Тень рассеивается · +2 КД"
 			"reaver":return "Жнец рубит · кровотечение"
-			"lich":return "Проклятие · истощает ману"
+			"lich","obsidian_mage":return "Проклятие · истощает ману"
+			"obsidian_dragon":return "Дыхание обсидиана · укройся"
 		return "Мощный замах"
 	return "Обычная атака"+(" · кровь "+str(bleeding) if bleeding>0 else "")
 
@@ -494,13 +557,17 @@ func combat_preview(action: String) -> Dictionary:
 	var skill:=action=="skill"
 	var school:=str(CLASSES[class_id].school if skill else ITEMS.get(weapon,{}).get("school","blade"))
 	var power: float=(float(t.atk)*1.6+3.0-float(e.def)*0.5) if skill else (float(t.atk)-float(e.def))
-	var amount:=maxi(1,roundi(power*multiplier(active_enemy,school)))
+	var stance:Dictionary=STANCES.get(combat_stance,STANCES.balanced)
+	var amount:=maxi(1,roundi(power*multiplier(active_enemy,school)*float(stance.damage)))
 	var attack_bonus:=mini(10,3+level+int(t.atk/5.0)+(1 if talents.has("precision") else 0))
-	return {"school":school,"damage":amount,"bonus":attack_bonus,"dc":int(e.ac)+(2 if active_enemy=="shade" and (round_number+1)%3==0 else 0),"multiplier":multiplier(active_enemy,school),"cost":int(CLASSES[class_id].cost) if skill else 0}
+	attack_bonus+=int(stance.bonus)
+	var dc:=int(e.ac)+(2 if active_enemy=="shade" and (round_number+1)%3==0 else 0)
+	var chance:=5+5*maxi(0,20-maxi(2,dc-attack_bonus))
+	return {"school":school,"damage":amount,"bonus":attack_bonus,"dc":dc,"chance":clampi(chance,5,95),"multiplier":multiplier(active_enemy,school),"cost":int(CLASSES[class_id].cost) if skill else 0}
 
 ## Supplied D20 rolls are generated exactly once by the controller. No
 ## wall-clock or renderer dependency: the turn transaction is deterministic.
-func turn(action: String, attack_roll: int, enemy_roll: int) -> Dictionary:
+func turn(action: String, attack_roll: int, enemy_roll: int, pet_support:bool=false) -> Dictionary:
 	if active_enemy.is_empty() or attack_roll<1 or attack_roll>20 or enemy_roll<1 or enemy_roll>20 or not action in ["attack","skill","guard","potion","ether","retreat"]:
 		return {}
 	var e: Dictionary=ENEMIES[active_enemy]
@@ -541,6 +608,7 @@ func turn(action: String, attack_roll: int, enemy_roll: int) -> Dictionary:
 			else:
 				give("herb")
 			award(e.xp)
+			ExpeditionPetRules.gain_victory(pets)
 			result.victory=true
 			lines.append(e.name+" повержен! +"+str(e.gold)+" ◉")
 			result.text=" | ".join(lines)
@@ -556,6 +624,19 @@ func turn(action: String, attack_roll: int, enemy_roll: int) -> Dictionary:
 		take("ether")
 		mp=mini(t.mp,mp+18)
 		lines.append("Эликсир · до +18 MP")
+	if pet_support:
+		var pet_id:=ExpeditionPetRules.active_id(pets)
+		if pet_id=="wolf":
+			var support:=ExpeditionPetRules.act(self,pets,"attack",int(enemy_hp[id]))
+			if not support.is_empty():
+				enemy_hp[id]=maxi(1,int(enemy_hp[id])-int(support.amount))
+				result["pet_kind"]="attack";result["pet_amount"]=support.amount
+				lines.append("Питомец · "+str(support.amount)+" урона")
+		elif pet_id=="wisp":
+			var support:=ExpeditionPetRules.act(self,pets,"heal")
+			if not support.is_empty():
+				result["pet_kind"]="heal";result["pet_amount"]=support.amount
+				lines.append("Питомец · +"+str(support.amount)+" HP")
 	round_number+=1
 	var power:=1.6 if round_number%3==0 else 1.0
 	var enemy_damage:=0
@@ -563,6 +644,7 @@ func turn(action: String, attack_roll: int, enemy_roll: int) -> Dictionary:
 		enemy_damage=maxi(1,roundi(float(e.atk)*power-float(t.def)))
 		if enemy_roll==20:
 			enemy_damage=roundi(enemy_damage*1.5)
+		enemy_damage=maxi(1,roundi(enemy_damage*float(STANCES.get(combat_stance,STANCES.balanced).incoming)))
 		if action=="guard":
 			enemy_damage=maxi(1,roundi(enemy_damage*0.33))
 	if bleeding>0:
@@ -574,13 +656,19 @@ func turn(action: String, attack_roll: int, enemy_roll: int) -> Dictionary:
 		if id=="reaver":
 			bleeding=2
 			lines.append("Рана: кровотечение два хода")
-		elif id=="lich":
+		elif id in ["lich","obsidian_mage","obsidian_dragon"]:
 			var drain:=mini(mp,6)
 			mp-=drain
 			lines.append("Проклятие · −"+str(drain)+" MP")
 	if companion_guard:
 		enemy_damage=ceili(enemy_damage*ally_guard_factor())
 		companion_guard=false
+	if pet_support and ExpeditionPetRules.active_id(pets)=="ram":
+		var support:=ExpeditionPetRules.act(self,pets,"guard",enemy_damage)
+		if not support.is_empty():
+			enemy_damage-=int(support.amount)
+			result["pet_kind"]="guard";result["pet_amount"]=support.amount
+			lines.append("Питомец прикрыл · −"+str(support.amount)+" урона")
 	hp=maxi(0,hp-enemy_damage)
 	result.enemy_hit=enemy_damage
 	lines.append(e.name+": −"+str(enemy_damage)+" HP · D20 "+str(enemy_roll))
@@ -599,6 +687,9 @@ func turn(action: String, attack_roll: int, enemy_roll: int) -> Dictionary:
 func can_travel(destination:String)->bool:
 	if not active_enemy.is_empty() or region==destination:
 		return false
+	if region=="moonwood":return destination=="highlands" or (destination=="obsidian" and moon_quest>=1 and moon_sites.size()==3)
+	if region=="obsidian":return destination=="moonwood"
+	if destination=="moonwood":return region=="highlands" and highland_quest==2
 	if destination=="highlands":
 		return region=="wilds" and level>=3
 	if region=="highlands":
@@ -746,19 +837,28 @@ func hunt_claim(kind:String)->bool:
 	return true
 
 func is_field_region()->bool:
-	return region in ["wilds","highlands"]
+	return region in ["wilds","highlands","moonwood"]
+
+func valid_field_kind(kind:String)->bool:
+	if not FIELD_MOBS.has(kind):return false
+	if bool(FIELD_MOBS[kind].get("night_only",false)) and not is_night():return false
+	return (region=="highlands" and kind in HIGHLAND_MOBS) or (region=="moonwood" and (MOON_HUNTS.has(kind) or kind=="midnight_beast")) or (region=="wilds" and not kind in HIGHLAND_MOBS and not MOON_HUNTS.has(kind) and kind!="midnight_beast")
 
 func field_kill(kind:String)->bool:
-	if not is_field_region() or not FIELD_MOBS.has(kind) or (region=="highlands")!=(kind in HIGHLAND_MOBS) or (kind=="troll" and highland_boss):
+	if not valid_field_kind(kind) or (kind=="troll" and highland_boss):
 		return false
 	var mob:Dictionary=FIELD_MOBS[kind]
+	guilds.record(kind)
 	gold=mini(100000,gold+int(mob.gold))
 	give(mob.loot)
 	if kind=="wolf":
 		give("wolf_meat")
 	award(mob.xp)
+	ExpeditionPetRules.gain_victory(pets)
 	if contracts.has(kind) and contracts[kind].active:
 		contracts[kind].count=mini(int(HUNTS[kind].need),int(contracts[kind].count)+1)
+	if region=="moonwood" and moon_quest>=1 and MOON_HUNTS.has(kind) and not moon_hunts[kind].claimed:
+		moon_hunts[kind].count=mini(int(MOON_HUNTS[kind].need),int(moon_hunts[kind].count)+1)
 	if kind=="troll":
 		highland_boss=true
 	if region=="wilds" and camp_stage==3 and is_night():
@@ -773,7 +873,7 @@ func discover_field(id:String)->bool:
 	return true
 
 func field_damage(kind:String,skill:bool,roll:int)->int:
-	if not is_field_region() or not FIELD_MOBS.has(kind) or (region=="highlands")!=(kind in HIGHLAND_MOBS) or roll<1 or roll>20:
+	if not valid_field_kind(kind) or roll<1 or roll>20:
 		return 0
 	var cost:int=int(CLASSES[class_id].cost)
 	if skill and mp<cost:
@@ -840,7 +940,7 @@ func demolish(c:Vector2i)->bool:
 	var key:=ExpeditionBuildRules.cell_key(c)
 	if region!="wilds" or not buildings.has(key):
 		return false
-	if storage.has(key) and not storage[key].is_empty():
+	if settlement.uses_building(key) or (storage.has(key) and not storage[key].is_empty()):
 		return false
 	storage.erase(key)
 	buildings.erase(key)
@@ -926,6 +1026,7 @@ func ally_upgrade(role:String,id:String)->bool:
 func ally_gain(role:String,amount:int)->void:
 	if ally_owned(role) and amount>0:
 		ally_roster[role].xp=mini(ExpeditionCompanionRules.MAX_XP,int(ally_roster[role].xp)+amount)
+		guilds.record("ally")
 
 func ally_cost(role:String,action:String)->int:
 	if action=="gather":return maxi(1,6-ally_skill(role,"gathering")-ally_skill(role,"discipline"))
@@ -969,12 +1070,14 @@ func ally_gather_resource(role:String,id:String)->bool:
 	if not gather_resource(id):return false
 	ally_focus[role]-=ally_cost(role,"gather")
 	ally_gain(role,7)
+	guilds.record("ally_gather")
 	return true
 
 func advance_world(minutes:int)->void:
 	var previous:=world_minutes
 	world_minutes=mini(1000000000,world_minutes+clampi(minutes,0,1440))
 	npc_sim.advance(world_minutes-previous)
+	settlement.advance(world_minutes-previous,buildings,storage)
 	# Slow passive concentration recovery; active abilities consume
 	# substantially more, so a player cannot maintain infinite combat aid.
 	var recovery:=floori(float(world_minutes)/30.0)-floori(float(previous)/30.0)
@@ -1075,6 +1178,7 @@ func gather_by_ally(role:String,cell:Vector2i)->bool:
 	if not break_natural(cell):return false
 	ally_focus[role]-=ally_cost(role,"gather")
 	ally_gain(role,7)
+	guilds.record("ally_gather")
 	return true
 
 func accept_highland()->bool:
@@ -1100,8 +1204,75 @@ func claim_highland(reward:String)->bool:
 	award(150)
 	return true
 
+func field_spell(slot:int)->Dictionary:
+	if slot<0 or slot>=field_spell_slots.size():return {}
+	return ExpeditionFieldAbilities.find(class_id,field_spell_slots[slot])
+
+func equip_field_spell(slot:int,id:String)->bool:
+	if slot<0 or slot>=2 or not active_enemy.is_empty():return false
+	var allowed:=false
+	for a in ExpeditionFieldAbilities.available(class_id,level):
+		if a.id==id:allowed=true;break
+	if not allowed:return false
+	var from:=field_spell_slots.find(id)
+	if from>=0 and from!=slot:field_spell_slots[from]=field_spell_slots[slot]
+	field_spell_slots[slot]=id
+	return true
+
+func field_incoming(kind:String)->int:
+	if not FIELD_MOBS.has(kind):return 0
+	var factor:=1.35 if is_night() else 1.0
+	return maxi(1,roundi(float(FIELD_MOBS[kind].atk)*factor)-int(stats().def))
+
+func settlement_recruit(home:String)->bool:
+	if region!="wilds" or not active_enemy.is_empty() or gold<ExpeditionSettlement.FEE or not settlement.recruit(home,buildings):return false
+	gold-=ExpeditionSettlement.FEE
+	return true
+
+func settlement_assign(home:String,work:String)->bool:
+	return region=="wilds" and active_enemy.is_empty() and settlement.assign(home,work,buildings)
+
+func settlement_dismiss(home:String)->bool:
+	return region=="wilds" and active_enemy.is_empty() and settlement.dismiss(home)
+
+func accept_moon()->bool:
+	if region!="moonwood" or highland_quest!=2 or moon_quest!=0 or not active_enemy.is_empty():return false
+	moon_quest=1
+	return true
+
+func visit_moon(id:String)->bool:
+	if region!="moonwood" or not MOON_LOCATIONS.has(id) or moon_sites.has(id):return false
+	moon_sites[id]=true
+	award(45)
+	return true
+
+func obsidian_gate_open()->bool:
+	return int(enemy_hp.obsidian_guard)==0 and int(enemy_hp.obsidian_mage)==0
+
+func recover_moon_relic()->bool:
+	if region!="obsidian" or moon_quest!=1 or not obsidian_gate_open() or int(enemy_hp.obsidian_dragon)>0 or not active_enemy.is_empty():return false
+	moon_quest=2
+	award(100)
+	return true
+
+func claim_moon(reward:String)->bool:
+	if region!="moonwood" or moon_quest!=2 or not reward in ["moon_edge","moon_ward"] or quantity(reward)>=99 or not active_enemy.is_empty():return false
+	give(reward)
+	moon_reward=reward
+	moon_quest=3
+	gold=mini(100000,gold+140)
+	award(220)
+	return true
+
+func claim_moon_hunt(kind:String)->bool:
+	if region!="moonwood" or moon_quest<1 or not MOON_HUNTS.has(kind) or not active_enemy.is_empty() or moon_hunts[kind].claimed or int(moon_hunts[kind].count)<int(MOON_HUNTS[kind].need):return false
+	moon_hunts[kind].claimed=true
+	gold=mini(100000,gold+int(MOON_HUNTS[kind].gold))
+	award(int(MOON_HUNTS[kind].xp))
+	return true
+
 func save_data() -> Dictionary:
-	return {"version":VERSION,"hero_name":hero_name,"race":race_id,"class":class_id,"level":level,"xp":xp,"points":points,"gold":gold,"hp":hp,"mp":mp,"training":training.duplicate(),"inventory":inventory.duplicate(),"weapon":weapon,"armor":armor,"accessory":accessory,"enemy_hp":enemy_hp.duplicate(),"quest":quest,"chest":chest_opened,"herbs":herbs_collected,"won":won,"region":region,"frontier_ore":frontier_ore,"frontier_herbs":frontier_herbs,"smith_stage":smith_stage,"herb_stage":herb_stage,"city_reward":city_reward,"talents":talents.duplicate(),"deep_quest":deep_quest,"deep_clues":deep_clues.duplicate(),"deep_runes":deep_runes,"deep_attempts":deep_attempts,"deep_trap":deep_trap,"deep_cache":deep_cache,"deep_reward":deep_reward,"wild_origin":wild_origin,"contracts":contracts.duplicate(true),"field_discoveries":field_discoveries.duplicate(),"world_destroyed":world_destroyed.duplicate(),"resource_ready":resource_ready.duplicate(),"npc_sim":npc_sim.save_data(),"crafting":crafting.save_data(),"buildings":buildings.duplicate(),"companions":companions.duplicate(),"ally_roster":ally_roster.duplicate(true),"ally_focus":ally_focus.duplicate(),"world_minutes":world_minutes,"camp_stage":camp_stage,"camp_processed":camp_processed,"camp_night_kills":camp_night_kills,"survey_claimed":survey_claimed,"storage":storage.duplicate(true),"highland_quest":highland_quest,"highland_sites":highland_sites.duplicate(),"highland_boss":highland_boss,"highland_reward":highland_reward}
+	return {"version":VERSION,"hero_name":hero_name,"race":race_id,"class":class_id,"level":level,"xp":xp,"points":points,"gold":gold,"hp":hp,"mp":mp,"training":training.duplicate(),"inventory":inventory.duplicate(),"weapon":weapon,"armor":armor,"accessory":accessory,"enemy_hp":enemy_hp.duplicate(),"quest":quest,"chest":chest_opened,"herbs":herbs_collected,"won":won,"region":region,"frontier_ore":frontier_ore,"frontier_herbs":frontier_herbs,"smith_stage":smith_stage,"herb_stage":herb_stage,"city_reward":city_reward,"talents":talents.duplicate(),"deep_quest":deep_quest,"deep_clues":deep_clues.duplicate(),"deep_runes":deep_runes,"deep_attempts":deep_attempts,"deep_trap":deep_trap,"deep_cache":deep_cache,"deep_reward":deep_reward,"wild_origin":wild_origin,"contracts":contracts.duplicate(true),"field_discoveries":field_discoveries.duplicate(),"world_destroyed":world_destroyed.duplicate(),"resource_ready":resource_ready.duplicate(),"npc_sim":npc_sim.save_data(),"crafting":crafting.save_data(),"guilds":guilds.save_data(),"settlement":settlement.save_data(),"pets":pets.duplicate(true),"field_spell_slots":field_spell_slots.duplicate(),"buildings":buildings.duplicate(),"companions":companions.duplicate(),"ally_roster":ally_roster.duplicate(true),"ally_focus":ally_focus.duplicate(),"world_minutes":world_minutes,"camp_stage":camp_stage,"camp_processed":camp_processed,"camp_night_kills":camp_night_kills,"survey_claimed":survey_claimed,"storage":storage.duplicate(true),"highland_quest":highland_quest,"highland_sites":highland_sites.duplicate(),"highland_boss":highland_boss,"highland_reward":highland_reward,"moon_quest":moon_quest,"moon_sites":moon_sites.duplicate(),"moon_reward":moon_reward,"moon_hunts":moon_hunts.duplicate(true)}
 
 static func integer(value: Variant, lo: int, hi: int) -> bool:
 	return (typeof(value)==TYPE_INT or typeof(value)==TYPE_FLOAT) and is_finite(float(value)) and float(value)==floor(float(value)) and float(value)>=lo and float(value)<=hi
@@ -1157,10 +1328,10 @@ static func load_data(raw: Variant) -> ExpeditionState:
 		if d.accessory!="" and (not ITEMS.has(d.accessory) or ITEMS[d.accessory].type!="accessory" or s.quantity(d.accessory)<1):
 			return null
 		s.accessory=d.accessory
-	if d.enemy_hp.size()!=(3 if int(d.version)==1 else 4 if int(d.version)==2 else ENEMIES.size()):
+	if d.enemy_hp.size()!=(3 if int(d.version)==1 else 4 if int(d.version)==2 else ENEMIES.size()-OBSIDIAN_ENEMIES.size() if int(d.version)<12 else ENEMIES.size()):
 		return null
 	for id in ENEMIES:
-		if (id=="golem" and int(d.version)==1) or (id in DEEP_ENEMIES and int(d.version)<3):
+		if (id=="golem" and int(d.version)==1) or (id in DEEP_ENEMIES and int(d.version)<3) or (id in OBSIDIAN_ENEMIES and int(d.version)<12):
 			continue
 		if not integer(d.enemy_hp.get(id),0,ENEMIES[id].hp):
 			return null
@@ -1174,7 +1345,7 @@ static func load_data(raw: Variant) -> ExpeditionState:
 	if s.quantity("warden_blade")>0 and not s.gate_open():
 		return null
 	if int(d.version)>=2:
-		if typeof(d.get("region"))!=TYPE_STRING or not d.region in (["dungeon","frontier"] if int(d.version)==2 else ["dungeon","frontier","crypt"] if int(d.version)==3 else ["dungeon","frontier","crypt","wilds"] if int(d.version)<7 else ["dungeon","frontier","crypt","wilds","highlands"]) or ((d.region=="crypt" or (int(d.version)<9 and d.region=="frontier")) and not s.won):
+		if typeof(d.get("region"))!=TYPE_STRING or not d.region in (["dungeon","frontier"] if int(d.version)==2 else ["dungeon","frontier","crypt"] if int(d.version)==3 else ["dungeon","frontier","crypt","wilds"] if int(d.version)<7 else ["dungeon","frontier","crypt","wilds","highlands"] if int(d.version)<12 else ["dungeon","frontier","crypt","wilds","highlands","moonwood","obsidian"]) or ((d.region=="crypt" or (int(d.version)<9 and d.region=="frontier")) and not s.won):
 			return null
 		for k in ["frontier_ore","frontier_herbs","city_reward"]:
 			if typeof(d.get(k))!=TYPE_BOOL:
@@ -1324,6 +1495,37 @@ static func load_data(raw: Variant) -> ExpeditionState:
 	if int(d.version)>=10:
 		s.crafting=ExpeditionCrafting.from_data(d.get("crafting"))
 		if s.crafting==null:return null
+	if int(d.version)>=12:
+		s.guilds=ExpeditionGuilds.from_data(d.get("guilds"))
+		s.settlement=ExpeditionSettlement.from_data(d.get("settlement"),s.buildings)
+		s.pets=ExpeditionPetRules.validate(d.get("pets"))
+		if s.guilds==null or s.settlement==null or s.pets.is_empty() or typeof(d.get("field_spell_slots"))!=TYPE_ARRAY or d.field_spell_slots.size()!=2 or d.field_spell_slots[0]==d.field_spell_slots[1]:return null
+		var available:Dictionary={}
+		for spell in ExpeditionFieldAbilities.available(s.class_id,s.level):available[spell.id]=true
+		s.field_spell_slots.clear()
+		for id in d.field_spell_slots:
+			if typeof(id)!=TYPE_STRING or not available.has(id):return null
+			s.field_spell_slots.append(id)
+		if not integer(d.get("moon_quest"),0,3) or typeof(d.get("moon_sites"))!=TYPE_DICTIONARY or typeof(d.get("moon_reward"))!=TYPE_STRING or typeof(d.get("moon_hunts"))!=TYPE_DICTIONARY or d.moon_hunts.size()!=MOON_HUNTS.size():return null
+		s.moon_quest=int(d.moon_quest)
+		s.moon_reward=d.moon_reward
+		for site in d.moon_sites:
+			if not MOON_LOCATIONS.has(site) or d.moon_sites[site]!=true:return null
+			s.moon_sites[site]=true
+		for kind in MOON_HUNTS:
+			var record:Variant=d.moon_hunts.get(kind)
+			if typeof(record)!=TYPE_DICTIONARY or record.size()!=2 or not integer(record.get("count"),0,int(MOON_HUNTS[kind].need)) or typeof(record.get("claimed"))!=TYPE_BOOL or (record.claimed and int(record.count)!=int(MOON_HUNTS[kind].need)):return null
+			if s.moon_quest==0 and (record.claimed or int(record.count)>0):return null
+			s.moon_hunts[kind]={"count":int(record.count),"claimed":record.claimed}
+		if (s.region in ["moonwood","obsidian"] or s.moon_quest>0 or not s.moon_sites.is_empty()) and s.highland_quest!=2:return null
+		if s.region=="obsidian" and (s.moon_quest<1 or s.moon_sites.size()!=3):return null
+		if s.moon_quest>=2 and (not s.obsidian_gate_open() or s.enemy_hp.obsidian_dragon!=0):return null
+		if s.moon_quest<3 and s.moon_reward!="" or s.moon_quest==3 and not s.moon_reward in ["moon_edge","moon_ward"]:return null
+		if s.moon_quest==0 or s.moon_sites.size()<3:
+			for id in OBSIDIAN_ENEMIES:
+				if s.enemy_hp[id]!=ENEMIES[id].hp:return null
+		if s.enemy_hp.obsidian_dragon!=ENEMIES.obsidian_dragon.hp and not s.obsidian_gate_open():return null
+		if (s.quantity("moon_edge")>0 and s.moon_reward!="moon_edge") or (s.quantity("moon_ward")>0 and s.moon_reward!="moon_ward"):return null
 	if int(d.version)>=11:
 		s.ally_roster=ExpeditionCompanionRules.validate(d.get("ally_roster"),s.world_minutes)
 		if s.ally_roster.is_empty():return null
@@ -1349,6 +1551,7 @@ static func load_data(raw: Variant) -> ExpeditionState:
 		var old_minute:=s.world_minutes
 		s.world_minutes=mini(1000000000,s.world_minutes+floori(float(away)/10.0))
 		var offline_minutes:=s.world_minutes-old_minute
+		s.settlement.advance(offline_minutes,s.buildings,s.storage,true)
 		# Offline world advancement grows crops and workshops, but the
 		# player has not consumed the active contract. Carry its remaining
 		# game minutes forward; expire cleanly at the representable limit.

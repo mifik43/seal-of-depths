@@ -19,7 +19,10 @@ const BLUEPRINTS:={
 	"sawmill":{"name":"Верстак плотника","need":{"timber":4,"stone_chunk":2},"hp":42,"solid":true},
 	"forge":{"name":"Кузница лагеря","need":{"stone_chunk":5,"timber":2},"hp":55,"solid":true},
 	"storehouse":{"name":"Складской сундук","need":{"planks":3,"timber":2},"hp":42,"solid":true},
-	"cookpot":{"name":"Походная кухня","need":{"stone_chunk":3,"timber":3},"hp":30,"solid":false}
+	"cookpot":{"name":"Походная кухня","need":{"stone_chunk":3,"timber":3},"hp":30,"solid":false},
+	"lumberyard":{"name":"Лесозаготовки","need":{"timber":6,"stone_chunk":3},"hp":44,"solid":true},
+	"quarry":{"name":"Каменоломня","need":{"timber":4,"stone_chunk":6},"hp":48,"solid":true},
+	"farm":{"name":"Грядки лекарственных трав","need":{"planks":3,"stone_chunk":2},"hp":25,"solid":false}
 }
 const MAX_BUILDINGS:=120
 const STORAGE_TYPES:=24

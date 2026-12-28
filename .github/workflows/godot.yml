@@ -9,7 +9,7 @@ permissions:
 jobs:
   godot:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - name: Install official Godot 4.8
@@ -84,6 +84,33 @@ jobs:
           timeout 90s Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://tests/small_creature_suite.gd --fixed-fps 60 2>&1 | tee /tmp/small_creature_suite.log
           if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:' /tmp/small_creature_suite.log; then exit 1; fi
           grep -E 'SMALL CREATURE TESTS: [0-9]+/[0-9]+ PASS' /tmp/small_creature_suite.log
+          timeout 90s Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://tests/guild_suite.gd --fixed-fps 60 2>&1 | tee /tmp/guild_suite.log
+          if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:' /tmp/guild_suite.log; then exit 1; fi
+          grep -E 'GUILD TESTS: [0-9]+/[0-9]+ passed' /tmp/guild_suite.log
+          timeout 90s Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://tests/expansion_suite.gd --fixed-fps 60 2>&1 | tee /tmp/expansion_suite.log
+          if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:|^FAIL:' /tmp/expansion_suite.log; then exit 1; fi
+          timeout 90s Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://tests/moonwood_scene_suite.gd --fixed-fps 60 2>&1 | tee /tmp/moonwood_scene_suite.log
+          if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:|^FAIL:' /tmp/moonwood_scene_suite.log; then exit 1; fi
+          timeout 90s Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://tests/pet_suite.gd --fixed-fps 60 2>&1 | tee /tmp/pet_suite.log
+          if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:|^FAIL:' /tmp/pet_suite.log; then exit 1; fi
+          timeout 90s Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://tests/settlement_suite.gd --fixed-fps 60 2>&1 | tee /tmp/settlement_suite.log
+          if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:|^FAIL:' /tmp/settlement_suite.log; then exit 1; fi
+          timeout 90s Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://tests/settlement_integration_suite.gd --fixed-fps 60 2>&1 | tee /tmp/settlement_integration_suite.log
+          if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:|^FAIL:' /tmp/settlement_integration_suite.log; then exit 1; fi
+          timeout 90s Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://tests/inventory_suite.gd --fixed-fps 60 2>&1 | tee /tmp/inventory_suite.log
+          if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:|^FAIL:' /tmp/inventory_suite.log; then exit 1; fi
+          timeout 90s Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://tests/travel_transition_suite.gd --fixed-fps 60 2>&1 | tee /tmp/travel_transition_suite.log
+          if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:|^FAIL:' /tmp/travel_transition_suite.log; then exit 1; fi
+          timeout 90s Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://tests/target_indicator_suite.gd --fixed-fps 60 2>&1 | tee /tmp/target_indicator_suite.log
+          if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:|^FAIL:' /tmp/target_indicator_suite.log; then exit 1; fi
+          timeout 110s Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://tests/night_suite.gd --fixed-fps 60 2>&1 | tee /tmp/night_suite.log
+          if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:|^FAIL:' /tmp/night_suite.log; then exit 1; fi
+          timeout 110s Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://tests/night_creature_suite.gd --fixed-fps 60 2>&1 | tee /tmp/night_creature_suite.log
+          if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:|^FAIL:' /tmp/night_creature_suite.log; then exit 1; fi
+          timeout 110s Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://tests/sfx_suite.gd --fixed-fps 60 2>&1 | tee /tmp/sfx_suite.log
+          if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:|^FAIL:' /tmp/sfx_suite.log; then exit 1; fi
+          timeout 110s Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://tests/scanned_props_suite.gd --fixed-fps 60 2>&1 | tee /tmp/scanned_props_suite.log
+          if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:|^FAIL:' /tmp/scanned_props_suite.log; then exit 1; fi
 
 
 
@@ -105,6 +132,9 @@ jobs:
           timeout 75s Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://tests/network_suite.gd 2>&1 | tee /tmp/network-tests.log
           if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:' /tmp/network-tests.log /tmp/network-server.log; then exit 1; fi
           grep -E 'NETWORK TESTS: [0-9]+/[0-9]+ passed' /tmp/network-tests.log
+          timeout 110s Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://tests/coop_trail_suite.gd 2>&1 | tee /tmp/coop-trail-tests.log
+          if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:|^FAIL:' /tmp/coop-trail-tests.log /tmp/network-server.log; then exit 1; fi
+
 
           timeout 75s Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://tests/account_suite.gd 2>&1 | tee /tmp/account-tests.log
           grep -E 'ACCOUNT TESTS: [0-9]+/[0-9]+ passed' /tmp/account-tests.log
@@ -145,7 +175,7 @@ jobs:
 
   windows:
     runs-on: windows-latest
-    timeout-minutes: 12
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - name: Native Windows Godot smoke and solo regression
@@ -212,3 +242,29 @@ jobs:
 
           & $engine --headless --path godot --script res://tests/small_creature_suite.gd --fixed-fps 60 2>&1 | Tee-Object -FilePath small_creature_suite.log
           if ($LASTEXITCODE -ne 0 -or (Select-String -Path small_creature_suite.log -Pattern "SCRIPT ERROR|Parse Error|^ERROR:")) { exit 1 }
+          & $engine --headless --path godot --script res://tests/guild_suite.gd --fixed-fps 60 2>&1 | Tee-Object -FilePath guild_suite.log
+          if ($LASTEXITCODE -ne 0 -or (Select-String -Path guild_suite.log -Pattern 'SCRIPT ERROR|Parse Error|^ERROR:')) { exit 1 }
+          & $engine --headless --path godot --script res://tests/expansion_suite.gd --fixed-fps 60 2>&1 | Tee-Object -FilePath expansion_suite.log
+          if ($LASTEXITCODE -ne 0 -or (Select-String -Path expansion_suite.log -Pattern "SCRIPT ERROR|Parse Error|^ERROR:|^FAIL:")) { exit 1 }
+          & $engine --headless --path godot --script res://tests/moonwood_scene_suite.gd --fixed-fps 60 2>&1 | Tee-Object -FilePath moonwood_scene_suite.log
+          if ($LASTEXITCODE -ne 0 -or (Select-String -Path moonwood_scene_suite.log -Pattern "SCRIPT ERROR|Parse Error|^ERROR:|^FAIL:")) { exit 1 }
+          & $engine --headless --path godot --script res://tests/pet_suite.gd --fixed-fps 60 2>&1 | Tee-Object -FilePath pet_suite.log
+          if ($LASTEXITCODE -ne 0 -or (Select-String -Path pet_suite.log -Pattern "SCRIPT ERROR|Parse Error|^ERROR:|^FAIL:")) { exit 1 }
+          & $engine --headless --path godot --script res://tests/settlement_suite.gd --fixed-fps 60 2>&1 | Tee-Object -FilePath settlement_suite.log
+          if ($LASTEXITCODE -ne 0 -or (Select-String -Path settlement_suite.log -Pattern "SCRIPT ERROR|Parse Error|^ERROR:|^FAIL:")) { exit 1 }
+          & $engine --headless --path godot --script res://tests/settlement_integration_suite.gd --fixed-fps 60 2>&1 | Tee-Object -FilePath settlement_integration_suite.log
+          if ($LASTEXITCODE -ne 0 -or (Select-String -Path settlement_integration_suite.log -Pattern "SCRIPT ERROR|Parse Error|^ERROR:|^FAIL:")) { exit 1 }
+          & $engine --headless --path godot --script res://tests/inventory_suite.gd --fixed-fps 60 2>&1 | Tee-Object -FilePath inventory_suite.log
+          if ($LASTEXITCODE -ne 0 -or (Select-String -Path inventory_suite.log -Pattern "SCRIPT ERROR|Parse Error|^ERROR:|^FAIL:")) { exit 1 }
+          & $engine --headless --path godot --script res://tests/travel_transition_suite.gd --fixed-fps 60 2>&1 | Tee-Object -FilePath travel_transition_suite.log
+          if ($LASTEXITCODE -ne 0 -or (Select-String -Path travel_transition_suite.log -Pattern "SCRIPT ERROR|Parse Error|^ERROR:|^FAIL:")) { exit 1 }
+          & $engine --headless --path godot --script res://tests/target_indicator_suite.gd --fixed-fps 60 2>&1 | Tee-Object -FilePath target_indicator_suite.log
+          if ($LASTEXITCODE -ne 0 -or (Select-String -Path target_indicator_suite.log -Pattern "SCRIPT ERROR|Parse Error|^ERROR:|^FAIL:")) { exit 1 }
+          & $engine --headless --path godot --script res://tests/night_suite.gd --fixed-fps 60 2>&1 | Tee-Object -FilePath night_suite.log
+          if ($LASTEXITCODE -ne 0 -or (Select-String -Path night_suite.log -Pattern "SCRIPT ERROR|Parse Error|^ERROR:|^FAIL:")) { exit 1 }
+          & $engine --headless --path godot --script res://tests/night_creature_suite.gd --fixed-fps 60 2>&1 | Tee-Object -FilePath night_creature_suite.log
+          if ($LASTEXITCODE -ne 0 -or (Select-String -Path night_creature_suite.log -Pattern "SCRIPT ERROR|Parse Error|^ERROR:|^FAIL:")) { exit 1 }
+          & $engine --headless --path godot --script res://tests/sfx_suite.gd --fixed-fps 60 2>&1 | Tee-Object -FilePath sfx_suite.log
+          if ($LASTEXITCODE -ne 0 -or (Select-String -Path sfx_suite.log -Pattern "SCRIPT ERROR|Parse Error|^ERROR:|^FAIL:")) { exit 1 }
+          & $engine --headless --path godot --script res://tests/scanned_props_suite.gd --fixed-fps 60 2>&1 | Tee-Object -FilePath scanned_props_suite.log
+          if ($LASTEXITCODE -ne 0 -or (Select-String -Path scanned_props_suite.log -Pattern "SCRIPT ERROR|Parse Error|^ERROR:|^FAIL:")) { exit 1 }

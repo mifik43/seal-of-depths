@@ -84,6 +84,7 @@ func run()->void:
 	corrupt=saved.duplicate(true);corrupt.companions.guardian=true
 	check(ExpeditionState.load_data(corrupt)==null,"inconsistent visible roster rejected")
 	var legacy:=saved.duplicate(true);legacy.version=10;legacy.erase("ally_roster")
+	for legacy_id in ExpeditionState.OBSIDIAN_ENEMIES:legacy.enemy_hp.erase(legacy_id)
 	var old:=ExpeditionState.load_data(legacy)
 	check(old!=null and old.ally_roster.guardian.permanent and old.ally_roster.mystic.permanent and not old.ally_active("guardian") and old.ally_active("mystic"),"legacy ownership and toggles migrate")
 	# Test actual scene, menu and live companion behavior.

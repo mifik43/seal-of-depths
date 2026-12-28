@@ -83,6 +83,7 @@ static func write_control_mode(value:String)->bool:
 	if not value in ["auto","desktop","mobile"]:
 		return false
 	var config:=ConfigFile.new()
+	config.load("user://seal_controls.cfg")
 	config.set_value("controls","mode",value)
 	return config.save("user://seal_controls.cfg")==OK
 
@@ -92,3 +93,15 @@ static func resolve_mobile(mode:String,native_mobile:bool,web_touch:bool)->bool:
 	if mode=="desktop":
 		return false
 	return native_mobile or web_touch
+
+
+static func read_full_hints()->bool:
+	var config:=ConfigFile.new()
+	if config.load("user://seal_controls.cfg")!=OK:return false
+	return config.get_value("controls","full_hints",false)==true
+
+static func write_full_hints(value:bool)->bool:
+	var config:=ConfigFile.new()
+	config.load("user://seal_controls.cfg")
+	config.set_value("controls","full_hints",value)
+	return config.save("user://seal_controls.cfg")==OK

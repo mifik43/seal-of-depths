@@ -36,6 +36,7 @@ func pure()->void:
 	check(loaded.travel("wilds") and loaded.wild_origin=="dungeon" and loaded.travel("dungeon"),"return does not change original world linkage")
 	var old:=loaded.save_data()
 	old.version=6
+	for legacy_id in ExpeditionState.OBSIDIAN_ENEMIES:old.enemy_hp.erase(legacy_id)
 	for k in ["highland_boss","highland_sites","highland_quest","highland_reward"]:
 		old.erase(k)
 	old.inventory.erase("ridge_edge")

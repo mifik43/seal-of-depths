@@ -3,9 +3,9 @@ config_version=5
 
 [application]
 config/name="Печать глубин — Godot"
-config/description="Godot 3D 0.15: спутники, адаптивный интерфейс и живой пейзаж."
-config/version="0.15.0"
-config/android_preview_version_code=15
+config/description="Godot 3D 0.16: гильдии, репутация и тактика боя."
+config/version="0.16.0"
+config/android_preview_version_code=16
 run/main_scene="res://scenes/expedition.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 config/icon="res://assets/icon.svg"

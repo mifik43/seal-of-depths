@@ -70,6 +70,7 @@ func build()->void:
 	npc_info.home=npc_info.node.position
 	npc_info.entry.pos=npc_info.node.position
 	high_service(Vector2i(3,16),"exit_highlands","Обратно в лесные угодья")
+	high_service(Vector2i(42,16),"enter_moonwood","Дорога в Лунолесье")
 	high_service(Vector2i(4,17),"camp","Горное убежище")
 	high_service(Vector2i(6,16),"altar","Алтарь горного ремесла")
 	for id in HIGH_SITES:

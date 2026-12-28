@@ -7,6 +7,7 @@ var mobile:bool=false
 var controls_locked:bool=true
 var look_sensitivity:float=0.0026
 var attack_anim:Tween
+var recoil_anim:Tween
 var visual_school:String="blade"
 var tool_active:bool=false
 var touch_index:int=-1
@@ -49,6 +50,7 @@ func set_visual_weapon(school:String)->void:
 	tool_active=false
 	clear_hand()
 	build_weapon(school)
+	build_grip()
 
 func clear_hand()->void:
 	for child in weapon_pivot.get_children():
@@ -66,6 +68,25 @@ func build_weapon(school:String)->void:
 		MeshFactory.box(weapon_pivot,Vector3(0.22,0.18,0.22),Vector3(0,0.68,0),mat)
 	else:
 		MeshFactory.sword(weapon_pivot,Vector3.ZERO,school=="light")
+
+func build_grip()->void:
+	# Hand and forearm stay attached to the actual held weapon, including
+	# during equipped-item changes. No floating hilt or extra collision.
+	var glove:=MeshFactory.material(Color("#77614d"),.9,0,preload("res://assets/material-leather-v1.webp"))
+	var cuff:=MeshFactory.material(Color("#495655"),.93,0,preload("res://assets/material-cloth-v1.webp"))
+	var seam:=MeshFactory.material(Color("#b19a71"),.85)
+	var grip:=MeshFactory.pivot(weapon_pivot,Vector3(0,.09,.045))
+	grip.name="GlovedGrip"
+	MeshFactory.sphere(grip,.085,Vector3(.035,-.01,.021),glove,Vector3(.84,1.02,1.1))
+	for i in range(4):
+		var y:float=-.065+float(i)*.041
+		MeshFactory.sphere(grip,.031,Vector3(-.035,y,.023),glove,Vector3(1.44,.78,.96))
+		MeshFactory.sphere(grip,.028,Vector3(-.065,y,-.014),glove,Vector3(.9,.76,1.32))
+	MeshFactory.sphere(grip,.034,Vector3(.065,.065,-.006),glove,Vector3(.8,1.48,.9))
+	MeshFactory.cylinder(grip,.087,.103,.31,Vector3(.035,-.20,.045),cuff,Vector3(-.19,0,-.12))
+	MeshFactory.cylinder(grip,.096,.095,.044,Vector3(.035,-.105,.04),glove)
+	for x in [-.04,-.013,.014,.041]:
+		MeshFactory.sphere(grip,.009,Vector3(x,-.084,.123),seam)
 
 func lock_controls(locked:bool)->void:
 	controls_locked=locked
@@ -103,7 +124,7 @@ func _unhandled_input(event:InputEvent)->void:
 			touch_index=-1
 	elif event is InputEventScreenDrag and event.index==touch_index:
 		look(event.relative*1.6)
-	for id in ["interact","attack","skill","guard","potion","ether","retreat","inventory","skills","build","party","cancel_build","dodge","map","save","rest"]:
+	for id in ["interact","attack","skill","guard","potion","ether","retreat","inventory","skills","build","party","cancel_build","dodge","map","save","rest","target_lock","field_ability_1","field_ability_2"]:
 		if event.is_action_pressed(id) and not event.is_echo():
 			action_pressed.emit(id)
 
@@ -178,6 +199,7 @@ func gather_swing(tool:String)->void:
 		MeshFactory.box(weapon_pivot,Vector3(.085,.28,.035),Vector3(.02,.30,0),iron,Vector3(0,0,-.17))
 	else:
 		MeshFactory.sphere(weapon_pivot,.085,Vector3(0,.11,0),MeshFactory.material(Color("#bd9270")),Vector3(.8,1.3,1.0))
+	build_grip()
 	animate_hand(false)
 	attack_anim.tween_callback(func():set_visual_weapon(visual_school))
 
@@ -186,10 +208,38 @@ func strike(magic:bool=false)->void:
 	animate_hand(magic)
 
 func animate_hand(magic:bool=false)->void:
-	if attack_anim and attack_anim.is_running():
-		attack_anim.kill()
+	if attack_anim and attack_anim.is_running():attack_anim.kill()
 	weapon_pivot.rotation=Vector3(-0.29,0,-0.43)
+	weapon_pivot.position=Vector3(.47,-.43,-.76)
 	attack_anim=create_tween()
-	attack_anim.tween_property(weapon_pivot,"rotation",Vector3(-0.84,0.12,-1.05 if magic else -0.91),0.14).set_trans(Tween.TRANS_CUBIC)
-	attack_anim.tween_property(weapon_pivot,"rotation",Vector3(0.30,-0.20,0.52),0.12)
-	attack_anim.tween_property(weapon_pivot,"rotation",Vector3(-0.29,0,-0.43),0.23)
+	var prep:=Vector3(-.84,.12,-.91)
+	var swing:=Vector3(.30,-.20,.52)
+	var thrust:=Vector3(.30,-.43,-.93)
+	var windup:=Vector3(.54,-.48,-.64)
+	if not tool_active and visual_school=="pierce":
+		prep=Vector3(-.26,.04,-.24)
+		swing=Vector3(.17,-.07,-.12)
+		thrust=Vector3(.27,-.32,-1.16)
+	elif not tool_active and (magic or visual_school in ["fire","light"]):
+		prep=Vector3(-.64,.18,-.35)
+		swing=Vector3(-.10,-.18,.06)
+		thrust=Vector3(.27,-.35,-1.01)
+	elif not tool_active and visual_school=="impact":
+		prep=Vector3(-1.28,.05,-.35)
+		swing=Vector3(.55,-.12,.21)
+		thrust=Vector3(.36,-.38,-1.04)
+	attack_anim.tween_property(weapon_pivot,"rotation",prep,.14).set_trans(Tween.TRANS_CUBIC)
+	attack_anim.parallel().tween_property(weapon_pivot,"position",windup,.14)
+	attack_anim.tween_property(weapon_pivot,"rotation",swing,.12)
+	attack_anim.parallel().tween_property(weapon_pivot,"position",thrust,.12)
+	attack_anim.tween_property(weapon_pivot,"rotation",Vector3(-.29,0,-.43),.23)
+	attack_anim.parallel().tween_property(weapon_pivot,"position",Vector3(.47,-.43,-.76),.23)
+
+## Brief weapon recoil on damage. Camera aim and movement remain unchanged.
+func impact_recoil()->void:
+	if not is_instance_valid(weapon_pivot) or (is_instance_valid(attack_anim) and attack_anim.is_running()):return
+	if is_instance_valid(recoil_anim) and recoil_anim.is_running():recoil_anim.kill()
+	weapon_pivot.position=Vector3(.47,-.43,-.76)
+	recoil_anim=create_tween()
+	recoil_anim.tween_property(weapon_pivot,"position",Vector3(.51,-.47,-.64),.075)
+	recoil_anim.tween_property(weapon_pivot,"position",Vector3(.47,-.43,-.76),.18)

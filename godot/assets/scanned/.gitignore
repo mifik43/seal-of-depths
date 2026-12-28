@@ -1,0 +1,5 @@
+# The GLB files carry the original images. Never track importer-extracted copies.
+*.jpg
+*.jpg.import
+*.png
+*.png.import

@@ -37,3 +37,45 @@ static func projectile(parent:Node3D,start:Vector3,finish:Vector3,ice:bool=false
 	var tween:=pivot.create_tween()
 	tween.tween_property(pivot,"global_position",finish,0.18)
 	tween.tween_callback(pivot.queue_free)
+
+## A genuine 3D blade arc across the target plane, not a screen overlay.
+static func slash(parent:Node3D,target:Vector3,attacker:Vector3,amount:int)->void:
+	if amount<=0:return
+	var pivot:=MeshFactory.pivot(parent,target+Vector3(0,.35,0))
+	var facing:=Vector3(attacker.x-pivot.global_position.x,0,attacker.z-pivot.global_position.z)
+	if facing.length()>0.05:pivot.look_at(pivot.global_position+facing,Vector3.UP)
+	var mesh:=ImmediateMesh.new()
+	var mat:=StandardMaterial3D.new()
+	mat.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.cull_mode=BaseMaterial3D.CULL_DISABLED
+	mat.albedo_color=Color(1.0,.81,.47,.68)
+	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP,mat)
+	for i in range(17):
+		var angle:=lerpf(-1.25,1.25,float(i)/16.0)
+		var taper:=sin(PI*float(i)/16.0)
+		for radius in [0.83,0.83+0.20*taper]:
+			mesh.surface_add_vertex(Vector3(sin(angle)*radius,cos(angle)*radius*.42,sin(angle)*.14))
+	mesh.surface_end()
+	var arc:=MeshInstance3D.new()
+	arc.mesh=mesh
+	pivot.add_child(arc)
+	pivot.rotation.z=-.42
+	var anim:=pivot.create_tween()
+	anim.tween_property(pivot,"rotation:z",.5,.20)
+	anim.parallel().tween_property(mat,"albedo_color:a",0.0,.22)
+	anim.tween_callback(pivot.queue_free)
+
+## Ritual particles for healing, mana and a defensive stance.
+static func ward(parent:Node3D,pos:Vector3,color:Color)->void:
+	var ring:=MeshFactory.pivot(parent,pos-Vector3(0,.65,0))
+	var mat:=MeshFactory.glow(color,.85)
+	for i in range(12):
+		var a:=TAU*float(i)/12.0
+		var m:=MeshFactory.sphere(ring,.045,Vector3(cos(a)*.95,0,sin(a)*.95),mat,Vector3(.75,1.3,.75))
+		var t:=m.create_tween()
+		t.tween_property(m,"position:y",.75+.15*float(i%3),.40)
+		t.parallel().tween_property(m,"scale",Vector3.ZERO,.40)
+	var anim:=ring.create_tween()
+	anim.tween_property(ring,"rotation:y",.75,.45)
+	anim.tween_callback(ring.queue_free)

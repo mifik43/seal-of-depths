@@ -31,6 +31,8 @@ const ENEMY_CELLS:={"slime":Vector2i(3,6),"skeleton":Vector2i(10,7),"warden":Vec
 var grid:=AStarGrid2D.new()
 var interactables:Array[Dictionary]=[]
 var npcs:Dictionary={}
+var show_markers:bool=false
+var world_markers:Array[Label3D]=[]
 var chest_lid:Node3D
 var chest_loot:Node3D
 var herbs_model:Node3D
@@ -268,7 +270,14 @@ func marker(parent:Node3D,text:String,height:float=2.15)->Label3D:
 	l.position=Vector3(0,height,0)
 	l.no_depth_test=false
 	parent.add_child(l)
+	l.visible=show_markers
+	world_markers.append(l)
 	return l
+
+func set_markers_visible(value:bool)->void:
+	show_markers=value
+	for item in world_markers:
+		if is_instance_valid(item):item.visible=value
 
 func add_npc(cell:Vector2i,id:String,tint:Color,label:String)->void:
 	var n:=MeshFactory.pivot(self,cell_position(cell))

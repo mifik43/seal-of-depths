@@ -5,6 +5,15 @@ var state:ExpeditionState
 var dungeon:ExpeditionDungeon
 var player:ExpeditionPlayer
 var hud:ExpeditionHUD
+var travel_overlay:ExpeditionTravelTransition
+var target_glint:ExpeditionTargetIndicator
+var pet_actor:ExpeditionPetActor
+var pet_clock:float=0.0
+var pet_name_edit:LineEdit
+var field_cooldowns:Dictionary={}
+var locked_mob:ExpeditionWildMob
+var full_hints:bool=false
+var night_spawned:bool=false
 var sfx:ExpeditionSFX
 var enemies:Dictionary={}
 var rng:=RandomNumberGenerator.new()
@@ -29,6 +38,7 @@ var world_clock:float=0
 var gather_orders:Dictionary={}
 var party_role:String="guardian"
 var party_tab:String="orders"
+var guild_tab:String="watch"
 var active_workstation:String=""
 var control_mode:String="auto"
 var detected_touch:bool=false
@@ -74,6 +84,9 @@ func configure_input()->void:
 	key_action("map",[KEY_M])
 	key_action("save",[KEY_F5])
 	key_action("rest",[KEY_R])
+	key_action("target_lock",[KEY_TAB])
+	key_action("field_ability_1",[KEY_7])
+	key_action("field_ability_2",[KEY_8])
 
 func _ready()->void:
 	var args:=OS.get_cmdline_user_args()
@@ -90,6 +103,7 @@ func _ready()->void:
 	configure_input()
 	rng.randomize()
 	control_mode=ExpeditionSave.read_control_mode()
+	full_hints=ExpeditionSave.read_full_hints()
 	detected_touch=OS.has_feature("web_android") or OS.has_feature("web_ios")
 	if OS.has_feature("web") and not detected_touch:
 		var window:=JavaScriptBridge.get_interface("window")
@@ -101,6 +115,11 @@ func _ready()->void:
 	add_child(cloud)
 	cloud.completed.connect(cloud_completed)
 	make_hud()
+	travel_overlay=ExpeditionTravelTransition.new()
+	add_child(travel_overlay)
+	target_glint=ExpeditionTargetIndicator.new()
+	add_child(target_glint)
+	target_glint.reduced_motion=travel_overlay.reduced_motion
 	updater=ExpeditionUpdateChecker.new()
 	add_child(updater)
 	updater.update_available.connect(func(manifest:Dictionary):
@@ -113,6 +132,7 @@ func make_hud()->void:
 	hud=ExpeditionHUD.new()
 	add_child(hud)
 	hud.build(mobile,control_mode)
+	hud.full_hints=full_hints
 	hud.layout_requested.connect(change_layout)
 	hud.new_requested.connect(new_game)
 	hud.resume_requested.connect(resume_game)
@@ -145,6 +165,7 @@ func set_background_paused(value:bool)->void:
 	if not started or background_paused==value:
 		return
 	background_paused=value
+	if is_instance_valid(sfx):sfx.set_paused(value)
 	hud.release_inputs()
 	if value:
 		player.lock_controls(true)
@@ -205,6 +226,8 @@ func resume_game()->void:
 	hud.notify("Сохранение загружено. Ты вернулся к безопасному лагерю своей области.")
 
 func arrival_cell()->Vector2i:
+	if state.region=="moonwood":return Vector2i(3,14)
+	if state.region=="obsidian":return Vector2i(2,2)
 	if state.region=="highlands":
 		return ExpeditionHighlands.ARRIVAL_HIGH
 	if state.region=="wilds":
@@ -215,7 +238,7 @@ func arrival_cell()->Vector2i:
 		return ExpeditionCrypt.ARRIVAL
 	return ExpeditionDungeon.START
 
-func start(next:ExpeditionState,from_crypt:bool=false,from_highlands:bool=false)->void:
+func start(next:ExpeditionState,from_crypt:bool=false,from_highlands:bool=false,arrival_override:Vector2i=Vector2i(-1,-1))->void:
 	if is_instance_valid(player):
 		remove_child(player)
 		player.queue_free()
@@ -223,6 +246,12 @@ func start(next:ExpeditionState,from_crypt:bool=false,from_highlands:bool=false)
 		remove_child(dungeon)
 		dungeon.queue_free()
 	state=next
+	pet_actor=null
+	pet_clock=0.0
+	locked_mob=null
+	night_spawned=false
+	field_cooldowns.clear()
+	if is_instance_valid(target_glint):target_glint.clear_target()
 	enemies={}
 	allies={}
 	gather_orders={}
@@ -231,13 +260,14 @@ func start(next:ExpeditionState,from_crypt:bool=false,from_highlands:bool=false)
 	build_mode=""
 	companion_notice=0
 	assist_turn=0
-	dungeon=ExpeditionHighlands.new() if state.region=="highlands" else ExpeditionWilds.new() if state.region=="wilds" else ExpeditionFrontier.new() if state.region=="frontier" else ExpeditionCrypt.new() if state.region=="crypt" else ExpeditionDungeon.new()
+	dungeon=ExpeditionMoonwood.new() if state.region=="moonwood" else ExpeditionObsidian.new() if state.region=="obsidian" else ExpeditionHighlands.new() if state.region=="highlands" else ExpeditionWilds.new() if state.region=="wilds" else ExpeditionFrontier.new() if state.region=="frontier" else ExpeditionCrypt.new() if state.region=="crypt" else ExpeditionDungeon.new()
 	add_child(dungeon)
+	dungeon.show_markers=full_hints
 	dungeon.build()
 	player=ExpeditionPlayer.new()
 	add_child(player)
 	player.build()
-	var spawn_cell:=ExpeditionFrontier.CITY_CENTER if from_crypt and state.region=="frontier" else Vector2i(57,19) if from_highlands and state.region=="wilds" else arrival_cell()
+	var spawn_cell:=arrival_override if arrival_override.x>=0 else ExpeditionFrontier.CITY_CENTER if from_crypt and state.region=="frontier" else Vector2i(57,19) if from_highlands and state.region=="wilds" else arrival_cell()
 	var spawn_pos:=ExpeditionDungeon.cell_position(spawn_cell)
 	player.position=spawn_pos+Vector3(0,dungeon.ground_height(spawn_pos)+0.90,0)
 	player.rotation.y=-PI/2
@@ -250,11 +280,11 @@ func start(next:ExpeditionState,from_crypt:bool=false,from_highlands:bool=false)
 	field_guard_time=0.0
 	player.action_pressed.connect(action)
 	player.set_visual_weapon(str(ExpeditionState.ITEMS[state.weapon].school))
-	for id in ([] if state.is_field_region() else (["golem"] if state.won else []) if state.region=="frontier" else ExpeditionCrypt.MOB_CELLS.keys() if state.region=="crypt" else ExpeditionDungeon.ENEMY_CELLS.keys()):
+	for id in ([] if state.is_field_region() else (["golem"] if state.won else []) if state.region=="frontier" else ExpeditionCrypt.MOB_CELLS.keys() if state.region=="crypt" else ExpeditionObsidian.MOB_CELLS.keys() if state.region=="obsidian" else ExpeditionDungeon.ENEMY_CELLS.keys()):
 		if int(state.enemy_hp[id])>0:
 			var enemy:=ExpeditionEnemy.new()
 			dungeon.add_child(enemy)
-			enemy.setup(id,dungeon,ExpeditionFrontier.BOSS_CELL if id=="golem" else ExpeditionCrypt.MOB_CELLS[id] if state.region=="crypt" else Vector2i(-1,-1))
+			enemy.setup(id,dungeon,ExpeditionFrontier.BOSS_CELL if id=="golem" else ExpeditionCrypt.MOB_CELLS[id] if state.region=="crypt" else ExpeditionObsidian.MOB_CELLS[id] if state.region=="obsidian" else Vector2i(-1,-1))
 			enemies[id]=enemy
 	if state.region=="highlands":
 		(dungeon as ExpeditionHighlands).sync_highlands(state)
@@ -262,6 +292,7 @@ func start(next:ExpeditionState,from_crypt:bool=false,from_highlands:bool=false)
 		(dungeon as ExpeditionHighlands).apply_daylight(state.world_minutes)
 	elif state.region=="wilds":
 		(dungeon as ExpeditionWilds).sync_construction(state)
+		(dungeon as ExpeditionWilds).sync_settlers(state)
 		(dungeon as ExpeditionWilds).sync_resources(state)
 		(dungeon as ExpeditionWilds).apply_daylight(state.world_minutes)
 	elif state.region=="frontier":
@@ -269,6 +300,10 @@ func start(next:ExpeditionState,from_crypt:bool=false,from_highlands:bool=false)
 		(dungeon as ExpeditionFrontier).apply_daylight(state.world_minutes)
 	elif state.region=="crypt":
 		(dungeon as ExpeditionCrypt).sync_crypt(state)
+	elif state.region=="obsidian":
+		(dungeon as ExpeditionObsidian).sync_obsidian(state,false)
+	elif state.region=="moonwood":
+		(dungeon as ExpeditionMoonwood).apply_daylight(state.world_minutes)
 	else:
 		if state.chest_opened:
 			dungeon.animate_chest(false)
@@ -281,17 +316,21 @@ func start(next:ExpeditionState,from_crypt:bool=false,from_highlands:bool=false)
 		companion.setup(role,dungeon,player.position+Vector3(-1.3 if role=="guardian" else 1.3,0,1.05))
 		companion.visible=state.companions[role]
 		allies[role]=companion
+	sync_pet()
 	var life:=ExpeditionWorldLife.new()
 	dungeon.add_child(life)
 	life.setup(dungeon,state.region,spawn_cell)
 	started=true
 	background_paused=false
+	if is_instance_valid(sfx):
+		sfx.set_paused(false)
+		sfx.set_ambience(ambience_area(),state.is_night())
 	autosave_clock=0.0
 	fight_delay=1.5
 	panel_id=""
 	hud.show_game()
 	player.lock_controls(false)
-	hud.notify("Северный перевал. Исса ждёт у лагеря. Пробел — уклонение от замаха." if state.region=="highlands" else "Лесные угодья. Эрвин выдаёт повторяемые задания; Shift — бег, ЛКМ — удар." if state.region=="wilds" else "Речная Гавань. Лиара, кузнец и травница ждут путников. Атлас (M) отмечает выходы." if state.region=="frontier" else "Крипта Забытых. Поговори с архивариусом, найди надписи." if state.region=="crypt" else "Подойди к капитану и поговори: E. Клик по сцене — захват мыши, Esc — курсор.")
+	hud.notify("Лунолесье. Староста ждёт в посёлке; опасные звери за его стенами." if state.region=="moonwood" else "Обсидиановый храм. Победи стражей, открой врата и найди реликвию." if state.region=="obsidian" else "Северный перевал. Исса ждёт у лагеря. Пробел — уклонение от замаха." if state.region=="highlands" else "Лесные угодья. Эрвин выдаёт повторяемые задания; Shift — бег, ЛКМ — удар." if state.region=="wilds" else "Речная Гавань. Лиара, кузнец и травница ждут путников. Атлас (M) отмечает выходы." if state.region=="frontier" else "Крипта Забытых. Поговори с архивариусом, найди надписи." if state.region=="crypt" else "Подойди к капитану и поговори: E. Клик по сцене — захват мыши, Esc — курсор.")
 	update_target()
 	hud.refresh(state,near_target)
 
@@ -310,6 +349,7 @@ func visible_between(pos:Vector3)->bool:
 
 func update_target()->void:
 	near_target={}
+	if is_instance_valid(target_glint):target_glint.clear_target()
 	if not started:
 		return
 	var best:=2.35
@@ -333,6 +373,8 @@ func update_target()->void:
 		if distance<best and e.can_see(player.global_position):
 			best=distance
 			near_target={"id":"enemy:"+id,"title":"Вступить в бой · "+ExpeditionState.ENEMIES[id].name,"pos":e.position}
+	if not near_target.is_empty() and is_instance_valid(target_glint) and not hud.service_open and state.active_enemy.is_empty():
+		target_glint.show_target(near_target,dungeon.ground_height(near_target.pos))
 
 func aimed(pos:Vector3,reach:float)->bool:
 	var origin:=player.camera.global_position
@@ -372,7 +414,8 @@ func free_swing(skill:bool=false)->void:
 		for mob in area.field_mobs:
 			var p:=mob.position-Vector3(0,0.4,0)
 			var dist:=player.position.distance_to(mob.position)
-			if mob.live and dist<closest and aimed(p,reach):
+			var locked:=is_instance_valid(locked_mob) and locked_mob==mob and dist<=reach and mob.can_see(player.position)
+			if mob.live and dist<closest and (locked or aimed(p,reach)):
 				closest=dist
 				target=mob
 				target_type="wild"
@@ -391,6 +434,8 @@ func free_swing(skill:bool=false)->void:
 			closest=dist
 			target=id
 			target_type="npc"
+	if state.is_field_region() and is_instance_valid(locked_mob) and locked_mob.live and player.position.distance_to(locked_mob.position)<=reach and locked_mob.can_see(player.position):
+		target=locked_mob;target_type="wild"
 	match target_type:
 		"wild":
 			var mob:ExpeditionWildMob=target
@@ -398,6 +443,7 @@ func free_swing(skill:bool=false)->void:
 			mob.hero_engaged=true
 			var killed:=mob.hit(damage)
 			ExpeditionEffects.impact(dungeon,mob.position,damage,skill)
+			if damage>0 and not skill:ExpeditionEffects.slash(dungeon,mob.position,player.global_position,damage)
 			if skill:
 				ExpeditionEffects.projectile(dungeon,player.camera.global_position-player.camera.global_transform.basis.z*.45,mob.position)
 			sfx.play("hit")
@@ -786,14 +832,25 @@ func field_defeat()->void:
 
 func update_field(delta:float,paused:bool)->void:
 	var area:=dungeon as ExpeditionWilds
-	var sites:Dictionary=ExpeditionHighlands.HIGH_SITES if state.region=="highlands" else ExpeditionWilds.DISCOVERY_CELLS
+	if not paused and state.is_night() and not night_spawned and state.region in ["wilds","moonwood"]:
+		night_spawned=true
+		var placements:Dictionary={"moss_warden":[Vector2i(23,8),Vector2i(48,31)]} if state.region=="wilds" else {"midnight_beast":[Vector2i(23,5),Vector2i(30,21)]}
+		for kind in placements:
+			for cell in placements[kind]:
+				if not area.grid.is_in_boundsv(cell) or area.grid.is_point_solid(cell):continue
+				var mob:=ExpeditionWildMob.new()
+				area.add_child(mob);mob.setup(kind,cell,area)
+				if mob.position.distance_to(player.position)<7:
+					mob.live=false;mob.night_hidden=true;mob.respawn=0;mob.hide();mob.collision_layer=0;mob.collision_mask=0
+				area.field_mobs.append(mob)
+	var sites:Dictionary=ExpeditionMoonwood.MOON_SITES if state.region=="moonwood" else ExpeditionHighlands.HIGH_SITES if state.region=="highlands" else ExpeditionWilds.DISCOVERY_CELLS
 	for id in sites:
 		var p:=ExpeditionDungeon.cell_position(sites[id])
 		p.y=dungeon.ground_height(p)
 		if not paused and player.position.distance_to(p)<4.0:
-			var discovered:bool=state.visit_highland(id) if state.region=="highlands" else state.discover_field(id)
+			var discovered:bool=state.visit_moon(id) if state.region=="moonwood" else state.visit_highland(id) if state.region=="highlands" else state.discover_field(id)
 			if discovered:
-				hud.notify("Открыта локация: "+str(ExpeditionState.HIGHLAND_LOCATIONS[id] if state.region=="highlands" else ExpeditionState.LOCATIONS[id])+" · опыт получен")
+				hud.notify("Открыта локация: "+str(ExpeditionState.MOON_LOCATIONS[id] if state.region=="moonwood" else ExpeditionState.HIGHLAND_LOCATIONS[id] if state.region=="highlands" else ExpeditionState.LOCATIONS[id])+" · опыт получен")
 				persist_silent()
 	for mob in area.field_mobs:
 		if mob.update_motion(delta,player,paused,state.is_night()):
@@ -801,18 +858,26 @@ func update_field(delta:float,paused:bool)->void:
 				hud.notify("Уворот! Атака не попала.")
 				ExpeditionEffects.impact(dungeon,player.position,0,true)
 				continue
-			if mob.kind=="wisp":
+			if mob.visual_kind=="wisp":
 				ExpeditionEffects.projectile(dungeon,mob.position,player.position,true)
-			var damage:=maxi(1,int(ExpeditionState.FIELD_MOBS[mob.kind].atk)-int(state.stats().def))
+			var damage:=state.field_incoming(mob.kind)
 			if field_guard_time>0:
 				damage=maxi(1,ceili(damage*0.33))
 			if state.companion_guard:
 				damage=ceili(damage*state.ally_guard_factor())
 				state.companion_guard=false
+			if ExpeditionPetRules.active_id(state.pets)=="ram" and pet_ready(player.position):
+				var support:=ExpeditionPetRules.act(state,state.pets,"guard",damage)
+				if not support.is_empty():
+					damage-=int(support.amount)
+					pet_effect(support,player.position)
 			state.hp=maxi(0,state.hp-damage)
+			hud.hit_feedback(damage)
+			player.impact_recoil()
 			hud.notify("%s атакует · −%d HP"%[ExpeditionState.FIELD_MOBS[mob.kind].name,damage])
-			ExpeditionEffects.impact(dungeon,player.position,damage,mob.kind=="wisp")
-			sfx.play("hit")
+			ExpeditionEffects.impact(dungeon,player.position,damage,mob.visual_kind=="wisp")
+			sfx.play("hurt")
+			if mob.visual_kind=="wolf" or mob.kind=="midnight_beast":sfx.play("wolf",.5)
 			if state.hp==0:
 				field_defeat()
 				return
@@ -841,9 +906,169 @@ func update_resources()->void:
 			if ExpeditionBuildRules.natural_kind(cell)=="tree":area.broadleaf(cell)
 			else:area.boulder(cell)
 
-func _physics_process(delta:float)->void:
-	if not started or background_paused:
+func select_field_target()->void:
+	if not state.is_field_region() or hud.service_open or not state.active_enemy.is_empty():return
+	var choices:Array[ExpeditionWildMob]=[]
+	for mob in (dungeon as ExpeditionWilds).field_mobs:
+		if mob.live and player.position.distance_to(mob.position)<12.0 and mob.can_see(player.position):
+			choices.append(mob)
+	choices.sort_custom(func(a,b):return player.position.distance_squared_to(a.position)<player.position.distance_squared_to(b.position))
+	if choices.is_empty():
+		locked_mob=null
+		hud.notify("Нет видимых целей поблизости.")
 		return
+	var index:=choices.find(locked_mob)
+	locked_mob=choices[(index+1)%choices.size()]
+	hud.notify("Цель · "+str(ExpeditionState.FIELD_MOBS[locked_mob.kind].name))
+
+func field_cast(index:int)->bool:
+	if not state.is_field_region() or hud.service_open or not state.active_enemy.is_empty() or index<0 or index>=2:return false
+	var ability:Dictionary=state.field_spell(index)
+	var key:String=ability.id
+	if float(field_cooldowns.get(key,0))>0 or state.mp<int(ability.cost):
+		hud.notify("Приём ещё не восстановился или не хватает маны.")
+		return false
+	var kind:String=ability.kind
+	var targets:Array[ExpeditionWildMob]=[]
+	if kind in ["area","shot","slow"]:
+		for mob in (dungeon as ExpeditionWilds).field_mobs:
+			if mob.live and player.position.distance_to(mob.position)<=float(ability.range) and mob.can_see(player.position):
+				if kind=="area" and (mob.hot or mob==locked_mob or aimed(mob.position,float(ability.range))):targets.append(mob)
+				elif kind!="area" and (mob==locked_mob or aimed(mob.position,float(ability.range))):targets.append(mob)
+		targets.sort_custom(func(a,b):return player.position.distance_squared_to(a.position)<player.position.distance_squared_to(b.position))
+		if kind!="area" and is_instance_valid(locked_mob) and locked_mob in targets:targets=[locked_mob]
+		elif kind!="area" and targets.size()>1:targets.resize(1)
+		elif targets.size()>4:targets.resize(4)
+		if targets.is_empty():
+			hud.notify("Нет доступной цели для приёма.")
+			return false
+	if kind=="heal" and state.hp>=state.stats().hp:return false
+	state.mp-=int(ability.cost)
+	field_cooldowns[key]=float(ability.cd)
+	if kind=="guard":
+		field_guard_time=maxf(field_guard_time,5.0 if key=="mirror_ward" else 4.0)
+		ExpeditionEffects.ward(dungeon,player.position,Color("#d9c18d"))
+	elif kind=="heal":
+		state.hp=mini(state.stats().hp,state.hp+(34 if key=="moon_font" else 22))
+		ExpeditionEffects.ward(dungeon,player.position,Color("#8acc97"))
+	elif kind=="evade":
+		player.stamina=minf(player.max_stamina,player.stamina+(45 if key=="star_step" else 35))
+		player.dodge_cooldown=0.0
+		player.dodge()
+	else:
+		player.strike(true)
+		var total:=0
+		for mob in targets:
+			var damage:=ExpeditionFieldAbilities.damage(state,mob.kind,float(ability.power),rng.randi_range(1,20))
+			mob.hero_engaged=true
+			var dead:=mob.hit(damage)
+			total+=damage
+			if kind=="slow" and damage>0:mob.slow_timer=maxf(mob.slow_timer,3.8)
+			ExpeditionEffects.impact(dungeon,mob.position,damage,true)
+			if kind!="area":ExpeditionEffects.projectile(dungeon,player.camera.global_position,mob.position,kind=="slow")
+			if dead:state.field_kill(mob.kind)
+		hud.notify(str(ability.name)+" · "+str(total)+" урона")
+		sfx.play("hit")
+	if kind in ["guard","heal","evade"]:
+		sfx.play("guard" if kind=="guard" else "heal" if kind=="heal" else "magic")
+		hud.notify(str(ability.name)+" · "+str(ability.desc))
+	persist_silent()
+	return true
+
+func sync_pet()->void:
+	var id:=ExpeditionPetRules.active_id(state.pets)
+	if is_instance_valid(pet_actor) and pet_actor.kind==id:
+		pet_actor.rename_pet(state.pets.roster[id].name)
+		return
+	if is_instance_valid(pet_actor):pet_actor.queue_free()
+	pet_actor=null
+	if id=="" or not is_instance_valid(dungeon) or not is_instance_valid(player):return
+	pet_actor=ExpeditionPetActor.new()
+	dungeon.add_child(pet_actor)
+	pet_actor.setup(id,dungeon,player.position+Vector3(.8,0,1.2))
+	pet_actor.rename_pet(state.pets.roster[id].name)
+
+func pet_ready(point:Vector3)->bool:
+	if not is_instance_valid(pet_actor) or not pet_actor.visible or pet_clock>0:return false
+	var id:=ExpeditionPetRules.active_id(state.pets)
+	return id!="" and pet_actor.position.distance_to(point)<=float(ExpeditionPetRules.PETS[id].reach)+.7 and pet_actor.sees(point)
+
+func pet_effect(result:Dictionary,point:Vector3)->void:
+	if result.is_empty() or not is_instance_valid(pet_actor):return
+	var id:=ExpeditionPetRules.active_id(state.pets)
+	if id=="":return
+	pet_clock=float(ExpeditionPetRules.PETS[id].cooldown)
+	pet_actor.animate_action(str(result.kind))
+	if result.kind=="attack":ExpeditionEffects.impact(dungeon,point,int(result.amount),false)
+	else:ExpeditionEffects.ward(dungeon,player.position,Color("#9bcdbb"))
+
+func update_pet(delta:float,paused:bool)->void:
+	if not is_instance_valid(pet_actor):return
+	var id:=ExpeditionPetRules.active_id(state.pets)
+	if id=="":return
+	if not state.active_enemy.is_empty() and enemies.has(state.active_enemy):
+		var enemy:ExpeditionEnemy=enemies[state.active_enemy]
+		pet_actor.update_motion(delta,player,true,hud.service_open,enemy.position)
+		return
+	var target:ExpeditionWildMob=null
+	var best:=9.0
+	if state.is_field_region() and not paused:
+		for mob in (dungeon as ExpeditionWilds).field_mobs:
+			var dist:=player.position.distance_to(mob.position)
+			if mob.live and mob.hot and dist<best:
+				best=dist;target=mob
+	pet_actor.update_motion(delta,player,true,paused,target.position if is_instance_valid(target) else Vector3.INF)
+	if paused:return
+	if id=="wolf" and is_instance_valid(target) and pet_ready(target.position):
+		var result:=ExpeditionPetRules.act(state,state.pets,"attack",target.health)
+		if not result.is_empty():
+			target.hit(int(result.amount))
+			pet_effect(result,target.position)
+	elif id=="wisp" and pet_ready(player.position):
+		var result:=ExpeditionPetRules.act(state,state.pets,"heal")
+		if not result.is_empty():pet_effect(result,player.position)
+
+func find_tameable(id:String="")->ExpeditionWildMob:
+	if not state.is_field_region() or not state.active_enemy.is_empty():return null
+	var best:=3.0
+	var found:ExpeditionWildMob=null
+	for mob in (dungeon as ExpeditionWilds).field_mobs:
+		if not mob.live or (id!="" and mob.kind!=id):continue
+		var distance:=player.position.distance_to(mob.position)
+		if distance<best and mob.can_see(player.position) and ExpeditionPetRules.can_tame(state,state.pets,mob.kind,mob.kind,mob.health,int(ExpeditionState.FIELD_MOBS[mob.kind].hp)):
+			best=distance;found=mob
+	return found
+
+func tame_pet(id:String="")->bool:
+	var mob:=find_tameable(id)
+	if not is_instance_valid(mob):return false
+	if not ExpeditionPetRules.tame(state,state.pets,mob.kind,mob.kind,mob.health,int(ExpeditionState.FIELD_MOBS[mob.kind].hp)):return false
+	mob.live=false
+	mob.respawn=18.0
+	mob.windup=-1
+	mob.telegraph.hide()
+	mob.collision_layer=0;mob.collision_mask=0;mob.velocity=Vector3.ZERO
+	mob.hide()
+	sync_pet()
+	persist_silent()
+	hud.notify("Питомец приручён: "+str(ExpeditionPetRules.PETS[mob.kind].name))
+	return true
+
+func ambience_area()->String:
+	match state.region:
+		"frontier","moonwood":return "town"
+		"wilds":return "forest"
+		"highlands":return "road"
+		"crypt","obsidian":return "cave"
+		_:return "dungeon"
+
+func _physics_process(delta:float)->void:
+	if not started or background_paused or (is_instance_valid(travel_overlay) and travel_overlay.active):
+		return
+	pet_clock=maxf(0,pet_clock-delta)
+	if not hud.service_open:
+		for key in field_cooldowns:field_cooldowns[key]=maxf(0,float(field_cooldowns[key])-delta)
+	if is_instance_valid(locked_mob) and (not locked_mob.live or player.position.distance_to(locked_mob.position)>16):locked_mob=null
 	autosave_clock+=delta
 	if autosave_clock>=20.0 and state.active_enemy.is_empty():
 		autosave_clock=0.0
@@ -852,13 +1077,20 @@ func _physics_process(delta:float)->void:
 	swing_wait=maxf(0,swing_wait-delta)
 	field_guard_time=maxf(0,field_guard_time-delta)
 	var paused:=hud.service_open or not state.active_enemy.is_empty()
+	var surface:="snow" if state.region=="highlands" else "grass" if state.is_field_region() else "stone"
+	sfx.update_motion(delta,not paused and Vector2(player.velocity.x,player.velocity.z).length()>.35,player.running,surface)
 	update_npcs(delta,paused)
 	update_companions(delta,paused)
+	update_pet(delta,paused)
+	if state.region=="wilds":(dungeon as ExpeditionWilds).tick_settlers(delta)
 	if not paused:
 		world_clock+=delta
 		if world_clock>=0.5:
 			world_clock-=0.5
+			var was_night:=state.is_night()
 			state.advance_world(1)
+			if was_night!=state.is_night():
+				sfx.set_ambience(ambience_area(),state.is_night())
 			update_resources()
 			if dungeon is ExpeditionFrontier:
 				(dungeon as ExpeditionFrontier).apply_daylight(state.world_minutes)
@@ -872,7 +1104,7 @@ func _physics_process(delta:float)->void:
 	if state.level>last_level:
 		last_level=state.level
 		hud.notify("УРОВЕНЬ "+str(state.level)+"! Получено очко развития · K")
-		sfx.play("loot")
+		sfx.play("level")
 	hud.update_stamina(player.stamina,player.max_stamina,player.running)
 	if state.region=="crypt" and not paused and state.deep_trap==0:
 		var trap:=ExpeditionDungeon.cell_position(ExpeditionCrypt.PRESSURE)
@@ -894,6 +1126,7 @@ func _physics_process(delta:float)->void:
 		if not paused:
 			update_target()
 		hud.refresh(state,near_target)
+	hud.update_field_bar(state,field_cooldowns,locked_mob,find_tameable())
 
 func begin_fight(id:String)->void:
 	if state.begin_fight(id):
@@ -914,7 +1147,10 @@ func combat_action(id:String)->void:
 	if enemy_id.is_empty() or fight_delay>0:
 		return
 	var e:ExpeditionEnemy=enemies[enemy_id]
-	var result:=state.turn(id,rng.randi_range(1,20),rng.randi_range(1,20))
+	var pet_id:=ExpeditionPetRules.active_id(state.pets)
+	var support_point:=e.position if pet_id=="wolf" else player.position
+	var result:=state.turn(id,rng.randi_range(1,20),rng.randi_range(1,20),pet_ready(support_point))
+	if not result.is_empty() and result.has("pet_kind"):pet_effect({"kind":result.pet_kind,"amount":result.pet_amount},support_point)
 	if result.is_empty():
 		hud.notify("Действие сейчас недоступно.")
 		return
@@ -923,11 +1159,19 @@ func combat_action(id:String)->void:
 	if id in ["attack","skill"]:
 		player.strike(id=="skill")
 		ExpeditionEffects.impact(dungeon,e.position,int(result.get("hero_hit",0)),id=="skill")
+		if id=="skill":ExpeditionEffects.projectile(dungeon,player.camera.global_position-player.camera.global_transform.basis.z*.45,e.position,state.class_id=="cleric")
+		elif result.get("hero_hit",0)>0:ExpeditionEffects.slash(dungeon,e.position,player.global_position,result.hero_hit)
 		sfx.play("hit" if result.get("hero_hit",0)>0 else "swing")
 	elif id=="guard":
 		sfx.play("guard")
+		ExpeditionEffects.ward(dungeon,player.position,Color("#d9c18d"))
+	elif id=="potion" or id=="ether":
+		ExpeditionEffects.ward(dungeon,player.position,Color("#8acc97") if id=="potion" else Color("#81c5ef"))
 	if result.get("enemy_hit",0)>0:
 		e.attack()
+		hud.hit_feedback(result.enemy_hit)
+		player.impact_recoil()
+		sfx.play("dragon" if enemy_id=="obsidian_dragon" else "hurt")
 	if result.get("victory",false):
 		e.defeated()
 		sfx.play("loot")
@@ -935,6 +1179,8 @@ func combat_action(id:String)->void:
 			(dungeon as ExpeditionFrontier).sync_world(state)
 		elif state.region=="crypt":
 			(dungeon as ExpeditionCrypt).sync_crypt(state)
+		elif state.region=="obsidian":
+			(dungeon as ExpeditionObsidian).sync_obsidian(state)
 		elif state.gate_open():
 			dungeon.open_gate(true)
 		player.lock_controls(false)
@@ -983,7 +1229,7 @@ func outside_use(id:String)->bool:
 	return false
 
 func action(id:String)->void:
-	if background_paused:
+	if background_paused or (is_instance_valid(travel_overlay) and travel_overlay.active):
 		return
 	if id=="android_update":
 		if OS.get_name()=="Android" and not OS.has_feature("web") and (not started or state.active_enemy.is_empty()):
@@ -1019,6 +1265,13 @@ func action(id:String)->void:
 	if id=="run_toggle":
 		player.mobile_run=not player.mobile_run
 		return
+	if id=="hints_toggle":
+		full_hints=not full_hints
+		ExpeditionSave.write_full_hints(full_hints)
+		hud.full_hints=full_hints
+		if is_instance_valid(dungeon):dungeon.set_markers_visible(full_hints)
+		if panel_id=="menu:system":hud.open_group("system",state,sfx.enabled,build_mode!="")
+		return
 	if id=="sound":
 		sfx.enabled=not sfx.enabled
 		hud.set_sound_enabled(sfx.enabled)
@@ -1028,7 +1281,33 @@ func action(id:String)->void:
 		player.lock_controls(not state.active_enemy.is_empty())
 		return
 	if not state.active_enemy.is_empty():
+		if id.begins_with("stance:"):
+			if state.choose_stance(id.trim_prefix("stance:")):hud.refresh(state,near_target)
+			return
 		combat_action(id)
+		return
+	if id=="target_lock":
+		select_field_target()
+		return
+	if id in ["field_ability_1","field_ability_2"]:
+		field_cast(0 if id=="field_ability_1" else 1)
+		return
+	if id=="guild_journal":
+		open_panel("guild_journal")
+		return
+	if id=="spells":
+		open_panel("spells")
+		return
+	if id=="pets":
+		open_panel("pets")
+		return
+	if id=="pet_tame":
+		if not tame_pet():hud.notify("Подойди к подходящему существу с нужным кормом.")
+		if panel_id=="pets":open_panel("pets")
+		return
+	if id=="settlement":
+		if state.region=="wilds":open_panel("settlement")
+		else:hud.notify("Управление поселением доступно в Лесных угодьях.")
 		return
 	if id=="dodge" and not hud.service_open:
 		if player.dodge():
@@ -1041,6 +1320,7 @@ func action(id:String)->void:
 		return
 	if id=="guard" and not hud.service_open:
 		field_guard_time=2.6 if state.talents.has("field_guard") else 1.4
+		ExpeditionEffects.ward(dungeon,player.position,Color("#d9c18d"))
 		hud.notify("Боевая стойка · входящий урон снижен")
 		sfx.play("guard")
 		return
@@ -1089,7 +1369,7 @@ func action(id:String)->void:
 			if state.open_chest():
 				dungeon.animate_chest()
 				hud.notify("Сундук открыт: +20 золота, осколок, 3 руды и зелье.")
-				sfx.play("loot")
+				sfx.play("chest")
 				persist_silent()
 		elif not ExpeditionResources.kind(target).is_empty():
 			if state.gather_resource(target):
@@ -1097,7 +1377,7 @@ func action(id:String)->void:
 				player.gather_swing(resource.tool)
 				update_resources()
 				hud.notify("Получено: %s ×%d · %s"%[ExpeditionState.ITEMS[resource.item].name,resource.count,state.resource_hint(target)])
-				sfx.play("loot")
+				sfx.play("mine" if resource.tool=="pickaxe" else "chop" if resource.tool=="hatchet" else "gather")
 				persist_silent()
 			else:
 				hud.notify(state.resource_failure(target))
@@ -1123,6 +1403,16 @@ func action(id:String)->void:
 			open_panel("storehouse")
 		elif target in ["enter_wilds","exit_wilds","enter_highlands","exit_highlands","enter_harbour"]:
 			open_panel(target)
+		elif target.begins_with("visit_moonwood:"):
+			if state.visit_moon(target.trim_prefix("visit_moonwood:")):
+				hud.notify("Место Лунолесья открыто · +45 XP")
+				persist_silent()
+		elif target=="obsidian_relic":
+			if state.recover_moon_relic():
+				(dungeon as ExpeditionObsidian).sync_obsidian(state)
+				hud.notify("Реликвия возвращена. Дорога в Лунолесье ждёт!")
+				persist_silent()
+			else:hud.notify("Сначала одолей всех трёх хранителей.")
 		elif target.begins_with("visit_highland:"):
 			if state.visit_highland(target.trim_prefix("visit_highland:")):
 				hud.notify("Горная достопримечательность открыта · +30 XP")
@@ -1176,20 +1466,84 @@ func handle_service(id:String)->void:
 			"enter_highlands":["highlands"],"exit_highlands":["wilds"],
 			"enter_wilds":["wilds"],"exit_wilds":["dungeon","frontier"],
 			"enter_harbour":["frontier"],"finish":["frontier"],"return_frontier":["frontier"],
-			"return_dungeon":["dungeon"],"enter_crypt":["crypt"]
+			"return_dungeon":["dungeon"],"enter_crypt":["crypt"],
+			"enter_moonwood":["moonwood"],"exit_moonwood":["highlands"],"enter_obsidian":["obsidian"],"exit_obsidian":["moonwood"]
 		}
 		if destination not in destinations.get(panel_id,[]):
 			return
 		var from_crypt:=state.region=="crypt"
 		var from_highlands:=state.region=="highlands"
-		if state.travel(destination):
-			hud.close_service()
-			start(state,from_crypt,from_highlands)
-			persist_silent()
+		var origin:=state.region
+		var arrival_override:=Vector2i(41,16) if origin=="moonwood" and destination=="highlands" else Vector2i(30,14) if origin=="obsidian" and destination=="moonwood" else Vector2i(-1,-1)
+		if state.can_travel(destination):
+			var titles:Dictionary={"dungeon":"Катакомбы","frontier":"Речная Гавань","wilds":"Лесные угодья","highlands":"Северный перевал","crypt":"Крипта Забытых","moonwood":"Лунолесье","obsidian":"Обсидиановый храм"}
+			var animate:bool=DisplayServer.get_name()!="headless" and is_instance_valid(travel_overlay)
+			if animate:
+				sfx.play("transition")
+				player.lock_controls(true)
+				if not await travel_overlay.begin(str(titles.get(destination,destination)),str(titles.get(origin,origin))):return
+			if state.travel(destination):
+				hud.close_service()
+				start(state,from_crypt,from_highlands,arrival_override)
+				persist_silent()
+			if animate:
+				player.lock_controls(true)
+				await travel_overlay.finish()
+				player.lock_controls(background_paused or hud.service_open)
 		else:
 			hud.notify("Путь пока закрыт. Проверь условия перехода в атласе.")
 		return
+	if id.begins_with("guild_tab:") and panel_id in ["guild_board","guild_journal"]:
+		var chosen:=id.trim_prefix("guild_tab:")
+		if ExpeditionGuilds.FACTIONS.has(chosen):
+			guild_tab=chosen
+			open_panel(panel_id)
+		return
+	if panel_id=="guild_board" and (id.begins_with("guild_accept:") or id.begins_with("guild_claim:")):
+		update_target()
+		if near_target.get("id","")!="guild_board":
+			hud.notify("Подойди к доске поручений в Гавани.")
+			return
+		var parts:=id.split(":")
+		var changed:bool=state.guilds.accept(parts[1],state) if parts[0]=="guild_accept" and parts.size()==2 else state.guilds.claim(parts[1],parts[2],state) if parts[0]=="guild_claim" and parts.size()==3 else false
+		if changed:
+			persist_silent()
+			sfx.play("loot")
+		open_panel("guild_board")
+		hud.notify("Поручение обновлено." if changed else "Условия не выполнены или рюкзак заполнен.")
+		return
 	var ok:=false
+	if panel_id=="spells" and id.begins_with("spell_equip:"):
+		var parts:=id.split(":")
+		if parts.size()==3 and parts[1].is_valid_int() and state.equip_field_spell(int(parts[1]),parts[2]):
+			persist_silent()
+			open_panel("spells")
+		return
+	if panel_id=="pets" and (id.begins_with("pet_select:") or id.begins_with("pet_feed:") or id.begins_with("pet_rename:") or id.begins_with("pet_tame:")):
+		var p:=id.split(":",true,1)
+		var changed:bool=false
+		match p[0]:
+			"pet_select":changed=ExpeditionPetRules.select_pet(state.pets,p[1])
+			"pet_feed":changed=ExpeditionPetRules.feed(state,state.pets,p[1])
+			"pet_rename":
+				if is_instance_valid(pet_name_edit):changed=ExpeditionPetRules.rename_pet(state.pets,p[1],pet_name_edit.text.strip_edges())
+			"pet_tame":changed=tame_pet(p[1])
+		if changed:sync_pet();persist_silent()
+		open_panel("pets")
+		hud.notify("Питомец обновлён." if changed else "Условия не выполнены.")
+		return
+	if panel_id=="settlement" and id.begins_with("settler_"):
+		var p:=id.split(":")
+		var changed:=false
+		if p[0]=="settler_recruit" and p.size()==2:changed=state.settlement_recruit(p[1])
+		elif p[0]=="settler_assign" and p.size()==3:changed=state.settlement_assign(p[1],p[2])
+		elif p[0]=="settler_dismiss" and p.size()==2:changed=state.settlement_dismiss(p[1])
+		if changed and dungeon is ExpeditionWilds:
+			(dungeon as ExpeditionWilds).sync_settlers(state)
+			persist_silent()
+		open_panel("settlement")
+		hud.notify("Поселение обновлено." if changed else "Проверь жильё, работу и средства.")
+		return
 	if id.begins_with("party_role:") and panel_id=="party":
 		var chosen:=id.trim_prefix("party_role:")
 		if chosen in ExpeditionCompanionRules.ROLES:
@@ -1242,7 +1596,13 @@ func handle_service(id:String)->void:
 		inventory_category=id.trim_prefix("filter:")
 		open_panel("inventory")
 		return
-	if id=="high_accept" and panel_id=="highland_guide":
+	if id=="moon_accept" and panel_id=="moon_guide":
+		ok=state.accept_moon()
+	elif id.begins_with("moon_reward:") and panel_id=="moon_guide":
+		ok=state.claim_moon(id.trim_prefix("moon_reward:"))
+	elif id.begins_with("moon_hunt:") and panel_id=="moon_guide":
+		ok=state.claim_moon_hunt(id.trim_prefix("moon_hunt:"))
+	elif id=="high_accept" and panel_id=="highland_guide":
 		ok=state.accept_highland()
 	elif id.begins_with("high_reward:") and panel_id=="highland_guide":
 		ok=state.claim_highland(id.trim_prefix("high_reward:"))
@@ -1330,7 +1690,7 @@ func handle_service(id:String)->void:
 	elif panel_id=="ironwatch" and id=="claim_city":
 		ok=state.claim_city()
 	if ok:
-		sfx.play("loot")
+		sfx.play("craft" if id.begins_with("craft:") or id.begins_with("prof_craft:") or id.begins_with("process:") else "trade" if id.begins_with("buy:") or id.begins_with("sell:") or id.begins_with("artisan_buy:") else "loot")
 		persist_silent()
 	hud.notify("Действие выполнено." if ok else "Недостаточно ресурсов или действие недоступно.")
 	open_panel(panel_id)
@@ -1370,12 +1730,39 @@ func open_panel(id:String)->void:
 				hud.add_text("«Город будет помнить тебя, путник». Поручение завершено.")
 			else:
 				hud.add_text("Сундук: "+("открыт" if state.chest_opened else "не найден")+" · Страж: "+("повержен" if state.gate_open() else "жив"))
+		"guild_board","guild_journal":
+			var at_board:=id=="guild_board"
+			hud.clear_service("Гильдии · Речная Гавань" if at_board else "Журнал гильдий")
+			hud.add_tabs([["Стража","watch"],["Атлас","atlas"],["Мастера","craft"],["Братство","party"]],guild_tab,"guild_tab:")
+			var faction:Dictionary=ExpeditionGuilds.FACTIONS[guild_tab]
+			hud.add_text(str(faction.name)+" · "+state.guilds.title(guild_tab)+" "+str(state.guilds.rank(guild_tab))+"/3",22)
+			hud.add_text(faction.desc,16)
+			if guild_tab=="craft":hud.add_text("Со второго ранга скидка до 10% на инструменты и припасы у Миры.",15)
+			hud.add_text("Выбирай одну из двух наград: золото или набор вещей. Принять и завершить поручение можно только у доски (6,8) в Гавани.",15)
+			for quest_id in ExpeditionGuilds.QUESTS:
+				var q:Dictionary=ExpeditionGuilds.QUESTS[quest_id]
+				if q.guild!=guild_tab:continue
+				var entry:Dictionary=state.guilds.missions[quest_id]
+				hud.add_text(q.name,19,Color("#e7cb8f"))
+				hud.add_text(q.desc,15)
+				if entry.state==2:
+					hud.add_text("✓ Выполнено · "+("золото" if entry.choice=="coin" else "набор вещей"),15,Color("#8ac89b"))
+					continue
+				if entry.state==0:
+					hud.add_text("Награда: "+state.guilds.reward_text(quest_id,"coin",state)+" или "+state.guilds.reward_text(quest_id,"kit",state),14)
+					hud.add_action("Принять поручение","guild_accept:"+quest_id,not at_board or not state.guilds.can_accept(quest_id,state))
+					if q.prev!="" and state.guilds.missions[q.prev].state!=2:hud.add_text("Сначала выполни предыдущую главу.",14)
+					continue
+				var value:=state.guilds.progress(quest_id,state)
+				hud.add_text("Прогресс %d/%d"%[value,q.need],16,Color("#8ac89b") if value>=int(q.need) else Color("#bccecb"))
+				hud.add_row("Денежная награда",state.guilds.reward_text(quest_id,"coin",state),"Забрать","guild_claim:"+quest_id+":coin",not at_board or not state.guilds.can_claim(quest_id,"coin",state))
+				hud.add_row("Набор припасов",state.guilds.reward_text(quest_id,"kit",state),"Забрать","guild_claim:"+quest_id+":kit",not at_board or not state.guilds.can_claim(quest_id,"kit",state))
 		"merchant":
 			hud.clear_service("Мира · торговая площадь")
 			hud.add_text("Золото: "+str(state.gold)+" ◉ · инструменты работают из рюкзака")
 			for id_item in ExpeditionState.SHOP:
 				var item:Dictionary=ExpeditionState.ITEMS[id_item]
-				hud.add_row(item.name,item.desc+" · в сумке "+str(state.quantity(id_item)),"Купить "+str(item.price)+" ◉","buy:"+id_item,state.gold<int(item.price) or state.quantity(id_item)>=99)
+				hud.add_row(item.name,item.desc+" · в сумке "+str(state.quantity(id_item)),"Купить "+str(state.shop_price(id_item))+" ◉","buy:"+id_item,state.gold<state.shop_price(id_item) or state.quantity(id_item)>=99)
 			hud.add_text("Продажа",20)
 			for id_item in state.inventory:
 				var item:Dictionary=ExpeditionState.ITEMS[id_item]
@@ -1408,6 +1795,39 @@ func open_panel(id:String)->void:
 				hud.add_text(state.clock_label())
 				hud.add_action("Дождаться 18:00 · ночной дозор","wait_dusk")
 			hud.add_action("Сохранить поход","save")
+		"enter_moonwood":
+			hud.clear_service("Восточный путь · Лунолесье")
+			hud.add_text("За горным перевалом новый посёлок, три достопримечательности и забытый храм. Сначала заверши поручение Иссы и забери дар перевала.")
+			hud.add_action("Пройти в Лунолесье","travel:moonwood",not state.can_travel("moonwood"))
+		"exit_moonwood":
+			hud.clear_service("Дорога к Северному перевалу")
+			hud.add_action("Вернуться к перевалу","travel:highlands")
+		"enter_obsidian":
+			hud.clear_service("Обсидиановый храм")
+			hud.add_text("Открой три места Лунолесья после разговора со старостой. В храме тебя ждут сильнейшие хранители.")
+			hud.add_action("Войти в храм","travel:obsidian",not state.can_travel("obsidian"))
+		"exit_obsidian":
+			hud.clear_service("Выход из храма")
+			hud.add_action("Вернуться в Лунолесье","travel:moonwood")
+		"obsidian_scholar":
+			hud.clear_service("Хранитель летописей")
+			hud.add_text("Победи рыцаря и певца Чёрной звезды, чтобы открыть врата дракона. Реликвия за ним. Защитная стойка поможет пережить дыхание.")
+		"moon_guide":
+			hud.clear_service("Лунолесье · староста")
+			hud.add_text("«Чёрная звезда разбудила дракона. Найди три опорных места, затем очисти храм. За реликвию мы предложим один из двух даров».")
+			if state.moon_quest==0:hud.add_action("Принять поручение · Чёрная звезда","moon_accept")
+			elif state.moon_quest==1:
+				hud.add_text("Места %d/3 · Храм: %s"%[state.moon_sites.size(),"открыт" if state.moon_sites.size()==3 else "закрыт"])
+			elif state.moon_quest==2:
+				for reward in ["moon_edge","moon_ward"]:
+					hud.add_row(ExpeditionState.ITEMS[reward].name,ExpeditionState.ITEMS[reward].desc,"Выбрать","moon_reward:"+reward,state.quantity(reward)>=99)
+			else:hud.add_text("✓ Чёрная звезда погашена. Мир Лунолесья принадлежит его жителям.")
+			if state.moon_quest>=1:
+				hud.add_text("Дополнительные задания · охрана поселения",20)
+				for kind in ExpeditionState.MOON_HUNTS:
+					var mission:Dictionary=ExpeditionState.MOON_HUNTS[kind]
+					var status:Dictionary=state.moon_hunts[kind]
+					hud.add_row(mission.title,"%d/%d · %d XP · %d золота"%[status.count,mission.need,mission.xp,mission.gold],"Выполнено" if status.claimed else "Получить","moon_hunt:"+kind,status.claimed or int(status.count)<int(mission.need))
 		"enter_highlands":
 			hud.clear_service("Северный перевал")
 			hud.add_text("За перевалом лежат склоны, ущелье с мостом, водопад и древний Круг Великана. Исса ждёт путников. Рекомендуется уровень 3 и выше.")
@@ -1426,8 +1846,29 @@ func open_panel(id:String)->void:
 					hud.add_row(ExpeditionState.ITEMS[choice].name,ExpeditionState.ITEMS[choice].desc,"Выбрать","high_reward:"+choice,not state.highland_boss or state.highland_sites.size()!=3)
 			else:
 				hud.add_text("✓ Печать перевала открыта. Награда: "+ExpeditionState.ITEMS[state.highland_reward].name)
+		"settlement":
+			hud.clear_service("Поселение · жители и работа")
+			hud.add_text("Нанимай жителей в построенные палатки за %d золота. Один житель на дом, одна рабочая станция на жителя. Инструменты, сырьё и продовольствие положи на склад того же участка."%ExpeditionSettlement.FEE)
+			for home in state.buildings:
+				if state.buildings[home]!="tent":continue
+				hud.add_text("Жильё "+home,20,Color("#dcca8b"))
+				if not state.settlement.workers.has(home):
+					hud.add_action("Пригласить жителя · "+str(ExpeditionSettlement.FEE)+" золота","settler_recruit:"+home,state.gold<ExpeditionSettlement.FEE or state.settlement.workers.size()>=ExpeditionSettlement.MAX_WORKERS)
+					continue
+				var worker:Dictionary=state.settlement.workers[home]
+				hud.add_text(str(worker.name)+" · "+state.settlement.status(home,state.buildings,state.storage),16)
+				for work in state.buildings:
+					var building_kind:String=state.buildings[work]
+					if ExpeditionSettlement.JOBS.has(building_kind) and ExpeditionSettlement.plot(home)==ExpeditionSettlement.plot(work):
+						var job:Dictionary=ExpeditionSettlement.JOBS[building_kind]
+						hud.add_action(job.name+" · "+work,"settler_assign:"+home+":"+work,worker.work==work or not state.settlement.can_assign(home,work,state.buildings))
+				hud.add_action("Остановить работу","settler_assign:"+home+":",worker.work=="")
+				hud.add_action("Освободить жильё","settler_dismiss:"+home)
+			hud.add_text("Рабочий цикл: 180 игровых минут. Без еды, сырья и места на складе производство останавливается. Офлайн учитывается не более четырёх смен.")
+			hud.add_action("Построить жильё и мастерские","build")
 		"settler":
 			hud.clear_service("Леона · развитие поселения")
+			hud.add_action("Управление поселением · жители и производство","settlement")
 			hud.add_text("«Здесь вырастет наш лагерь. Сначала поставь укрытие, потом мастерские; ночью придётся охранять участок».")
 			if state.camp_stage==0:
 				hud.add_action("Принять поручение · основание лагеря","camp_advance")
@@ -1477,6 +1918,7 @@ func open_panel(id:String)->void:
 				hud.add_row(ExpeditionState.ITEMS[item].name,"В сумке "+str(state.quantity(item)),"Сложить "+str(amount),"deposit:"+item+":"+str(amount),amount<=0 or (not box.has(item) and box.size()>=ExpeditionBuildRules.STORAGE_TYPES))
 		"build":
 			hud.clear_service("Строительство · B")
+			hud.add_action("Поселение · жители и работа","settlement")
 			hud.add_text("Два больших участка в долине. Разрушай деревья, валуны и ящики ударами; материалы расходуются при постройке. Наведи зелёный контур, ЛКМ/E поставить, X отменить. Постройки можно разобрать ударами без возврата ресурсов.")
 			hud.add_text("Древесина %d · Камень %d · Шкуры %d · Построек %d/%d"%[state.quantity("timber"),state.quantity("stone_chunk"),state.quantity("wolf_pelt"),state.buildings.size(),ExpeditionBuildRules.MAX_BUILDINGS])
 			for kind in ExpeditionBuildRules.BLUEPRINTS:
@@ -1488,8 +1930,46 @@ func open_panel(id:String)->void:
 					if state.quantity(key)<int(entry.need[key]):
 						available=false
 				hud.add_row(entry.name," · ".join(req),"Выбрать","blueprint:"+kind,not available)
+		"spells":
+			hud.clear_service("Книга магии · активные приёмы")
+			hud.add_text("Два активных слота (7 и 8). Классовые приёмы доступны сразу; четыре общие школы открываются на 4, 5, 6 и 8 уровнях. Назначай любую изученную магию, у каждой свой расход и восстановление.")
+			for i in range(2):hud.add_text("Слот "+str(i+7)+": "+str(state.field_spell(i).name),19,Color("#dcca8b"))
+			var known:=ExpeditionFieldAbilities.available(state.class_id,state.level)
+			var all:Array=[]
+			all.append_array(ExpeditionFieldAbilities.SKILLS[state.class_id])
+			all.append_array(ExpeditionFieldAbilities.ARCANA)
+			for spell in all:
+				hud.add_text(spell.name,19)
+				hud.add_text(str(spell.desc)+" · "+str(spell.cost)+" MP · "+str(spell.cd)+" сек.",15)
+				if not spell in known:
+					hud.add_text("Откроется на уровне "+str(spell.get("level",1)),15)
+					continue
+				for slot in range(2):hud.add_action("Назначить в слот "+str(slot+7),"spell_equip:"+str(slot)+":"+str(spell.id),state.field_spell_slots[slot]==spell.id)
+		"pets":
+			hud.clear_service("Питомцы · верные звери")
+			hud.add_text("Приручи существо в нужной области. Подойди достаточно близко, собери корм; волк и дух требуют ослабления. Только один питомец активен.")
+			for kind in ExpeditionPetRules.IDS:
+				var p:Dictionary=ExpeditionPetRules.PETS[kind]
+				var owned:=ExpeditionPetRules.owned(state.pets,kind)
+				hud.add_text(str(state.pets.roster[kind].name)+" · "+str(p.role),20,Color("#dcca8b"))
+				hud.add_text(p.description,15)
+				if not owned:
+					hud.add_text("Уровень %d · корм: %s %d/%d"%[p.level,ExpeditionState.ITEMS[p.food].name,state.quantity(p.food),p.food_count],15)
+					hud.add_action("Приручить рядом","pet_tame:"+kind,not is_instance_valid(find_tameable(kind)))
+					continue
+				hud.add_text("Уровень %d · энергия %d/100 · %s"%[ExpeditionPetRules.rank(state.pets,kind),state.pets.roster[kind].energy,p.ability],17)
+				hud.add_action("Активен" if state.pets.active==kind else "Позвать","pet_select:"+kind,state.pets.active==kind)
+				hud.add_action("Покормить · "+str(ExpeditionState.ITEMS[p.food].name),"pet_feed:"+kind,state.quantity(p.food)==0 or int(state.pets.roster[kind].energy)>=100)
+				if state.pets.active==kind:
+					pet_name_edit=LineEdit.new()
+					pet_name_edit.text=state.pets.roster[kind].name
+					pet_name_edit.max_length=24
+					hud.dialog_body.add_child(pet_name_edit)
+					hud.add_action("Сохранить имя","pet_rename:"+kind)
+					hud.add_action("Отпустить отдыхать","pet_select:")
 		"party":
 			hud.clear_service("Спутники · P")
+			hud.add_action("Питомцы · приручение и забота","pets")
 			hud.add_tabs([["Рунар","guardian"],["Эйра","mystic"]],party_role,"party_role:")
 			var role:=party_role
 			hud.add_text(ExpeditionCompanion.NAMES[role],22,Color("#dcca8b"))
@@ -1525,9 +2005,6 @@ func open_panel(id:String)->void:
 		"inventory":
 			hud.clear_service("Рюкзак · снаряжение и припасы")
 			hud.add_text("%d золота · %d видов предметов · уровень %d"%[state.gold,state.inventory.size(),state.level],17)
-			hud.add_text("Оружие: "+ExpeditionState.ITEMS[state.weapon].name+" | Броня: "+(ExpeditionState.ITEMS[state.armor].name if state.armor!="" else "не надета"),18)
-			hud.add_text("Украшение: "+(ExpeditionState.ITEMS[state.accessory].name if state.accessory!="" else "не надето"),16)
-			hud.add_tabs([["Все","all"],["Оружие","weapon"],["Броня","armor"],["Украшения","accessory"],["Припасы","supply"],["Материалы","material"],["Инструменты","tool"]],inventory_category)
 			hud.add_inventory(state,inventory_category)
 			if OS.get_name()=="Android" and not OS.has_feature("web"):hud.add_action("Android · обновление","android_update")
 			hud.add_action("K · Характеристики и таланты","skills")
@@ -1577,8 +2054,12 @@ func open_panel(id:String)->void:
 			hud.clear_service("Атлас и журнал")
 			var cell:=ExpeditionDungeon.world_cell(player.position)
 			hud.add_text("Твоя позиция: "+str(cell.x)+", "+str(cell.y)+" · север на верхней стороне карты.")
-			if state.region=="highlands":
-				hud.add_text("Северный перевал · мост (22,16). Орлиная площадка (10,7), каскад (18,9), Круг Великана (34,24).")
+			if state.region=="moonwood":
+				hud.add_text("Лунолесье · староста (8,14), храм (31,14), обратная дорога (2,14). Места %d/3."%state.moon_sites.size())
+			elif state.region=="obsidian":
+				hud.add_text("Обсидиановый храм · привратники %d/2, дракон %s."%[int(state.enemy_hp.obsidian_guard==0)+int(state.enemy_hp.obsidian_mage==0),"повержен" if state.enemy_hp.obsidian_dragon==0 else "жив"])
+			elif state.region=="highlands":
+				hud.add_text("Северный перевал · путь в Лунолесье (42,16), мост (22,16). Орлиная площадка (10,7), каскад (18,9), Круг Великана (34,24).")
 			elif state.region=="wilds":
 				hud.add_text("Лесные угодья · 244 × 172 м. Развилка домой/в Гавань (3,14), перевал (58,19; уровень 3). Эрвин (5,14). Кряж (43,7), карьер (52,6), долина (36,36). Участки строительства x38–53/y13–27 и x8–25/y29–38.")
 				for kind in ExpeditionState.HUNTS:
@@ -1586,7 +2067,7 @@ func open_panel(id:String)->void:
 					hud.add_text(ExpeditionState.HUNTS[kind].title+" · "+str(task.count)+"/"+str(ExpeditionState.HUNTS[kind].need)+" · завершено "+str(task.completed))
 			elif state.region=="frontier":
 				hud.add_text("Речная Гавань (3,10) — дорога на восток — Железный Дозор (21,10). Выходы: катакомбы (2,10), лес (2,9).")
-				hud.add_text("Мастера: Рута (10,9), Яромир (9,12), Селена (11,11), Марта (5,9).")
+				hud.add_text("Доска гильдий (6,8). Мастера: Рута (10,9), Яромир (9,12), Селена (11,11), Марта (5,9).")
 				hud.add_text("Север: шахта (15,4), серая руда (16,3), голем (15,5).
 Юг: серебролист (10,14).")
 				hud.add_text("Профессии: кузнец "+str(state.smith_stage)+"/2, травница "+str(state.herb_stage)+"/2.
@@ -1598,9 +2079,11 @@ func open_panel(id:String)->void:
 				hud.add_text("Катакомбы. Найди старинный сундук и победи стража печати. У лагеря: выход в Гавань (3,3), выход в лес (2,3). Северные врата — печать сюжета.")
 			var waypoints:Dictionary={}
 			for entry in dungeon.interactables:
-				if entry.id in ["enter_wilds","exit_wilds","enter_highlands","exit_highlands","enter_harbour","return_dungeon","return_frontier","enter_crypt","exit","city_gate"]:
+				if entry.id in ["enter_wilds","exit_wilds","enter_highlands","exit_highlands","enter_harbour","return_dungeon","return_frontier","enter_crypt","exit","city_gate","guild_board","enter_moonwood","exit_moonwood","enter_obsidian","exit_obsidian","obsidian_relic","moon_guide"]:
 					waypoints[ExpeditionDungeon.world_cell(entry.pos)]=str(entry.title)
 			hud.add_map(dungeon.grid,cell,waypoints)
+			for mission in state.guilds.tracked(state):hud.add_text(mission,16)
+			hud.add_action("Журнал гильдий","guild_journal")
 		"frontier_captain":
 			hud.clear_service("Лиара · Речная Гавань")
 			hud.add_text("«По старой дороге можно дойти до Железного Дозора. В шахте пробудился рудный голем. Разрушь печать катакомб, научись работать у Борина и победи голема, чтобы восточный город открыл врата. Элина научит травничеству».")

@@ -132,6 +132,7 @@ func run()->void:
 	# Old Godot v1 save is migrated, preserving the first seal and items.
 	var old:=serialized.duplicate(true)
 	old.version=1
+	for legacy_id in ExpeditionState.OBSIDIAN_ENEMIES:old.enemy_hp.erase(legacy_id)
 	old.enemy_hp.erase("golem")
 	for k in ExpeditionState.DEEP_ENEMIES:
 		old.enemy_hp.erase(k)
@@ -258,6 +259,7 @@ func run()->void:
 	# Version two migration adds a new dungeon without resetting prior loot.
 	var legacy2:Dictionary=game.state.save_data()
 	legacy2.version=2
+	for legacy_id in ExpeditionState.OBSIDIAN_ENEMIES:legacy2.enemy_hp.erase(legacy_id)
 	for key in ExpeditionState.DEEP_ENEMIES:
 		legacy2.enemy_hp.erase(key)
 	for key in ["deep_quest","deep_clues","deep_runes","deep_attempts","deep_trap","deep_cache","deep_reward"]:

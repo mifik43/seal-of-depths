@@ -63,6 +63,7 @@ func pure()->void:
 	check(ExpeditionState.load_data(malformed)==null,"inconsistent finished stage rejected")
 	var old:=s.save_data()
 	old.version=5
+	for legacy_id in ExpeditionState.OBSIDIAN_ENEMIES:old.enemy_hp.erase(legacy_id)
 	for k in ["world_minutes","camp_stage","camp_processed","camp_night_kills","survey_claimed","storage"]:
 		old.erase(k)
 	# Version five had no storehouse/workshops; use a genuine pre-0.8 layout.

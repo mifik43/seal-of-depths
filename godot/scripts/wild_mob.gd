@@ -1,12 +1,17 @@
 class_name ExpeditionWildMob
 extends CharacterBody3D
 var kind:String
+var visual_kind:String
+var night_rig:Dictionary={}
+var night_hidden:bool=false
+var nocturnal:bool=false
 var home:Vector2i
 var world:ExpeditionDungeon
 var health:int
 var hot:bool=false
 var hero_engaged:bool=false
 var timer:float=0
+var slow_timer:float=0.0
 var attack_cooldown:float=0
 var patrol_clock:float=0
 var respawn:float=0
@@ -23,12 +28,17 @@ var model:Node3D
 var phase:float=0
 var goal:Vector2i
 var attack_tween:Tween
+var death_tween:Tween
+var model_base_position:Vector3
+var model_base_rotation:Vector3
 var windup:float=-1.0
 var telegraph:Node3D
 var spawn_height:float=0.48
 
 func setup(id:String,cell:Vector2i,area:ExpeditionDungeon)->void:
 	kind=id
+	visual_kind={"moon_wolf":"wolf","moon_bandit":"bandit","moon_wisp":"wisp"}.get(id,id)
+	nocturnal=bool(ExpeditionState.FIELD_MOBS[id].get("night_only",false))
 	home=cell
 	goal=cell
 	world=area
@@ -37,8 +47,11 @@ func setup(id:String,cell:Vector2i,area:ExpeditionDungeon)->void:
 	collision_mask=1|2|4
 	var collider:=CollisionShape3D.new()
 	var shape:=CapsuleShape3D.new()
-	shape.radius=0.68 if kind=="troll" else 0.44
-	shape.height=2.65 if kind=="troll" else 1.5 if kind in ["bandit","wisp"] else 1.2 if kind=="ram" else 0.96
+	shape.radius=0.68 if visual_kind=="troll" else 0.44
+	shape.height=2.65 if visual_kind=="troll" else 1.5 if visual_kind in ["bandit","wisp"] else 1.2 if visual_kind=="ram" else 0.96
+	if nocturnal:
+		shape.radius=.62
+		shape.height=2.65 if id=="moss_warden" else 1.55
 	spawn_height=shape.height*0.5
 	floor_snap_length=0.6
 	collider.shape=shape
@@ -46,30 +59,36 @@ func setup(id:String,cell:Vector2i,area:ExpeditionDungeon)->void:
 	var home_pos:=ExpeditionDungeon.cell_position(home)
 	position=home_pos+Vector3(0,world.ground_height(home_pos)+spawn_height,0)
 	model=MeshFactory.pivot(self,Vector3(0,-shape.height*0.5,0))
-	if kind=="wolf":
+	if nocturnal:
+		night_rig=ExpeditionNightCreatureArt.build(model,id)
+	elif visual_kind=="wolf":
 		build_wolf()
-	elif kind=="ram":
+	elif visual_kind=="ram":
 		build_ram()
-	elif kind=="wisp":
+	elif visual_kind=="wisp":
 		other_rig=ExpeditionCreatureArt.build_wisp(model)
-	elif kind=="troll":
+	elif visual_kind=="troll":
 		parts=MeshFactory.humanoid(model,"boss",Color("#7b8584"),world.steel_tex)
 		model.scale=Vector3(1.25,1.30,1.25)
 		var limb:BoneAttachment3D=MeshFactory.attachment(parts.skeleton,"right_arm")
 		MeshFactory.cylinder(limb,0.09,0.12,1.05,Vector3(0,-0.64,0),MeshFactory.material(Color("#675d4a")))
 		MeshFactory.sphere(limb,0.34,Vector3(0,-1.16,0),MeshFactory.material(Color("#68727c"),0.75),Vector3(1.0,0.85,1.2))
-	elif kind=="bandit":
+	elif visual_kind=="bandit":
 		parts=MeshFactory.humanoid(model,"npc",Color("#72604d"),world.steel_tex)
 		var limb:BoneAttachment3D=MeshFactory.attachment(parts.skeleton,"right_arm")
 		MeshFactory.sword(limb,Vector3(0,-0.45,0))
 	else:
 		other_rig=ExpeditionCreatureArt.build_bog(model)
-	label=world.marker(model,"",2.3 if kind=="troll" else 1.77 if kind in ["bandit","wisp"] else 1.38 if kind=="ram" else 1.22)
+	if kind.begins_with("moon_"):
+		model.scale*=Vector3(1.09,1.08,1.09)
+	model_base_position=model.position
+	model_base_rotation=model.rotation
+	label=world.marker(model,"",2.3 if visual_kind=="troll" else 1.77 if visual_kind in ["bandit","wisp"] else 1.38 if visual_kind=="ram" else 1.22)
 	telegraph=MeshFactory.pivot(model,Vector3(0,0.06,0))
 	var ring:=MeshFactory.glow(Color("#f09a61"),0.6)
 	for i in range(18):
 		var a:=TAU*float(i)/18.0
-		var r:float=float(ExpeditionState.FIELD_MOBS[kind].get("reach",1.85)) if kind!="wisp" else 0.9
+		var r:float=float(ExpeditionState.FIELD_MOBS[kind].get("reach",1.85)) if visual_kind!="wisp" else 0.9
 		MeshFactory.box(telegraph,Vector3(0.30,0.03,0.10),Vector3(cos(a)*r,0,sin(a)*r),ring,Vector3(0,-a-PI/2,0))
 	telegraph.hide()
 	refresh_label()
@@ -83,6 +102,11 @@ func build_ram()->void:
 	for leg_data in creature_rig.legs:wolf_legs.append(leg_data.upper)
 
 func animate_creature(delta:float,motion:float,bite:float=0.0)->void:
+	if not night_rig.is_empty():
+		creature_strength=move_toward(creature_strength,motion,delta*4.8)
+		creature_gait+=delta*lerpf(4.0,11.0,creature_strength)
+		ExpeditionNightCreatureArt.pose(night_rig,phase,creature_strength,hot,maxf(attack_pose,bite),creature_gait)
+		return
 	if creature_rig.is_empty():
 		if not other_rig.is_empty():ExpeditionCreatureArt.other_pose(other_rig,phase,motion)
 		return
@@ -94,6 +118,7 @@ func refresh_label()->void:
 	var data:Dictionary=ExpeditionState.FIELD_MOBS[kind]
 	label.text="%s · %d/%d HP%s"%[data.name,health,data.hp," · ЗАМАХ!" if windup>=0 else " · враждебен" if hot else ""]
 	label.modulate=Color("#ff936a") if windup>=0 else Color("#f3d9a6")
+	label.visible=world.show_markers and live and not night_hidden
 
 func can_see(pos:Vector3)->bool:
 	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(global_position,pos,1,[get_rid()])).is_empty()
@@ -108,20 +133,26 @@ func hit(amount:int)->bool:
 	if health>0:
 		return false
 	live=false
-	respawn=-1.0 if kind=="troll" else 24.0 if kind=="bandit" else 18.0
+	respawn=-1.0 if visual_kind=="troll" else 45.0 if nocturnal else 24.0 if visual_kind=="bandit" else 18.0
 	windup=-1
 	telegraph.hide()
 	collision_layer=0
 	collision_mask=0
 	velocity=Vector3.ZERO
-	hide()
+	label.hide()
+	if is_instance_valid(attack_tween) and attack_tween.is_running():attack_tween.kill()
+	if is_instance_valid(death_tween) and death_tween.is_running():death_tween.kill()
+	death_tween=create_tween()
+	death_tween.tween_property(model,"rotation:z",model_base_rotation.z+1.35,.35).set_trans(Tween.TRANS_CUBIC)
+	death_tween.parallel().tween_property(model,"position:y",model_base_position.y-.13,.35)
+	death_tween.tween_callback(func():if not live:hide())
 	return true
 
 func animate_attack()->void:
 	if attack_tween and attack_tween.is_running():
 		attack_tween.kill()
 	attack_tween=create_tween()
-	if not creature_rig.is_empty():
+	if not creature_rig.is_empty() or not night_rig.is_empty():
 		# Anticipation and snap are in the articulated rig; the collision
 		# body and damage timing stay exactly as before.
 		attack_tween.tween_property(self,"attack_pose",1.0,.09)
@@ -140,6 +171,17 @@ func update_motion(delta:float,player:ExpeditionPlayer,paused:bool,night:bool=fa
 	var home_pos:=ExpeditionDungeon.cell_position(home)
 	home_pos.y=world.ground_height(home_pos)
 	var distance:=Vector2(player.position.x-position.x,player.position.z-position.z).length()
+	if nocturnal and not night:
+		night_hidden=true
+		live=false
+		velocity=Vector3.ZERO
+		collision_layer=0;collision_mask=0
+		windup=-1;telegraph.hide();hide()
+		return false
+	if nocturnal and night_hidden:
+		if Vector2(player.position.x-home_pos.x,player.position.z-home_pos.z).length()<=7:return false
+		night_hidden=false
+		respawn=0
 	if not live:
 		if respawn<0:
 			return false
@@ -148,7 +190,12 @@ func update_motion(delta:float,player:ExpeditionPlayer,paused:bool,night:bool=fa
 			health=int(ExpeditionState.FIELD_MOBS[kind].hp)
 			position=home_pos+Vector3(0,spawn_height,0)
 			live=true
+			if is_instance_valid(death_tween) and death_tween.is_running():death_tween.kill()
+			model.position=model_base_position
+			model.rotation=model_base_rotation
+			label.show()
 			hot=false
+			slow_timer=0
 			hero_engaged=false
 			goal=home
 			attack_pose=0.0
@@ -161,13 +208,14 @@ func update_motion(delta:float,player:ExpeditionPlayer,paused:bool,night:bool=fa
 	phase+=delta
 	attack_cooldown=maxf(0,attack_cooldown-delta)
 	timer=maxf(0,timer-delta)
+	slow_timer=maxf(0,slow_timer-delta)
 	var data:Dictionary=ExpeditionState.FIELD_MOBS[kind]
-	var sees:=distance<(14.0 if night and kind!="bog" else 11.0) and can_see(player.global_position)
+	var sees:=distance<(14.0 if night and visual_kind!="bog" else 11.0) and can_see(player.global_position)
 	var leash:=Vector2(position.x-home_pos.x,position.z-home_pos.z).length()
-	if sees and (data.temper=="aggressive" or (data.temper=="territorial" and distance<5.5)) and leash<18:
+	if sees and (data.temper=="aggressive" or (data.temper=="territorial" and distance<(8.5 if night else 5.5))) and leash<(22 if night else 18):
 		hot=true
 		timer=8
-	if timer<=0 or leash>20:
+	if timer<=0 or leash>(26 if night else 20):
 		hot=false
 	var reach:float=float(data.get("reach",1.85))
 	if windup>=0:
@@ -177,7 +225,7 @@ func update_motion(delta:float,player:ExpeditionPlayer,paused:bool,night:bool=fa
 		if windup==0:
 			windup=-1.0
 			telegraph.hide()
-			attack_cooldown=1.75 if kind=="troll" else 1.45
+			attack_cooldown=(1.75 if visual_kind=="troll" else 1.45)*(.78 if night else 1.0)
 			animate_attack()
 			refresh_label()
 			# Damage lands only after wind-up, within reach and line of sight.
@@ -189,7 +237,7 @@ func update_motion(delta:float,player:ExpeditionPlayer,paused:bool,night:bool=fa
 		animate_creature(delta,0.0)
 		look_at(Vector3(player.position.x,position.y,player.position.z),Vector3.UP)
 		if attack_cooldown==0:
-			windup=float(data.get("windup",0.48))
+			windup=float(data.get("windup",0.48))*(.84 if night else 1.0)
 			telegraph.show()
 			if not parts.is_empty():
 				MeshFactory.joint(parts,"right_arm",-0.8)
@@ -216,7 +264,7 @@ func update_motion(delta:float,player:ExpeditionPlayer,paused:bool,night:bool=fa
 	var direction:=Vector3(destination.x-position.x,0,destination.z-position.z)
 	if direction.length()>0.17:
 		direction=direction.normalized()
-		var speed:float=float(data.speed) if hot else 0.9
+		var speed:float=(float(data.speed) if hot else 0.9)*(1.18 if night and hot else 1.0)*(0.55 if slow_timer>0 else 1.0)
 		velocity=direction*speed+Vector3(0,-0.1 if is_on_floor() else velocity.y-18.0*delta,0)
 		look_at(position+direction,Vector3.UP)
 		move_and_slide()

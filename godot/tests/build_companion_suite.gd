@@ -40,6 +40,7 @@ func pure()->void:
 	check(ExpeditionState.load_data(corrupt)==null,"invalid destroyed object rejected")
 	var old:=saved.duplicate(true)
 	old.version=4
+	for legacy_id in ExpeditionState.OBSIDIAN_ENEMIES:old.enemy_hp.erase(legacy_id)
 	for k in ["world_destroyed","buildings","companions","ally_focus"]:
 		old.erase(k)
 	check(ExpeditionState.load_data(old)!=null,"v4 save migrates to v5")

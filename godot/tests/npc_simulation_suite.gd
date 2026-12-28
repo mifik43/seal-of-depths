@@ -98,6 +98,7 @@ func run()->void:
 	check(restored!=null and restored.npc_sim.turn==hero.npc_sim.turn and restored.quantity("river_sabre")==1,"actual campaign v9 data persists simulation and items")
 	var older:=hero.save_data()
 	older.version=8
+	for legacy_id in ExpeditionState.OBSIDIAN_ENEMIES:older.enemy_hp.erase(legacy_id)
 	older.erase("npc_sim")
 	older.inventory.erase("river_sabre")
 	older.weapon="mace"

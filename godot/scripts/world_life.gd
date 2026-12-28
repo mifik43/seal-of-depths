@@ -26,7 +26,7 @@ func setup(world:ExpeditionDungeon,area_id:String,arrival:Vector2i)->void:
 	rng.seed=40193+area_id.hash()
 	bounds=Vector2(area.grid.region.size)*ExpeditionDungeon.CELL
 	make_materials()
-	if area_id in ["dungeon","crypt"]:
+	if area_id in ["dungeon","crypt","obsidian"]:
 		populate_underground(arrival)
 	else:
 		populate_outdoors(arrival)

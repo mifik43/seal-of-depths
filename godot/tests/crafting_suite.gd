@@ -124,6 +124,7 @@ func run()->void:
 	old_hero.new_hero("Ветеран","human","warrior")
 	var legacy:=old_hero.save_data()
 	legacy.version=9;legacy.erase("crafting");legacy.erase("accessory");legacy.npc_sim=legacy_npc
+	for legacy_id in ExpeditionState.OBSIDIAN_ENEMIES:legacy.enemy_hp.erase(legacy_id)
 	var legacy_restored:=ExpeditionState.load_data(legacy)
 	check(legacy_restored!=null and legacy_restored.accessory=="" and legacy_restored.crafting.rank("smith")==1 and legacy_restored.npc_sim.artisans.size()==6,"campaign v9 migration includes old NPC data")
 	var first_products:={"leatherworker":"trail_leathers","woodworker":"forest_wand","jeweler":"copper_band","cook":"trail_ration"}

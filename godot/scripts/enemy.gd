@@ -11,6 +11,8 @@ var elapsed:float=0
 var reconsider:float=0
 var goal:Vector2i
 var attack_anim:Tween
+var dragon_rig:Dictionary={}
+var dragon_strike:float=0.0
 
 func setup(id:String,dungeon:ExpeditionDungeon,spawn:Vector2i=Vector2i(-1,-1))->void:
 	identity=id
@@ -18,19 +20,21 @@ func setup(id:String,dungeon:ExpeditionDungeon,spawn:Vector2i=Vector2i(-1,-1))->
 	mode=ExpeditionState.ENEMIES[id].style
 	home=ExpeditionDungeon.ENEMY_CELLS[id] if spawn.x<0 else spawn
 	goal=home
-	var boss:=id in ["warden","golem","lich","reaver"]
-	var height:=2.25 if boss else 1.15 if id=="slime" else 1.76
+	var boss:=id in ["warden","golem","lich","reaver","obsidian_guard","obsidian_mage","obsidian_dragon"]
+	var height:=2.65 if id=="obsidian_dragon" else 2.25 if boss else 1.15 if id=="slime" else 1.76
 	position=ExpeditionDungeon.cell_position(home)+Vector3(0,height/2.0,0)
 	collision_layer=4
 	collision_mask=1|2|4
 	var collider:=CollisionShape3D.new()
 	var shape:=CapsuleShape3D.new()
-	shape.radius=0.48 if boss else 0.4
+	shape.radius=0.75 if id=="obsidian_dragon" else 0.48 if boss else 0.4
 	shape.height=height
 	collider.shape=shape
 	add_child(collider)
 	var root:=MeshFactory.pivot(self,Vector3(0,-height/2.0,0))
-	if id=="slime":
+	if id=="obsidian_dragon":
+		dragon_rig=ExpeditionObsidianDragon.build(root)
+	elif id=="slime":
 		var mat:=MeshFactory.material(Color("#6ca384"),0.27,0.07)
 		mat.emission_enabled=true
 		mat.emission=Color("#23452f")
@@ -39,11 +43,11 @@ func setup(id:String,dungeon:ExpeditionDungeon,spawn:Vector2i=Vector2i(-1,-1))->
 		for x in [-0.16,0.16]:
 			MeshFactory.sphere(root,0.065,Vector3(x,0.47,-0.43),MeshFactory.glow(Color("#e1e9a1"),0.7))
 	else:
-		parts=MeshFactory.humanoid(root,id if id in ["shade","reaver","lich"] else "boss" if boss else "skeleton",Color("#587e83") if id=="golem" else Color("#6a477e") if id=="lich" else Color("#9b644b") if id=="reaver" else Color("#7d7a9a") if id=="shade" else Color("#98734e") if boss else Color("#646e80"),dungeon.steel_tex)
+		parts=MeshFactory.humanoid(root,"lich" if id=="obsidian_mage" else "reaver" if id=="obsidian_guard" else id if id in ["shade","reaver","lich"] else "boss" if boss else "skeleton",Color("#587e83") if id=="golem" else Color("#6a477e") if id=="lich" else Color("#9b644b") if id=="reaver" else Color("#7d7a9a") if id=="shade" else Color("#98734e") if boss else Color("#646e80"),dungeon.steel_tex)
 	label=world.marker(root,ExpeditionState.ENEMIES[id].name,height+0.33)
 
 func reset_position()->void:
-	var height:float=2.25 if identity in ["warden","golem","lich","reaver"] else 1.15 if identity=="slime" else 1.76
+	var height:float=2.65 if identity=="obsidian_dragon" else 2.25 if identity in ["warden","golem","lich","reaver","obsidian_guard","obsidian_mage","obsidian_dragon"] else 1.15 if identity=="slime" else 1.76
 	global_position=ExpeditionDungeon.cell_position(home)+Vector3(0,height/2.0,0)
 	velocity=Vector3.ZERO
 	goal=home
@@ -58,6 +62,8 @@ func update_motion(delta:float,player:ExpeditionPlayer,paused:bool)->bool:
 		velocity=Vector3.ZERO
 		return false
 	elapsed+=delta
+	if not dragon_rig.is_empty():
+		ExpeditionObsidianDragon.pose(dragon_rig,elapsed,velocity.length()*.9,dragon_strike)
 	reconsider-=delta
 	var current:=ExpeditionDungeon.world_cell(global_position)
 	var target:=ExpeditionDungeon.world_cell(player.global_position)
@@ -68,7 +74,7 @@ func update_motion(delta:float,player:ExpeditionPlayer,paused:bool)->bool:
 	var territorial:=mode=="territorial" and sees and distance<4.2
 	if (aggressive or territorial) and distance<1.85:
 		return true
-	if identity in ["warden","golem","lich","reaver"]:
+	if identity in ["warden","golem","lich","reaver","obsidian_guard","obsidian_mage","obsidian_dragon"]:
 		if sees:
 			look_at(Vector3(player.global_position.x,global_position.y,player.global_position.z),Vector3.UP)
 			if distance>1.8 and distance<4.2 and global_position.distance_to(ExpeditionDungeon.cell_position(home))<4.4:
@@ -121,7 +127,10 @@ func attack()->void:
 	if attack_anim and attack_anim.is_running():
 		attack_anim.kill()
 	attack_anim=create_tween()
-	if not parts.is_empty():
+	if not dragon_rig.is_empty():
+		attack_anim.tween_property(self,"dragon_strike",1.0,.22)
+		attack_anim.tween_property(self,"dragon_strike",0.0,.32)
+	elif not parts.is_empty():
 		attack_anim.tween_method(pose_strike,0.0,-1.3,0.16)
 		attack_anim.tween_method(pose_strike,-1.3,0.7,0.12)
 		attack_anim.tween_method(pose_strike,0.7,0.0,0.22)

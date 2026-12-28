@@ -84,6 +84,7 @@ var epoch:int=0
 var deadline:int=0
 var quest:int=0
 var rune_stage:int=0
+var trail:=ExpeditionCoopTrail.new()
 var enemy_round:int=0
 var event:String="У костра прими совместное поручение."
 var rng:=RandomNumberGenerator.new()
@@ -103,6 +104,7 @@ func add(id:int,role:String,saved:Dictionary={})->bool:
 	return true
 
 func remove(id:int,now:int)->void:
+	trail.remove(id)
 	heroes.erase(id)
 	turns.erase(id)
 	if turn_id==id:
@@ -134,7 +136,16 @@ func advance(now:int)->void:
 	epoch+=1
 	deadline=now+25000
 
-func tick(now:int)->void:
+func active_explorers()->Dictionary:
+	var active:Dictionary={}
+	if combat!="":return active
+	for id in heroes:
+		if int(heroes[id].hp)>0:active[id]=true
+	return active
+
+func tick(now:int,positions:Dictionary={})->void:
+	if quest>0 and trail.step(now,positions,active_explorers()):
+		event="Совместная разведка завершена! Тайник открыт; его участники могут получить походное благословение."
 	if combat!="" and now>=deadline:
 		event="Время хода истекло. Ход передан."
 		advance(now)
@@ -189,6 +200,16 @@ func act(id:int,action:String,target:String,token:Variant,positions:Dictionary,n
 		return false
 	var h:Dictionary=heroes[id]
 	var pos:Vector2=positions[id]
+	if action=="survey" and quest>0 and trail.scout(id,target,positions,active_explorers()):
+		event="Разведано: "+str(ExpeditionCoopTrail.LANDMARKS[target].name)
+		if trail.surveyed.size()==ExpeditionCoopTrail.LANDMARKS.size():event+=". Встаньте вдвоём на разные плиты!"
+		return true
+	if action=="trail_claim" and quest>0 and target=="" and trail.claim(id,positions,active_explorers()):
+		h.hp=mini(max_hp(h),int(h.hp)+24)
+		h.mp=mini(max_mp(h),int(h.mp)+12)
+		h.ward=true
+		event="Походное благословение: до +24 HP, +12 MP и защита от следующего удара."
+		return true
 	if action=="quest" and quest==0 and combat=="" and int(h.hp)>0 and near(pos,CAMP):
 		quest=1
 		event="Отряд принял поручение: очистить руины."
@@ -388,4 +409,4 @@ func snapshot(now:int,viewer:int=-1)->Dictionary:
 			if h.id==viewer:
 				var own:Dictionary=heroes[viewer]
 				h.merge({"inventory":own.inventory.duplicate(),"weapon":own.weapon,"armor":own.armor,"victories":own.victories,"commission":own.commission,"deep_victories":own.deep_victories,"deep_completed":own.deep_completed,"deep_claimed":own.deep_claimed})
-	return {"heroes":list,"monsters":monsters.duplicate(),"combat":combat,"turn":turn_id,"epoch":epoch,"quest":quest,"runes":rune_stage,"enemy_round":enemy_round,"seconds":maxi(0,ceili(float(deadline-now)/1000.0)) if combat!="" else 0,"event":event}
+	return {"heroes":list,"monsters":monsters.duplicate(),"combat":combat,"turn":turn_id,"epoch":epoch,"quest":quest,"runes":rune_stage,"enemy_round":enemy_round,"seconds":maxi(0,ceili(float(deadline-now)/1000.0)) if combat!="" else 0,"event":event,"trail":trail.snapshot(viewer)}

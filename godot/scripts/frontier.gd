@@ -42,7 +42,8 @@ func build()->void:
 	for y in range(FRONTIER_SIZE.y):
 		for x in range(FRONTIER_SIZE.x):
 			if x==0 or x==22 or y==0 or y==18 or (x==19 and y!=10):
-				block(Vector2i(x,y))
+				block(Vector2i(x,y),3.0,false)
+	fortifications()
 	grid.set_point_solid(CITY_GATE,true)
 	# Connected road stretches from River Harbour to Ironwatch.
 	MeshFactory.box(self,Vector3(76,0.035,3.8),Vector3(40,0.018,40),MeshFactory.material(Color("#aba18d"),0.92,0,paving_tex,Vector3(19,1,1)))
@@ -52,6 +53,7 @@ func build()->void:
 	for entry in [[Vector2i(3,7),false],[Vector2i(6,7),true],[Vector2i(3,13),true],[Vector2i(6,13),false],[Vector2i(21,6),true],[Vector2i(21,14),false]]:
 		house(entry[0],entry[1])
 	fountain(Vector2i(5,10))
+	guild_board(Vector2i(6,8))
 	npc(Vector2i(4,8),"frontier_captain","Лиара · смотритель гавани",Color("#8d5551"),Vector3(0,0,1.1))
 	npc(Vector2i(7,11),"smith","Борин · кузнец",Color("#916a47"),Vector3(1.0,0,0))
 	npc(Vector2i(7,9),"merchant","Мира · торговка",Color("#567c61"),Vector3.ZERO)
@@ -83,7 +85,9 @@ func build()->void:
 		tree(c)
 	# Mine: stone entrance and open excavation, visible from the path.
 	for c in [Vector2i(13,2),Vector2i(14,2),Vector2i(15,2),Vector2i(16,2),Vector2i(17,2),Vector2i(13,3),Vector2i(13,4),Vector2i(13,5),Vector2i(17,3),Vector2i(17,4),Vector2i(17,5)]:
-		block(c,3.8)
+		block(c,3.8,c not in [Vector2i(13,4),Vector2i(14,2),Vector2i(16,2),Vector2i(17,4)])
+	for c in [Vector2i(13,4),Vector2i(14,2),Vector2i(16,2),Vector2i(17,4)]:
+		ExpeditionScannedProps.spawn(self,"cliff",cell_position(c),Vector3(3.9,4.15,3.6),float(c.x+c.y)*.27)
 	var arch:=MeshFactory.pivot(self,cell_position(Vector2i(15,6)))
 	for x in [-1.6,1.6]:
 		MeshFactory.solid_box(arch,Vector3(0.55,3.3,1),Vector3(x,1.65,0),wall_mat)
@@ -97,6 +101,8 @@ func build()->void:
 	var orientation:=MeshFactory.pivot(gate_node)
 	orientation.rotation.y=PI/2
 	var barrier:=MeshFactory.solid_box(orientation,Vector3(3.9,3.4,0.45),Vector3(0,1.7,0),wood_mat)
+	barrier.get_child(0).hide()
+	ExpeditionScannedProps.spawn(barrier,"door",Vector3(0,-1.7,0),Vector3(3.9,3.4,.48))
 	city_barrier=barrier.get_child(1) as CollisionShape3D
 	for x in [-1.8,1.8]:
 		MeshFactory.solid_box(orientation,Vector3(0.34,4.0,0.9),Vector3(x,2,0),wall_mat)
@@ -105,9 +111,34 @@ func build()->void:
 	interactables.append({"id":"city_gate","pos":pos,"title":"Ворота Железного Дозора"})
 	environment_outside()
 
-func block(c:Vector2i,height:float=3.0)->void:
+func block(c:Vector2i,height:float=3.0,show_box:bool=true)->void:
 	grid.set_point_solid(c,true)
-	MeshFactory.solid_box(self,Vector3(4,height,4),cell_position(c)+Vector3(0,height/2,0),wall_mat)
+	var solid:=MeshFactory.solid_box(self,Vector3(4,height,4),cell_position(c)+Vector3(0,height/2,0),wall_mat)
+	if not show_box:solid.get_child(0).hide()
+
+func fort_run(first:Vector2i,count:int,along_x:bool)->void:
+	var done:=0
+	while done<count:
+		var length:=mini(4,count-done)
+		var offset:=Vector2i(done,0) if along_x else Vector2i(0,done)
+		var p:=cell_position(first+offset)
+		p+=Vector3(float(length-1)*2,0,0) if along_x else Vector3(0,0,float(length-1)*2)
+		var style:="fort_wall_detail" if (first.x+first.y+done)%9==0 else "fort_wall"
+		ExpeditionScannedProps.spawn(self,style,p,Vector3(4.0,4.35,float(length)*4.0),PI/2 if along_x else 0.0)
+		done+=length
+
+func fortifications()->void:
+	# Original path grid and each solid wall cell remain exactly the same.
+	# Long authentic battlement sections replace repeated primitive box visuals.
+	fort_run(Vector2i(0,0),19,false)
+	fort_run(Vector2i(22,0),19,false)
+	fort_run(Vector2i(1,0),21,true)
+	fort_run(Vector2i(1,18),21,true)
+	fort_run(Vector2i(19,1),9,false)
+	fort_run(Vector2i(19,11),7,false)
+	for c in [Vector2i(0,0),Vector2i(22,0),Vector2i(0,18),Vector2i(22,18),Vector2i(19,9),Vector2i(19,11)]:
+		ExpeditionScannedProps.spawn(self,"fort_tower",cell_position(c),Vector3(3.95,6.15,3.95),float(c.x+c.y)*.13)
+
 
 func house(c:Vector2i,large:bool)->void:
 	grid.set_point_solid(c,true)
@@ -136,10 +167,7 @@ func house(c:Vector2i,large:bool)->void:
 			for offset in [-.46,.46]:
 				MeshFactory.box(f,Vector3(.23,.82,.16),Vector3(x+offset,1.9,-2.11),wood_mat)
 		if side==0:
-			MeshFactory.box(f,Vector3(1.02,2.1,.20),Vector3(0,1.05,-2.02),wood_mat)
-			MeshFactory.box(f,Vector3(.86,1.9,.12),Vector3(0,1.02,-2.15),roof_mat)
-			for x in [-.28,0,.28]:MeshFactory.box(f,Vector3(.035,1.88,.085),Vector3(x,1.02,-2.23),wood_mat)
-			MeshFactory.sphere(f,.055,Vector3(.28,1.02,-2.25),bronze_mat)
+			ExpeditionScannedProps.spawn(f,"door",Vector3(0,0,-2.16),Vector3(1.10,2.12,.28),PI)
 		else:
 			MeshFactory.box(f,Vector3(.17,h-.7,.15),Vector3(0,h*.5+.18,-2.02),wood_mat)
 	for side in [-1,1]:
@@ -172,6 +200,8 @@ func street_lamp(c:Vector2i)->void:
 
 func market_stall(c:Vector2i)->void:
 	var n:=MeshFactory.pivot(self,cell_position(c)+Vector3(0,0,1.4))
+	ExpeditionScannedProps.spawn(n,"barrel",Vector3(-1.22,0,.25),Vector3(.63,.75,.63),.18)
+	ExpeditionScannedProps.spawn(n,"crate",Vector3(1.17,0,.23),Vector3(.72,.36,.48),-.16)
 	var canvas:=MeshFactory.material(Color("#a65849"),.95)
 	var canvas_light:=MeshFactory.material(Color("#dfc59a"),.95)
 	for x in [-.85,.85]:
@@ -187,6 +217,11 @@ func market_stall(c:Vector2i)->void:
 
 func workshop(c:Vector2i,forge:bool)->void:
 	var n:=MeshFactory.pivot(self,cell_position(c)+Vector3(0,0,1.35))
+	ExpeditionScannedProps.spawn(n,"crate",Vector3(.96,0,.15),Vector3(.73,.38,.50),.15)
+	if forge:
+		ExpeditionScannedProps.spawn(n,"firepit",Vector3(-1.0,0,.35),Vector3(.94,.27,.94),.25)
+	else:
+		ExpeditionScannedProps.spawn(n,"barrel",Vector3(-1.0,0,.35),Vector3(.54,.65,.54),.25)
 	var iron:=MeshFactory.material(Color("#747b82"),.51,.64,steel_tex)
 	for side in [-1,1]:
 		MeshFactory.box(n,Vector3(.17,.85,.67),Vector3(side*.46,.43,0),wood_mat)
@@ -219,6 +254,10 @@ func tree(c:Vector2i)->void:
 	MeshFactory.solid_box(n,Vector3(.72,4.0,.72),Vector3(0,2.0,0),wood_mat).get_child(0).hide()
 	ExpeditionScenery.contact(self,self,n.position,1.13,.91)
 	ExpeditionScenery.tree(n,4.0+fmod(float(c.x*c.y)*.17,1.2),wood_mat,c.x*139+c.y*47)
+	if (c.x+c.y)%3==0:
+		ExpeditionScannedProps.spawn(n,"stump",Vector3(1.04,0,.92),Vector3(.85,.46,.82),float(c.x))
+	else:
+		ExpeditionScannedProps.spawn(n,"boulder",Vector3(1.04,0,.92),Vector3(.72,.40,.65),float(c.y))
 
 func craft_stall(c:Vector2i,kind:String)->void:
 	# All craft displays are offset inside the role's own square and are
@@ -268,6 +307,25 @@ func npc(c:Vector2i,id:String,caption:String,tint:Color,drift:Vector3)->void:
 	var record:Dictionary={"node":n,"parts":rig,"home":n.position,"drift":drift,"entry":entry,"label":lbl,"title":caption,"provoked":false,"timer":0.0,"cooldown":0.0}
 	villagers.append(record)
 	npcs[id]=record
+
+func guild_board(c:Vector2i)->void:
+	var n:=MeshFactory.pivot(self,cell_position(c))
+	var dark:=MeshFactory.material(Color("#78604a"),.85,0,timber_tex)
+	var parchment:=MeshFactory.material(Color("#dac299"),.91)
+	for x in [-.82,.82]:
+		MeshFactory.solid_box(n,Vector3(.14,2.18,.16),Vector3(x,1.09,.12),dark)
+		MeshFactory.box(n,Vector3(.22,.15,.25),Vector3(x,.08,.12),bronze_mat)
+	MeshFactory.solid_box(n,Vector3(1.7,1.12,.14),Vector3(0,1.36,.1),dark)
+	for x in [-.48,0.0,.48]:
+		MeshFactory.box(n,Vector3(.37,.68,.018),Vector3(x,1.34,.011),parchment,Vector3(0,0,x*.09))
+		for y in range(5):
+			MeshFactory.box(n,Vector3(.26-float(y%3)*.035,.014,.013),Vector3(x,1.54-y*.09,-.006),dark)
+		MeshFactory.sphere(n,.026,Vector3(x,1.67,-.016),bronze_mat)
+	for sign in [-1,1]:
+		MeshFactory.box(n,Vector3(1.98,.11,.44),Vector3(0,2.01,.12+sign*.16),roof_mat,Vector3(sign*.42,0,0))
+	marker(n,"Доска гильдий · задания",2.4)
+	interactables.append({"id":"guild_board","pos":n.position,"title":"Доска гильдий · новые поручения"})
+	grid.set_point_solid(c,true)
 
 func service(c:Vector2i,id:String,label:String)->void:
 	var n:=MeshFactory.pivot(self,cell_position(c))

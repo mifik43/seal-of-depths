@@ -40,6 +40,7 @@ func run()->void:
 	bad=s.save_data();bad.resource_ready["wild_ore_a"]=s.world_minutes+481
 	check(ExpeditionState.load_data(bad)==null,"impossible timer rejected")
 	var old:=s.save_data();old.version=7;old.erase("resource_ready")
+	for legacy_id in ExpeditionState.OBSIDIAN_ENEMIES:old.enemy_hp.erase(legacy_id)
 	var migrated:=ExpeditionState.load_data(old)
 	check(migrated!=null and migrated.world_destroyed.has(key) and migrated.resource_remaining("natural:"+key)>0,"v7 migration preserves harvested trees")
 	var rp:=ExpeditionState.new();rp.new_hero("Рудокоп","human","warrior")

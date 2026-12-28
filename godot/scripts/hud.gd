@@ -46,8 +46,18 @@ var class_select:OptionButton
 var preview_label:Label
 var sound_button:Button
 var mobile:bool=false
+var full_hints:bool=false
+var message_until:int=0
 var menu_bar:PanelContainer
 var category_grid:GridContainer
+var stance_grid:GridContainer
+var field_bar:GridContainer
+var field_buttons:Array[Button]=[]
+var field_target:Button
+var tame_button:Button
+var stance_buttons:Dictionary={}
+var damage_flash:ColorRect
+var flash_tween:Tween
 var action_grid:GridContainer
 var category_buttons:Dictionary={}
 var game_visible:bool=false
@@ -154,6 +164,11 @@ func build(is_mobile:bool,mode:String="auto")->void:
 	root.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	add_child(root)
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	damage_flash=ColorRect.new()
+	damage_flash.color=Color(0.65,0.03,0.02,0)
+	damage_flash.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	root.add_child(damage_flash)
+	damage_flash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	top_left=panel_at(Control.PRESET_TOP_LEFT,Vector4(10,10,290,168))
 	var tl:=vertical(top_left,3)
 	status_label=text_label("",15,Color("#efdbad"))
@@ -182,6 +197,19 @@ func build(is_mobile:bool,mode:String="auto")->void:
 		b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		category_grid.add_child(b)
 		category_buttons[key]=b
+	stance_grid=GridContainer.new()
+	stance_grid.columns=4
+	stance_grid.add_theme_constant_override("h_separation",5)
+	stance_grid.add_theme_constant_override("v_separation",5)
+	menu_bar.add_child(stance_grid)
+	for id in ExpeditionState.STANCES:
+		var b:=button(str(ExpeditionState.STANCES[id].name),func():action_requested.emit("stance:"+id))
+		b.custom_minimum_size=Vector2(105,76 if mobile else 44)
+		b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		b.toggle_mode=true
+		stance_grid.add_child(b)
+		stance_buttons[id]=b
+	stance_grid.hide()
 
 	top_right=panel_at(Control.PRESET_TOP_RIGHT,Vector4(-360,85,-10,182))
 	var tr:=vertical(top_right,3)
@@ -189,6 +217,24 @@ func build(is_mobile:bool,mode:String="auto")->void:
 	quest_label=text_label("",14)
 	quest_label.max_lines_visible=3
 	tr.add_child(quest_label)
+	field_bar=GridContainer.new()
+	field_bar.columns=2
+	field_bar.add_theme_constant_override("h_separation",4)
+	field_bar.add_theme_constant_override("v_separation",4)
+	tr.add_child(field_bar)
+	for idx in range(2):
+		var b:=button("Приём",func():action_requested.emit("field_ability_"+str(idx+1)))
+		b.custom_minimum_size=Vector2(105,62 if mobile else 40)
+		b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		field_bar.add_child(b)
+		field_buttons.append(b)
+	field_target=button("Цель · Tab",func():action_requested.emit("target_lock"))
+	field_target.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	field_bar.add_child(field_target)
+	tame_button=button("Приручить",func():action_requested.emit("pet_tame"))
+	tame_button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	field_bar.add_child(tame_button)
+	field_bar.hide()
 
 	crosshair=text_label("+",26,Color("#f1daad"))
 	crosshair.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -326,6 +372,7 @@ func _layout()->void:
 	_rect(top_left,Rect2(margin,margin,stats_width,172))
 	var menu_width:=minf(550.0,width-stats_width-margin*3)
 	category_grid.columns=2 if portrait or menu_width<450 else 4
+	stance_grid.columns=category_grid.columns
 	var menu_height:=177.0 if category_grid.columns==2 and mobile else 112.0 if category_grid.columns==2 else 94.0 if mobile else 62.0
 	_rect(menu_bar,Rect2(width-margin-menu_width,margin,menu_width,menu_height))
 	_rect(top_right,Rect2(width-margin-minf(menu_width,350),menu_height+margin*2,minf(menu_width,350),94))
@@ -353,7 +400,7 @@ func make_creation()->void:
 	var title:=text_label("ПЕЧАТЬ ГЛУБИН",36,Color("#f0d7a2"))
 	title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	c.add_child(title)
-	var subtitle:=text_label("GODOT 4.8  /  ВЕРСИЯ 0.15 · WEB + ANDROID",16,Color("#bccecb"))
+	var subtitle:=text_label("GODOT 4.8  /  ВЕРСИЯ 0.16 · WEB + ANDROID",16,Color("#bccecb"))
 	subtitle.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	c.add_child(subtitle)
 	c.add_child(text_label("Создай героя. Можно начать с катакомб или охотничьих угодий, тренироваться, развиваться и вернуться к сюжетным заданиям. Сохранения браузерной RPG не заменяются.",17))
@@ -450,9 +497,35 @@ func show_game()->void:
 
 func notify(message:String)->void:
 	message_label.text=message
+	message_until=Time.get_ticks_msec()+6500
 	if service_open and is_instance_valid(dialog_notice):
 		dialog_notice.text=message
 		dialog_notice.visible=not message.is_empty()
+
+func update_field_bar(s:ExpeditionState,cooldowns:Dictionary,locked:ExpeditionWildMob,tame:ExpeditionWildMob)->void:
+	field_bar.visible=s.is_field_region() and s.active_enemy.is_empty()
+	if not field_bar.visible:return
+	for i in range(2):
+		var a:Dictionary=s.field_spell(i)
+		var left:float=float(cooldowns.get(a.id,0.0))
+		field_buttons[i].text=(str(i+7)+" · " if not mobile else "")+str(a.name)+(" "+str(ceili(left))+"с" if left>0 else "")
+		field_buttons[i].tooltip_text=str(a.desc)+" · "+str(a.cost)+" MP"
+		field_buttons[i].disabled=left>0 or s.mp<int(a.cost)
+	tame_button.visible=is_instance_valid(tame)
+	if is_instance_valid(locked) and locked.live:
+		quest_label.show()
+		quest_label.text=str(ExpeditionState.FIELD_MOBS[locked.kind].name)+" · "+str(locked.health)+"/"+str(ExpeditionState.FIELD_MOBS[locked.kind].hp)+" HP"
+		field_target.text="Сменить цель"
+	else:
+		field_target.text="Цель · Tab"
+		quest_label.visible=full_hints
+
+func hit_feedback(amount:int)->void:
+	if amount<=0 or not is_instance_valid(damage_flash):return
+	if is_instance_valid(flash_tween) and flash_tween.is_running():flash_tween.kill()
+	damage_flash.color=Color(0.66,0.035,0.025,clampf(float(amount)/120.0,.06,.24))
+	flash_tween=create_tween()
+	flash_tween.tween_property(damage_flash,"color:a",0.0,.35)
 
 func refresh(s:ExpeditionState,target:Dictionary)->void:
 	var t:=s.stats()
@@ -467,7 +540,11 @@ func refresh(s:ExpeditionState,target:Dictionary)->void:
 	xp_bar.value=s.xp
 	xp_bar.tooltip_text="%d/%d XP · очки %d"%[s.xp,s.xp_need(),s.points]
 	quest_label.text="Поговори с капитаном Раданом." if s.quest==0 else "Сундук: %s  ·  Страж: %s\n%s"%["✓" if s.chest_opened else "—","✓" if s.gate_open() else "—","Вернись к Раданy." if s.quest_ready() else "Открой печать." if s.quest==1 else "✓ Поручение завершено!"]
-	if s.region=="highlands":
+	if s.region=="moonwood":
+		quest_label.text="Лунолесье · "+s.clock_label()+"\nМеста "+str(s.moon_sites.size())+"/3 · староста (8,14)"
+	elif s.region=="obsidian":
+		quest_label.text="Обсидиановый храм · дракон "+("повержен" if s.enemy_hp.obsidian_dragon==0 else "жив")+"\nВрата "+("открыты" if s.obsidian_gate_open() else "закрыты")
+	elif s.region=="highlands":
 		quest_label.text="Северный перевал · "+s.clock_label()+"\nМеста "+str(s.highland_sites.size())+"/3 · Великан "+("повержен" if s.highland_boss else "жив")
 	elif s.region=="wilds":
 		var lines:PackedStringArray=["Лесные угодья · "+str(s.field_discoveries.size())+"/"+str(ExpeditionState.LOCATIONS.size())+" мест",s.clock_label()]
@@ -485,7 +562,17 @@ func refresh(s:ExpeditionState,target:Dictionary)->void:
 		quest_label.text="Крипта Забытых · руны %d/3\nНадписи %d/3 · врата %s"%[s.deep_runes,s.deep_clues.size(),"открыты" if s.deep_gate_open() else "закрыты"]
 	elif s.won:
 		quest_label.text="Печать разрушена. Дорога в Гавань открыта."
+	var tracked:=s.guilds.tracked(s)
+	if not tracked.is_empty() and s.active_enemy.is_empty():
+		quest_label.text=tracked[0]+("\nЕщё "+str(tracked.size()-1)+" · Мир → гильдии" if tracked.size()>1 else "\nМир → гильдии")
 	var fighting:=not s.active_enemy.is_empty()
+	quest_label.visible=full_hints or fighting
+	message_label.visible=full_hints or fighting or Time.get_ticks_msec()<message_until
+	if game_visible and not service_open:top_right.visible=full_hints or fighting or s.is_field_region()
+	category_grid.visible=not fighting
+	stance_grid.visible=fighting
+	for id in stance_buttons:
+		stance_buttons[id].set_pressed_no_signal(s.combat_stance==id)
 	combat_label.visible=fighting
 	for key in category_buttons:category_buttons[key].disabled=fighting
 	category_buttons.hero.text="♙  Герой  ★" if s.points>0 else "♙  Герой"
@@ -501,9 +588,11 @@ func refresh(s:ExpeditionState,target:Dictionary)->void:
 		var e:Dictionary=ExpeditionState.ENEMIES[s.active_enemy]
 		var p:=s.combat_preview("skill")
 		combat_label.text="%s · %d/%d HP · %s · слабость: %s"%[e.name,s.enemy_hp[s.active_enemy],e.hp,s.intent(),ExpeditionState.SCHOOLS[e.weak[0]]]
-		target_label.text="БОЙ · d20 | Навык: %s · ~%d урона · %d MP"%[ExpeditionState.CLASSES[s.class_id].skill,p.damage,p.cost]
+		var normal:=s.combat_preview("attack")
+		target_label.text="%s · Удар ~%d (%d%%) · Навык ~%d (%d%%), %d MP"%[ExpeditionState.STANCES[s.combat_stance].name,normal.damage,normal.chance,p.damage,p.chance,p.cost]
+		quest_label.text="Стойка: "+str(ExpeditionState.STANCES[s.combat_stance].name)+"\nНатиск: риск/урон · Оборона: защита · Точность: шанс"
 	else:
-		target_label.text=str(target.get("title","Исследуй дорогу и поселения · E" if s.region=="frontier" else "Исследуй катакомбы · E у объекта"))
+		target_label.text=str(target.get("title","Исследуй мир · E у объекта" if full_hints else ""))
 	buttons.interact.disabled=fighting or target.is_empty()
 	buttons.attack.disabled=false
 	buttons.attack.text=("Атака" if fighting else "Замах") if mobile else ("1 · Атака" if fighting else "1 · Замах")
@@ -553,6 +642,7 @@ func open_group(group:String,s:ExpeditionState,sound:bool,building:bool)->void:
 			add_text("%s · %s | АТК %d · ЗАЩ %d"%[ExpeditionState.RACES[s.race_id].name,ExpeditionState.CLASSES[s.class_id].name,stats.atk,stats.def])
 			add_action("Рюкзак · экипировка и припасы (I)","inventory")
 			add_action("Характеристики и таланты (K) · очки "+str(s.points),"skills")
+			add_action("Книга магии и активные приёмы (7 / 8)","spells")
 			add_text("Ремесленные профессии",19,Color("#d6c498"))
 			for role in ExpeditionCrafting.ROLES:
 				add_text(ExpeditionCrafting.ROLE_NAMES[role]+" · ранг "+str(s.crafting.rank(role))+"/5",15)
@@ -562,14 +652,18 @@ func open_group(group:String,s:ExpeditionState,sound:bool,building:bool)->void:
 			for role in ["guardian","mystic"]:
 				add_text(ExpeditionCompanion.NAMES[role]+" · "+s.ally_status(role),19)
 			add_action("Спутники · контракты, поручения и навыки (P)","party")
+			add_action("Питомцы · призыв, приручение, корм","pets")
 		"world":
 			clear_service("◆ Мир")
 			add_text(quest_label.text,18)
 			add_action("Карта и журнал заданий (M)","map")
+			add_action("Гильдии · репутация и поручения","guild_journal")
 			add_action("Строительство (B)","build",s.region!="wilds")
+			add_action("Поселение · жители и производство","settlement",s.region!="wilds")
 			if building:add_action("Отменить строительство (X)","cancel_build")
 		"system":
 			clear_service("☰ Система")
+			add_action("Подсказки: "+("полные" if full_hints else "минимум"),"hints_toggle")
 			add_action("Сохранить поход (F5)","save")
 			add_action("Личный кабинет и облачные слоты","cloud")
 			add_action("Перенос сохранения между устройствами","transfer")
@@ -605,52 +699,375 @@ func add_tabs(values:Array,selected:String,prefix:String="filter:")->void:
 		b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		row.add_child(b)
 
+# Inventory presentation only: rank labels are inferred from authored gear,
+# descriptions and recipes; they never change the underlying campaign rules.
+const BAG_KINDS:=["all","weapon","armor","accessory","supply","material","tool"]
+const BAG_TYPES:={"all":"Все предметы","weapon":"Оружие","armor":"Броня","accessory":"Украшения","supply":"Припасы","material":"Материалы","tool":"Инструменты"}
+const BAG_QUALITY:=["Обычное","Необычное","Редкое","Эпическое","Уникальное"]
+const BAG_COLORS:=[Color("#bdc9c4"),Color("#8ac999"),Color("#83bdf9"),Color("#cf9bff"),Color("#f4cc77")]
+const BAG_SORT:=["По типу","По названию","По качеству","По количеству","По цене продажи"]
+var inventory_selected_id:String=""
+var inventory_sort:int=0
+
+static func inventory_quality(id:String)->int:
+	if not ExpeditionState.ITEMS.has(id):return 0
+	var item:Dictionary=ExpeditionState.ITEMS[id]
+	var desc:String=str(item.desc).to_lower()
+	if desc.contains("единственная награда"):return 4
+	if desc.contains("эпическ"):return 3
+	var quality:int=2 if desc.contains("редкий материал") else 0
+	match str(item.type):
+		"weapon":
+			var attack:int=int(item.get("atk",0))
+			quality=maxi(quality,3 if attack>=11 else 2 if attack>=8 else 1 if attack>=5 else 0)
+		"armor":
+			var defense:int=int(item.get("def",0))
+			quality=maxi(quality,3 if defense>=8 else 2 if defense>=6 else 1 if defense>=4 else 0)
+	for recipe in ExpeditionCrafting.RECIPES.values():
+		if recipe.output==id:
+			var rank:int=int(recipe.rank)
+			quality=maxi(quality,2 if rank>=4 else 1 if rank>=2 else 0)
+	return quality
+
+# Small original vector silhouettes; shared textures are keyed by icon shape
+# and visual quality, so browsing the bag does not repeatedly rasterize art.
+var inventory_icons:Dictionary={}
+
+func _inventory_icon(id:String,kind:String)->Texture2D:
+	var item:Dictionary=ExpeditionState.ITEMS.get(id,{})
+	var quality:=inventory_quality(id)
+	var mode:=kind if not item.is_empty() else "empty_"+kind
+	match kind:
+		"weapon":
+			if not item.is_empty():mode=str(item.get("school","blade"))
+		"supply":
+			if id=="ether" or (int(item.get("heal_hp",0))==0 and int(item.get("heal_mp",0))>0):mode="mana"
+			elif id=="potion" or (int(item.get("heal_mp",0))==0 and int(item.get("heal_hp",0))>0):mode="healing"
+			elif id in ["stew","trail_ration","forest_broth","hunter_roast","mountain_stew","feast"]:mode="food"
+		"material":
+			if id in ["herb","silverleaf","herb_extract","herb_spice","silver_resin"]:mode="leaf"
+			elif id in ["timber","planks","wooden_grip","treated_board"]:mode="wood"
+			elif id in ["wolf_meat","dried_meat","wolf_pelt","cured_hide","leather_strip"]:mode="hide"
+		"tool":mode=id
+		"accessory":
+			if id in ["copper_band","ward_ring"]:mode="ring"
+	var key:=mode+":"+str(quality)
+	if inventory_icons.has(key):return inventory_icons[key]
+	var accent:Color=BAG_COLORS[quality]
+	var svg:="<svg xmlns='http://www.w3.org/2000/svg' width='48' height='48' viewBox='0 0 48 48'><rect x='1' y='1' width='46' height='46' rx='7' fill='#102127' stroke='#"+accent.darkened(.2).to_html(false)+"' stroke-width='2'/><g stroke='#b8d2ce' stroke-width='1.5' stroke-linejoin='round' stroke-linecap='round'>"
+	var shape:=""
+	match mode:
+		"blade","herbal_knife":shape="<path d='M13 33 L31 10 L39 8 L36 17 L20 36Z' fill='#8caeac'/><path d='M19 30 L11 22 L8 25 L25 41 L28 38Z' fill='#bb9e68'/><path d='M13 34 L7 40 L10 43 L17 37Z' fill='#895e42'/>"
+		"impact","hatchet":shape="<path d='M13 37 L32 13 L35 16 L17 41Z' fill='#8f674b'/><path d='M19 13 L26 6 L42 17 L35 25Z' fill='#8faeac'/><path d='M23 15 L31 22' fill='none'/>"
+		"pierce":shape="<path d='M11 40 L34 14 L37 17 L15 43Z' fill='#916a4b'/><path d='M27 16 L39 5 L42 7 L34 23Z' fill='#bac6bf'/>"
+		"fire","light":
+			shape="<path d='M15 39 L29 17 L33 19 L19 43Z' fill='#ad8350'/><path d='M30 7 L37 12 L36 21 L27 23 L22 16Z' fill='"+("#df8750" if mode=="fire" else "#f1d987")+"'/><path d='M25 14 L31 10 L34 15 L30 19Z' fill='#fff0bc' stroke='none'/>"
+		"armor":shape="<path d='M8 14 L18 7 L24 14 L30 7 L40 14 L35 27 L33 23 L33 41 L15 41 L15 23 L13 27Z' fill='#789991'/><path d='M24 16 L24 39 M16 31 L32 31 M16 36 L32 36' fill='none'/><path d='M11 15 L18 10 L22 16 L16 22Z M37 15 L30 10 L26 16 L32 22Z' fill='#c0b182'/>"
+		"ring":shape="<circle cx='24' cy='28' r='12' fill='none' stroke='#d1b579' stroke-width='6'/><path d='M17 16 L20 7 L28 7 L31 16 L24 22Z' fill='#69abc0'/><path d='M20 7 L24 22 L28 7' fill='none'/>"
+		"accessory":shape="<path d='M12 9 Q14 27 24 30 Q34 27 36 9' fill='none' stroke='#d1b579' stroke-width='3'/><path d='M24 22 L34 29 L24 41 L14 29Z' fill='#a1b892'/><path d='M24 24 L28 30 L24 36 L20 30Z' fill='#e9cd78'/>"
+		"mana","healing","supply":
+			var fluid:="%s"%["#6897d2" if mode=="mana" else "#cb6b62" if mode=="healing" else "#67b59b"]
+			shape="<path d='M17 13 L31 13 L28 24 Q43 36 31 42 L17 42 Q5 36 20 24Z' fill='#6d9f9e'/><path d='M16 31 Q24 27 32 31 Q37 40 28 40 L20 40 Q11 40 16 31Z' fill='"+fluid+"'/><rect x='18' y='7' width='12' height='6' rx='2' fill='#c3a36a'/><path d='M17 34 L17 36' fill='none' stroke='#fff1dc' stroke-width='2'/>"
+		"food":shape="<path d='M8 27 Q24 39 40 27 L36 36 Q24 45 12 36Z' fill='#ae8461'/><ellipse cx='24' cy='25' rx='16' ry='7' fill='#c8ad66'/><path d='M17 20 Q12 14 18 9 M26 20 Q31 15 26 9' fill='none' stroke='#e6dcc0'/><path d='M17 25 L21 23 M29 26 L32 23' stroke='#72976d' stroke-width='3'/>"
+		"leaf":shape="<path d='M11 40 Q26 24 37 10 M20 30 Q3 25 12 13 Q24 12 25 25 M25 26 Q21 6 36 7 Q45 20 25 26 M16 34 Q33 38 39 25 Q27 21 16 34' fill='#6baf85'/><path d='M12 39 L35 13' fill='none'/>"
+		"wood":shape="<path d='M11 34 L31 9 L38 14 L20 40Z M18 39 L38 22 L43 28 L24 43Z' fill='#a47b4d'/><path d='M15 35 L34 14 M23 40 L40 25' fill='none' stroke='#d3b17e'/>"
+		"hide":shape="<path d='M10 15 L19 10 L25 15 L34 8 L38 15 L34 22 L40 31 L33 40 L24 36 L17 42 L9 36 L13 26Z' fill='#a8825c'/><path d='M16 18 L28 24 L18 33 M27 26 L35 31' fill='none' stroke='#dbc293'/>"
+		"pickaxe":shape="<path d='M11 41 L29 15 L33 18 L16 43Z' fill='#a17c50'/><path d='M8 13 Q28 5 41 22 L32 18 Q24 11 8 13Z' fill='#acc1bd'/><path d='M23 12 L32 18 L27 23 L19 18Z' fill='#8aa6a1'/>"
+		"empty_weapon","empty_armor","empty_accessory":shape="<rect x='10' y='10' width='28' height='28' rx='5' fill='none' stroke-dasharray='3 3' opacity='.55'/><path d='M19 24 H29 M24 19 V29' stroke='#90a29d'/>"
+		_:shape="<path d='M8 32 L14 17 L25 11 L37 20 L41 33 L31 41 L16 38Z' fill='#728a91'/><path d='M14 17 L20 29 L25 11 M20 29 L37 20 M20 29 L31 41' fill='none' stroke='#b3cbcd'/><path d='M14 18 L19 28 L9 32Z' fill='#b0beb4'/>"
+	var image:=Image.new()
+	if image.load_svg_from_string(svg+shape+"</g></svg>")!=OK:return null
+	var texture:=ImageTexture.create_from_image(image)
+	inventory_icons[key]=texture
+	return texture
+
+func _inventory_slot(s:ExpeditionState,kind:String)->String:
+	match kind:
+		"weapon":return s.weapon
+		"armor":return s.armor
+		"accessory":return s.accessory
+	return ""
+
+func _inventory_name(id:String)->String:
+	return str(ExpeditionState.ITEMS[id].name) if ExpeditionState.ITEMS.has(id) else "Пусто"
+
+func inventory_order(s:ExpeditionState,category:String,sort_id:int)->Array[String]:
+	var ids:Array[String]=[]
+	var quality:Dictionary={}
+	for key in s.inventory:
+		var id:String=str(key)
+		if not ExpeditionState.ITEMS.has(id) or s.quantity(id)<=0:continue
+		if category!="all" and str(ExpeditionState.ITEMS[id].type)!=category:continue
+		ids.append(id)
+		quality[id]=inventory_quality(id)
+	ids.sort_custom(func(a:String,b:String)->bool:
+		var left:Dictionary=ExpeditionState.ITEMS[a]
+		var right:Dictionary=ExpeditionState.ITEMS[b]
+		match sort_id:
+			0:
+				var a_kind:=BAG_KINDS.find(str(left.type))
+				var b_kind:=BAG_KINDS.find(str(right.type))
+				if a_kind!=b_kind:return a_kind<b_kind
+			2:
+				if quality[a]!=quality[b]:return int(quality[a])>int(quality[b])
+			3:
+				if s.quantity(a)!=s.quantity(b):return s.quantity(a)>s.quantity(b)
+			4:
+				if int(left.sell)!=int(right.sell):return int(left.sell)>int(right.sell)
+		var result:int=str(left.name).naturalnocasecmp_to(str(right.name))
+		return result<0 if result!=0 else a<b)
+	return ids
+
+func _inventory_style_button(b:Button,quality:int)->void:
+	var color:Color=BAG_COLORS[quality]
+	var normal:=style(Color("#18272e"),color.darkened(.42),7)
+	var hover:=style(Color("#263940"),color,7)
+	var pressed:=style(Color("#30413f"),Color("#e9cc90"),7)
+	pressed.set_border_width_all(2)
+	b.add_theme_stylebox_override("normal",normal)
+	b.add_theme_stylebox_override("hover",hover)
+	b.add_theme_stylebox_override("pressed",pressed)
+	b.add_theme_stylebox_override("hover_pressed",pressed)
+	b.add_theme_color_override("font_color",color)
+	b.add_theme_color_override("font_pressed_color",Color("#f9e1aa"))
+	b.add_theme_font_size_override("font_size",18 if mobile else 16)
+	b.alignment=HORIZONTAL_ALIGNMENT_LEFT
+	b.focus_mode=Control.FOCUS_ALL
+	b.custom_minimum_size=Vector2(70,78 if mobile else 66)
+	b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+
+func _inventory_option(parent:Control,caption:String,options:Array,selected:int)->OptionButton:
+	var field:=vertical(parent,2)
+	field.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	field.add_child(text_label(caption,13,Color("#bdcbd0")))
+	var menu:=OptionButton.new()
+	menu.clip_text=true
+	menu.custom_minimum_size=Vector2(70,56 if mobile else 38)
+	menu.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	for option in options:menu.add_item(str(option))
+	menu.select(selected)
+	field.add_child(menu)
+	return menu
+
+func _inventory_recovery_enabled(s:ExpeditionState,id:String)->bool:
+	if s.quantity(id)<=0 or not s.active_enemy.is_empty():return false
+	var item:Dictionary=ExpeditionState.ITEMS[id]
+	var t:=s.stats()
+	if item.has("heal_hp") or item.has("heal_mp"):
+		return (int(item.get("heal_hp",0))>0 and s.hp<t.hp) or (int(item.get("heal_mp",0))>0 and s.mp<t.mp)
+	if id=="potion":return s.hp<t.hp
+	if id=="ether":return s.mp<t.mp
+	# The remaining legacy preparations in outside_use restore both bars.
+	return s.hp<t.hp or s.mp<t.mp
+
+func _inventory_stat_change(parent:Control,title:String,bonus:int,previous:int,total:int)->void:
+	var delta:=bonus-previous
+	var color:=Color("#8ac89b") if delta>0 else Color("#dc9687") if delta<0 else Color("#bfcdcd")
+	parent.add_child(text_label("%s: %d → %d (%+d)"%[title,total,total+delta,delta],17,color))
+
+func _inventory_recipe_names(id:String)->PackedStringArray:
+	var names:PackedStringArray=[]
+	for output in ExpeditionState.RECIPES:
+		if ExpeditionState.RECIPES[output].need.has(id):
+			var caption:=_inventory_name(output)
+			if not names.has(caption):names.append(caption)
+	for recipe in ExpeditionCrafting.RECIPES.values():
+		if recipe.need.has(id):
+			var caption:=_inventory_name(str(recipe.output))
+			if not names.has(caption):names.append(caption)
+	return names
+
+func _inventory_inspect(s:ExpeditionState,id:String,detail:VBoxContainer,grid:GridContainer,slot_buttons:Dictionary,list_anchor:Control,scroll_to_detail:bool=false)->void:
+	inventory_selected_id=id if ExpeditionState.ITEMS.has(id) and s.quantity(id)>0 else ""
+	for card in grid.get_children():
+		if card is Button:
+			var item_id:String=str(card.get_meta("item_id",""))
+			card.set_pressed_no_signal(item_id==inventory_selected_id)
+	for key in slot_buttons:
+		var slot:Button=slot_buttons[key]
+		var slot_id:String=_inventory_slot(s,str(key))
+		slot.set_pressed_no_signal(not slot_id.is_empty() and slot_id==inventory_selected_id)
+	for child in detail.get_children():
+		detail.remove_child(child)
+		child.queue_free()
+	detail.add_child(text_label("ОСМОТР ПРЕДМЕТА",14,Color("#e9cc90")))
+	if inventory_selected_id.is_empty():
+		detail.add_child(text_label("Выбери предмет из рюкзака или слот снаряжения.",17,Color("#bfcdcd")))
+		return
+	var item:Dictionary=ExpeditionState.ITEMS[id]
+	var kind:String=str(item.type)
+	var quality:=inventory_quality(id)
+	var quantity:=s.quantity(id)
+	var icon_row:=horizontal(detail,6)
+	var picture:=TextureRect.new()
+	picture.texture=_inventory_icon(id,kind)
+	picture.custom_minimum_size=Vector2(56,56)
+	picture.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	picture.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon_row.add_child(picture)
+	var name_label:=text_label(str(item.name),23,BAG_COLORS[quality])
+	name_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	icon_row.add_child(name_label)
+	detail.add_child(text_label(BAG_QUALITY[quality]+" · "+str(BAG_TYPES.get(kind,"Предмет"))+" · ×"+str(quantity),15,BAG_COLORS[quality]))
+	detail.add_child(text_label(str(item.desc),16,Color("#c6d5d1")))
+	if kind in ["weapon","armor","accessory"]:
+		var equipped_id:=_inventory_slot(s,kind)
+		var equipped:bool=equipped_id==id
+		var old:Dictionary=ExpeditionState.ITEMS.get(equipped_id,{})
+		var total:=s.stats()
+		detail.add_child(text_label("Надето сейчас" if equipped else "Сравнение с: "+_inventory_name(equipped_id),15,Color("#ddc68b")))
+		if kind in ["weapon","accessory"]:_inventory_stat_change(detail,"Атака",int(item.get("atk",0)),int(old.get("atk",0)),int(total.atk))
+		if kind in ["armor","accessory"]:_inventory_stat_change(detail,"Защита",int(item.get("def",0)),int(old.get("def",0)),int(total.def))
+		if kind=="weapon":
+			var school:String=str(ExpeditionState.SCHOOLS.get(str(item.get("school","")),"—"))
+			var previous_school:String=str(ExpeditionState.SCHOOLS.get(str(old.get("school","")),"—"))
+			detail.add_child(text_label("Тип урона: "+(school if equipped or school==previous_school else previous_school+" → "+school),15,Color("#bfcdcd")))
+		var equip_button:=button("Уже надето" if equipped else "Экипировать",func():action_requested.emit("equip:"+id),equipped or not s.active_enemy.is_empty())
+		equip_button.focus_mode=Control.FOCUS_ALL
+		equip_button.set_meta("inventory_action","equip:"+id)
+		detail.add_child(equip_button)
+	elif kind=="supply":
+		var t:=s.stats()
+		detail.add_child(text_label("HP %d/%d · MP %d/%d"%[s.hp,t.hp,s.mp,t.mp],16,Color("#bfcdcd")))
+		if item.has("heal_hp") or item.has("heal_mp"):
+			var gain_hp:int=mini(maxi(0,int(t.hp)-s.hp),int(item.get("heal_hp",0)))
+			var gain_mp:int=mini(maxi(0,int(t.mp)-s.mp),int(item.get("heal_mp",0)))
+			detail.add_child(text_label("Восстановится: +%d HP · +%d MP"%[gain_hp,gain_mp],16,Color("#8ac89b")))
+		var can_use:=_inventory_recovery_enabled(s,id)
+		var use_button:=button("Использовать 1 шт." if can_use else "Сейчас не требуется" if s.active_enemy.is_empty() else "Недоступно в бою",func():action_requested.emit("use:"+id),not can_use)
+		use_button.focus_mode=Control.FOCUS_ALL
+		use_button.set_meta("inventory_action","use:"+id)
+		detail.add_child(use_button)
+	elif kind=="material":
+		var names:=_inventory_recipe_names(id)
+		if not names.is_empty():
+			var limit:=mini(4,names.size())
+			detail.add_child(text_label("Рецепты с этим материалом: "+", ".join(names.slice(0,limit))+(" · ещё "+str(names.size()-limit) if names.size()>limit else ""),15,Color("#bfcdcd")))
+		else:detail.add_child(text_label("Материал для ремесла, заданий или строительства.",15,Color("#bfcdcd")))
+	elif kind=="tool":detail.add_child(text_label("В рюкзаке активен автоматически при подходящей добыче. Отдельно экипировать не нужно.",15,Color("#bfcdcd")))
+	var sell:int=int(item.get("sell",0))
+	detail.add_child(text_label("У торговца: %d золота за шт."%sell if sell>0 else "Продажа недоступна",15,Color("#ddc68b")))
+	if sell>0 and id in [s.weapon,s.armor,s.accessory] and quantity==1:detail.add_child(text_label("Последний надетый предмет защищён от продажи.",14,Color("#bfcdcd")))
+	detail.add_child(button("К списку предметов",func():service_scroll.ensure_control_visible(list_anchor)))
+	if scroll_to_detail and portrait:service_scroll.call_deferred("ensure_control_visible",detail.get_parent())
+
+func _inventory_selection_from_filter(s:ExpeditionState,detail:VBoxContainer,grid:GridContainer,slot_buttons:Dictionary,list_anchor:Control,count:Label,empty:Label)->void:
+	var visible_ids:Array[String]=[]
+	for card in grid.get_children():
+		if card.visible:visible_ids.append(str(card.get_meta("item_id","")))
+	count.text="Предметы · %d/%d"%[visible_ids.size(),grid.get_child_count()]
+	empty.visible=visible_ids.is_empty()
+	empty.text="В этой категории пока пусто." if grid.get_child_count()==0 else "По запросу ничего не найдено."
+	if not inventory_selected_id in visible_ids:
+		_inventory_inspect(s,visible_ids[0] if not visible_ids.is_empty() else "",detail,grid,slot_buttons,list_anchor)
+
 func add_inventory(s:ExpeditionState,category:String)->void:
+	var bag:=vertical(dialog_body,8)
+	bag.name="InventoryWorkspace"
+	bag.add_child(text_label("СНАРЯЖЕНИЕ  ·  АТК %d  ·  ЗАЩ %d"%[s.stats().atk,s.stats().def],17,Color("#e9cc90")))
+	var equipment:=GridContainer.new()
+	equipment.name="EquipmentSlots"
+	equipment.columns=3
+	equipment.add_theme_constant_override("h_separation",5)
+	equipment.add_theme_constant_override("v_separation",5)
+	bag.add_child(equipment)
+	var controls:=GridContainer.new()
+	controls.columns=2
+	controls.add_theme_constant_override("h_separation",8)
+	bag.add_child(controls)
+	var category_names:Array=[]
+	for kind in BAG_KINDS:category_names.append(BAG_TYPES[kind])
+	var filter_menu:=_inventory_option(controls,"Категория",category_names,maxi(0,BAG_KINDS.find(category)))
+	filter_menu.name="InventoryCategory"
+	filter_menu.item_selected.connect(func(index:int):action_requested.emit("filter:"+str(BAG_KINDS[index])))
+	var sort_menu:=_inventory_option(controls,"Сортировать",BAG_SORT,inventory_sort)
+	sort_menu.name="InventorySort"
+	var split:=BoxContainer.new()
+	split.name="InventorySplit"
+	split.vertical=portrait
+	split.add_theme_constant_override("separation",10)
+	bag.add_child(split)
+	var list_panel:=PanelContainer.new()
+	list_panel.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	list_panel.size_flags_stretch_ratio=1.35
+	list_panel.add_theme_stylebox_override("panel",style(Color("#13232a"),Color("#58655a"),8))
+	split.add_child(list_panel)
+	var list:=vertical(list_panel,5)
+	var count:=text_label("Предметы",16,Color("#e9cc90"))
+	count.name="InventoryCount"
+	list.add_child(count)
 	var grid:=GridContainer.new()
-	grid.columns=1 if portrait else 2
-	grid.add_theme_constant_override("h_separation",10)
-	grid.add_theme_constant_override("v_separation",10)
-	dialog_body.add_child(grid)
-	var count:int=0
-	for id in s.inventory:
+	grid.name="InventoryItems"
+	grid.columns=2
+	grid.add_theme_constant_override("h_separation",5)
+	grid.add_theme_constant_override("v_separation",5)
+	list.add_child(grid)
+	var empty:=text_label("",16,Color("#bfcdcd"))
+	empty.name="InventoryEmpty"
+	list.add_child(empty)
+	var detail_panel:=PanelContainer.new()
+	detail_panel.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	detail_panel.size_flags_vertical=Control.SIZE_SHRINK_BEGIN
+	detail_panel.add_theme_stylebox_override("panel",style(Color("#1b2c31"),Color("#8b805b"),8))
+	split.add_child(detail_panel)
+	var detail:=vertical(detail_panel,6)
+	detail.name="InventoryDetail"
+	var slot_buttons:Dictionary={}
+	for kind in ["weapon","armor","accessory"]:
+		var id:=_inventory_slot(s,kind)
+		var quality:=inventory_quality(id)
+		var label:String={"weapon":"Оружие","armor":"Броня","accessory":"Украшение"}[kind]+"\n"+_inventory_name(id)
+		var slot:=button(label,func():
+			if id.is_empty():action_requested.emit("filter:"+kind)
+			else:_inventory_inspect(s,id,detail,grid,slot_buttons,count,true))
+		slot.icon=_inventory_icon(id,kind)
+		slot.toggle_mode=true
+		slot.set_meta("slot_kind",kind)
+		slot.tooltip_text=label+(" · "+BAG_QUALITY[quality] if not id.is_empty() else " · подобрать предмет")
+		_inventory_style_button(slot,quality)
+		equipment.add_child(slot)
+		slot_buttons[kind]=slot
+	var ids:=inventory_order(s,category,inventory_sort)
+	var buttons_by_id:Dictionary={}
+	for id in ids:
 		var item:Dictionary=ExpeditionState.ITEMS[id]
-		if category!="all" and item.type!=category:
-			continue
-		count+=1
-		var card:=PanelContainer.new()
-		card.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		card.add_theme_stylebox_override("panel",style(Color("#1a2930"),Color("#53645b"),8))
-		grid.add_child(card)
-		_register_search(card,item.name+" "+item.desc)
-		var box:=vertical(card,4)
-		var heading:=horizontal(box,5)
-		var badge:=text_label({"weapon":"⚔","armor":"⬟","supply":"✚","material":"◆","tool":"⚒","accessory":"◇"}[item.type],25,Color("#ddc68b"))
-		heading.add_child(badge)
-		var title:=text_label(item.name+" ×"+str(s.quantity(id)),18,Color("#eddaa7"))
-		title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		heading.add_child(title)
-		box.add_child(text_label(item.desc,15,Color("#bfcdcd")))
+		var quality:=inventory_quality(id)
 		var equipped:bool=id in [s.weapon,s.armor,s.accessory]
-		if item.type=="accessory":
-			var old:Dictionary=ExpeditionState.ITEMS.get(s.accessory,{})
-			var attack_delta:int=int(item.get("atk",0))-int(old.get("atk",0))
-			var defense_delta:int=int(item.get("def",0))-int(old.get("def",0))
-			box.add_child(text_label("Надето" if equipped else "%+d АТК · %+d ЗАЩ"%[attack_delta,defense_delta],15,Color("#8ac89b")))
-			box.add_child(button("Надето" if equipped else "Надеть",func():action_requested.emit("equip:"+id),equipped))
-		elif item.type in ["weapon","armor"]:
-			var key:="atk" if item.type=="weapon" else "def"
-			var old_item:String=s.weapon if item.type=="weapon" else s.armor
-			var diff:int=int(item.get(key,0))-int(ExpeditionState.ITEMS.get(old_item,{}).get(key,0))
-			box.add_child(text_label("Надето" if equipped else ("%+d к текущему "+("урону" if key=="atk" else "защите"))%diff,15,Color("#8ac89b") if diff>=0 else Color("#dc9687")))
-			box.add_child(button("Надето" if equipped else "Экипировать",func():action_requested.emit("equip:"+id),equipped))
-		elif item.type=="supply":
-			box.add_child(button("Использовать",func():action_requested.emit("use:"+id)))
-		elif item.type=="tool":
-			box.add_child(text_label("Используется автоматически при добыче",14))
-		else:
-			box.add_child(text_label("Материал для ремесла",14))
-	if count==0:
-		add_text("В этой категории пока пусто.")
+		var caption:String=str(item.name)+"\n"+BAG_QUALITY[quality]+" · ×"+str(s.quantity(id))+(" · Надето" if equipped else "")
+		var card:=button(caption,func():_inventory_inspect(s,id,detail,grid,slot_buttons,count,true))
+		card.icon=_inventory_icon(id,str(item.type))
+		card.toggle_mode=true
+		card.set_meta("item_id",id)
+		card.set_meta("quality",quality)
+		card.tooltip_text=caption+"\n"+str(item.desc)
+		_inventory_style_button(card,quality)
+		grid.add_child(card)
+		buttons_by_id[id]=card
+		_register_search(card,str(item.name)+" "+str(item.desc)+" "+str(BAG_TYPES.get(item.type,""))+" "+BAG_QUALITY[quality]+(" Надето" if equipped else ""))
+	var apply_layout:=func():
+		var narrow:bool=root.size.y>root.size.x
+		split.vertical=narrow
+		equipment.columns=3 if not narrow or root.size.x>=580 else 1
+		grid.columns=2 if root.size.x>=600 else 1
+		split.move_child(detail_panel,0 if narrow else 1)
+	apply_layout.call()
+	root.resized.connect(apply_layout)
+	var on_search:=func(_query:String):_inventory_selection_from_filter(s,detail,grid,slot_buttons,count,count,empty)
+	dialog_search.text_changed.connect(on_search)
+	bag.tree_exited.connect(func():
+		if is_instance_valid(root) and root.resized.is_connected(apply_layout):root.resized.disconnect(apply_layout)
+		if is_instance_valid(dialog_search) and dialog_search.text_changed.is_connected(on_search):dialog_search.text_changed.disconnect(on_search))
+	sort_menu.item_selected.connect(func(index:int):
+		inventory_sort=index
+		var ordered:=inventory_order(s,category,index)
+		for i in range(ordered.size()):grid.move_child(buttons_by_id[ordered[i]],i)
+		_inventory_selection_from_filter(s,detail,grid,slot_buttons,count,count,empty))
+	dialog_search.visible=true
+	_inventory_selection_from_filter(s,detail,grid,slot_buttons,count,count,empty)
+	# Recreate details after equipping/consuming when the menu refreshes, even if
+	# the inspected item remains in the current category and search selection.
+	_inventory_inspect(s,inventory_selected_id,detail,grid,slot_buttons,count)
+	bag.add_child(text_label("Цвет — визуальная оценка по свойствам и рецептам. Он не меняет параметры предметов.",13,Color("#aebfbd")))
 
 func add_text(value:String,size:int=18,color:Color=Color("#e9e9dc"))->void:
 	dialog_body.add_child(text_label(value,size,color))

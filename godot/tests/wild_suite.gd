@@ -37,6 +37,7 @@ func pure()->void:
 	check(s.travel("dungeon") and not s.won,"return to starting dungeon")
 	old=s.save_data()
 	old.version=3
+	for legacy_id in ExpeditionState.OBSIDIAN_ENEMIES:old.enemy_hp.erase(legacy_id)
 	for k in ["wild_origin","contracts","field_discoveries"]:
 		old.erase(k)
 	var migrated:=ExpeditionState.load_data(old)

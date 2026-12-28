@@ -108,9 +108,7 @@ static func masonry(world:ExpeditionDungeon,stone:StandardMaterial3D,height:floa
 		for x in range(region.position.x,region.end.x):
 			var c:=Vector2i(x,z)
 			if not world.grid.is_point_solid(c):continue
-			if world is ExpeditionCrypt:
-				if c==ExpeditionCrypt.DEEP_GATE or ExpeditionCrypt.DEEP_MAP[z][x]==".":continue
-			elif ExpeditionDungeon.walkable(c):continue
+			if not world.solid_architecture(c):continue
 			for dir in [Vector2i(1,0),Vector2i(-1,0),Vector2i(0,1),Vector2i(0,-1)]:
 				var adjacent:Vector2i=c+dir
 				if not region.has_point(adjacent) or world.grid.is_point_solid(adjacent):continue
@@ -454,7 +452,7 @@ static func floor_relief(world:ExpeditionDungeon,floor_mat:StandardMaterial3D)->
 	for z in range(region.position.y,region.end.y):
 		for x in range(region.position.x,region.end.x):
 			var c:=Vector2i(x,z)
-			var walkable:bool=ExpeditionCrypt.DEEP_MAP[z][x]=="." if world is ExpeditionCrypt else ExpeditionDungeon.walkable(c)
+			var walkable:bool=not world.solid_architecture(c)
 			if not walkable:continue
 			var center:=ExpeditionDungeon.cell_position(c)
 			var edge:=0

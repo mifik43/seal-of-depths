@@ -18,6 +18,8 @@ var structures:Dictionary={}
 var preview:MeshInstance3D
 var field_env:Environment
 var clock_last:int=-1
+var settlers:Dictionary={}
+var settler_phase:=0.0
 
 func build()->void:
 	world_rng.seed=47363
@@ -364,6 +366,37 @@ func spawn_building(kind:String,c:Vector2i)->void:
 				MeshFactory.cylinder(n,0.05,0.06,1.5,Vector3(cos(a)*0.4,0.78,sin(a)*0.4),wood_mat,Vector3(sin(a)*0.18,0,-cos(a)*0.18))
 			MeshFactory.cylinder(n,0.44,0.29,0.38,Vector3(0,0.82,0),stone_mat)
 			MeshFactory.sphere(n,0.27,Vector3(0,0.22,0),MeshFactory.glow(Color("#ff994a"),1.1),Vector3(1.0,0.7,1.0))
+		"lumberyard":
+			MeshFactory.solid_box(n,Vector3(2.4,.74,1.66),Vector3(0,.37,0),wood_mat)
+			for i in range(5):
+				var z:float=-.67+float(i)*.33
+				MeshFactory.cylinder(n,.15,.19,2.38,Vector3(-.12,.87,z),wood_mat,Vector3(0,0,PI/2))
+				MeshFactory.cylinder(n,.136,.136,.028,Vector3(1.09,.87,z),bronze_mat,Vector3(0,0,PI/2))
+			for x in [-1.12,1.12]:
+				MeshFactory.box(n,Vector3(.14,1.72,.14),Vector3(x,.86,-.87),wood_mat)
+			MeshFactory.box(n,Vector3(2.75,.15,1.8),Vector3(0,1.67,-.23),wood_mat,Vector3(.19,0,0))
+		"quarry":
+			MeshFactory.solid_box(n,Vector3(2.6,.38,1.9),Vector3(0,.19,0),stone_mat)
+			for i in range(7):
+				var x:float=-.83+float(i%3)*.8
+				var z:float=-.64+float(i/3)*.65
+				MeshFactory.rugged_rock(n,.45,Vector3(x,.66,z),stone_mat,Vector3(1.0,.8,1.1),763+i)
+			MeshFactory.box(n,Vector3(.22,.22,1.65),Vector3(.7,1.0,.2),wood_mat,Vector3(.26,0,0))
+		"farm":
+			var earth:=MeshFactory.material(Color("#4b3426"),.98)
+			var leaves:=MeshFactory.material(Color("#68a052"),.95)
+			var blooms:=MeshFactory.material(Color("#ded5a8"),.9)
+			MeshFactory.box(n,Vector3(3.1,.19,2.9),Vector3(0,.06,0),earth)
+			for x in [-1.12,-.38,.38,1.12]:
+				for z in [-.95,-.31,.31,.95]:
+					MeshFactory.cylinder(n,.02,.025,.32,Vector3(x,.28,z),leaves)
+					for side in [-1,1]:
+						MeshFactory.leaf(n,Vector3(x,.34,z),float(side)*PI/2,.27,.11,leaves)
+					MeshFactory.sphere(n,.06,Vector3(x,.47,z),blooms)
+			for x in [-1.54,1.54]:
+				MeshFactory.box(n,Vector3(.13,.21,3.0),Vector3(x,.12,0),wood_mat)
+			for z in [-1.44,1.44]:
+				MeshFactory.box(n,Vector3(3.15,.21,.13),Vector3(0,.12,z),wood_mat)
 	if kind in ["sawmill","forge","cookpot","storehouse"]:
 		interactables.append({"id":("built_store:" if kind=="storehouse" else "built_station:")+ExpeditionBuildRules.cell_key(c),"pos":n.position,"title":str(def.name)+" · использовать"})
 	register_structure(c,kind,n,false)
@@ -382,7 +415,7 @@ func strike_structure(key:String,damage:int,s:ExpeditionState)->String:
 	var success:bool=s.break_natural(rec.cell) if rec.natural else s.demolish(rec.cell)
 	if not success:
 		rec.hp=1
-		return "Сначала освободи склад или рюкзак; объект пока нельзя разобрать."
+		return "Сначала освободи склад или рюкзак и отмени назначение жителя; объект пока нельзя разобрать."
 	for i in range(interactables.size()-1,-1,-1):
 		if interactables[i].id in ["built_camp:"+key,"built_station:"+key,"built_store:"+key]:
 			interactables.remove_at(i)
@@ -415,3 +448,46 @@ func show_preview(c:Vector2i,valid:bool)->void:
 func hide_preview()->void:
 	if is_instance_valid(preview):
 		preview.hide()
+
+## Residents are rebuilt only when the roster changes, never every game tick.
+func sync_settlers(s:ExpeditionState)->void:
+	for home in settlers.keys():
+		if not s.settlement.workers.has(home):
+			settlers[home].node.queue_free()
+			settlers.erase(home)
+	for home in s.settlement.workers:
+		var resident:Dictionary=s.settlement.workers[home]
+		var working:bool=resident.work!=""
+		var anchor:=ExpeditionBuildRules.parse_cell(resident.work if working else home)
+		if not settlers.has(home):
+			var node:=MeshFactory.pivot(self)
+			var style:="npc:resident2" if resident.name in ["Агата","Дарина","Нина","Рада"] else "npc:resident"
+			var colors:=[Color("#98734d"),Color("#627e66"),Color("#927071"),Color("#687e91")]
+			var rig:=MeshFactory.humanoid(node,style,colors[ExpeditionSettlement.NAMES.find(resident.name)%colors.size()],steel_tex)
+			var caption:=marker(node,resident.name)
+			settlers[home]={"node":node,"parts":rig,"label":caption,"working":false,"phase":float(settlers.size())}
+		var info:Dictionary=settlers[home]
+		var pos:=ground_point(anchor)
+		info.node.position=pos+Vector3(0,0,1.65)
+		# Stand on the edge of a cell next to the work prop, not inside it.
+		for offset in [Vector3(0,0,1.62),Vector3(1.65,0,0),Vector3(0,0,-1.62),Vector3(-1.65,0,0)]:
+			var candidate:Vector3=pos+offset
+			var nearby:=Vector2i(roundi(candidate.x/4.0),roundi(candidate.z/4.0))
+			if nearby==anchor:
+				var outside:=Vector2i(roundi((candidate.x+offset.x)/4.0),roundi((candidate.z+offset.z)/4.0))
+				if grid.is_in_boundsv(outside) and not grid.is_point_solid(outside):
+					info.node.position=candidate
+					info.node.position.y=ground_height(candidate)
+					info.node.rotation.y=atan2(offset.x,offset.z)
+					break
+		info.working=working and not s.settlement.status(home,s.buildings,s.storage).begins_with("Простаивает")
+		var role:String=ExpeditionSettlement.JOBS[s.buildings[resident.work]].name if working else "Житель"
+		info.label.text=resident.name+" · "+role
+
+func tick_settlers(delta:float)->void:
+	settler_phase+=delta
+	for info in settlers.values():
+		var phase:float=settler_phase+float(info.phase)
+		MeshFactory.walk_pose(info.parts,phase*1.1,0.0)
+		if info.working:
+			MeshFactory.joint(info.parts,"right_arm",sin(phase*3.2)*.35-.4)

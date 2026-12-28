@@ -33,6 +33,7 @@ func run()->void:
 	check(s.travel("wilds") and s.travel("dungeon"),"forest escape to dungeon")
 	check(s.travel("wilds") and s.travel("frontier"),"forest escape to harbour")
 	var old:=s.save_data();old.version=8;old.erase("npc_sim")
+	for legacy_id in ExpeditionState.OBSIDIAN_ENEMIES:old.enemy_hp.erase(legacy_id)
 	check(ExpeditionState.load_data(old)==null,"old schema cannot claim impossible old progress")
 	# A closed game advances resource/world time, not the hero economy.
 	var away_save:=s.save_data()

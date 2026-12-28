@@ -190,7 +190,7 @@ func packet(id:int,raw:PackedByteArray)->void:
 					accepted=exchange.cancel(id,int(msg.offer_id))
 		if not accepted:
 			send_packet(p,{"type":"notice","text":"Обмен недоступен: проверь участников, предмет, цену и дистанцию."})
-	elif msg.get("type")=="action" and typeof(msg.get("action"))==TYPE_STRING and typeof(msg.get("target",""))==TYPE_STRING and str(msg.action) in ["quest","rest","revive","claim","engage","attack","skill","guard","potion","retreat","buy","sell","equip","craft","commission","chapter","rune","claim_blade","claim_armor"]:
+	elif msg.get("type")=="action" and typeof(msg.get("action"))==TYPE_STRING and typeof(msg.get("target",""))==TYPE_STRING and str(msg.action) in ["quest","rest","revive","claim","engage","attack","skill","guard","potion","retreat","buy","sell","equip","craft","commission","chapter","rune","claim_blade","claim_armor","survey","trail_claim"]:
 		var party:ExpeditionParty=parties[session.room]
 		var positions:Dictionary={}
 		for member in rooms[session.room]:
@@ -267,7 +267,10 @@ func _process(delta:float)->void:
 			snapshot_clock=0
 			for room in rooms:
 				var party:ExpeditionParty=parties[room]
-				party.tick(now)
+				var positions:Dictionary={}
+				for member in rooms[room]:
+					positions[member]=peers[member].pos
+				party.tick(now,positions)
 				exchanges[room].expire(now)
 				var roster:Array=[]
 				for id in rooms[room]:

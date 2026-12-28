@@ -71,6 +71,18 @@ var trade_offers:Array=[]
 var roster_names:Dictionary={}
 var roster_signature:String=""
 var confirm_key:CheckButton
+var trail_nodes:Dictionary={}
+var trail_lights:Dictionary={}
+var trail_cache:Node3D
+var trail_status:Label
+var trail_button:Button
+var party_roster:Label
+var trail_row:HBoxContainer
+var chapter_row:HFlowContainer
+var shop_row:HFlowContainer
+var mobile_move_row:HBoxContainer
+
+
 
 
 func _ready()->void:
@@ -81,7 +93,10 @@ func _ready()->void:
 	camera.far=80
 	add_child(camera)
 	build_ui()
+	get_viewport().size_changed.connect(layout_network_ui)
+	layout_network_ui()
 	build_encounters()
+	build_trail()
 	weapon=MeshFactory.sword(camera,Vector3(0.47,-0.43,-0.76))
 	weapon.rotation=Vector3(-0.25,0,-0.45)
 
@@ -201,6 +216,47 @@ func build_encounters()->void:
 	label.pixel_size=0.006
 	smith.add_child(label)
 
+func trail_label(parent:Node3D,caption:String,height:float=1.6)->Label3D:
+	var label:=Label3D.new()
+	label.text=caption
+	label.position.y=height
+	label.billboard=BaseMaterial3D.BILLBOARD_ENABLED
+	label.font_size=42
+	label.pixel_size=0.006
+	parent.add_child(label)
+	return label
+
+func build_trail()->void:
+	var stone:=MeshFactory.material(Color("#606c77"),0.84,0.12)
+	var iron:=MeshFactory.material(Color("#867e5c"),0.44,0.65)
+	for id in ExpeditionCoopTrail.LANDMARKS:
+		var record:Dictionary=ExpeditionCoopTrail.LANDMARKS[id]
+		var pos:Vector2=record.position
+		var node:=MeshFactory.pivot(self,Vector3(pos.x,0,pos.y))
+		MeshFactory.cylinder(node,0.58,0.75,0.26,Vector3(0,0.13,0),stone)
+		MeshFactory.cylinder(node,0.24,0.42,1.05,Vector3(0,0.72,0),stone)
+		MeshFactory.box(node,Vector3(0.52,0.18,0.52),Vector3(0,1.29,0),iron,Vector3(0,PI/4,0))
+		trail_lights[id]=MeshFactory.sphere(node,0.22,Vector3(0,1.55,0),MeshFactory.glow(Color("#78e9db"),1.4))
+		trail_label(node,record.name,2.0)
+		trail_nodes[id]=node
+	for i in range(ExpeditionCoopTrail.PLATES.size()):
+		var pos:Vector2=ExpeditionCoopTrail.PLATES[i]
+		var node:=MeshFactory.pivot(self,Vector3(pos.x,0,pos.y))
+		MeshFactory.cylinder(node,0.83,0.93,0.12,Vector3(0,0.06,0),stone)
+		MeshFactory.cylinder(node,0.67,0.76,0.08,Vector3(0,0.16,0),iron)
+		trail_label(node,"Плита "+str(i+1)+" · встаньте вдвоём",1.3)
+		trail_nodes["plate"+str(i)]=node
+	var p:=ExpeditionCoopTrail.CACHE
+	trail_cache=MeshFactory.pivot(self,Vector3(p.x,0,p.y))
+	MeshFactory.box(trail_cache,Vector3(1.05,0.62,0.66),Vector3(0,0.31,0),MeshFactory.material(Color("#4b6c66"),0.78))
+	for x in [-0.38,0.38]:
+		MeshFactory.box(trail_cache,Vector3(0.10,0.66,0.69),Vector3(x,0.35,0),iron)
+	MeshFactory.box(trail_cache,Vector3(1.08,0.16,0.69),Vector3(0,0.70,0),stone)
+	MeshFactory.box(trail_cache,Vector3(0.20,0.20,0.10),Vector3(0,0.45,0.36),iron)
+	trail_label(trail_cache,"Тайник разведчиков",1.5)
+	trail_cache.hide()
+	for node in trail_nodes.values():node.hide()
+
 func ui_button(caption:String,callback:Callable)->Button:
 	var b:=Button.new()
 	b.text=caption
@@ -227,6 +283,7 @@ func build_ui()->void:
 	status=Label.new()
 	status.text="Совместный поход · локальный сервер, отдельные герои"
 	status.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	status.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	row.add_child(status)
 	row.add_child(ui_button("В меню",func():get_tree().change_scene_to_file("res://scenes/expedition.tscn")))
 	lobby=PanelContainer.new()
@@ -236,9 +293,13 @@ func build_ui()->void:
 	lobby.offset_right=375
 	lobby.offset_top=-342
 	lobby.offset_bottom=342
+	var lobby_scroll:=ScrollContainer.new()
+	lobby_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	lobby.add_child(lobby_scroll)
 	var column:=VBoxContainer.new()
+	column.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	column.add_theme_constant_override("separation",7)
-	lobby.add_child(column)
+	lobby_scroll.add_child(column)
 	var title:=Label.new()
 	title.text="СОВМЕСТНЫЙ ПОХОД · до 4 игроков"
 	title.add_theme_font_size_override("font_size",22)
@@ -316,16 +377,36 @@ func build_ui()->void:
 	combat_panel.offset_right=575
 	combat_panel.offset_top=-330
 	combat_panel.offset_bottom=-12
+	var battle_scroll:=ScrollContainer.new()
+	battle_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	combat_panel.add_child(battle_scroll)
 	var stack:=VBoxContainer.new()
-	combat_panel.add_child(stack)
+	stack.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	battle_scroll.add_child(stack)
 	hero_status=Label.new()
+	hero_status.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	quest_status=Label.new()
+	quest_status.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	event_status=Label.new()
 	event_status.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	stack.add_child(hero_status)
 	stack.add_child(quest_status)
 	stack.add_child(event_status)
-	var actions:=HBoxContainer.new()
+	trail_row=HBoxContainer.new()
+	stack.add_child(trail_row)
+	trail_status=Label.new()
+	trail_status.text="Разведка: начните поручение у костра."
+	trail_status.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	trail_status.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	trail_row.add_child(trail_status)
+	trail_button=ui_button("F · Разведать",func():send_trail())
+	trail_button.focus_mode=Control.FOCUS_NONE
+	trail_button.disabled=true
+	trail_row.add_child(trail_button)
+	party_roster=Label.new()
+	party_roster.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	stack.add_child(party_roster)
+	var actions:=HFlowContainer.new()
 	stack.add_child(actions)
 	for pair in [["quest","Поручение"],["engage","E · Бой"],["attack","1 · Атака"],["skill","2 · Навык"],["guard","3 · Щит"],["potion","4 · Зелье"],["retreat","5 · Отход"],["rest","Отдых"],["revive","Воскреснуть"],["claim","Награда"]]:
 		var id:String=pair[0]
@@ -333,7 +414,7 @@ func build_ui()->void:
 		b.focus_mode=Control.FOCUS_NONE
 		actions.add_child(b)
 		action_buttons[id]=b
-	var chapter_row:=HBoxContainer.new()
+	chapter_row=HFlowContainer.new()
 	stack.add_child(chapter_row)
 	for pair in [["chapter","Глава II"],["rune","Активировать руну"],["claim_blade","Награда: клинок"],["claim_armor","Награда: панцирь"]]:
 		var id:String=pair[0]
@@ -342,28 +423,30 @@ func build_ui()->void:
 		chapter_row.add_child(b)
 		chapter_buttons[id]=b
 	inventory_status=Label.new()
+	inventory_status.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	stack.add_child(inventory_status)
-	var shop:=HBoxContainer.new()
-	stack.add_child(shop)
+	shop_row=HFlowContainer.new()
+	stack.add_child(shop_row)
 	inventory_field=OptionButton.new()
 	inventory_field.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	inventory_field.fit_to_longest_item=false
 	inventory_field.clip_text=true
-	shop.add_child(inventory_field)
+	shop_row.add_child(inventory_field)
 	for pair in [["buy","Купить"],["sell","Продать"],["equip","Надеть"],["craft","Ковать"],["commission","Заказ"]]:
 		var id:String=pair[0]
 		var b:=ui_button(pair[1],func():send_item_action(id))
 		b.focus_mode=Control.FOCUS_NONE
-		shop.add_child(b)
+		shop_row.add_child(b)
 		shop_buttons[id]=b
 	var trade_toggle:=ui_button("Обмен",func():trade_panel.visible=not trade_panel.visible)
-	shop.add_child(trade_toggle)
+	shop_row.add_child(trade_toggle)
 	trade_panel=VBoxContainer.new()
 	stack.add_child(trade_panel)
 	trade_status=Label.new()
+	trade_status.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	trade_status.text="Обмен в лагере между авторизованными героями."
 	trade_panel.add_child(trade_status)
-	var trade_row:=HBoxContainer.new()
+	var trade_row:=HFlowContainer.new()
 	trade_panel.add_child(trade_row)
 	trade_target=OptionButton.new()
 	trade_target.custom_minimum_size.x=150
@@ -381,16 +464,40 @@ func build_ui()->void:
 		trade_row.add_child(b)
 	trade_panel.hide()
 	if DisplayServer.is_touchscreen_available() or OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios"):
-		var move_row:=HBoxContainer.new()
-		stack.add_child(move_row)
-		move_row.add_child(ui_button("Бег/шаг",func():net_mobile_run=not net_mobile_run))
+		mobile_move_row=HBoxContainer.new()
+		root.add_child(mobile_move_row)
+		mobile_move_row.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+		mobile_move_row.alignment=BoxContainer.ALIGNMENT_CENTER
+		mobile_move_row.add_child(ui_button("Бег/шаг",func():net_mobile_run=not net_mobile_run))
 		for pair in [["←",Vector2.LEFT],["↑",Vector2.UP],["↓",Vector2.DOWN],["→",Vector2.RIGHT]]:
 			var direction:Vector2=pair[1]
 			var b:=ui_button(pair[0],func():pass)
 			b.button_down.connect(func():touch_move=direction)
 			b.button_up.connect(func():touch_move=Vector2.ZERO)
-			move_row.add_child(b)
+			b.custom_minimum_size.x=54
+			mobile_move_row.add_child(b)
+		mobile_move_row.hide()
 	combat_panel.hide()
+
+func layout_network_ui()->void:
+	var viewport:=get_viewport().get_visible_rect().size
+	var width:=minf(1160.0,maxf(300.0,viewport.x-24.0))
+	var lobby_width:=minf(750.0,maxf(300.0,viewport.x-24.0))
+	var lobby_height:=minf(684.0,maxf(260.0,viewport.y-100.0))
+	lobby.offset_left=-lobby_width*0.5
+	lobby.offset_right=lobby_width*0.5
+	lobby.offset_top=-lobby_height*0.5
+	lobby.offset_bottom=lobby_height*0.5
+	combat_panel.offset_left=-width*0.5
+	combat_panel.offset_right=width*0.5
+	var bottom:float=62.0 if is_instance_valid(mobile_move_row) else 12.0
+	combat_panel.offset_bottom=-bottom
+	combat_panel.offset_top=-bottom-minf(360.0,viewport.y*0.48)
+	if is_instance_valid(mobile_move_row):
+		mobile_move_row.offset_left=-width*0.5
+		mobile_move_row.offset_right=width*0.5
+		mobile_move_row.offset_top=-54.0
+		mobile_move_row.offset_bottom=-8.0
 
 func connect_local()->void:
 	mode="guest"
@@ -532,6 +639,7 @@ func _unhandled_input(event:InputEvent)->void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.physical_keycode:
 			KEY_E:send_action("engage")
+			KEY_F:send_trail()
 			KEY_1:free_network_swing()
 			KEY_2:send_action("skill")
 			KEY_3:send_action("guard")
@@ -591,6 +699,7 @@ func _process(delta:float)->void:
 			role_field.disabled=false
 			lobby.show()
 			combat_panel.hide()
+			if is_instance_valid(mobile_move_row):mobile_move_row.hide()
 			Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 			status.text="Соединение закрыто. Проверь адрес, сервер и сертификат TLS."
 			for node in avatars.values():
@@ -623,6 +732,7 @@ func _process(delta:float)->void:
 			joined=true
 			lobby.hide()
 			combat_panel.show()
+			if is_instance_valid(mobile_move_row):mobile_move_row.show()
 		elif msg.get("type")=="profile":
 			show_profile(msg)
 		elif msg.get("type")=="notice":
@@ -741,6 +851,60 @@ func send_action(id:String)->void:
 		return
 	peer.send_text(JSON.stringify({"type":"action","action":id,"target":target,"epoch":int(adventure.get("epoch",-1))}))
 
+func nearest_landmark()->String:
+	var scouted:Array=adventure.get("trail",{}).get("scouted",[])
+	var best:float=2.4
+	var target:=""
+	for id in ExpeditionCoopTrail.LANDMARKS:
+		if id in scouted:continue
+		var point:Vector2=ExpeditionCoopTrail.LANDMARKS[id].position
+		var distance:=local_pos().distance_to(point)
+		if distance<best and ExpeditionCoopTrail.nearby(local_pos(),point,2.4):
+			target=id
+			best=distance
+	return target
+
+func send_trail()->void:
+	if not joined or peer.get_ready_state()!=WebSocketPeer.STATE_OPEN or trail_button.disabled:return
+	var target:=nearest_landmark()
+	var action:="trail_claim" if bool(adventure.get("trail",{}).get("unlocked",false)) else "survey"
+	if action=="survey" and target=="":return
+	last_notice=""
+	peer.send_text(JSON.stringify({"type":"action","action":action,"target":target if action=="survey" else "","epoch":int(adventure.get("epoch",-1))}))
+
+func update_trail(data:Dictionary,fight:bool)->void:
+	var active:=int(data.quest)>0
+	var trail:Dictionary=data.get("trail",{})
+	var scouted:Array=trail.get("scouted",[])
+	var unlocked:=bool(trail.get("unlocked",false))
+	var eligible:=bool(trail.get("eligible",false))
+	var claimed:=bool(trail.get("claimed",false))
+	for id in trail_nodes:
+		trail_nodes[id].visible=active and not unlocked and (id in ExpeditionCoopTrail.LANDMARKS or scouted.size()>=3)
+	for id in trail_lights:
+		trail_lights[id].scale=Vector3.ONE*(1.4 if id in scouted else 0.65)
+	trail_cache.visible=active and unlocked
+	trail_button.text="F · Забрать помощь" if unlocked else "F · Разведать"
+	trail_button.disabled=not active or fight or int(my_hero.get("hp",0))<=0 or (not eligible or claimed or not ExpeditionCoopTrail.nearby(local_pos(),ExpeditionCoopTrail.CACHE,2.4) if unlocked else nearest_landmark()=="")
+	if not active:trail_status.text="Разведка: начните поручение у костра."
+	elif unlocked:trail_status.text="Тайник открыт · "+("благословение получено" if claimed else "подойди за помощью" if eligible else "помощь только участникам разведки")
+	elif scouted.size()<3:
+		var target:=nearest_landmark()
+		trail_status.text="Разведка %d/3 · %s"%[scouted.size(),"осмотри "+str(ExpeditionCoopTrail.LANDMARKS[target].name) if target!="" else "найдите три обелиска"]
+	else:
+		trail_status.text="Встаньте вдвоём на разные плиты · %d/2 · удержание %d%%"%[int(trail.get("plates",0)),roundi(100.0*float(trail.get("hold_ms",0))/ExpeditionCoopTrail.HOLD_MS)]
+	var members:PackedStringArray=[]
+	for hero in data.get("heroes",[]):
+		var id:=int(hero.id)
+		if id==own_id:continue
+		var name_value:=str(roster_names.get(id,"Союзник"))
+		var dist:=""
+		if position_targets.has(id):
+			var pos:Vector3=position_targets[id]
+			dist=" · %d м"%roundi(local_pos().distance_to(Vector2(pos.x,pos.z)))
+		members.append("%s · %s · HP %d/%d%s"%[name_value,ExpeditionParty.ROLES[hero.role].name,hero.hp,hero.max_hp,dist])
+	party_roster.text="Отряд: "+("союзников пока нет" if members.is_empty() else " | ".join(members))
+
 func update_adventure(data:Dictionary)->void:
 	var old:=adventure
 	adventure=data
@@ -801,6 +965,12 @@ func update_adventure(data:Dictionary)->void:
 		inventory_status.text+=" · заказ Борина выполнен"
 	var quest:int=int(data.quest)
 	var fight:=str(data.combat)!=""
+	update_trail(data,fight)
+	trail_row.visible=not fight
+	chapter_row.visible=not fight
+	shop_row.visible=not fight
+	inventory_status.visible=not fight
+	if fight:trade_panel.hide()
 	var near_id:=nearest_monster()
 	var objective:="Прими поручение у костра." if quest==0 else "Глава I: три руины, Надзиратель последним." if quest==1 else "Награда у печати. Открой главу II." if quest==2 else "Разлом: рассвет → луна (%d/2); два стража, затем дракон."%int(data.get("runes",0)) if quest==3 else "Разлом запечатан: выбери награду у сердца."
 	quest_status.text=objective+" · "+("ТВОЙ ХОД · "+str(data.seconds)+" с" if my_turn else "Ход союзника · "+str(data.seconds)+" с" if fight else "Цель: "+str(ExpeditionParty.ENCOUNTERS[near_id].name) if near_id!="" else "Ищи противника")
