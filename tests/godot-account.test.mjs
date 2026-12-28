@@ -79,3 +79,5 @@ test('atomic registration cap and bounded sessions',async()=>{
  db.raw.prepare('UPDATE godot_rate SET hits=200 WHERE scope=?').run('register');
  assert.equal((await register(db)).status,429);
 });
+
+test('current v8 resource saves accepted, older v7 still valid',async()=>{const db=makeDB(),a=await register(db);assert.equal((await call(db,'/slots/1','PUT',{revision:0,code:code('Тестер',{version:8,resource_ready:{herbs:600}})},a.token)).status,200);assert.equal((await call(db,'/slots/2','PUT',{revision:0,code:code()},a.token)).status,200);});
