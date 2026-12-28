@@ -2,6 +2,13 @@ import {readdir,readFile,writeFile,mkdir,rm,cp} from 'node:fs/promises';
 import {resolve} from 'node:path';import {build} from 'esbuild';
 import {generatePWA} from './pwa-build.mjs';
 const root=new URL('../',import.meta.url).pathname;
+// The worker serves browser modules as raw assets, so its successful build
+// alone is not proof that the client parses. Validate every browser module
+// and the entire reachable import graph without replacing deployed sources.
+const browserModules=(await readdir(resolve(root,'web'))).filter(name=>name.endsWith('.mjs'));
+await build({entryPoints:browserModules.map(name=>resolve(root,'web',name)),outdir:resolve(root,'dist/browser-check'),bundle:true,write:false,platform:'browser',format:'esm',target:'es2022',logLevel:'warning'});
+console.log('Browser module syntax and import graph verified:',browserModules.length);
+
 let assets={};for(const name of (await readdir(resolve(root,'web'))).sort()){if(!/^[a-zA-Z0-9_-]+\.(html|mjs|css|svg|webp|png|webmanifest)$/.test(name))throw Error('Unexpected public asset: '+name);assets['/'+name]=/\.(webp|png)$/.test(name)?{binary:(await readFile(resolve(root,'web',name))).toString('base64')}:await readFile(resolve(root,'web',name),'utf8')}
 const pwa=generatePWA(assets,await readFile(resolve(root,'scripts/sw-template.js'),'utf8'),await readFile(resolve(root,'worker/index.mjs'),'utf8'));
 assets['/sw.js']=pwa.serviceWorker;
