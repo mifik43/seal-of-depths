@@ -153,7 +153,7 @@ func run()->void:
 	mobile_hud.show_game()
 	open_bag(mobile_hud,s)
 	await settle()
-	check(mobile_hud.portrait and (control(mobile_hud,"InventorySplit") as BoxContainer).vertical,"portrait inspector stacked above item list")
+	check(mobile_hud.portrait and (control(mobile_hud,"InventorySplit") as BoxContainer).vertical,"portrait inspector stacked with item list")
 	check(mobile_hud.dialog_body.size.x<=mobile_hud.service_scroll.size.x+1,"portrait inventory scroll fits viewport")
 	for item in control(mobile_hud,"InventoryItems").get_children():
 		check(item.size.y>=70,"touch-friendly item target")

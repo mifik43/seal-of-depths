@@ -294,7 +294,7 @@ func start(next:ExpeditionState,from_crypt:bool=false,from_highlands:bool=false,
 	if is_instance_valid(graphics_budget):graphics_budget.bind_world(dungeon)
 	player=ExpeditionPlayer.new()
 	add_child(player)
-	player.build()
+	player.build(state.race_id,state.class_id)
 	var spawn_cell:=arrival_override if arrival_override.x>=0 else ExpeditionFrontier.CITY_CENTER if from_crypt and state.region=="frontier" else Vector2i(57,19) if from_highlands and state.region=="wilds" else arrival_cell()
 	var spawn_pos:=ExpeditionDungeon.cell_position(spawn_cell)
 	player.position=spawn_pos+Vector3(0,dungeon.ground_height(spawn_pos)+0.90,0)
@@ -1462,6 +1462,7 @@ func _physics_process(delta:float)->void:
 		if not paused:
 			update_target()
 		hud.refresh(state,near_target)
+		hud.sync_minimap(dungeon.grid,ExpeditionDungeon.world_cell(player.position),player.rotation.y, {"dungeon":"Катакомбы","frontier":"Речная Гавань","wilds":"Лесные угодья","crypt":"Крипта","highlands":"Северный перевал","moonwood":"Лунолесье","obsidian":"Храм обсидиана","skyrealm":"Небесное царство","undersea":"Подводное царство","underworld":"Подземное царство","seal_temple":"Храм печатей","legion_fort":"Крепость","interior":"Помещение"}.get(state.region,"Карта"),not state.active_enemy.is_empty())
 	hud.update_field_bar(state,field_cooldowns,locked_mob,find_tameable(),locked_enemy)
 	player.stick_sprint=mobile and hud.compact_mobile and is_instance_valid(hud.mobile_arena) and hud.mobile_arena.visible and hud.mobile_arena.stick.sprint_active
 	hud.update_mobile_timing(state,field_cooldowns,player.dodge_cooldown,swing_wait,fight_delay,field_guard_time,player.mobile_run,not build_mode.is_empty())
@@ -2579,7 +2580,6 @@ func open_panel(id:String)->void:
 			hud.clear_service("Рюкзак · снаряжение и припасы")
 			hud.add_text("%d золота · %d видов предметов · уровень %d"%[state.gold,state.inventory.size(),state.level],17)
 			hud.add_inventory(state,inventory_category)
-			if OS.get_name()=="Android" and not OS.has_feature("web"):hud.add_action("Android · обновление","android_update")
 			hud.add_action("K · Характеристики и таланты","skills")
 		"skills":
 			hud.clear_service("Развитие героя")
@@ -2592,11 +2592,7 @@ func open_panel(id:String)->void:
 			hud.add_action("Присяга царству и служба","kingdoms")
 			for k in ["hp","mp","atk","def"]:
 				hud.add_action("Улучшить "+{"hp":"здоровье +8","mp":"ману +5","atk":"атаку +2","def":"защиту +1"}[k],"train:"+k,state.points<=0)
-			hud.add_text("Таланты · бой, выживание, магия и разведка",20)
-			for talent in ExpeditionState.TALENTS:
-				var data:Dictionary=ExpeditionState.TALENTS[talent]
-				var req:String=" · требует "+ExpeditionState.TALENTS[data.requires].name if data.requires!="" else ""
-				hud.add_row(data.name,data.desc+" · уровень "+str(data.min)+req,"Изучено" if state.talents.has(talent) else "Изучить","talent:"+talent,not state.talent_available(talent))
+			hud.add_talent_tree(state)
 			hud.add_action("I · Рюкзак","inventory")
 		"enter_wilds":
 			hud.clear_service("Лесные угодья")

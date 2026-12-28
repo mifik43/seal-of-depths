@@ -83,6 +83,8 @@ var mobile_arena:MobileArena
 var compact_mobile:bool=true
 var touch_sensitivity:float=1.0
 var edge_sprint:bool=true
+var minimap:ExpeditionUIMinimap
+var minimap_enabled:bool=true
 
 func style(bg:Color,border:Color,radius:int=10)->StyleBoxFlat:
 	var b:=StyleBoxFlat.new()
@@ -98,20 +100,32 @@ func style(bg:Color,border:Color,radius:int=10)->StyleBoxFlat:
 
 func build_theme()->Theme:
 	var t:=Theme.new()
-	t.default_font_size=22 if mobile else 17
-	t.set_color("font_color","Label",Color("#e9e9dc"))
-	t.set_stylebox("panel","PanelContainer",style(Color(0.031,0.095,0.106,0.94),Color("#947550"),12))
-	t.set_stylebox("normal","Button",style(Color("#234642"),Color("#9a7951"),7))
-	t.set_stylebox("hover","Button",style(Color("#30645a"),Color("#e2ba76"),7))
-	t.set_stylebox("pressed","Button",style(Color("#654737"),Color("#edcf9a"),7))
-	t.set_stylebox("disabled","Button",style(Color("#1c282d"),Color("#46565a"),7))
-	t.set_color("font_color","Button",Color("#efe1b7"))
-	t.set_color("font_disabled_color","Button",Color("#859293"))
-	t.set_stylebox("background","ProgressBar",style(Color("#111b24"),Color("#4a5a62"),4))
-	t.set_stylebox("fill","ProgressBar",style(Color("#8dbe92"),Color("#93bb91"),4))
+	t.default_font_size=20 if mobile else 17
+	t.set_color("font_color","Label",ExpeditionUIPalette.TEXT)
+	t.set_stylebox("panel","PanelContainer",style(Color(0.055,0.10,0.19,0.91),Color("#55769e"),12))
+	t.set_stylebox("normal","Button",style(Color("#203a56"),Color("#5689ae"),9))
+	t.set_stylebox("hover","Button",style(Color("#2e5673"),Color("#71def4"),9))
+	t.set_stylebox("pressed","Button",style(Color("#3a657c"),Color("#a8f4ff"),9))
+	t.set_stylebox("disabled","Button",style(Color("#142238"),Color("#384c65"),9))
+	t.set_stylebox("focus","Button",ExpeditionUIPalette.box(Color("#ffd36c"),Color(0,0,0,0),9,2))
+	t.set_color("font_color","Button",Color("#eef7ff"))
+	t.set_color("font_disabled_color","Button",Color("#91a3bd"))
+	for type in ["LineEdit","TextEdit","OptionButton"]:
+		t.set_stylebox("normal",type,style(Color("#0c172d"),Color("#53769c"),8))
+		t.set_stylebox("focus",type,ExpeditionUIPalette.box(Color("#53d6ef"),Color(0,0,0,0),8,2))
+		t.set_color("font_color",type,ExpeditionUIPalette.TEXT)
+		t.set_color("font_placeholder_color",type,ExpeditionUIPalette.MUTED)
+	t.set_stylebox("panel","PopupMenu",style(Color("#14243f"),Color("#6589b5"),10))
+	t.set_stylebox("hover","PopupMenu",style(Color("#2b5069"),Color("#63e0e4"),6))
+	t.set_color("font_color","PopupMenu",ExpeditionUIPalette.TEXT)
+	t.set_stylebox("background","ProgressBar",style(Color("#0b1425"),Color("#526f96"),4))
+	t.set_stylebox("fill","ProgressBar",style(ExpeditionUIPalette.JADE,ExpeditionUIPalette.JADE,4))
+	t.set_stylebox("scroll","VScrollBar",ExpeditionUIPalette.box(Color("#1b2940"),Color("#102035"),5))
+	t.set_stylebox("grabber","VScrollBar",ExpeditionUIPalette.box(Color("#568bad"),Color("#3e7d9d"),5))
+	t.set_constant("separation","VBoxContainer",8)
 	return t
 
-func text_label(value:String,size:int=18,color:Color=Color("#e9e9dc"))->Label:
+func text_label(value:String,size:int=18,color:Color=ExpeditionUIPalette.TEXT)->Label:
 	var l:=Label.new()
 	l.text=value
 	l.add_theme_font_size_override("font_size",roundi(size*1.22) if mobile else size)
@@ -123,7 +137,7 @@ func text_label(value:String,size:int=18,color:Color=Color("#e9e9dc"))->Label:
 func button(label:String,fn:Callable,disabled:bool=false)->Button:
 	var b:=Button.new()
 	b.text=label
-	b.custom_minimum_size=Vector2(70,70 if mobile else 43)
+	b.custom_minimum_size=Vector2(70,68 if mobile else 44)
 	b.tooltip_text=label
 	b.clip_text=true
 	b.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -172,6 +186,7 @@ func build(is_mobile:bool,mode:String="auto")->void:
 	mobile=is_mobile
 	control_mode=mode
 	compact_mobile=ExpeditionSave.read_compact_mobile()
+	minimap_enabled=ExpeditionSave.read_minimap()
 	touch_sensitivity=ExpeditionSave.read_touch_sensitivity()
 	edge_sprint=ExpeditionSave.read_edge_sprint()
 	ui_motion.read_preference()
@@ -194,10 +209,10 @@ func build(is_mobile:bool,mode:String="auto")->void:
 	status_label=text_label("",15,Color("#efdbad"))
 	status_label.max_lines_visible=2
 	tl.add_child(status_label)
-	health_bar=bar(tl,Color("#bc6660"),"HP")
-	mana_bar=bar(tl,Color("#639fc2"),"MP")
-	xp_bar=bar(tl,Color("#cba269"),"XP")
-	stamina_bar=bar(tl,Color("#82b68d"),"Силы")
+	health_bar=bar(tl,ExpeditionUIPalette.RUBY,"HP")
+	mana_bar=bar(tl,ExpeditionUIPalette.AQUA,"MP")
+	xp_bar=bar(tl,ExpeditionUIPalette.GOLD,"XP")
+	stamina_bar=bar(tl,ExpeditionUIPalette.JADE,"Силы")
 	stamina_text=text_label("",13,Color("#c9d6c3"))
 	tl.add_child(stamina_text)
 	party_text=text_label("",13,Color("#9fd5c9"))
@@ -206,15 +221,21 @@ func build(is_mobile:bool,mode:String="auto")->void:
 
 	menu_bar=panel_at(Control.PRESET_TOP_RIGHT,Vector4(-540,10,-10,76))
 	category_grid=GridContainer.new()
-	category_grid.columns=4
+	category_grid.columns=6
 	category_grid.add_theme_constant_override("h_separation",5)
 	category_grid.add_theme_constant_override("v_separation",5)
 	menu_bar.add_child(category_grid)
-	for entry in [["hero","♙  Герой"],["party","♟  Отряд"],["world","◆  Мир"],["system","☰  Меню"]]:
+	for entry in [["hero","Герой","menu:hero"],["inventory","Рюкзак","inventory"],["map","Карта","map"],["party","Отряд","menu:party"],["world","Мир","menu:world"],["system","Меню","menu:system"]]:
 		var key:String=entry[0]
-		var b:=button(entry[1],func():action_requested.emit("menu:"+key))
-		b.custom_minimum_size=Vector2(105,76 if mobile else 44)
+		var action:String=entry[2]
+		var b:=button(entry[1],func():action_requested.emit(action))
+		b.custom_minimum_size=Vector2(80,66 if mobile else 46)
 		b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		b.icon=ExpeditionUIPalette.icon(key,ExpeditionUIPalette.color(key))
+		b.add_theme_constant_override("icon_max_width",21)
+		b.expand_icon=true
+		b.add_theme_font_size_override("font_size",15 if mobile else 15)
+		ExpeditionUIPalette.paint(b,ExpeditionUIPalette.color(key))
 		category_grid.add_child(b)
 		category_buttons[key]=b
 	stance_grid=GridContainer.new()
@@ -224,11 +245,12 @@ func build(is_mobile:bool,mode:String="auto")->void:
 	menu_bar.add_child(stance_grid)
 	for id in ExpeditionState.STANCES:
 		var b:=button(str(ExpeditionState.STANCES[id].name),func():action_requested.emit("stance:"+id))
-		b.custom_minimum_size=Vector2(105,76 if mobile else 44)
+		b.custom_minimum_size=Vector2(80,66 if mobile else 44)
 		b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		b.toggle_mode=true
 		stance_grid.add_child(b)
 		stance_buttons[id]=b
+		ExpeditionUIPalette.paint(b,ExpeditionUIPalette.color("attack" if id=="assault" else "guard" if id=="defense" else "skill" if id=="precision" else "hero"))
 	stance_grid.hide()
 
 	top_right=panel_at(Control.PRESET_TOP_RIGHT,Vector4(-360,85,-10,182))
@@ -295,6 +317,10 @@ func build(is_mobile:bool,mode:String="auto")->void:
 		b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		action_grid.add_child(b)
 		buttons[id]=b
+		b.icon=ExpeditionUIPalette.icon(id,ExpeditionUIPalette.color(id))
+		b.expand_icon=true
+		b.add_theme_constant_override("icon_max_width",24)
+		ExpeditionUIPalette.paint(b,ExpeditionUIPalette.color(id),id=="attack")
 	# Keep all utility actions reachable through their dedicated sections.
 	touch_controls=panel_at(Control.PRESET_BOTTOM_LEFT,Vector4(12,-340,282,-12))
 	var t:=vertical(touch_controls,4)
@@ -328,6 +354,10 @@ func build(is_mobile:bool,mode:String="auto")->void:
 		mobile_arena.action_requested.connect(func(id:String):action_requested.emit(id))
 		mobile_arena.hide()
 
+	minimap=ExpeditionUIMinimap.new()
+	minimap.name="LocalMinimap"
+	root.add_child(minimap)
+	minimap.hide()
 	make_creation()
 	dialog_veil=ColorRect.new()
 	dialog_veil.name="DialogVeil"
@@ -338,7 +368,7 @@ func build(is_mobile:bool,mode:String="auto")->void:
 	dialog_veil.hide()
 	dialog=panel_at(Control.PRESET_CENTER,Vector4(-435,-300,435,300))
 	dialog.name="AdventureDialog"
-	var frame:=style(Color(.030,.088,.096,.97),Color("#b28a52"),12)
+	var frame:=style(Color(.043,.075,.15,.98),Color("#69b6d6"),16)
 	frame.shadow_color=Color(.005,.009,.014,.58)
 	frame.shadow_size=12
 	frame.shadow_offset=Vector2(0,6)
@@ -349,12 +379,15 @@ func build(is_mobile:bool,mode:String="auto")->void:
 		if not active_group.is_empty():action_requested.emit("menu:"+active_group))
 	group_back.hide()
 	header.add_child(group_back)
-	dialog_title=text_label("",24,Color("#e9cc90"))
+	dialog_title=text_label("",24,ExpeditionUIPalette.GOLD)
 	dialog_title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	header.add_child(dialog_title)
-	header.add_child(button("✕",func():close_service()))
+	var close:=button("Закрыть  ×",func():close_service())
+	close.name="ClosePanel"
+	ExpeditionUIPalette.paint(close,ExpeditionUIPalette.AQUA)
+	header.add_child(close)
 	var divider:=ColorRect.new()
-	divider.color=Color("#816b4a")
+	divider.color=Color("#466e9a")
 	divider.custom_minimum_size.y=1
 	divider.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	outer.add_child(divider)
@@ -412,15 +445,17 @@ func _layout()->void:
 	var viewport:=root.size
 	if viewport.x<200 or viewport.y<200:return
 	portrait=viewport.y>viewport.x
+	if is_instance_valid(minimap):
+		_rect(minimap,Rect2(12,280 if portrait and mobile and compact_mobile else 112 if mobile and compact_mobile else 250 if mobile else 200,142 if mobile else 166,105 if mobile else 125))
 	var margin:=10.0
 	var width:=viewport.x
 	var height:=viewport.y
 	var stats_width:=minf(278.0,width*0.41)
 	_rect(top_left,Rect2(margin,margin,stats_width,172))
-	var menu_width:=minf(550.0,width-stats_width-margin*3)
-	category_grid.columns=2 if portrait or menu_width<450 else 4
-	stance_grid.columns=category_grid.columns
-	var menu_height:=177.0 if category_grid.columns==2 and mobile else 112.0 if category_grid.columns==2 else 94.0 if mobile else 62.0
+	var menu_width:=minf(710.0,width-stats_width-margin*3)
+	category_grid.columns=2 if portrait or menu_width<360 else 6
+	stance_grid.columns=2 if category_grid.columns==2 else 4
+	var menu_height:=228.0 if category_grid.columns==2 and mobile else 158.0 if category_grid.columns==2 else 84.0 if mobile else 62.0
 	_rect(menu_bar,Rect2(width-margin-menu_width,margin,menu_width,menu_height))
 	_rect(top_right,Rect2(width-margin-minf(menu_width,350),menu_height+margin*2,minf(menu_width,350),94))
 	var bottom_width:=minf(620.0,width-(235 if mobile else 20)-margin*2) if mobile else minf(720.0,width*0.70)
@@ -430,8 +465,8 @@ func _layout()->void:
 	_rect(bottom,Rect2(action_x,height-minimum_bottom-margin,bottom_width,minimum_bottom))
 	var touch_height:=touch_controls.get_combined_minimum_size().y
 	_rect(touch_controls,Rect2(margin,height-touch_height-margin,216,touch_height))
-	var modal_width:=minf(width-2*margin,900)
-	var modal_height:=height-2*margin if portrait else minf(height-2*margin,660)
+	var modal_width:=minf(width-2*margin,1040)
+	var modal_height:=height-2*margin if mobile else minf(height-2*margin,680)
 	_rect(dialog,Rect2((width-modal_width)*0.5,(height-modal_height)*0.5,modal_width,modal_height))
 	var create_width:=minf(width-2*margin,780)
 	var create_height:=height-2*margin if portrait else minf(height-2*margin,682)
@@ -447,32 +482,13 @@ func make_creation()->void:
 	var title:=text_label("ПЕЧАТЬ ГЛУБИН",36,Color("#f0d7a2"))
 	title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	c.add_child(title)
-	var subtitle:=text_label("GODOT 4.8  /  ВЕРСИЯ 0.27 · WEB + ANDROID",16,Color("#bccecb"))
+	var subtitle:=text_label("ПРИКЛЮЧЕНИЕ ЧЕТЫРЁХ ЦАРСТВ  •  0.28",16,Color("#bccecb"))
 	subtitle.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	c.add_child(subtitle)
-	c.add_child(button("Продолжить сохранение Godot",func():resume_requested.emit(),not ExpeditionSave.exists()))
+	var resume:=button("Продолжить поход",func():resume_requested.emit(),not ExpeditionSave.exists())
+	ExpeditionUIPalette.paint(resume,ExpeditionUIPalette.JADE,true)
+	c.add_child(resume)
 	c.add_child(button("Личный кабинет · облачные сохранения",func():action_requested.emit("cloud")))
-	c.add_child(text_label("ПРОЛОГ · ПЕРЕМИРИЕ ЧЕТЫРЁХ ПЕЧАТЕЙ",20,Color("#d6c498")))
-	for paragraph in ExpeditionKingdoms.PROLOGUE:c.add_child(text_label(paragraph,17))
-	c.add_child(text_label("Создай героя и выбери, какому царству присягнуть. Перемирие не закрывает дороги в другие царства.",17))
-	var control_row:=horizontal(c,8)
-	control_row.add_child(text_label("Управление",15,Color("#d6c498")))
-	var controls:=OptionButton.new()
-	controls.custom_minimum_size=Vector2(220,43)
-	for pair in [["auto","Автоматически"],["desktop","Клавиатура + мышь"],["mobile","Сенсорный экран"]]:
-		controls.add_item(pair[1])
-		controls.set_item_metadata(controls.item_count-1,pair[0])
-		if pair[0]==control_mode: controls.select(controls.item_count-1)
-	controls.item_selected.connect(func(_i):layout_requested.emit(str(controls.get_selected_metadata())))
-	control_row.add_child(controls)
-	if mobile:
-		var hud_mode:=button(compact_caption(),func():pass)
-		hud_mode.pressed.connect(func():
-			toggle_compact_mobile()
-			hud_mode.text=compact_caption())
-		c.add_child(hud_mode)
-		add_touch_settings(c)
-	c.add_child(button("Графика и FPS",func():action_requested.emit("graphics_settings")))
 	c.add_child(text_label("Имя героя",15,Color("#d6c498")))
 	name_field=LineEdit.new()
 	name_field.max_length=24
@@ -513,7 +529,7 @@ func make_creation()->void:
 	race_select.item_selected.connect(func(_i):update_creation_preview())
 	class_select.item_selected.connect(func(_i):update_creation_preview())
 	update_creation_preview()
-	c.add_child(button("Начать новый поход",func():
+	var start_button:=button("Начать новый поход",func():
 		if ExpeditionSave.exists():
 			var confirmation:=ConfirmationDialog.new()
 			confirmation.title="Новый поход"
@@ -525,7 +541,43 @@ func make_creation()->void:
 			confirmation.canceled.connect(confirmation.queue_free)
 			confirmation.popup_centered()
 		else:
-			new_requested.emit(name_field.text,str(race_select.get_selected_metadata()),str(class_select.get_selected_metadata()),str(kingdom_select.get_selected_metadata()))))
+			new_requested.emit(name_field.text,str(race_select.get_selected_metadata()),str(class_select.get_selected_metadata()),str(kingdom_select.get_selected_metadata())))
+	ExpeditionUIPalette.paint(start_button,ExpeditionUIPalette.JADE,true)
+	c.add_child(start_button)
+	var facts:=vertical(c,6)
+	facts.hide()
+	var story_button:=button("История мира · читать",func():facts.visible=not facts.visible)
+	ExpeditionUIPalette.paint(story_button,ExpeditionUIPalette.VIOLET)
+	c.move_child(facts,c.get_child_count()-1)
+	c.add_child(story_button)
+	c.move_child(story_button,facts.get_index())
+	facts.add_child(text_label("ПРОЛОГ · ПЕРЕМИРИЕ ЧЕТЫРЁХ ПЕЧАТЕЙ",20,Color("#d6c498")))
+	for paragraph in ExpeditionKingdoms.PROLOGUE:facts.add_child(text_label(paragraph,17))
+	facts.add_child(text_label("Создай героя и выбери, какому царству присягнуть. Перемирие не закрывает дороги в другие царства.",17))
+	var extra:=vertical(c,7)
+	extra.hide()
+	var settings_button:=button("Управление и графика",func():extra.visible=not extra.visible)
+	ExpeditionUIPalette.paint(settings_button,ExpeditionUIPalette.AQUA)
+	c.add_child(settings_button)
+	c.move_child(settings_button,extra.get_index())
+	var control_row:=horizontal(extra,8)
+	control_row.add_child(text_label("Управление",15,Color("#d6c498")))
+	var controls:=OptionButton.new()
+	controls.custom_minimum_size=Vector2(220,43)
+	for pair in [["auto","Автоматически"],["desktop","Клавиатура + мышь"],["mobile","Сенсорный экран"]]:
+		controls.add_item(pair[1])
+		controls.set_item_metadata(controls.item_count-1,pair[0])
+		if pair[0]==control_mode: controls.select(controls.item_count-1)
+	controls.item_selected.connect(func(_i):layout_requested.emit(str(controls.get_selected_metadata())))
+	control_row.add_child(controls)
+	if mobile:
+		var hud_mode:=button(compact_caption(),func():pass)
+		hud_mode.pressed.connect(func():
+			toggle_compact_mobile()
+			hud_mode.text=compact_caption())
+		extra.add_child(hud_mode)
+		add_touch_settings(extra)
+	extra.add_child(button("Графика и FPS",func():action_requested.emit("graphics_settings")))
 	if OS.get_name()=="Android" and not OS.has_feature("web"):
 		c.add_child(button("Android · обновление приложения",func():action_requested.emit("android_update")))
 	c.add_child(button("Перенос сохранения между устройствами",func():action_requested.emit("transfer")))
@@ -550,6 +602,7 @@ func update_creation_preview()->void:
 
 func set_game_layers(value:bool)->void:
 	var compact:=mobile and compact_mobile and is_instance_valid(mobile_arena)
+	if is_instance_valid(minimap):minimap.visible=value and minimap_enabled and minimap.grid!=null and not previous_fighting
 	top_left.visible=value and not compact
 	top_right.visible=value and not compact
 	menu_bar.visible=value and not compact
@@ -567,6 +620,7 @@ func toggle_compact_mobile()->void:
 	if not mobile:return
 	release_inputs()
 	compact_mobile=not compact_mobile
+	_layout()
 	ExpeditionSave.write_compact_mobile(compact_mobile)
 	set_game_layers(game_visible and not service_open)
 
@@ -657,6 +711,11 @@ func update_field_bar(s:ExpeditionState,cooldowns:Dictionary,locked:ExpeditionWi
 		field_target.text="Цель · Tab"
 		quest_label.visible=full_hints
 
+func sync_minimap(grid:AStarGrid2D,cell:Vector2i,yaw:float,title:String,fighting:bool)->void:
+	if not is_instance_valid(minimap):return
+	minimap.update_map(grid,cell,yaw,title)
+	minimap.visible=game_visible and not service_open and not fighting and minimap_enabled
+
 func hit_feedback(amount:int,angle:float=0.0,critical:bool=false)->void:
 	if amount<=0 or not is_instance_valid(damage_flash):return
 	if is_instance_valid(damage_direction):
@@ -724,7 +783,7 @@ func refresh(s:ExpeditionState,target:Dictionary)->void:
 		stance_buttons[id].set_pressed_no_signal(s.combat_stance==id)
 	combat_label.visible=fighting
 	for key in category_buttons:category_buttons[key].disabled=fighting
-	category_buttons.hero.text="♙  Герой  ★" if s.points>0 else "♙  Герой"
+	category_buttons.hero.text="Герой ★" if s.points>0 else "Герой"
 	# Exploration has three permanent actions; the battle palette expands in place.
 	buttons.interact.visible=not fighting
 	buttons.dodge.visible=not fighting
@@ -850,6 +909,29 @@ func set_sound_enabled(enabled:bool)->void:
 	if is_instance_valid(sound_button):
 		sound_button.text="Звук включён" if enabled else "Звук выключен"
 
+func group_cards(entries:Array)->void:
+	var cards:=GridContainer.new()
+	cards.columns=2
+	cards.name="SectionCards"
+	cards.add_theme_constant_override("h_separation",10)
+	cards.add_theme_constant_override("v_separation",10)
+	dialog_body.add_child(cards)
+	for entry in entries:
+		var action:String=entry[2]
+		var color:=action_color(action)
+		var frame:=PanelContainer.new()
+		frame.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		frame.add_theme_stylebox_override("panel",style(ExpeditionUIPalette.INK.lerp(color,.12),color.darkened(.45),12))
+		cards.add_child(frame)
+		var box:=vertical(frame,5)
+		var pick:=button(entry[0],func():action_requested.emit(action),entry[3] if entry.size()>3 else false)
+		pick.expand_icon=true
+		pick.icon=ExpeditionUIPalette.icon("inventory" if action=="inventory" else "skill" if action.contains("skill") or action.contains("spell") else "map" if action=="map" else "party" if action in ["party","pets"] else "world",color)
+		pick.add_theme_constant_override("icon_max_width",28)
+		ExpeditionUIPalette.paint(pick,color,true)
+		box.add_child(pick)
+		box.add_child(text_label(entry[1],14,ExpeditionUIPalette.MUTED))
+
 func open_group(group:String,s:ExpeditionState,sound:bool,building:bool)->void:
 	active_group=group
 	group_home_title={"hero":"♙ Герой","party":"♟ Отряд","world":"◆ Мир","system":"☰ Система"}.get(group,"")
@@ -859,10 +941,7 @@ func open_group(group:String,s:ExpeditionState,sound:bool,building:bool)->void:
 			var stats:=s.stats()
 			add_text("%s · уровень %d · %d золота"%[s.hero_name,s.level,s.gold],22)
 			add_text("%s · %s | АТК %d · ЗАЩ %d"%[ExpeditionState.RACES[s.race_id].name,ExpeditionState.CLASSES[s.class_id].name,stats.atk,stats.def])
-			add_action("Рюкзак · экипировка и припасы (I)","inventory")
-			add_action("Царства · присяга и служба","kingdoms")
-			add_action("Характеристики и таланты (K) · очки "+str(s.points),"skills")
-			add_action("Книга магии и активные приёмы (7 / 8)","spells")
+			group_cards([["Рюкзак","Экипировка, припасы и материалы · I","inventory"],["Таланты","Характеристики · "+str(s.points)+" свободных очков · K","skills"],["Книга магии","Заклинания и активные приёмы · 7 / 8","spells"],["Царства","Присяга, принадлежность и служба","kingdoms"]])
 			add_text("Ремесленные профессии",19,Color("#d6c498"))
 			for role in ExpeditionCrafting.ROLES:
 				add_text(ExpeditionCrafting.ROLE_NAMES[role]+" · "+("ранг "+str(s.crafting.rank(role))+"/5" if s.profession_attributes().has(role) else "не изучено"),15)
@@ -871,20 +950,11 @@ func open_group(group:String,s:ExpeditionState,sound:bool,building:bool)->void:
 			clear_service("♟ Отряд")
 			for role in ["guardian","mystic"]:
 				add_text(ExpeditionCompanion.NAMES[role]+" · "+s.ally_status(role),19)
-			add_action("Спутники · контракты, поручения и навыки (P)","party")
-			add_action("Питомцы · призыв, приручение, корм","pets")
+			group_cards([["Спутники","Контракты, поручения и навыки · P","party"],["Питомцы","Призыв, приручение и корм","pets"]])
 		"world":
 			clear_service("◆ Мир")
 			add_text(quest_label.text,18)
-			add_action("Карта и журнал заданий (M)","map")
-			add_action("Журнал странствий · поручения и трофеи","adventures")
-			add_action("Гильдии · репутация и поручения","guild_journal")
-			add_action("Три дальних царства","realm_journal")
-			add_action("Подземелья и штурмы","raid_journal")
-			add_action("Таверны, гостиницы и лавки","interior_journal")
-			add_action("Путевые истории · "+str(s.travel_stories.size())+"/"+str(ExpeditionStories.STORIES.size()),"story_journal")
-			add_action("Строительство (B)","build",s.region!="wilds")
-			add_action("Поселение · жители и производство","settlement",s.region!="wilds")
+			group_cards([["Карта","Атлас, местность и активные задания · M","map"],["Странствия","Поручения и трофеи","adventures"],["Гильдии","Репутация и поручения","guild_journal"],["Царства","Путешествие в дальние земли","realm_journal"],["Подземелья","Храмы, штурмы и испытания","raid_journal"],["Заведения","Таверны, гостиницы и лавки","interior_journal"],["Истории","Открыто "+str(s.travel_stories.size())+"/"+str(ExpeditionStories.STORIES.size()),"story_journal"],["Строительство","Создание построек · B","build",s.region!="wilds"],["Поселение","Жители и производство","settlement",s.region!="wilds"]])
 			if building:add_action("Отменить строительство (X)","cancel_build")
 		"system":
 			clear_service("☰ Система")
@@ -892,6 +962,12 @@ func open_group(group:String,s:ExpeditionState,sound:bool,building:bool)->void:
 				toggle_compact_mobile()
 				open_group("system",s,sound,building)))
 			if mobile:add_touch_settings(dialog_body)
+			var map_switch:=button("Мини-карта: "+("вкл." if minimap_enabled else "выкл."),func():pass)
+			map_switch.pressed.connect(func():
+				minimap_enabled=not minimap_enabled
+				ExpeditionSave.write_minimap(minimap_enabled)
+				map_switch.text="Мини-карта: "+("вкл." if minimap_enabled else "выкл."))
+			dialog_body.add_child(map_switch)
 			add_action("Подсказки: "+("полные" if full_hints else "минимум"),"hints_toggle")
 			var motion_button:=button(motion_caption(),func():
 				set_reduced_motion(not ui_motion.reduced)
@@ -952,6 +1028,7 @@ const BAG_COLORS:=[Color("#bdc9c4"),Color("#8ac999"),Color("#83bdf9"),Color("#cf
 const BAG_SORT:=["По типу","По названию","По качеству","По количеству","По цене продажи"]
 var inventory_selected_id:String=""
 var inventory_sort:int=0
+var inventory_tiles:bool=true
 
 static func inventory_quality(id:String)->int:
 	if not ExpeditionState.ITEMS.has(id):return 0
@@ -1000,7 +1077,7 @@ func _inventory_icon(id:String,kind:String)->Texture2D:
 	var key:=mode+":"+str(quality)
 	if inventory_icons.has(key):return inventory_icons[key]
 	var accent:Color=BAG_COLORS[quality]
-	var svg:="<svg xmlns='http://www.w3.org/2000/svg' width='48' height='48' viewBox='0 0 48 48'><rect x='1' y='1' width='46' height='46' rx='7' fill='#102127' stroke='#"+accent.darkened(.2).to_html(false)+"' stroke-width='2'/><g stroke='#b8d2ce' stroke-width='1.5' stroke-linejoin='round' stroke-linecap='round'>"
+	var svg:="<svg xmlns='http://www.w3.org/2000/svg' width='48' height='48' viewBox='0 0 48 48'><rect x='1' y='1' width='46' height='46' rx='7' fill='#"+accent.darkened(.72).to_html(false)+"' stroke='#"+accent.to_html(false)+"' stroke-width='2'/><g stroke='#b8d2ce' stroke-width='1.5' stroke-linejoin='round' stroke-linecap='round'>"
 	var shape:=""
 	match mode:
 		"bow":shape="<path d='M11 7 Q39 24 11 41' fill='none' stroke='#bf9459' stroke-width='5'/><path d='M11 7 L18 24 L11 41 M9 24 H39' fill='none' stroke='#d9dfc6'/><path d='M34 20 L42 24 L34 28Z' fill='#b9ccae'/>"
@@ -1069,9 +1146,9 @@ func inventory_order(s:ExpeditionState,category:String,sort_id:int)->Array[Strin
 
 func _inventory_style_button(b:Button,quality:int)->void:
 	var color:Color=BAG_COLORS[quality]
-	var normal:=style(Color("#18272e"),color.darkened(.42),7)
-	var hover:=style(Color("#263940"),color,7)
-	var pressed:=style(Color("#30413f"),Color("#e9cc90"),7)
+	var normal:=style(ExpeditionUIPalette.INK.lerp(color,.12),color.darkened(.32),8)
+	var hover:=style(ExpeditionUIPalette.INK.lerp(color,.25),color,8)
+	var pressed:=style(ExpeditionUIPalette.INK.lerp(color,.34),color.lightened(.20),8)
 	pressed.set_border_width_all(2)
 	b.add_theme_stylebox_override("normal",normal)
 	b.add_theme_stylebox_override("hover",hover)
@@ -1182,6 +1259,7 @@ func _inventory_inspect(s:ExpeditionState,id:String,detail:VBoxContainer,grid:Gr
 		var equip_button:=button("Уже надето" if equipped else "Экипировать",func():action_requested.emit("equip:"+id),equipped or not s.active_enemy.is_empty())
 		equip_button.focus_mode=Control.FOCUS_ALL
 		equip_button.set_meta("inventory_action","equip:"+id)
+		ExpeditionUIPalette.paint(equip_button,ExpeditionUIPalette.JADE,true)
 		detail.add_child(equip_button)
 	elif kind=="supply":
 		var t:=s.stats()
@@ -1194,6 +1272,7 @@ func _inventory_inspect(s:ExpeditionState,id:String,detail:VBoxContainer,grid:Gr
 		var use_button:=button("Использовать 1 шт." if can_use else "Сейчас не требуется" if s.active_enemy.is_empty() else "Недоступно в бою",func():action_requested.emit("use:"+id),not can_use)
 		use_button.focus_mode=Control.FOCUS_ALL
 		use_button.set_meta("inventory_action","use:"+id)
+		ExpeditionUIPalette.paint(use_button,ExpeditionUIPalette.JADE,true)
 		detail.add_child(use_button)
 	elif kind=="material":
 		var names:=_inventory_recipe_names(id)
@@ -1220,20 +1299,142 @@ func _inventory_selection_from_filter(s:ExpeditionState,detail:VBoxContainer,gri
 	if not inventory_selected_id in visible_ids:
 		_inventory_inspect(s,visible_ids[0] if not visible_ids.is_empty() else "",detail,grid,slot_buttons,list_anchor)
 
+func hero_preview(s:ExpeditionState,parent:Control)->void:
+	var display:=SubViewportContainer.new()
+	display.name="HeroPreview"
+	display.custom_minimum_size=Vector2(144,194)
+	display.size_flags_vertical=Control.SIZE_SHRINK_BEGIN
+	display.stretch=true
+	display.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	parent.add_child(display)
+	var view:=SubViewport.new()
+	view.name="HeroPortraitWorld"
+	view.size=Vector2i(200,280)
+	view.own_world_3d=true
+	view.transparent_bg=true
+	view.render_target_update_mode=SubViewport.UPDATE_ONCE
+	view.msaa_3d=Viewport.MSAA_DISABLED
+	display.add_child(view)
+	var scene:=Node3D.new()
+	view.add_child(scene)
+	var tone:Color={"warrior":Color("#ba7c4c"),"mage":Color("#9171c9"),"ranger":Color("#4e9d76"),"cleric":Color("#5fa8cb")}.get(s.class_id,ExpeditionUIPalette.GOLD)
+	var role:String={"warrior":"ironwatch","mage":"archivist","ranger":"hunter","cleric":"resident2"}.get(s.class_id,"hunter")
+	var model:=Node3D.new()
+	scene.add_child(model)
+	model.rotation.y=deg_to_rad(13)
+	MeshFactory.humanoid(model,"npc:"+role,tone,preload("res://assets/material-steel-v1.webp"))
+	var cam:=Camera3D.new()
+	scene.add_child(cam)
+	cam.position=Vector3(0,1.02,-4.0)
+	cam.look_at(Vector3(0,.96,0))
+	cam.projection=Camera3D.PROJECTION_ORTHOGONAL
+	cam.size=2.15
+	cam.current=true
+	for pair in [[Vector3(-2,3,-4),Color("#ffe3c3"),1.1],[Vector3(2,2,-2),Color("#88cdff"),.85]]:
+		var light:=OmniLight3D.new()
+		scene.add_child(light)
+		light.position=pair[0]
+		light.light_color=pair[1]
+		light.light_energy=pair[2]
+		light.omni_range=8
+	var env:=WorldEnvironment.new()
+	var environment:=Environment.new()
+	environment.background_mode=Environment.BG_COLOR
+	environment.background_color=Color("#14243f")
+	environment.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
+	environment.ambient_light_color=Color("#a8bcd7")
+	environment.ambient_light_energy=.7
+	env.environment=environment
+	scene.add_child(env)
+	display.set_meta("preview_class",s.class_id)
+	display.set_meta("preview_is_illustrative",true)
+
+func add_talent_tree(s:ExpeditionState)->void:
+	var heading:=text_label("ДРЕВО ТАЛАНТОВ  ·  "+str(s.points)+" свободных очков",20,ExpeditionUIPalette.VIOLET)
+	dialog_body.add_child(heading)
+	add_text("Выбери узел. Связи показывают, какой талант нужно изучить раньше. Очки тратятся только по нажатию «Изучить».",15,ExpeditionUIPalette.MUTED)
+	var groups:=[["Страж",["vigor","bulwark","field_guard"],ExpeditionUIPalette.JADE],["Чародей",["focus","channel","field_mage"],ExpeditionUIPalette.VIOLET],["Воин",["precision","execution","field_blade"],ExpeditionUIPalette.RUBY],["Путник",["runner","swift","trap_sense"],ExpeditionUIPalette.AQUA]]
+	var columns:=GridContainer.new()
+	columns.name="TalentTree"
+	columns.columns=2
+	columns.add_theme_constant_override("h_separation",10)
+	columns.add_theme_constant_override("v_separation",10)
+	dialog_body.add_child(columns)
+	var detail_panel:=PanelContainer.new()
+	detail_panel.name="TalentDetail"
+	detail_panel.add_theme_stylebox_override("panel",style(Color("#172e4a"),ExpeditionUIPalette.VIOLET,10))
+	dialog_body.add_child(detail_panel)
+	var detail:=vertical(detail_panel,6)
+	detail.add_child(text_label("Выбери талант, чтобы увидеть условия и эффект.",17))
+	var nodes:Dictionary={}
+	for group in groups:
+		var frame:=PanelContainer.new()
+		frame.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		frame.add_theme_stylebox_override("panel",style(Color("#15243e"),group[2].darkened(.35),11))
+		columns.add_child(frame)
+		var branch:=vertical(frame,5)
+		branch.add_child(text_label(group[0],19,group[2]))
+		for talent in group[1]:
+			var data:Dictionary=ExpeditionState.TALENTS[talent]
+			var learned:=s.talents.has(talent)
+			var ready:=s.talent_available(talent)
+			if not str(data.requires).is_empty():
+				var link:=text_label("↓ "+str(ExpeditionState.TALENTS[data.requires].name),13,group[2])
+				branch.add_child(link)
+			var status:="✓ Изучено" if learned else "◈ Доступно" if ready else "Закрыто · ур. "+str(data.min)
+			var node:=button(str(data.name)+"\n"+status,func():pass)
+			node.name="Talent_"+talent
+			node.set_meta("talent_id",talent)
+			node.set_meta("requires",str(data.requires))
+			node.set_meta("learned",learned)
+			node.set_meta("available",ready)
+			node.toggle_mode=true
+			node.add_theme_font_size_override("font_size",17 if mobile else 16)
+			node.custom_minimum_size=Vector2(72,79 if mobile else 62)
+			ExpeditionUIPalette.paint(node,ExpeditionUIPalette.JADE if learned else group[2] if ready else Color("#8396bc"),ready)
+			branch.add_child(node)
+			nodes[talent]=node
+			node.pressed.connect(func():
+				for key in nodes:nodes[key].set_pressed_no_signal(key==talent)
+				for child in detail.get_children():detail.remove_child(child);child.queue_free()
+				detail.add_child(text_label(data.name,23,group[2]))
+				detail.add_child(text_label(data.desc,18))
+				var missing:=" · Требует "+str(ExpeditionState.TALENTS[data.requires].name) if not str(data.requires).is_empty() else ""
+				detail.add_child(text_label("Уровень "+str(data.min)+missing+" · Стоимость: 1 очко",15,ExpeditionUIPalette.MUTED))
+				var learn:=button("Уже изучено" if learned else "Изучить · 1 очко",func():action_requested.emit("talent:"+talent),not ready)
+				learn.set_meta("talent_action",talent)
+				ExpeditionUIPalette.paint(learn,ExpeditionUIPalette.JADE,true)
+				detail.add_child(learn)
+				service_scroll.call_deferred("ensure_control_visible",detail_panel))
 func add_inventory(s:ExpeditionState,category:String)->void:
 	var bag:=vertical(dialog_body,8)
 	bag.name="InventoryWorkspace"
 	bag.add_child(text_label("СНАРЯЖЕНИЕ  ·  АТК %d  ·  ЗАЩ %d"%[s.stats().atk,s.stats().def],17,Color("#e9cc90")))
+	var workspace:=BoxContainer.new()
+	workspace.name="InventoryWorkspaceLayout"
+	workspace.add_theme_constant_override("separation",12)
+	bag.add_child(workspace)
+	var hero_header:=BoxContainer.new()
+	hero_header.name="HeroEquipmentColumn"
+	hero_header.add_theme_constant_override("separation",8)
+	workspace.add_child(hero_header)
+	hero_preview(s,hero_header)
+	var gear:=vertical(hero_header,5)
+	gear.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	gear.add_child(text_label(s.hero_name+" · "+ExpeditionState.CLASSES[s.class_id].name,21,ExpeditionUIPalette.GOLD))
+	gear.add_child(text_label("Уровень "+str(s.level)+" · образ класса",13,ExpeditionUIPalette.MUTED))
 	var equipment:=GridContainer.new()
 	equipment.name="EquipmentSlots"
-	equipment.columns=3
+	equipment.columns=1
 	equipment.add_theme_constant_override("h_separation",5)
 	equipment.add_theme_constant_override("v_separation",5)
-	bag.add_child(equipment)
+	gear.add_child(equipment)
+	var item_workspace:=vertical(workspace,8)
+	item_workspace.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	var controls:=GridContainer.new()
 	controls.columns=2
 	controls.add_theme_constant_override("h_separation",8)
-	bag.add_child(controls)
+	item_workspace.add_child(controls)
 	var category_names:Array=[]
 	for kind in BAG_KINDS:category_names.append(BAG_TYPES[kind])
 	var filter_menu:=_inventory_option(controls,"Категория",category_names,maxi(0,BAG_KINDS.find(category)))
@@ -1245,16 +1446,20 @@ func add_inventory(s:ExpeditionState,category:String)->void:
 	split.name="InventorySplit"
 	split.vertical=portrait
 	split.add_theme_constant_override("separation",10)
-	bag.add_child(split)
+	item_workspace.add_child(split)
 	var list_panel:=PanelContainer.new()
 	list_panel.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	list_panel.size_flags_stretch_ratio=1.35
-	list_panel.add_theme_stylebox_override("panel",style(Color("#13232a"),Color("#58655a"),8))
+	list_panel.add_theme_stylebox_override("panel",style(Color("#102039"),Color("#4a779c"),10))
 	split.add_child(list_panel)
 	var list:=vertical(list_panel,5)
 	var count:=text_label("Предметы",16,Color("#e9cc90"))
 	count.name="InventoryCount"
 	list.add_child(count)
+	var mode_button:=button("Вид: плитки" if inventory_tiles else "Вид: список",func():pass)
+	mode_button.name="InventoryViewMode"
+	ExpeditionUIPalette.paint(mode_button,ExpeditionUIPalette.AQUA)
+	list.add_child(mode_button)
 	var grid:=GridContainer.new()
 	grid.name="InventoryItems"
 	grid.columns=2
@@ -1267,7 +1472,7 @@ func add_inventory(s:ExpeditionState,category:String)->void:
 	var detail_panel:=PanelContainer.new()
 	detail_panel.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	detail_panel.size_flags_vertical=Control.SIZE_SHRINK_BEGIN
-	detail_panel.add_theme_stylebox_override("panel",style(Color("#1b2c31"),Color("#8b805b"),8))
+	detail_panel.add_theme_stylebox_override("panel",style(Color("#182d49"),Color("#70c9d5"),10))
 	split.add_child(detail_panel)
 	var detail:=vertical(detail_panel,6)
 	detail.name="InventoryDetail"
@@ -1301,17 +1506,35 @@ func add_inventory(s:ExpeditionState,category:String)->void:
 		card.set_meta("item_id",id)
 		card.set_meta("quality",quality)
 		card.tooltip_text=caption+"\n"+str(item.desc)
+		card.set_meta("full_caption",caption)
 		_inventory_style_button(card,quality)
 		grid.add_child(card)
 		buttons_by_id[id]=card
 		_register_search(card,str(item.name)+" "+str(item.desc)+" "+str(BAG_TYPES.get(item.type,""))+" "+BAG_QUALITY[quality]+(" Надето" if equipped else ""))
 	var apply_layout:=func():
 		var narrow:bool=root.size.y>root.size.x
+		workspace.vertical=narrow
+		hero_header.vertical=not narrow
+		hero_header.custom_minimum_size.x=0 if narrow else 210
 		split.vertical=narrow
-		equipment.columns=3 if not narrow or root.size.x>=580 else 1
-		grid.columns=2 if root.size.x>=600 else 1
-		split.move_child(detail_panel,0 if narrow else 1)
+		equipment.columns=1
+		grid.columns=3 if inventory_tiles else 2 if root.size.x>=600 else 1
+		for item_card in grid.get_children():
+			var card_button:=item_card as Button
+			if card_button==null:continue
+			card_button.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER if inventory_tiles else HORIZONTAL_ALIGNMENT_LEFT
+			card_button.vertical_icon_alignment=VERTICAL_ALIGNMENT_TOP if inventory_tiles else VERTICAL_ALIGNMENT_CENTER
+			card_button.alignment=HORIZONTAL_ALIGNMENT_CENTER if inventory_tiles else HORIZONTAL_ALIGNMENT_LEFT
+			card_button.expand_icon=true
+			card_button.add_theme_constant_override("icon_max_width",40 if inventory_tiles else 36)
+			card_button.add_theme_font_size_override("font_size",15 if inventory_tiles else 18 if mobile else 16)
+			card_button.custom_minimum_size=Vector2(70,102 if inventory_tiles else 78 if mobile else 66)
+		mode_button.text="Вид: плитки" if inventory_tiles else "Вид: список"
+		split.move_child(detail_panel,1)
 	apply_layout.call()
+	mode_button.pressed.connect(func():
+		inventory_tiles=not inventory_tiles
+		apply_layout.call())
 	root.resized.connect(apply_layout)
 	var on_search:=func(_query:String):_inventory_selection_from_filter(s,detail,grid,slot_buttons,count,count,empty)
 	dialog_search.text_changed.connect(on_search)
@@ -1331,16 +1554,26 @@ func add_inventory(s:ExpeditionState,category:String)->void:
 	_inventory_inspect(s,inventory_selected_id,detail,grid,slot_buttons,count)
 	bag.add_child(text_label("Цвет — визуальная оценка по свойствам и рецептам. Он не меняет параметры предметов.",13,Color("#aebfbd")))
 
-func add_text(value:String,size:int=18,color:Color=Color("#e9e9dc"))->void:
+func add_text(value:String,size:int=18,color:Color=ExpeditionUIPalette.TEXT)->void:
 	dialog_body.add_child(text_label(value,size,color))
 
+func action_color(id:String)->Color:
+	if id.begins_with("equip:") or id.begins_with("buy:") or id.begins_with("use:") or id.begins_with("meal_") or id.begins_with("craft:"):return ExpeditionUIPalette.JADE
+	if id.contains("delete") or id.contains("cancel") or id.begins_with("sell:"):return ExpeditionUIPalette.RUBY
+	if id.contains("skill") or id.contains("spell") or id.contains("magic") or id.contains("train"):return ExpeditionUIPalette.VIOLET
+	if id.contains("map") or id.contains("world") or id.contains("journal") or id.contains("travel"):return ExpeditionUIPalette.AQUA
+	if id.contains("save") or id.contains("cloud") or id.contains("transfer"):return ExpeditionUIPalette.GOLD
+	return ExpeditionUIPalette.color(id)
 func add_action(label:String,action_id:String,disabled:bool=false)->void:
-	dialog_body.add_child(button(label,func():action_requested.emit(action_id),disabled))
+	var b:=button(label,func():action_requested.emit(action_id),disabled)
+	b.set_meta("ui_action",action_id)
+	ExpeditionUIPalette.paint(b,action_color(action_id))
+	dialog_body.add_child(b)
 
 func add_row(label:String,description:String,action_text:String,id:String,disabled:bool=false)->void:
 	var card:=PanelContainer.new()
 	card.set_meta("ui_action_card",id)
-	card.add_theme_stylebox_override("panel",style(Color("#1a2930"),Color("#53645b"),8))
+	card.add_theme_stylebox_override("panel",style(Color("#152b44"),action_color(id).darkened(.40),10))
 	dialog_body.add_child(card)
 	_register_search(card,label+" "+description)
 	var row:BoxContainer=vertical(card,5) if portrait else horizontal(card,8)
@@ -1349,6 +1582,7 @@ func add_row(label:String,description:String,action_text:String,id:String,disabl
 	info.add_child(text_label(label,18,Color("#ebd29c")))
 	info.add_child(text_label(description,15,Color("#c3d0ca")))
 	var act:=button(action_text,func():action_requested.emit(id),disabled)
+	ExpeditionUIPalette.paint(act,action_color(id),not disabled)
 	act.custom_minimum_size.x=clampf(float(action_text.length())*9+30,100,240)
 	row.add_child(act)
 

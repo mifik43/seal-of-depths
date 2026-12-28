@@ -2,6 +2,7 @@ class_name ExpeditionPlayer
 extends CharacterBody3D
 signal action_pressed(id: String)
 var camera:Camera3D
+var body_art:ExpeditionPlayerBody
 var realm_wings:Node3D
 var wing_clock:=0.0
 var wing_ascent:=false
@@ -35,7 +36,7 @@ var bow_strings:Array[MeshInstance3D]=[]
 var bow_arrow:Node3D
 
 
-func build() -> void:
+func build(race_id:String="human",class_id:String="warrior") -> void:
 	collision_layer=2
 	collision_mask=1|4
 	floor_snap_length=0.55
@@ -53,6 +54,9 @@ func build() -> void:
 	camera.far=185
 	add_child(camera)
 	camera.current=true
+	body_art=ExpeditionPlayerBody.new()
+	add_child(body_art)
+	body_art.configure(race_id,class_id)
 	weapon_pivot=MeshFactory.pivot(camera,hand_rest_position())
 	weapon_pivot.rotation=hand_rest_rotation()
 	get_viewport().size_changed.connect(refresh_hand_frame)
@@ -82,6 +86,7 @@ func set_visual_weapon(school:String,item_id:String="",enchantment:String="")->v
 	build_weapon(school)
 	build_grip()
 	set_visual_enchant(enchantment)
+	if is_instance_valid(body_art):body_art.sync_weapon(weapon_pivot)
 
 func clear_hand()->void:
 	rune_marks=null
@@ -255,6 +260,8 @@ func set_realm_wings(equipped:bool)->void:
 	if is_instance_valid(realm_wings):realm_wings.visible=equipped
 
 func _process(delta:float)->void:
+	if is_instance_valid(body_art):
+		body_art.pose(delta,global_transform.basis.inverse()*velocity,running,dodge_time,controls_locked)
 	wing_clock+=delta
 	ExpeditionRealmWings.pose(realm_wings,wing_clock,wing_ascent)
 	if mobile:apply_smoothed_touch_look(delta)
@@ -325,6 +332,7 @@ func _physics_process(delta:float)->void:
 	dodge_cooldown=maxf(0,dodge_cooldown-delta)
 	if controls_locked:
 		velocity=Vector3.ZERO
+		if is_instance_valid(body_art):body_art.refresh_contact(self)
 		return
 	if not is_on_floor():
 		velocity.y-=18.0*delta
@@ -336,6 +344,7 @@ func _physics_process(delta:float)->void:
 		velocity.z=dodge_direction.z*8.6
 		camera.rotation.z=lerpf(camera.rotation.z,0.09,minf(1,delta*15))
 		move_and_slide()
+		if is_instance_valid(body_art):body_art.refresh_contact(self)
 		return
 	camera.rotation.z=lerpf(camera.rotation.z,0.0,minf(1,delta*12))
 	var input:=movement_input()
@@ -360,6 +369,7 @@ func _physics_process(delta:float)->void:
 	if absf(turn)>0.01:
 		rotate_y(-turn*delta*1.65)
 	move_and_slide()
+	if is_instance_valid(body_art):body_art.refresh_contact(self)
 
 func gather_swing(tool:String)->void:
 	clear_hand()
@@ -380,6 +390,7 @@ func gather_swing(tool:String)->void:
 	else:
 		MeshFactory.sphere(weapon_pivot,.085,Vector3(0,.11,0),MeshFactory.material(Color("#bd9270")),Vector3(.8,1.3,1.0))
 	build_grip()
+	if is_instance_valid(body_art):body_art.sync_weapon(weapon_pivot)
 	animate_hand(false)
 	attack_anim.tween_callback(func():set_visual_weapon(visual_school,visual_item,visual_enchant))
 
@@ -388,6 +399,7 @@ func strike(magic:bool=false)->void:
 	animate_hand(magic)
 
 func animate_hand(magic:bool=false)->void:
+	if is_instance_valid(body_art):body_art.begin_attack(visual_school,magic)
 	if attack_anim and attack_anim.is_running():attack_anim.kill()
 	weapon_pivot.rotation=hand_rest_rotation()
 	weapon_pivot.position=hand_rest_position()

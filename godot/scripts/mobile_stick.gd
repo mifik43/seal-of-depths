@@ -66,13 +66,13 @@ func _gui_input(event:InputEvent)->void:
 func _draw()->void:
 	var center:=size*0.5
 	var radius:=minf(size.x,size.y)*0.43
-	draw_circle(center,radius,Color(0.13,0.20,0.23,0.8))
-	draw_arc(center,radius,0,TAU,48,Color("#a7d6a5") if sprint_active else Color("#d5bd85"),3.0 if sprint_active else 2.0)
+	draw_circle(center,radius,Color(.07,.17,.28,.59))
+	draw_arc(center,radius,0,TAU,48,ExpeditionUIPalette.JADE if sprint_active else ExpeditionUIPalette.AQUA,3.0 if sprint_active else 2.0)
 	if edge_sprint_enabled:
 		for i in range(4):
 			var angle:=TAU*float(i)/4.0
-			draw_arc(center,radius+4,angle-.18,angle+.18,8,Color("#a7d6a5") if sprint_active else Color(.63,.78,.62,.48),2.0,true)
-	draw_circle(center+vector*radius*0.68,radius*0.32,Color("#d2b778"))
+			draw_arc(center,radius+4,angle-.18,angle+.18,8,ExpeditionUIPalette.JADE if sprint_active else Color(.49,.81,.94,.46),2.0,true)
+	draw_circle(center+vector*radius*0.68,radius*0.32,Color("#91d8f6"))
 func _input(event:InputEvent)->void:
 	# Capture this finger outside our rectangle too. A thumb reaching past the
 	# ring must not stop walking, rotate the camera, or fire a button beneath.

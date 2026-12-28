@@ -110,12 +110,12 @@ static func write_full_hints(value:bool)->bool:
 static func read_compact_mobile()->bool:
 	var config:=ConfigFile.new()
 	if config.load("user://seal_controls.cfg")!=OK:return true
-	return config.get_value("controls","compact_mobile",true)!=false
+	return config.get_value("controls","compact_mobile_v28",true)!=false
 
 static func write_compact_mobile(value:bool)->bool:
 	var config:=ConfigFile.new()
 	config.load("user://seal_controls.cfg")
-	config.set_value("controls","compact_mobile",value)
+	config.set_value("controls","compact_mobile_v28",value)
 	return config.save("user://seal_controls.cfg")==OK
 
 ## Local input preferences, not character progress or cloud save fields.
@@ -157,4 +157,16 @@ static func write_winter_mode(value:String)->bool:
 	var config:=ConfigFile.new()
 	config.load("user://seal_controls.cfg")
 	config.set_value("graphics","winter",value)
+	return config.save("user://seal_controls.cfg")==OK
+
+
+static func read_minimap()->bool:
+	var config:=ConfigFile.new()
+	config.load("user://seal_controls.cfg")
+	return config.get_value("controls","minimap",true)!=false
+
+static func write_minimap(value:bool)->bool:
+	var config:=ConfigFile.new()
+	config.load("user://seal_controls.cfg")
+	config.set_value("controls","minimap",value)
 	return config.save("user://seal_controls.cfg")==OK

@@ -61,11 +61,15 @@ class Orb extends Control:
 		var center:=size*.5
 		var color:=tint if enabled else Color("#667780")
 		var down:=finger>=0 or mouse_down
-		var background:=Color(.055,.105,.145,.83) if not down else Color(.22,.31,.34,.94)
-		if selected:background=Color(.19,.28,.23,.90)
+		var background:=Color("#10213a").lerp(color,.20 if not down else .47)
+		background.a=.90
+		if selected:background=Color("#123c38").lerp(color,.34)
 		draw_circle(center,radius+1,Color(.015,.021,.027,.75),true,-1,true)
 		draw_circle(center,radius-1,background,true,-1,true)
-		draw_arc(center,radius-4,0,TAU,48,color,2.0,true)
+		if enabled:
+			draw_circle(center+Vector2(0,-radius*.15),radius*.69,Color(color.r,color.g,color.b,.12),true,-1,true)
+			draw_arc(center,radius-8,-PI*.94,-PI*.06,36,color.lightened(.22),2.0,true)
+		draw_arc(center,radius-4,0,TAU,48,color,3.0 if key=="attack" else 2.0,true)
 		if selected:draw_arc(center,radius-8,0,TAU,48,Color("#94d4a0"),1.5,true)
 		if cooldown>.025:
 			draw_arc(center,radius-3,-PI*.5,-PI*.5+TAU*(1.0-clampf(cooldown/duration,0,1)),48,Color("#b7d9e7"),4.0,true)
@@ -131,7 +135,7 @@ class Orb extends Control:
 				draw_polyline(PackedVector2Array([p+Vector2(-u*.58,-u*.05),p+Vector2(0,-u*.73),p+Vector2(u*.58,-u*.05),p+Vector2(0,u*.73),p+Vector2(-u*.58,-u*.05)]),c,line_width,true)
 				draw_circle(p,u*.13,c,true,-1,true)
 
-const COLORS:={"attack":"#e5bf74","skill":"#8bcfda","guard":"#a0c9a7","dodge":"#a0c9a7","field_ability_1":"#a8b7ee","field_ability_2":"#a8b7ee","target_lock":"#a8c9d3","interact":"#e8c08a","pet_tame":"#acd3a1","potion":"#dda18a","ether":"#7ec2f0","retreat":"#e0a38f","run_toggle":"#a0c9a7"}
+const COLORS:=ExpeditionUIPalette.ACTION
 const SHORT_SPELLS:={"whirl":"Вихрь","fortress":"Крепость","ice":"Лёд","meteor":"Метеор","arrow":"Стрела","windstep":"Шаг","renew":"Лечение","sanctuary":"Свет","mirror_ward":"Печать","star_step":"Шаг","amber_spark":"Разряд","moon_font":"Источник","ember_bolt":"Огонь","glacier_shard":"Мороз","storm_chain":"Гроза","light_mend":"Лечение","runic_aegis":"Оберег"}
 var stick:ExpeditionMobileStick
 var orbs:Dictionary={}
@@ -148,7 +152,9 @@ var target_title:String=""
 var target_detail:String=""
 var enemy_hp:int=-1
 var enemy_max:int=1
+var hero_name:String=""
 var hero_level:int=1
+var points:int=0
 var gold:int=0
 var hp:int=1
 var max_hp:int=1
@@ -181,10 +187,10 @@ func build()->void:
 	name="CompactCombatHUD"
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
 	panel_style=StyleBoxFlat.new()
-	panel_style.bg_color=Color(.025,.045,.065,.75)
+	panel_style.bg_color=Color(.025,.055,.12,.84)
 	panel_style.set_corner_radius_all(10)
 	panel_style.set_border_width_all(1)
-	panel_style.border_color=Color(.46,.51,.51,.50)
+	panel_style.border_color=Color(.34,.58,.74,.66)
 	stick=ExpeditionMobileStick.new()
 	stick.name="CompactJoystick"
 	add_child(stick)
@@ -199,9 +205,20 @@ func build()->void:
 		orb.activated.connect(func():action_requested.emit(key))
 		add_child(orb)
 		orbs[key]=orb
-	for pair in [["hero","Герой"],["party","Отряд"],["world","Мир"],["system","Меню"]]:
+	for pair in [["hero","Герой","menu:hero"],["inventory","Рюкзак","inventory"],["map","Карта","map"],["party","Отряд","menu:party"],["world","Мир","menu:world"],["system","Меню","menu:system"]]:
 		var key:String=pair[0]
-		menus[key]=nav_button(str(pair[1]),"menu:"+key)
+		var nav:=nav_button(str(pair[1]),str(pair[2]))
+		nav.icon=ExpeditionUIPalette.icon(key,ExpeditionUIPalette.color(key))
+		nav.expand_icon=true
+		nav.add_theme_constant_override("icon_max_width",21)
+		nav.vertical_icon_alignment=VERTICAL_ALIGNMENT_TOP
+		nav.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		ExpeditionUIPalette.paint(nav,ExpeditionUIPalette.color(key))
+		for mode in ["normal","hover","pressed","hover_pressed","disabled","focus"]:
+			var skin:=nav.get_theme_stylebox(mode) as StyleBoxFlat
+			skin.content_margin_top=3;skin.content_margin_bottom=3
+			skin.content_margin_left=4;skin.content_margin_right=4
+		menus[key]=nav
 	for pair in [["balanced","Баланс"],["assault","Натиск"],["defense","Защита"],["precision","Точность"]]:
 		var key:String=pair[0]
 		stances[key]=nav_button(str(pair[1]),"stance:"+key)
@@ -245,13 +262,14 @@ func layout()->void:
 	var portrait:=height>width
 	var margin:=12.0
 	stat_rect=Rect2(margin,margin,205,94)
-	var nav_w:=82.0
-	var nav_h:=58.0 if portrait else 48.0
+	var nav_w:=74.0
+	var nav_h:=52.0 if portrait else 58.0
+	var nav_cols:=3 if portrait else 6
 	var count:=0
 	for key in menus:
-		var column:=count%2 if portrait else count
-		var row:=floori(float(count)/2.0) if portrait else 0
-		place(menus[key],Vector2(width-margin-(2 if portrait else 4)*(nav_w+4)+column*(nav_w+4),margin+row*(nav_h+4)),Vector2(nav_w,nav_h))
+		var column:=count%nav_cols
+		var row:=floori(float(count)/float(nav_cols))
+		place(menus[key],Vector2(width-margin-nav_cols*(nav_w+4)+column*(nav_w+4),margin+row*(nav_h+4)),Vector2(nav_w,nav_h))
 		count+=1
 	count=0
 	for key in stances:
@@ -259,9 +277,12 @@ func layout()->void:
 		var row:=floori(float(count)/2.0) if portrait else 0
 		place(stances[key],Vector2(width-margin-(2 if portrait else 4)*(nav_w+4)+column*(nav_w+4),margin+row*(nav_h+4)),Vector2(nav_w,nav_h))
 		count+=1
-	var target_width:=minf(400,width-2*margin if portrait else width-630)
-	var target_y:=142.0 if portrait else margin
-	target_rect=Rect2((width-target_width)*.5,target_y,target_width,70)
+	var target_left:=stat_rect.end.x+10
+	var target_right:=width-margin-(nav_cols*(nav_w+4) if not fighting else 4*(nav_w+4))-10
+	var target_width:=minf(400,width-2*margin if portrait else maxf(120,target_right-target_left))
+	var target_y:=130.0 if portrait else margin
+	var target_x:float=(width-target_width)*.5 if portrait else target_left+maxf(0,(target_right-target_left-target_width)*.5)
+	target_rect=Rect2(target_x,target_y,target_width,70)
 	var notice_width:=minf(500,width-2*margin)
 	notice_rect=Rect2((width-notice_width)*.5,target_y+78,notice_width,61)
 	place(stick,Vector2(18,height-166),Vector2(146,146))
@@ -294,8 +315,10 @@ func set_edge_sprint(enabled:bool)->void:
 
 func sync_snapshot(s:ExpeditionState,target:Dictionary,quest:String="")->void:
 	var stats:=s.stats()
-	hero_level=s.level;gold=s.gold;hp=s.hp;max_hp=stats.hp;mp=s.mp;max_mp=stats.mp;xp=s.xp;max_xp=s.xp_need()
+	hero_name=s.hero_name;hero_level=s.level;points=s.points;gold=s.gold;hp=s.hp;max_hp=stats.hp;mp=s.mp;max_mp=stats.mp;xp=s.xp;max_xp=s.xp_need()
+	var was_fighting:=fighting
 	fighting=not s.active_enemy.is_empty();field=s.is_field_region();bow=s.has_bow()
+	if fighting!=was_fighting:layout()
 	target_ready=not target.is_empty()
 	base_attack_ready=not fighting or s.bow_attack_ready()
 	base_skill_ready=s.mp>=int(ExpeditionState.CLASSES[s.class_id].cost) and (not fighting or s.bow_attack_ready(true))
@@ -305,12 +328,13 @@ func sync_snapshot(s:ExpeditionState,target:Dictionary,quest:String="")->void:
 	skill_caption="Меткий" if bow and s.class_id=="ranger" else "Навык"
 	for key in menus:
 		menus[key].visible=not fighting
+	menus.hero.text="Герой ★" if points>0 else "Герой"
 	for key in stances:
 		stances[key].visible=fighting
 		stances[key].set_pressed_no_signal(s.combat_stance==key)
 	stick.visible=not fighting
 	orbs.run_toggle.visible=not fighting
-	orbs.interact.visible=not fighting
+	orbs.interact.visible=not fighting and target_ready
 	orbs.attack.visible=true
 	orbs.skill.visible=fighting or field or bow
 	orbs.guard.visible=fighting or field
@@ -402,6 +426,7 @@ func sync_timing(s:ExpeditionState,field_cooldowns:Dictionary,dodge_left:float,s
 	orbs.dodge.set_status("Уворот",not fighting and dodge_left<=.025 and stamina>=22,false,dodge_left,1.15)
 	orbs.run_toggle.set_status("Бег" if run_mode else "Авто" if stick.sprint_active else "Шаг",not fighting,run_mode or stick.sprint_active)
 	orbs.run_toggle.tooltip_text="Переключить постоянный бег · зелёная дуга показывает активный режим"
+	orbs.interact.visible=not fighting and (target_ready or building)
 	orbs.interact.set_status("Строй" if building else "Действие",not fighting and (target_ready or building))
 	orbs.potion.set_status("HP ×"+str(potion_count),base_potion_ready and (not fighting or turn_left<=.025))
 	orbs.ether.set_status("MP ×"+str(ether_count),base_ether_ready and (not fighting or turn_left<=.025))
@@ -454,22 +479,25 @@ func gauge(box:Rect2,value:float,maximum:float,color:Color)->void:
 func _draw()->void:
 	if not is_instance_valid(stick) or stat_rect.size.x<=0:return
 	draw_style_box(panel_style,stat_rect)
-	text_fit("Ур. %d · %d монет"%[hero_level,gold],Rect2(stat_rect.position+Vector2(8,3),Vector2(189,19)),16,Color("#e9cc90"))
+	text_fit("%s · %d ур."%[hero_name,hero_level],Rect2(stat_rect.position+Vector2(8,3),Vector2(129,19)),16,ExpeditionUIPalette.TEXT)
+	text_fit("◉ %d"%gold,Rect2(stat_rect.position+Vector2(140,3),Vector2(57,19)),15,ExpeditionUIPalette.GOLD,true)
 	var bar_width:=122.0
-	for line in [["HP",hp,max_hp,Color("#c56b66")],["MP",mp,max_mp,Color("#69adcf")]]:
+	for line in [["HP",hp,max_hp,ExpeditionUIPalette.RUBY],["MP",mp,max_mp,ExpeditionUIPalette.AQUA]]:
 		var y:=stat_rect.position.y+(29 if line[0]=="HP" else 47)
 		text_fit(str(line[0]),Rect2(stat_rect.position.x+8,y,27,13),13,Color("#e7e9dc"))
 		var r:=Rect2(stat_rect.position.x+39,y,bar_width,13)
 		gauge(r,float(line[1]),float(line[2]),line[3])
 		text_fit("%d/%d"%[line[1],line[2]],Rect2(r.position,r.size),12,Color("#f5f2e7"),true)
-	gauge(Rect2(stat_rect.position+Vector2(8,69),Vector2(189,5)),xp,max_xp,Color("#d6b36c"))
-	gauge(Rect2(stat_rect.position+Vector2(8,79),Vector2(189,7)),stamina,max_stamina,Color("#82ba91"))
+	text_fit("XP",Rect2(stat_rect.position+Vector2(8,64),Vector2(25,11)),11,ExpeditionUIPalette.GOLD)
+	gauge(Rect2(stat_rect.position+Vector2(39,66),Vector2(155,6)),xp,max_xp,ExpeditionUIPalette.GOLD)
+	text_fit("БЕГ",Rect2(stat_rect.position+Vector2(8,77),Vector2(30,11)),11,ExpeditionUIPalette.JADE)
+	gauge(Rect2(stat_rect.position+Vector2(39,79),Vector2(155,7)),stamina,max_stamina,ExpeditionUIPalette.JADE)
 	if not target_title.is_empty():
 		draw_style_box(panel_style,target_rect)
 		text_fit(target_title,Rect2(target_rect.position+Vector2(9,3),Vector2(target_rect.size.x-18,24)),19,Color("#f0d7a2"),true)
 		if enemy_hp>=0:
 			var r:=Rect2(target_rect.position+Vector2(20,29),Vector2(target_rect.size.x-40,13))
-			gauge(r,enemy_hp,enemy_max,Color("#bd756e"))
+			gauge(r,enemy_hp,enemy_max,ExpeditionUIPalette.RUBY)
 			text_fit("%d/%d HP"%[enemy_hp,enemy_max],r,12,Color("#f8f2e6"),true)
 		text_fit(target_detail,Rect2(target_rect.position+Vector2(9,44 if enemy_hp>=0 else 31),Vector2(target_rect.size.x-18,20)),15,Color("#c9dddc"),true)
 	if notice_visible:

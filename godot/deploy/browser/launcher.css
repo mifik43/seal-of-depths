@@ -12,3 +12,13 @@ button{font:inherit;cursor:pointer;border:1px solid #b6a46c;border-radius:10px;p
 a{color:#dfc487;text-underline-offset:3px}a:focus-visible{outline:2px solid #76bdc4}
 
 .account-link{display:block;text-align:center;padding:11px 10px;margin-top:8px;border:1px solid #687c71;border-radius:10px;background:#243c3b;color:#e8d095;font-weight:650;text-decoration:none}.account-link:hover{background:#32504d}
+
+/* 0.28: consistent spectral RPG palette and large mobile targets. */
+:root{color-scheme:dark;--ui-bg:#0c172d;--ui-panel:#14243f;--ui-text:#f1f5ff;--ui-jade:#54e0b0;--ui-amber:#ffd36c;--ui-sky:#54ceff;--ui-violet:#bb9bff}
+#start-screen{background:radial-gradient(ellipse at 75% 15%,#29466caa,transparent 58%),radial-gradient(ellipse at 16% 85%,#233966cc,transparent 60%),#0c172d;color:var(--ui-text)}
+#start-screen .brand{color:var(--ui-amber)}
+#play{background:linear-gradient(115deg,#49cfac,#68dbe5);color:#08213a;border:1px solid #b7ffe8;min-height:54px;font-weight:800;box-shadow:0 6px 24px #54e0b039}
+#play:hover{background:#a7f2dc}
+#play:focus-visible,#full:focus-visible,#portrait-continue:focus-visible{outline:3px solid var(--ui-amber);outline-offset:3px}
+#start-screen a{color:var(--ui-sky)}
+#full{background:#14243fc9;border:1px solid #6cc3d8;color:#e5faff}
