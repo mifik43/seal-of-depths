@@ -4,7 +4,8 @@ The input is the original static textured glTF, not an external rig/animation.
 The output retains original UVs, PBR maps, normals and indexes. Everything
 else is local, deterministic, and the renderer can use one skinned draw.
 """
-import json, math, struct, sys, pathlib
+import json, math, struct, sys, pathlib, io
+from PIL import Image
 kind,src,dst=sys.argv[1:]
 assert kind in ("wolf","ram","dragon")
 blob=pathlib.Path(src).read_bytes()
@@ -164,6 +165,27 @@ doc["nodes"]=nodes;doc["scenes"]=[{"nodes":[0]}];doc["scene"]=0
 for mat in doc["materials"]:
  mat["pbrMetallicRoughness"]["metallicFactor"]=0
  if "normalTexture" in mat:mat["normalTexture"]["scale"]=.85
+# Use game-ready texture dimensions. The source 2048px texture set
+# creates >8 MiB GPU-ready imports for every animal. 1024px color/normal
+# remain detailed near the camera, with a 512px packed roughness/AO map.
+# Compact every buffer view, replacing the source image bytes rather than
+# retaining dead 2K image data in the shipped GLB.
+image_bytes={}
+for image in doc["images"]:
+ i=image["bufferView"];v=doc["bufferViews"][i];start=v.get("byteOffset",0)
+ im=Image.open(io.BytesIO(buf[start:start+v["byteLength"]])).convert("RGB")
+ limit=512 if "orm" in image.get("name","").lower() else 1024
+ im.thumbnail((limit,limit),Image.Resampling.LANCZOS)
+ out=io.BytesIO();im.save(out,format="JPEG",quality=92,subsampling=0,optimize=True)
+ image_bytes[i]=out.getvalue();image["mimeType"]="image/jpeg"
+compact=bytearray()
+for i,view in enumerate(doc["bufferViews"]):
+ start=view.get("byteOffset",0)
+ content=image_bytes.get(i,buf[start:start+view["byteLength"]])
+ compact.extend(b"\0"*((-len(compact))%4))
+ view["byteOffset"]=len(compact);view["byteLength"]=len(content)
+ compact.extend(content)
+buf=compact
 doc["buffers"][0]["byteLength"]=len(buf)
 doc["asset"]["generator"]="Seal of Depths CC0 fauna rig"
 jsn=json.dumps(doc,separators=(",",":")).encode()
