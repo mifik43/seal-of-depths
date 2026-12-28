@@ -1,0 +1,107 @@
+class_name ExpeditionPlayer
+extends CharacterBody3D
+signal action_pressed(id: String)
+var camera:Camera3D
+var weapon_pivot:Node3D
+var mobile:bool=false
+var controls_locked:bool=true
+var look_sensitivity:float=0.0026
+var attack_anim:Tween
+var touch_index:int=-1
+
+func build() -> void:
+	collision_layer=2
+	collision_mask=1|4
+	var collider:=CollisionShape3D.new()
+	var capsule:=CapsuleShape3D.new()
+	capsule.radius=0.36
+	capsule.height=1.78
+	collider.shape=capsule
+	add_child(collider)
+	camera=Camera3D.new()
+	camera.position=Vector3(0,0.65,0)
+	camera.fov=75
+	camera.near=0.06
+	camera.far=75
+	add_child(camera)
+	camera.current=true
+	weapon_pivot=MeshFactory.pivot(camera,Vector3(0.47,-0.43,-0.76))
+	weapon_pivot.rotation=Vector3(-0.29,0,-0.43)
+	set_visual_weapon("blade")
+
+func set_visual_weapon(school:String)->void:
+	for child in weapon_pivot.get_children():
+		weapon_pivot.remove_child(child)
+		child.queue_free()
+	if school=="fire" or school=="light":
+		var wood:=MeshFactory.material(Color("#77604e"))
+		MeshFactory.cylinder(weapon_pivot,0.035,0.045,0.82,Vector3(0,0.26,0),wood)
+		MeshFactory.sphere(weapon_pivot,0.12,Vector3(0,0.77,0),MeshFactory.glow(Color("#f4a35e") if school=="fire" else Color("#f0dfa0"),1.4))
+	elif school=="impact":
+		var mat:=MeshFactory.material(Color("#b4b5b4"),0.4,0.7)
+		MeshFactory.cylinder(weapon_pivot,0.035,0.04,0.72,Vector3(0,0.26,0),MeshFactory.material(Color("#806140")))
+		MeshFactory.box(weapon_pivot,Vector3(0.22,0.18,0.22),Vector3(0,0.68,0),mat)
+	else:
+		MeshFactory.sword(weapon_pivot,Vector3.ZERO,school=="light")
+
+func lock_controls(locked:bool)->void:
+	controls_locked=locked
+	if locked:
+		Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+		touch_index=-1
+		velocity=Vector3.ZERO
+
+func capture_mouse()->void:
+	if not mobile and not controls_locked:
+		Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
+
+func look(relative:Vector2)->void:
+	if controls_locked:
+		return
+	rotate_y(-relative.x*look_sensitivity)
+	camera.rotation.x=clampf(camera.rotation.x-relative.y*look_sensitivity,-1.2,1.2)
+
+func _unhandled_input(event:InputEvent)->void:
+	if event.is_action_pressed("ui_cancel"):
+		Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+	elif event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT and not controls_locked and not mobile:
+		capture_mouse()
+	elif event is InputEventMouseMotion and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED:
+		look(event.relative)
+	elif event is InputEventScreenTouch:
+		if event.pressed and event.position.x>get_viewport().get_visible_rect().size.x*0.38 and not controls_locked:
+			touch_index=event.index
+		elif not event.pressed and event.index==touch_index:
+			touch_index=-1
+	elif event is InputEventScreenDrag and event.index==touch_index:
+		look(event.relative*1.6)
+	for id in ["interact","attack","skill","guard","potion","ether","retreat","inventory","save","rest"]:
+		if event.is_action_pressed(id) and not event.is_echo():
+			action_pressed.emit(id)
+
+func _physics_process(delta:float)->void:
+	if controls_locked:
+		velocity=Vector3.ZERO
+		return
+	if not is_on_floor():
+		velocity.y-=18.0*delta
+	else:
+		velocity.y=-0.1
+	var input:=Input.get_vector("move_left","move_right","move_forward","move_back")
+	var direction:=basis*Vector3(input.x,0,input.y)
+	var speed:=4.0 if Input.is_action_pressed("sprint") else 2.85
+	velocity.x=direction.x*speed
+	velocity.z=direction.z*speed
+	var turn:=Input.get_axis("look_left","look_right")
+	if absf(turn)>0.01:
+		rotate_y(-turn*delta*1.65)
+	move_and_slide()
+
+func strike(magic:bool=false)->void:
+	if attack_anim and attack_anim.is_running():
+		attack_anim.kill()
+	weapon_pivot.rotation=Vector3(-0.29,0,-0.43)
+	attack_anim=create_tween()
+	attack_anim.tween_property(weapon_pivot,"rotation",Vector3(-0.84,0.12,-1.05 if magic else -0.91),0.14).set_trans(Tween.TRANS_CUBIC)
+	attack_anim.tween_property(weapon_pivot,"rotation",Vector3(0.30,-0.20,0.52),0.12)
+	attack_anim.tween_property(weapon_pivot,"rotation",Vector3(-0.29,0,-0.43),0.23)

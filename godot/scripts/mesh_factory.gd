@@ -1,0 +1,135 @@
+class_name MeshFactory
+extends RefCounted
+## Model components are real 3D meshes, no billboard/sprite monsters.
+static func material(color: Color, roughness: float=0.85, metallic: float=0.0, texture: Texture2D=null, tiling: Vector3=Vector3.ONE) -> StandardMaterial3D:
+	var m:=StandardMaterial3D.new()
+	m.albedo_color=color
+	m.roughness=roughness
+	m.metallic=metallic
+	m.albedo_texture=texture
+	m.uv1_scale=tiling
+	return m
+
+static func glow(color: Color, strength: float=1.0) -> StandardMaterial3D:
+	var m:=material(color,0.65)
+	m.emission_enabled=true
+	m.emission=color
+	m.emission_energy_multiplier=strength
+	return m
+
+static func instance(parent: Node3D, mesh: Mesh, mat: Material, pos: Vector3=Vector3.ZERO, rot: Vector3=Vector3.ZERO, scale_value: Vector3=Vector3.ONE) -> MeshInstance3D:
+	var n:=MeshInstance3D.new()
+	n.mesh=mesh
+	n.material_override=mat
+	n.position=pos
+	n.rotation=rot
+	n.scale=scale_value
+	parent.add_child(n)
+	return n
+
+static func box(parent: Node3D,size: Vector3,pos: Vector3,mat: Material,rot: Vector3=Vector3.ZERO) -> MeshInstance3D:
+	var mesh:=BoxMesh.new()
+	mesh.size=size
+	return instance(parent,mesh,mat,pos,rot)
+
+static func sphere(parent: Node3D,radius: float,pos: Vector3,mat: Material,scaling: Vector3=Vector3.ONE) -> MeshInstance3D:
+	var mesh:=SphereMesh.new()
+	mesh.radius=radius
+	mesh.height=radius*2.0
+	mesh.radial_segments=20
+	mesh.rings=10
+	return instance(parent,mesh,mat,pos,Vector3.ZERO,scaling)
+
+static func cylinder(parent: Node3D,top: float,bottom: float,height: float,pos: Vector3,mat: Material,rot: Vector3=Vector3.ZERO) -> MeshInstance3D:
+	var mesh:=CylinderMesh.new()
+	mesh.top_radius=top
+	mesh.bottom_radius=bottom
+	mesh.height=height
+	mesh.radial_segments=16
+	mesh.rings=1
+	return instance(parent,mesh,mat,pos,rot)
+
+static func pivot(parent:Node3D,pos:Vector3=Vector3.ZERO)->Node3D:
+	var n:=Node3D.new()
+	n.position=pos
+	parent.add_child(n)
+	return n
+
+static func solid_box(parent:Node3D,size:Vector3,pos:Vector3,mat:Material)->StaticBody3D:
+	var b:=StaticBody3D.new()
+	b.position=pos
+	b.collision_layer=1
+	b.collision_mask=0
+	parent.add_child(b)
+	box(b,size,Vector3.ZERO,mat)
+	var collider:=CollisionShape3D.new()
+	var shape:=BoxShape3D.new()
+	shape.size=size
+	collider.shape=shape
+	b.add_child(collider)
+	return b
+
+static func sword(parent: Node3D, pos: Vector3=Vector3.ZERO, luminous: bool=false)->Node3D:
+	var n:=pivot(parent,pos)
+	var steel:=material(Color("#c5cad0"),0.32,0.72)
+	var edge:=material(Color("#ede6d7"),0.28,0.79)
+	var bronze:=material(Color("#ad8248"),0.48,0.65)
+	var leather:=material(Color("#533d32"))
+	box(n,Vector3(0.10,0.26,0.10),Vector3(0,0.05,0),leather)
+	cylinder(n,0.073,0.083,0.07,Vector3(0,-0.10,0),bronze)
+	box(n,Vector3(0.40,0.055,0.10),Vector3(0,0.22,0),bronze)
+	box(n,Vector3(0.12,0.65,0.045),Vector3(0,0.58,0),steel)
+	box(n,Vector3(0.035,0.64,0.052),Vector3(0.062,0.58,0),edge)
+	cylinder(n,0,0.065,0.14,Vector3(0,0.96,0),edge)
+	if luminous:
+		box(n,Vector3(0.022,0.52,0.052),Vector3(0,0.60,0),glow(Color("#eacb8b"),1.1))
+	return n
+
+static func humanoid(parent: Node3D, style: String, tint: Color, steel_tex:Texture2D=null)->Dictionary:
+	# Character proportions approximately 1.8 m. Each arm and leg is a separate
+	# pivot for actual 3D idle, walking and strike animations.
+	var rig:=pivot(parent)
+	var metal:=material(Color("#777d83"),0.48,0.48,steel_tex)
+	var gold:=material(Color("#ad8950"),0.46,0.54)
+	var cloth:=material(tint,0.96)
+	var boots:=material(Color("#392e2b"),0.91)
+	var skin:=material(Color("#a58a72") if style=="npc" else Color("#d6ccb3"),0.9)
+	var upper:=pivot(rig,Vector3(0,0.97,0))
+	box(upper,Vector3(0.52,0.61,0.31),Vector3(0,0.26,0),cloth)
+	box(upper,Vector3(0.57,0.42,0.30),Vector3(0,0.29,-0.075),metal)
+	box(upper,Vector3(0.58,0.10,0.35),Vector3(0,-0.03,0),gold)
+	sphere(upper,0.23,Vector3(0,0.74,0),skin,Vector3(0.90,1.10,0.90))
+	box(upper,Vector3(0.29,0.105,0.20),Vector3(0,0.58,-0.06),skin)
+	if style!="npc":
+		cylinder(upper,0.16,0.25,0.19,Vector3(0,0.89,0),metal)
+		for x in [-0.09,0.09]:
+			sphere(upper,0.036,Vector3(x,0.76,-0.19),glow(Color("#e8a767") if style=="boss" else Color("#9fc9d3"),1.8))
+	else:
+		cylinder(upper,0.22,0.27,0.12,Vector3(0,0.91,0),cloth)
+		for x in [-0.085,0.085]:
+			box(upper,Vector3(0.045,0.023,0.02),Vector3(x,0.76,-0.205),boots)
+	var left_arm:=pivot(upper,Vector3(-0.34,0.48,0))
+	var right_arm:=pivot(upper,Vector3(0.34,0.48,0))
+	for arm in [left_arm,right_arm]:
+		sphere(arm,0.15,Vector3(0,0.015,0),metal,Vector3(1.0,0.82,1.05))
+		cylinder(arm,0.095,0.085,0.31,Vector3(0,-0.18,0),cloth)
+		cylinder(arm,0.085,0.072,0.29,Vector3(0,-0.46,-0.035),metal)
+		sphere(arm,0.085,Vector3(0,-0.63,-0.04),skin)
+	var left_leg:=pivot(rig,Vector3(-0.14,0.94,0))
+	var right_leg:=pivot(rig,Vector3(0.14,0.94,0))
+	for leg in [left_leg,right_leg]:
+		cylinder(leg,0.12,0.10,0.43,Vector3(0,-0.25,0),cloth)
+		sphere(leg,0.10,Vector3(0,-0.48,0),metal)
+		cylinder(leg,0.085,0.11,0.33,Vector3(0,-0.68,0),metal)
+		box(leg,Vector3(0.19,0.15,0.32),Vector3(0,-0.86,-0.065),boots)
+	if style!="npc":
+		var blade:=sword(right_arm,Vector3(0,-0.60,-0.05),style=="boss")
+		blade.rotation.x=-1.42
+		box(left_arm,Vector3(0.33,0.53,0.12),Vector3(-0.02,-0.34,-0.15),metal)
+		box(left_arm,Vector3(0.10,0.43,0.15),Vector3(-0.02,-0.34,-0.18),gold)
+	if style=="boss":
+		rig.scale=Vector3(1.30,1.30,1.30)
+		box(upper,Vector3(0.76,0.08,0.12),Vector3(0,0.99,-0.04),gold)
+		for x in [-0.18,0.0,0.18]:
+			cylinder(upper,0,0.06,0.18,Vector3(x,1.10,0),gold)
+	return {"rig":rig,"left_arm":left_arm,"right_arm":right_arm,"left_leg":left_leg,"right_leg":right_leg}

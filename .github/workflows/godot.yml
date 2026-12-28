@@ -1,0 +1,32 @@
+name: Godot 3D prototype
+on:
+  push:
+    branches: ['engine/godot']
+    paths: ['godot/**', '.github/workflows/godot.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  godot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install official Godot 4.8
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip -o /tmp/godot.zip
+          unzip -q /tmp/godot.zip -d /tmp/godot-engine
+          chmod +x /tmp/godot-engine/Godot_v4.8-stable_linux.x86_64
+          echo /tmp/godot-engine >> "$GITHUB_PATH"
+      - name: Import project
+        run: |
+          set -euo pipefail
+          Godot_v4.8-stable_linux.x86_64 --headless --path godot --editor --import --quit 2>&1 | tee /tmp/import.log
+          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' /tmp/import.log; then exit 1; fi
+      - name: Test rules, physics, and gameplay
+        run: |
+          set -euo pipefail
+          timeout 90s Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://tests/test_suite.gd --fixed-fps 60 2>&1 | tee /tmp/tests.log
+          if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:' /tmp/tests.log; then exit 1; fi
+          grep -E 'GODOT TESTS: [0-9]+/[0-9]+ passed' /tmp/tests.log

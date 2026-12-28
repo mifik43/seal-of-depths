@@ -1,0 +1,7 @@
+.godot/
+build/
+*.tmp
+*.pck
+*.wasm
+*.x86_64
+export_credentials.cfg

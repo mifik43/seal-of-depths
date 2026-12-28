@@ -1,0 +1,329 @@
+class_name ExpeditionHUD
+extends CanvasLayer
+signal new_requested(hero:String,race:String,school:String)
+signal resume_requested
+signal action_requested(id:String)
+
+var root:Control
+var ui_theme:Theme
+var creation:PanelContainer
+var top_left:PanelContainer
+var top_right:PanelContainer
+var bottom:PanelContainer
+var crosshair:Label
+var status_label:Label
+var quest_label:Label
+var message_label:Label
+var target_label:Label
+var health_bar:ProgressBar
+var mana_bar:ProgressBar
+var xp_bar:ProgressBar
+var combat_label:Label
+var buttons:Dictionary={}
+var touch_controls:PanelContainer
+var dialog:PanelContainer
+var dialog_body:VBoxContainer
+var dialog_title:Label
+var service_open:bool=false
+var name_field:LineEdit
+var race_select:OptionButton
+var class_select:OptionButton
+var preview_label:Label
+var sound_button:Button
+var mobile:bool=false
+
+func style(bg:Color,border:Color,radius:int=10)->StyleBoxFlat:
+	var b:=StyleBoxFlat.new()
+	b.bg_color=bg
+	b.border_color=border
+	b.set_border_width_all(1)
+	b.set_corner_radius_all(radius)
+	b.content_margin_left=12
+	b.content_margin_right=12
+	b.content_margin_top=8
+	b.content_margin_bottom=8
+	return b
+
+func build_theme()->Theme:
+	var t:=Theme.new()
+	t.default_font_size=18
+	t.set_color("font_color","Label",Color("#e9e9dc"))
+	t.set_stylebox("panel","PanelContainer",style(Color(0.055,0.085,0.11,0.92),Color("#776847"),12))
+	t.set_stylebox("normal","Button",style(Color("#293c42"),Color("#7e7763"),7))
+	t.set_stylebox("hover","Button",style(Color("#3a5153"),Color("#d5bb78"),7))
+	t.set_stylebox("pressed","Button",style(Color("#4b4935"),Color("#dec892"),7))
+	t.set_stylebox("disabled","Button",style(Color("#1c282d"),Color("#46565a"),7))
+	t.set_color("font_color","Button",Color("#efe1b7"))
+	t.set_color("font_disabled_color","Button",Color("#859293"))
+	t.set_stylebox("background","ProgressBar",style(Color("#111b24"),Color("#4a5a62"),4))
+	t.set_stylebox("fill","ProgressBar",style(Color("#8dbe92"),Color("#93bb91"),4))
+	return t
+
+func text_label(value:String,size:int=18,color:Color=Color("#e9e9dc"))->Label:
+	var l:=Label.new()
+	l.text=value
+	l.add_theme_font_size_override("font_size",size)
+	l.add_theme_color_override("font_color",color)
+	l.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	l.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	return l
+
+func button(label:String,fn:Callable,disabled:bool=false)->Button:
+	var b:=Button.new()
+	b.text=label
+	b.custom_minimum_size=Vector2(70,43)
+	b.disabled=disabled
+	b.focus_mode=Control.FOCUS_NONE
+	b.pressed.connect(fn)
+	return b
+
+func panel_at(preset:Control.LayoutPreset,offset:Vector4)->PanelContainer:
+	var p:=PanelContainer.new()
+	root.add_child(p)
+	p.set_anchors_preset(preset)
+	p.offset_left=offset.x
+	p.offset_top=offset.y
+	p.offset_right=offset.z
+	p.offset_bottom=offset.w
+	return p
+
+func vertical(parent:Control,space:int=7)->VBoxContainer:
+	var v:=VBoxContainer.new()
+	v.add_theme_constant_override("separation",space)
+	parent.add_child(v)
+	return v
+
+func horizontal(parent:Control,space:int=5)->HBoxContainer:
+	var h:=HBoxContainer.new()
+	h.add_theme_constant_override("separation",space)
+	parent.add_child(h)
+	return h
+
+func bar(parent:Control,color:Color,caption:String)->ProgressBar:
+	parent.add_child(text_label(caption,14,Color("#bdcbd0")))
+	var b:=ProgressBar.new()
+	b.custom_minimum_size=Vector2(180,17)
+	b.show_percentage=false
+	b.add_theme_stylebox_override("fill",style(color,color,4))
+	parent.add_child(b)
+	return b
+
+func build(is_mobile:bool)->void:
+	mobile=is_mobile
+	ui_theme=build_theme()
+	root=Control.new()
+	root.theme=ui_theme
+	root.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	add_child(root)
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	top_left=panel_at(Control.PRESET_TOP_LEFT,Vector4(14,14,342,194))
+	var tl:=vertical(top_left,4)
+	tl.add_child(text_label("ПЕЧАТЬ ГЛУБИН   /   GODOT 3D",19,Color("#e7cb8f")))
+	status_label=text_label("",16)
+	tl.add_child(status_label)
+	health_bar=bar(tl,Color("#bc6660"),"Здоровье")
+	mana_bar=bar(tl,Color("#639fc2"),"Мана")
+	xp_bar=bar(tl,Color("#cba269"),"Опыт")
+	top_right=panel_at(Control.PRESET_TOP_RIGHT,Vector4(-339,14,-14,150))
+	var tr:=vertical(top_right,5)
+	tr.add_child(text_label("ЗАДАНИЕ · ПЕРВАЯ ПЕЧАТЬ",17,Color("#d9c18d")))
+	quest_label=text_label("",16)
+	tr.add_child(quest_label)
+
+	crosshair=text_label("+",30,Color("#f1daad"))
+	crosshair.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	crosshair.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	root.add_child(crosshair)
+	crosshair.set_anchors_preset(Control.PRESET_CENTER)
+	crosshair.offset_left=-18
+	crosshair.offset_right=18
+	crosshair.offset_top=-20
+	crosshair.offset_bottom=20
+
+	bottom=panel_at(Control.PRESET_CENTER_BOTTOM,Vector4(-530,-184,530,-14))
+	var v:=vertical(bottom,5)
+	target_label=text_label("Подойди к Раданy. E — взаимодействие",19,Color("#f1d89e"))
+	target_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(target_label)
+	combat_label=text_label("",16,Color("#f4bca3"))
+	combat_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(combat_label)
+	message_label=text_label("WASD · мышь / стрелки · E / I · Esc — освободить курсор",16,Color("#bcd0cf"))
+	message_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(message_label)
+	var action_row:=horizontal(v,6)
+	action_row.alignment=BoxContainer.ALIGNMENT_CENTER
+	var specs:=[["interact","E · Действие"],["attack","1 · Атака"],["skill","2 · Навык"],["guard","3 · Защита"],["potion","4 · Зелье"],["ether","6 · Мана"],["retreat","5 · Отступить"],["inventory","I · Рюкзак"],["save","F5 · Сохранить"]]
+	for pair in specs:
+		var id:=str(pair[0])
+		var b:=button(pair[1],func():action_requested.emit(id))
+		action_row.add_child(b)
+		buttons[id]=b
+	sound_button=button("Звук",func():action_requested.emit("sound"))
+	action_row.add_child(sound_button)
+
+	touch_controls=panel_at(Control.PRESET_BOTTOM_LEFT,Vector4(12,-315,228,-190))
+	var t:=vertical(touch_controls,4)
+	t.add_child(text_label("Движение / свайп обзор",14))
+	var row:=horizontal(t)
+	for dir in [["move_left","A"],["move_forward","W"],["move_back","S"],["move_right","D"]]:
+		var move_id:=str(dir[0])
+		var b:=Button.new()
+		b.text=dir[1]
+		b.custom_minimum_size=Vector2(44,44)
+		b.focus_mode=Control.FOCUS_NONE
+		b.button_down.connect(func():Input.action_press(move_id))
+		b.button_up.connect(func():Input.action_release(move_id))
+		row.add_child(b)
+	touch_controls.visible=mobile
+
+	make_creation()
+	dialog=panel_at(Control.PRESET_CENTER,Vector4(-345,-290,345,290))
+	var outer:=vertical(dialog,7)
+	var header:=horizontal(outer)
+	dialog_title=text_label("",24,Color("#e9cc90"))
+	dialog_title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	header.add_child(dialog_title)
+	header.add_child(button("Закрыть",func():close_service()))
+	var scroll:=ScrollContainer.new()
+	scroll.custom_minimum_size=Vector2(0,480)
+	scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	outer.add_child(scroll)
+	dialog_body=VBoxContainer.new()
+	dialog_body.add_theme_constant_override("separation",9)
+	dialog_body.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	scroll.add_child(dialog_body)
+	dialog.hide()
+	show_creation()
+
+func make_creation()->void:
+	creation=panel_at(Control.PRESET_CENTER,Vector4(-370,-275,370,275))
+	var c:=vertical(creation,12)
+	var title:=text_label("ПЕЧАТЬ ГЛУБИН",36,Color("#f0d7a2"))
+	title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	c.add_child(title)
+	var subtitle:=text_label("GODOT 4.8  /  3D-ПРОТОТИП  ·  ПЕРВАЯ ПЕЧАТЬ",16,Color("#bccecb"))
+	subtitle.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	c.add_child(subtitle)
+	c.add_child(text_label("Создай героя. Исследуй каменные катакомбы, победи стража, найди добычу и открой врата. Это отдельный поход: сохранения браузерной RPG не заменяются.",17))
+	c.add_child(text_label("Имя героя",15,Color("#d6c498")))
+	name_field=LineEdit.new()
+	name_field.max_length=24
+	name_field.text="Арден"
+	name_field.custom_minimum_size=Vector2(0,44)
+	c.add_child(name_field)
+	var row:=horizontal(c,10)
+	var r:=vertical(row)
+	r.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	r.add_child(text_label("Раса",15))
+	race_select=OptionButton.new()
+	race_select.custom_minimum_size=Vector2(0,43)
+	for id in ExpeditionState.RACES:
+		race_select.add_item(ExpeditionState.RACES[id].name)
+		race_select.set_item_metadata(race_select.item_count-1,id)
+	r.add_child(race_select)
+	var cl:=vertical(row)
+	cl.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	cl.add_child(text_label("Класс",15))
+	class_select=OptionButton.new()
+	class_select.custom_minimum_size=Vector2(0,43)
+	for id in ExpeditionState.CLASSES:
+		class_select.add_item(ExpeditionState.CLASSES[id].name)
+		class_select.set_item_metadata(class_select.item_count-1,id)
+	cl.add_child(class_select)
+	preview_label=text_label("",19,Color("#d7d2bb"))
+	c.add_child(preview_label)
+	race_select.item_selected.connect(func(_i):update_creation_preview())
+	class_select.item_selected.connect(func(_i):update_creation_preview())
+	update_creation_preview()
+	c.add_child(button("Начать новый поход",func():new_requested.emit(name_field.text,str(race_select.get_selected_metadata()),str(class_select.get_selected_metadata()))))
+	c.add_child(button("Продолжить сохранение Godot",func():resume_requested.emit(),not ExpeditionSave.exists()))
+	c.add_child(text_label("ПК: WASD, мышь/стрелки, E, I, клавиши 1–6. Смартфон: экранные кнопки, свайп обзор; удобнее горизонтально.",15,Color("#9eb6b7")))
+
+func update_creation_preview()->void:
+	var s:=ExpeditionState.new()
+	s.new_hero("Арден",str(race_select.get_selected_metadata()),str(class_select.get_selected_metadata()))
+	var t:=s.stats()
+	preview_label.text="%d HP  ·  %d MP  ·  АТК %d  ·  ЗАЩ %d\nНавык: %s (%d MP)"%[t.hp,t.mp,t.atk,t.def,ExpeditionState.CLASSES[s.class_id].skill,ExpeditionState.CLASSES[s.class_id].cost]
+
+func show_creation()->void:
+	creation.show()
+	top_left.hide()
+	top_right.hide()
+	bottom.hide()
+	crosshair.hide()
+	touch_controls.hide()
+	dialog.hide()
+
+func show_game()->void:
+	creation.hide()
+	top_left.show()
+	top_right.show()
+	bottom.show()
+	crosshair.show()
+	touch_controls.visible=mobile
+
+func notify(message:String)->void:
+	message_label.text=message
+
+func refresh(s:ExpeditionState,target:Dictionary)->void:
+	var t:=s.stats()
+	status_label.text="%s · %s %s\nУровень %d · АТК %d · ЗАЩ %d · %d ◉"%[s.hero_name,ExpeditionState.RACES[s.race_id].name,ExpeditionState.CLASSES[s.class_id].name,s.level,t.atk,t.def,s.gold]
+	health_bar.max_value=t.hp
+	health_bar.value=s.hp
+	health_bar.tooltip_text="%d/%d HP"%[s.hp,t.hp]
+	mana_bar.max_value=t.mp
+	mana_bar.value=s.mp
+	mana_bar.tooltip_text="%d/%d MP"%[s.mp,t.mp]
+	xp_bar.max_value=s.xp_need()
+	xp_bar.value=s.xp
+	xp_bar.tooltip_text="%d/%d XP · очки %d"%[s.xp,s.xp_need(),s.points]
+	quest_label.text="Поговори с капитаном Раданом." if s.quest==0 else "Сундук: %s  ·  Страж: %s\n%s"%["✓" if s.chest_opened else "—","✓" if s.gate_open() else "—","Вернись к Раданy." if s.quest_ready() else "Открой печать." if s.quest==1 else "✓ Поручение завершено!"]
+	var fighting:=not s.active_enemy.is_empty()
+	combat_label.visible=fighting
+	if fighting:
+		var e:Dictionary=ExpeditionState.ENEMIES[s.active_enemy]
+		var p:=s.combat_preview("skill")
+		combat_label.text="%s · %d/%d HP · %s · слабость: %s"%[e.name,s.enemy_hp[s.active_enemy],e.hp,s.intent(),ExpeditionState.SCHOOLS[e.weak[0]]]
+		target_label.text="БОЙ · d20 | Навык: %s · ~%d урона · %d MP"%[ExpeditionState.CLASSES[s.class_id].skill,p.damage,p.cost]
+	else:
+		target_label.text=str(target.get("title","Исследуй катакомбы · E у объекта"))
+	buttons.interact.disabled=fighting or target.is_empty()
+	buttons.attack.disabled=not fighting
+	buttons.skill.disabled=not fighting or s.mp<int(ExpeditionState.CLASSES[s.class_id].cost)
+	buttons.guard.disabled=not fighting
+	buttons.retreat.disabled=not fighting
+	buttons.potion.disabled=s.quantity("potion")==0 or s.hp>=t.hp
+	buttons.ether.disabled=s.quantity("ether")==0 or s.mp>=t.mp
+	buttons.inventory.disabled=fighting
+	buttons.save.disabled=fighting
+	buttons.potion.text="4 · Зелье ×"+str(s.quantity("potion"))
+	buttons.ether.text="6 · Мана ×"+str(s.quantity("ether"))
+
+func clear_service(title:String)->void:
+	service_open=true
+	dialog_title.text=title
+	for child in dialog_body.get_children():
+		dialog_body.remove_child(child)
+		child.queue_free()
+	dialog.show()
+
+func add_text(value:String,size:int=18,color:Color=Color("#e9e9dc"))->void:
+	dialog_body.add_child(text_label(value,size,color))
+
+func add_action(label:String,action_id:String,disabled:bool=false)->void:
+	dialog_body.add_child(button(label,func():action_requested.emit(action_id),disabled))
+
+func add_row(label:String,description:String,action_text:String,id:String,disabled:bool=false)->void:
+	var row:=horizontal(dialog_body,8)
+	var info:=vertical(row,2)
+	info.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	info.add_child(text_label(label,18,Color("#ebd29c")))
+	info.add_child(text_label(description,15,Color("#c3d0ca")))
+	row.add_child(button(action_text,func():action_requested.emit(id),disabled))
+
+func close_service()->void:
+	service_open=false
+	dialog.hide()
+	action_requested.emit("close")
