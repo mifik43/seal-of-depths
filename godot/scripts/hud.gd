@@ -63,7 +63,7 @@ func build_theme()->Theme:
 	var t:=Theme.new()
 	t.default_font_size=18
 	t.set_color("font_color","Label",Color("#e9e9dc"))
-	t.set_stylebox("panel","PanelContainer",style(Color(0.055,0.085,0.13,0.92),Color("#776847"),12))
+	t.set_stylebox("panel","PanelContainer",style(Color(0.055,0.085,0.14,0.92),Color("#776847"),12))
 	t.set_stylebox("normal","Button",style(Color("#293c42"),Color("#7e7763"),7))
 	t.set_stylebox("hover","Button",style(Color("#3a5153"),Color("#d5bb78"),7))
 	t.set_stylebox("pressed","Button",style(Color("#4b4935"),Color("#dec892"),7))
@@ -261,7 +261,7 @@ func make_creation()->void:
 	var title:=text_label("ПЕЧАТЬ ГЛУБИН",36,Color("#f0d7a2"))
 	title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	c.add_child(title)
-	var subtitle:=text_label("GODOT 4.8  /  ВЕРСИЯ 0.13 · WEB + ANDROID",16,Color("#bccecb"))
+	var subtitle:=text_label("GODOT 4.8  /  ВЕРСИЯ 0.14 · WEB + ANDROID",16,Color("#bccecb"))
 	subtitle.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	c.add_child(subtitle)
 	c.add_child(text_label("Создай героя. Можно начать с катакомб или охотничьих угодий, тренироваться, развиваться и вернуться к сюжетным заданиям. Сохранения браузерной RPG не заменяются.",17))
@@ -320,6 +320,8 @@ func make_creation()->void:
 			new_requested.emit(name_field.text,str(race_select.get_selected_metadata()),str(class_select.get_selected_metadata()))))
 	c.add_child(button("Продолжить сохранение Godot",func():resume_requested.emit(),not ExpeditionSave.exists()))
 	c.add_child(button("Личный кабинет · облачные сохранения",func():action_requested.emit("cloud")))
+	if OS.get_name()=="Android" and not OS.has_feature("web"):
+		c.add_child(button("Android · скачать обновление",func():action_requested.emit("android_update")))
 	c.add_child(button("Перенос сохранения между устройствами",func():action_requested.emit("transfer")))
 	c.add_child(button("Совместный поход · отдельный сервер",func():get_tree().change_scene_to_file("res://scenes/network_lab.tscn")))
 	if OS.has_feature("web") or OS.has_feature("mobile"):
@@ -431,7 +433,11 @@ func update_stamina(value:float,maximum:float,running:bool)->void:
 	stamina_text.text="%d/%d · %s"%[value,maximum,"Бег" if running else "Шаг"]
 
 func add_tabs(values:Array,selected:String)->void:
-	var row:=horizontal(dialog_body,4)
+	var row:=GridContainer.new()
+	row.columns=4
+	row.add_theme_constant_override("h_separation",4)
+	row.add_theme_constant_override("v_separation",4)
+	dialog_body.add_child(row)
 	for pair in values:
 		var id:String=pair[1]
 		var b:=button(pair[0],func():action_requested.emit("filter:"+id),id==selected)
@@ -456,14 +462,20 @@ func add_inventory(s:ExpeditionState,category:String)->void:
 		grid.add_child(card)
 		var box:=vertical(card,4)
 		var heading:=horizontal(box,5)
-		var badge:=text_label({"weapon":"⚔","armor":"⬟","supply":"✚","material":"◆","tool":"⚒"}[item.type],25,Color("#ddc68b"))
+		var badge:=text_label({"weapon":"⚔","armor":"⬟","supply":"✚","material":"◆","tool":"⚒","accessory":"◇"}[item.type],25,Color("#ddc68b"))
 		heading.add_child(badge)
 		var title:=text_label(item.name+" ×"+str(s.quantity(id)),18,Color("#eddaa7"))
 		title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		heading.add_child(title)
 		box.add_child(text_label(item.desc,15,Color("#bfcdcd")))
-		var equipped:bool=id in [s.weapon,s.armor]
-		if item.type in ["weapon","armor"]:
+		var equipped:bool=id in [s.weapon,s.armor,s.accessory]
+		if item.type=="accessory":
+			var old:Dictionary=ExpeditionState.ITEMS.get(s.accessory,{})
+			var attack_delta:int=int(item.get("atk",0))-int(old.get("atk",0))
+			var defense_delta:int=int(item.get("def",0))-int(old.get("def",0))
+			box.add_child(text_label("Надето" if equipped else "%+d АТК · %+d ЗАЩ"%[attack_delta,defense_delta],15,Color("#8ac89b")))
+			box.add_child(button("Надето" if equipped else "Надеть",func():action_requested.emit("equip:"+id),equipped))
+		elif item.type in ["weapon","armor"]:
 			var key:="atk" if item.type=="weapon" else "def"
 			var old_item:String=s.weapon if item.type=="weapon" else s.armor
 			var diff:int=int(item.get(key,0))-int(ExpeditionState.ITEMS.get(old_item,{}).get(key,0))

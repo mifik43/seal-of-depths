@@ -58,8 +58,7 @@ func build()->void:
 		var angle:=float(i)*TAU/28.0
 		var center:=Vector3(88+cos(angle)*113,-4,64+sin(angle)*94)
 		var radius:=world_rng.randf_range(14,26)
-		MeshFactory.sphere(self,radius,center,MeshFactory.material(Color("#687884").lerp(Color("#9ca5ac"),world_rng.randf())),Vector3(1.15,0.82,1.0))
-		MeshFactory.sphere(self,radius*0.43,center+Vector3(0,radius*0.48,0),MeshFactory.material(Color("#c6d5de")),Vector3(1.2,0.8,1.1))
+		ExpeditionScenery.mountain(self,center,radius*1.18,radius*1.32,92715+i*29,true)
 	for c in [Vector2i(7,5),Vector2i(10,11),Vector2i(13,8),Vector2i(15,5),Vector2i(17,12),Vector2i(8,23),Vector2i(13,26),Vector2i(18,21),Vector2i(19,27),Vector2i(25,6),Vector2i(29,10),Vector2i(32,7),Vector2i(36,9),Vector2i(39,5),Vector2i(25,23),Vector2i(30,25),Vector2i(35,28),Vector2i(40,22),Vector2i(41,28)]:
 		pine(c)
 	for c in [Vector2i(6,10),Vector2i(12,4),Vector2i(16,8),Vector2i(18,8),Vector2i(19,19),Vector2i(26,5),Vector2i(31,11),Vector2i(37,8),Vector2i(33,25),Vector2i(40,26),Vector2i(36,30)]:
@@ -124,6 +123,8 @@ func build_terrain()->void:
 	var shader:=Shader.new()
 	shader.code="""shader_type spatial;
 		render_mode cull_disabled;
+		uniform sampler2D grass_photo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+		uniform sampler2D stone_photo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 		varying vec3 wp;
 		varying float slope;
 		float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
@@ -134,7 +135,9 @@ func build_terrain()->void:
 			vec3 moss=mix(vec3(.21,.32,.25),vec3(.39,.45,.32),large);
 			vec3 granite=mix(vec3(.30,.34,.39),vec3(.52,.56,.58),grain);
 			float stone=smoothstep(.22,.6,slope)+smoothstep(2.4,4.2,wp.y)*.65;
-			vec3 color=mix(moss,granite,clamp(stone,0.,1.));
+			vec3 grass_tex=texture(grass_photo,wp.xz*.25).rgb;
+			vec3 rock_tex=texture(stone_photo,wp.xz*.31+wp.yy*.07).rgb;
+			vec3 color=mix(moss*.52+grass_tex*.65,granite*.45+rock_tex*.72,clamp(stone,0.,1.));
 			float snow=smoothstep(3.8,5.5,wp.y+large*.7);
 			color=mix(color,vec3(.73,.81,.85),snow*.86);
 			float road=1.0-smoothstep(1.8,3.8,abs(wp.z-64.0));
@@ -143,6 +146,8 @@ func build_terrain()->void:
 	"""
 	var mat:=ShaderMaterial.new()
 	mat.shader=shader
+	mat.set_shader_parameter("grass_photo",preload("res://assets/terrain-grass.webp"))
+	mat.set_shader_parameter("stone_photo",stone_tex)
 	terrain_body=StaticBody3D.new()
 	terrain_body.collision_layer=1
 	terrain_body.collision_mask=0
@@ -175,7 +180,7 @@ func build_water()->void:
 			continue
 		for side in [-1,1]:
 			var x:=88.0+float(side)*8.0
-			MeshFactory.sphere(self,world_rng.randf_range(0.7,1.5),Vector3(x,terrain_height(x,z)+0.4,float(z)),stone_mat,Vector3(1.0,0.7,1.3))
+			MeshFactory.rugged_rock(self,world_rng.randf_range(.7,1.5),Vector3(x,terrain_height(x,z)+.4,float(z)),stone_mat,Vector3(1.0,.7,1.3),z*71+side)
 
 func build_bridge()->void:
 	bridge_body=MeshFactory.solid_box(self,Vector3(22.5,0.24,4.0),Vector3(88,0.16,64),wood_mat)
@@ -194,20 +199,15 @@ func pine(c:Vector2i)->void:
 	grid.set_point_solid(c,true)
 	var n:=MeshFactory.pivot(self,at(c))
 	var h:=world_rng.randf_range(4.5,7.2)
-	MeshFactory.solid_box(n,Vector3(0.48,h,0.48),Vector3(0,h*0.5,0),wood_mat).get_child(0).hide()
-	MeshFactory.cylinder(n,0.10,0.32,h,Vector3(0,h/2,0),wood_mat)
-	for j in range(4):
-		var radius:=1.85-float(j)*0.33
-		MeshFactory.cylinder(n,0.05,radius,2.4,Vector3(0,h*0.6+j*0.79,0),foliage)
-		if j>1:
-			MeshFactory.cylinder(n,0.02,radius*0.82,1.9,Vector3(0,h*0.63+j*0.79,0),MeshFactory.material(Color("#c8d6db")))
+	MeshFactory.solid_box(n,Vector3(.48,h,.48),Vector3(0,h*.5,0),wood_mat).get_child(0).hide()
+	ExpeditionScenery.tree(n,h,wood_mat,c.x*71+c.y*193+92715,true)
 
 func cliff_rock(c:Vector2i)->void:
 	grid.set_point_solid(c,true)
 	var n:=MeshFactory.pivot(self,at(c))
 	MeshFactory.solid_box(n,Vector3(2.8,2.5,2.8),Vector3(0,1.25,0),stone_mat).get_child(0).hide()
 	for j in range(4):
-		var mesh:=MeshFactory.sphere(n,world_rng.randf_range(0.7,1.5),Vector3(-0.9+j*0.6,0.6+j*0.15,0.1*j),stone_mat,Vector3(1.15,1.6,0.9))
+		var mesh:=MeshFactory.rugged_rock(n,world_rng.randf_range(.7,1.5),Vector3(-.9+j*.6,.6+j*.15,.1*j),stone_mat,Vector3(1.15,1.6,.9),c.x*71+c.y+j)
 		mesh.rotation=Vector3(0.31*j,0.66*j,-0.13*j)
 
 func high_service(c:Vector2i,id:String,caption:String)->void:

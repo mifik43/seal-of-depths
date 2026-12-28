@@ -1,0 +1,70 @@
+import assert from "node:assert/strict";
+import {createHash, webcrypto} from "node:crypto";
+import {readFile} from "node:fs/promises";
+import {
+  ORIGIN, PACKAGE_ID, MAX_APK_SIZE, MAX_CHUNK_SIZE, validateManifest,
+  fetchManifest, downloadApk
+} from "./browser/android.js";
+let checks=0;
+function check(fn) {fn();checks++;}
+async function rejects(fn) {await assert.rejects(fn);checks++;}
+const first = Uint8Array.from([0x50,0x4b,0x03,0x04,1,2,3]);
+const second = Uint8Array.from([4,5,6,7,8]);
+const expected=Buffer.concat([first,second]);
+const digest=createHash("sha256").update(expected).digest("hex");
+const make=()=>({
+  package:PACKAGE_ID,version_code:15,version_name:"0.15.0",
+  sha256:digest,size:expected.length,chunks:[
+    {path:"/android-v15-part-01.bin",size:first.length},
+    {path:"/android-v15-part-02.bin",size:second.length}
+  ]
+});
+const manifest=validateManifest(make());
+check(()=>assert.equal(manifest.size,12));
+check(()=>assert(Object.isFrozen(manifest.chunks)));
+const requests=[];
+function mock(url,options){
+  requests.push(url);
+  assert.equal(options.redirect,"error");
+  assert.equal(options.credentials,"omit");
+  assert.equal(options.mode,"same-origin");
+  if(url===ORIGIN+"/update.json")return Promise.resolve(new Response(JSON.stringify(make()),{status:200}));
+  if(url===ORIGIN+manifest.chunks[0].path)return Promise.resolve(new Response(first,{status:200}));
+  if(url===ORIGIN+manifest.chunks[1].path)return Promise.resolve(new Response(second,{status:200}));
+  throw new Error("unexpected URL");
+}
+const loaded=await fetchManifest(mock);
+check(()=>assert.deepEqual(loaded,manifest));
+const progress=[];
+const data=await downloadApk(loaded,{fetcher:mock,subtle:webcrypto.subtle,onProgress:(done,total)=>progress.push([done,total])});
+check(()=>assert.deepEqual(Buffer.from(data),expected));
+check(()=>assert.deepEqual(requests,[ORIGIN+"/update.json",...manifest.chunks.map(c=>ORIGIN+c.path)]));
+check(()=>assert.deepEqual(progress,[[0,12],[7,12],[12,12]]));
+for(const [field,value] of [
+  ["package","com.invalid"],["version_code","15"],["version_code",15.1],["version_code",0],
+  ["version_name","0.015.0"],["version_name","evil"],["sha256","a".repeat(63)],
+  ["sha256","A".repeat(64)],["size",MAX_APK_SIZE+1],["size",13],["chunks",[]],
+  ["chunks",[{path:"https://evil.example/file",size:12}]],
+  ["chunks",[{path:"/android-v15-part-01.bin?other=1",size:12}]],
+  ["chunks",[{path:"/android-v15-part-01.bin",size:7},{path:"/android-v15-part-01.bin",size:5}]],
+  ["chunks",[{path:"/android-v15-part-01.bin",size:12,url:"https://evil.example"}]],
+]){
+  let changed=make();changed[field]=value;
+  check(()=>assert.throws(()=>validateManifest(changed)));
+}
+let changed=make();changed.url="https://evil.example";
+check(()=>assert.throws(()=>validateManifest(changed)));
+changed=make();changed.size=MAX_CHUNK_SIZE+1;changed.chunks=[{path:"/android-v15-part-01.bin",size:changed.size}];
+check(()=>assert.throws(()=>validateManifest(changed)));
+await rejects(()=>fetchManifest(async()=>new Response("",{status:404})));
+await rejects(()=>fetchManifest(async()=>new Response("x".repeat(8193))));
+await rejects(()=>fetchManifest(async()=>new Response("<html>error</html>")));
+await rejects(()=>fetchManifest(async()=>{throw new Error("offline")}));
+await rejects(()=>fetchManifest(async()=>({status:200,redirected:true,url:ORIGIN+"/update.json",body:new Response(JSON.stringify(make())).body})));
+await rejects(()=>downloadApk(manifest,{subtle:webcrypto.subtle,fetcher:async()=>new Response(first.subarray(0,6))}));
+await rejects(()=>downloadApk(manifest,{subtle:webcrypto.subtle,fetcher:async()=>new Response(new Uint8Array(first.length+1))}));
+await rejects(()=>downloadApk({...make(),sha256:"a".repeat(64)},{subtle:webcrypto.subtle,fetcher:mock}));
+const aborted=new AbortController();aborted.abort();
+await rejects(()=>downloadApk(manifest,{subtle:webcrypto.subtle,fetcher:mock,signal:aborted.signal}));
+check(()=>assert.throws(()=>validateManifest({...make(),chunks:make().chunks.reverse()})));
+console.log("ANDROID WEB UPDATE: "+checks+"/"+checks+" checks passed; exact bytes verified, corruption and redirects rejected.");

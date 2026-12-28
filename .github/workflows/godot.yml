@@ -60,6 +60,21 @@ jobs:
           timeout 90s Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://tests/life_suite.gd --fixed-fps 60 2>&1 | tee /tmp/life_suite.log
           if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:' /tmp/life_suite.log; then exit 1; fi
           grep -E 'LIFE TESTS: [0-9]+/[0-9]+ PASS' /tmp/life_suite.log
+          timeout 90s Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://tests/character_art_suite.gd --fixed-fps 60 2>&1 | tee /tmp/character_art_suite.log
+          if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:' /tmp/character_art_suite.log; then exit 1; fi
+          grep -E 'CHARACTER ART TESTS: [0-9]+/[0-9]+ passed' /tmp/character_art_suite.log
+          timeout 90s Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://tests/creature_suite.gd --fixed-fps 60 2>&1 | tee /tmp/creature_suite.log
+          if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:' /tmp/creature_suite.log; then exit 1; fi
+          grep -E 'CREATURE TESTS: [0-9]+/[0-9]+ passed' /tmp/creature_suite.log
+          timeout 90s Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://tests/scenery_suite.gd --fixed-fps 60 2>&1 | tee /tmp/scenery_suite.log
+          if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:' /tmp/scenery_suite.log; then exit 1; fi
+          grep -E 'SCENERY TESTS: [0-9]+/[0-9]+ PASS' /tmp/scenery_suite.log
+          timeout 90s Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://tests/update_suite.gd --fixed-fps 60 2>&1 | tee /tmp/update_suite.log
+          if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:' /tmp/update_suite.log; then exit 1; fi
+          grep -E 'ANDROID UPDATE TESTS: [0-9]+/[0-9]+ passed' /tmp/update_suite.log
+          timeout 90s Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://tests/crafting_suite.gd --fixed-fps 60 2>&1 | tee /tmp/crafting_suite.log
+          if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:' /tmp/crafting_suite.log; then exit 1; fi
+          grep -E 'CRAFTING TESTS: [0-9]+/[0-9]+ passed' /tmp/crafting_suite.log
 
 
 
@@ -164,3 +179,18 @@ jobs:
 
           & $engine --headless --path godot --script res://tests/travel_suite.gd --fixed-fps 60 2>&1 | Tee-Object -FilePath travel_suite.log
           if ($LASTEXITCODE -ne 0 -or (Select-String -Path travel_suite.log -Pattern "SCRIPT ERROR|Parse Error|^ERROR:")) { exit 1 }
+
+          & $engine --headless --path godot --script res://tests/crafting_suite.gd --fixed-fps 60 2>&1 | Tee-Object -FilePath crafting_suite.log
+          if ($LASTEXITCODE -ne 0 -or (Select-String -Path crafting_suite.log -Pattern "SCRIPT ERROR|Parse Error|^ERROR:")) { exit 1 }
+
+          & $engine --headless --path godot --script res://tests/update_suite.gd --fixed-fps 60 2>&1 | Tee-Object -FilePath update_suite.log
+          if ($LASTEXITCODE -ne 0 -or (Select-String -Path update_suite.log -Pattern "SCRIPT ERROR|Parse Error|^ERROR:")) { exit 1 }
+
+          & $engine --headless --path godot --script res://tests/character_art_suite.gd --fixed-fps 60 2>&1 | Tee-Object -FilePath character_art_suite.log
+          if ($LASTEXITCODE -ne 0 -or (Select-String -Path character_art_suite.log -Pattern "SCRIPT ERROR|Parse Error|^ERROR:")) { exit 1 }
+
+          & $engine --headless --path godot --script res://tests/creature_suite.gd --fixed-fps 60 2>&1 | Tee-Object -FilePath creature_suite.log
+          if ($LASTEXITCODE -ne 0 -or (Select-String -Path creature_suite.log -Pattern "SCRIPT ERROR|Parse Error|^ERROR:")) { exit 1 }
+
+          & $engine --headless --path godot --script res://tests/scenery_suite.gd --fixed-fps 60 2>&1 | Tee-Object -FilePath scenery_suite.log
+          if ($LASTEXITCODE -ne 0 -or (Select-String -Path scenery_suite.log -Pattern "SCRIPT ERROR|Parse Error|^ERROR:")) { exit 1 }

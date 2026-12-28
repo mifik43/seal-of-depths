@@ -2,7 +2,7 @@ class_name ExpeditionState
 extends RefCounted
 ## Pure, testable campaign rules. World and UI may not invent item prices,
 ## damage, experience, or rewards. Separate from the legacy web campaign.
-const VERSION := 9
+const VERSION := 10
 const RACES := {
 	"human": {"name": "Человек", "hp": 6, "mp": 6, "atk": 1, "def": 0},
 	"elf": {"name": "Эльф", "hp": 0, "mp": 14, "atk": 2, "def": 0},
@@ -16,6 +16,39 @@ const CLASSES := {
 	"cleric": {"name": "Хранитель", "hp": 52, "mp": 30, "atk": 7, "def": 4, "skill": "Свет исцеления", "cost": 6, "school": "light", "weapon": "scepter"},
 }
 const ITEMS := {
+	"steel_blank":ExpeditionCrafting.ITEMS["steel_blank"],
+	"herb_extract":ExpeditionCrafting.ITEMS["herb_extract"],
+	"silver_resin":ExpeditionCrafting.ITEMS["silver_resin"],
+	"leather_strip":ExpeditionCrafting.ITEMS["leather_strip"],
+	"cured_hide":ExpeditionCrafting.ITEMS["cured_hide"],
+	"wooden_grip":ExpeditionCrafting.ITEMS["wooden_grip"],
+	"treated_board":ExpeditionCrafting.ITEMS["treated_board"],
+	"gem_powder":ExpeditionCrafting.ITEMS["gem_powder"],
+	"polished_gem":ExpeditionCrafting.ITEMS["polished_gem"],
+	"dried_meat":ExpeditionCrafting.ITEMS["dried_meat"],
+	"herb_spice":ExpeditionCrafting.ITEMS["herb_spice"],
+	"forge_knife":ExpeditionCrafting.ITEMS["forge_knife"],
+	"cleansing_salve":ExpeditionCrafting.ITEMS["cleansing_salve"],
+	"field_wrap":ExpeditionCrafting.ITEMS["field_wrap"],
+	"trail_leathers":ExpeditionCrafting.ITEMS["trail_leathers"],
+	"studded_jerkin":ExpeditionCrafting.ITEMS["studded_jerkin"],
+	"hunter_brigandine":ExpeditionCrafting.ITEMS["hunter_brigandine"],
+	"beastward_cloak":ExpeditionCrafting.ITEMS["beastward_cloak"],
+	"forest_wand":ExpeditionCrafting.ITEMS["forest_wand"],
+	"ranger_pike":ExpeditionCrafting.ITEMS["ranger_pike"],
+	"carved_scepter":ExpeditionCrafting.ITEMS["carved_scepter"],
+	"ash_staff":ExpeditionCrafting.ITEMS["ash_staff"],
+	"copper_band":ExpeditionCrafting.ITEMS["copper_band"],
+	"river_amulet":ExpeditionCrafting.ITEMS["river_amulet"],
+	"ward_ring":ExpeditionCrafting.ITEMS["ward_ring"],
+	"sun_pendant":ExpeditionCrafting.ITEMS["sun_pendant"],
+	"gem_scepter":ExpeditionCrafting.ITEMS["gem_scepter"],
+	"trail_ration":ExpeditionCrafting.ITEMS["trail_ration"],
+	"forest_broth":ExpeditionCrafting.ITEMS["forest_broth"],
+	"hunter_roast":ExpeditionCrafting.ITEMS["hunter_roast"],
+	"mountain_stew":ExpeditionCrafting.ITEMS["mountain_stew"],
+	"feast":ExpeditionCrafting.ITEMS["feast"],
+
 	"river_sabre":ExpeditionNpcSimulation.ITEMS["river_sabre"],
 	"riveted_vest":ExpeditionNpcSimulation.ITEMS["riveted_vest"],
 	"tempered_spear":ExpeditionNpcSimulation.ITEMS["tempered_spear"],
@@ -109,6 +142,7 @@ var training := {"hp": 0, "mp": 0, "atk": 0, "def": 0}
 var inventory: Dictionary = {}
 var weapon: String = ""
 var armor: String = ""
+var accessory: String = ""
 var enemy_hp: Dictionary = {}
 var quest: int = 0
 var chest_opened: bool = false
@@ -146,6 +180,7 @@ var storage:Dictionary={}
 var world_destroyed:Dictionary={}
 var resource_ready:Dictionary={}
 var npc_sim:=ExpeditionNpcSimulation.new()
+var crafting:=ExpeditionCrafting.new()
 var buildings:Dictionary={}
 var companions:Dictionary={"guardian":true,"mystic":true}
 var ally_focus:Dictionary={"guardian":50,"mystic":50}
@@ -200,6 +235,7 @@ func new_hero(hero: String, race: String, school: String) -> bool:
 	training = {"hp": 0, "mp": 0, "atk": 0, "def": 0}
 	weapon = str(CLASSES[class_id]["weapon"])
 	armor = ""
+	accessory = ""
 	inventory = {"potion": 3, "ether": 1, "herb": 2, "ore": 1}
 	inventory[weapon] = 1
 	enemy_hp = {}
@@ -237,6 +273,7 @@ func new_hero(hero: String, race: String, school: String) -> bool:
 	world_destroyed={}
 	resource_ready={}
 	npc_sim=ExpeditionNpcSimulation.new()
+	crafting=ExpeditionCrafting.new()
 	buildings={}
 	companions={"guardian":true,"mystic":true}
 	ally_focus={"guardian":50,"mystic":50}
@@ -256,7 +293,8 @@ func stats() -> Dictionary:
 	var c: Dictionary = CLASSES[class_id]
 	var w: Dictionary = ITEMS.get(weapon, {})
 	var a: Dictionary = ITEMS.get(armor, {})
-	return {"hp": int(r.hp+c.hp+training.hp*8+(level-1)*5+(12 if talents.has("vigor") else 0)), "mp": int(r.mp+c.mp+training.mp*5+(level-1)*3+(8 if talents.has("focus") else 0)), "atk": int(r.atk+c.atk+training.atk*2+w.get("atk",0)+level-1+(2 if talents.has("channel") else 0)), "def": int(r.def+c.def+training.def+a.get("def",0)+(level-1)/2.0+(2 if talents.has("bulwark") else 0))}
+	var trinket:Dictionary=ITEMS.get(accessory,{})
+	return {"hp": int(r.hp+c.hp+training.hp*8+(level-1)*5+(12 if talents.has("vigor") else 0)), "mp": int(r.mp+c.mp+training.mp*5+(level-1)*3+(8 if talents.has("focus") else 0)), "atk": int(r.atk+c.atk+training.atk*2+w.get("atk",0)+trinket.get("atk",0)+level-1+(2 if talents.has("channel") else 0)), "def": int(r.def+c.def+training.def+a.get("def",0)+trinket.get("def",0)+(level-1)/2.0+(2 if talents.has("bulwark") else 0))}
 
 func quantity(id: String) -> int:
 	return int(inventory.get(id, 0))
@@ -310,6 +348,8 @@ func equip(id: String) -> bool:
 		weapon = id
 	elif kind=="armor":
 		armor = id
+	elif kind=="accessory":
+		accessory=id
 	else:
 		return false
 	return true
@@ -321,7 +361,7 @@ func buy(id: String) -> bool:
 	return give(id)
 
 func sell(id: String) -> bool:
-	if not active_enemy.is_empty() or not ITEMS.has(id) or int(ITEMS[id].sell)<=0 or (id in [weapon,armor] and quantity(id)==1) or gold+int(ITEMS[id].sell)>100000:
+	if not active_enemy.is_empty() or not ITEMS.has(id) or int(ITEMS[id].sell)<=0 or (id in [weapon,armor,accessory] and quantity(id)==1) or gold+int(ITEMS[id].sell)>100000:
 		return false
 	if not take(id):
 		return false
@@ -895,7 +935,7 @@ func storage_transfer(cell:String,item:String,amount:int,deposit:bool)->bool:
 	var box:Dictionary=storage[cell]
 	var current:int=int(box.get(item,0))
 	if deposit:
-		if (item in [weapon,armor] and quantity(item)-amount<1) or quantity(item)<amount or current+amount>99 or (current==0 and box.size()>=ExpeditionBuildRules.STORAGE_TYPES):
+		if (item in [weapon,armor,accessory] and quantity(item)-amount<1) or quantity(item)<amount or current+amount>99 or (current==0 and box.size()>=ExpeditionBuildRules.STORAGE_TYPES):
 			return false
 		take(item,amount)
 		box[item]=current+amount
@@ -941,7 +981,7 @@ func claim_highland(reward:String)->bool:
 	return true
 
 func save_data() -> Dictionary:
-	return {"version":VERSION,"hero_name":hero_name,"race":race_id,"class":class_id,"level":level,"xp":xp,"points":points,"gold":gold,"hp":hp,"mp":mp,"training":training.duplicate(),"inventory":inventory.duplicate(),"weapon":weapon,"armor":armor,"enemy_hp":enemy_hp.duplicate(),"quest":quest,"chest":chest_opened,"herbs":herbs_collected,"won":won,"region":region,"frontier_ore":frontier_ore,"frontier_herbs":frontier_herbs,"smith_stage":smith_stage,"herb_stage":herb_stage,"city_reward":city_reward,"talents":talents.duplicate(),"deep_quest":deep_quest,"deep_clues":deep_clues.duplicate(),"deep_runes":deep_runes,"deep_attempts":deep_attempts,"deep_trap":deep_trap,"deep_cache":deep_cache,"deep_reward":deep_reward,"wild_origin":wild_origin,"contracts":contracts.duplicate(true),"field_discoveries":field_discoveries.duplicate(),"world_destroyed":world_destroyed.duplicate(),"resource_ready":resource_ready.duplicate(),"npc_sim":npc_sim.save_data(),"buildings":buildings.duplicate(),"companions":companions.duplicate(),"ally_focus":ally_focus.duplicate(),"world_minutes":world_minutes,"camp_stage":camp_stage,"camp_processed":camp_processed,"camp_night_kills":camp_night_kills,"survey_claimed":survey_claimed,"storage":storage.duplicate(true),"highland_quest":highland_quest,"highland_sites":highland_sites.duplicate(),"highland_boss":highland_boss,"highland_reward":highland_reward}
+	return {"version":VERSION,"hero_name":hero_name,"race":race_id,"class":class_id,"level":level,"xp":xp,"points":points,"gold":gold,"hp":hp,"mp":mp,"training":training.duplicate(),"inventory":inventory.duplicate(),"weapon":weapon,"armor":armor,"accessory":accessory,"enemy_hp":enemy_hp.duplicate(),"quest":quest,"chest":chest_opened,"herbs":herbs_collected,"won":won,"region":region,"frontier_ore":frontier_ore,"frontier_herbs":frontier_herbs,"smith_stage":smith_stage,"herb_stage":herb_stage,"city_reward":city_reward,"talents":talents.duplicate(),"deep_quest":deep_quest,"deep_clues":deep_clues.duplicate(),"deep_runes":deep_runes,"deep_attempts":deep_attempts,"deep_trap":deep_trap,"deep_cache":deep_cache,"deep_reward":deep_reward,"wild_origin":wild_origin,"contracts":contracts.duplicate(true),"field_discoveries":field_discoveries.duplicate(),"world_destroyed":world_destroyed.duplicate(),"resource_ready":resource_ready.duplicate(),"npc_sim":npc_sim.save_data(),"crafting":crafting.save_data(),"buildings":buildings.duplicate(),"companions":companions.duplicate(),"ally_focus":ally_focus.duplicate(),"world_minutes":world_minutes,"camp_stage":camp_stage,"camp_processed":camp_processed,"camp_night_kills":camp_night_kills,"survey_claimed":survey_claimed,"storage":storage.duplicate(true),"highland_quest":highland_quest,"highland_sites":highland_sites.duplicate(),"highland_boss":highland_boss,"highland_reward":highland_reward}
 
 static func integer(value: Variant, lo: int, hi: int) -> bool:
 	return (typeof(value)==TYPE_INT or typeof(value)==TYPE_FLOAT) and is_finite(float(value)) and float(value)==floor(float(value)) and float(value)>=lo and float(value)<=hi
@@ -991,6 +1031,12 @@ static func load_data(raw: Variant) -> ExpeditionState:
 		return null
 	s.weapon=d.weapon
 	s.armor=d.armor
+	if int(d.version)>=10:
+		if typeof(d.get("accessory"))!=TYPE_STRING:
+			return null
+		if d.accessory!="" and (not ITEMS.has(d.accessory) or ITEMS[d.accessory].type!="accessory" or s.quantity(d.accessory)<1):
+			return null
+		s.accessory=d.accessory
 	if d.enemy_hp.size()!=(3 if int(d.version)==1 else 4 if int(d.version)==2 else ENEMIES.size()):
 		return null
 	for id in ENEMIES:
@@ -1155,6 +1201,9 @@ static func load_data(raw: Variant) -> ExpeditionState:
 				s.resource_ready[id]=s.world_minutes+ExpeditionResources.duration(id)
 		if s.smith_stage>0 and s.quantity("pickaxe")==0:s.give("pickaxe")
 		if s.herb_stage>0 and s.quantity("herbal_knife")==0:s.give("herbal_knife")
+	if int(d.version)>=10:
+		s.crafting=ExpeditionCrafting.from_data(d.get("crafting"))
+		if s.crafting==null:return null
 	if int(d.version)>=9:
 		s.npc_sim=ExpeditionNpcSimulation.from_data(d.get("npc_sim"))
 		if s.npc_sim==null:return null

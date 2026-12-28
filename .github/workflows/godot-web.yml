@@ -43,6 +43,8 @@ jobs:
           if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:' /tmp/web-export.log; then exit 1; fi
           python3 godot/deploy/prepare_web.py "$RUNNER_TEMP/raw" "$RUNNER_TEMP/site"
           node godot/deploy/test_web_loader.mjs "$RUNNER_TEMP/site"
+          node godot/deploy/test_android_update.mjs
+          python3 godot/deploy/test_prepare_android_update.py
       - name: Upload static Web preview
         uses: actions/upload-artifact@v4
         with:

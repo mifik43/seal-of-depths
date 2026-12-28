@@ -28,6 +28,7 @@ const MOB_CELLS:={"shade":Vector2i(5,7),"reaver":Vector2i(5,12),"lich":Vector2i(
 var trap_model:Node3D
 var core:Node3D
 var cache_lid:Node3D
+var cache_loot:Node3D
 var crystal_light:OmniLight3D
 var clue_models:Dictionary={}
 
@@ -51,6 +52,7 @@ func build()->void:
 				grid.set_point_solid(c,true)
 				MeshFactory.solid_box(self,Vector3(4,3.8,4),cell_position(c)+Vector3(0,1.9,0),wall_mat)
 	grid.set_point_solid(DEEP_GATE,true)
+	ExpeditionScenery.masonry(self,stone_mat,3.8)
 	for cell in [Vector2i(3,5),Vector2i(3,11),Vector2i(12,5),Vector2i(12,11),DEEP_GATE]:
 		add_arch(cell,cell==DEEP_GATE)
 	for c in [Vector2i(1,2),Vector2i(7,3),Vector2i(1,7),Vector2i(7,9),Vector2i(1,13),Vector2i(7,12),Vector2i(9,8),Vector2i(15,9),Vector2i(10,2),Vector2i(15,12)]:
@@ -104,13 +106,16 @@ func make_trap()->void:
 
 func make_cache()->void:
 	var n:=MeshFactory.pivot(self,cell_position(CACHE))
-	MeshFactory.solid_box(n,Vector3(1.2,0.65,0.85),Vector3(0,0.325,0),wood_mat)
-	for x in [-0.40,0.40]:
-		MeshFactory.box(n,Vector3(0.10,0.67,0.86),Vector3(x,0.34,0),bronze_mat)
-	cache_lid=MeshFactory.pivot(n,Vector3(0,0.65,0.41))
-	MeshFactory.box(cache_lid,Vector3(1.3,0.23,0.88),Vector3(0,0.12,-0.42),wood_mat)
+	n.name="ArchivistCoffer"
+	n.scale=Vector3.ONE*1.05
+	var model:=ExpeditionChestModel.build(n,wood_mat,bronze_mat,true)
+	cache_lid=model.lid
+	cache_loot=model.loot
 	marker(n,"Тайник архивариуса",1.4)
 	interactables.append({"id":"deep_cache","pos":n.position,"title":"Открыть тайник"})
+
+func animate_cache(animated:bool=true)->void:
+	ExpeditionChestModel.open_model(cache_lid,cache_loot,animated)
 
 func make_deep_gate()->void:
 	gate=StaticBody3D.new()
@@ -154,8 +159,8 @@ func make_core(c:Vector2i)->void:
 
 func sync_crypt(s:ExpeditionState)->void:
 	trap_model.visible=s.talents.has("trap_sense") and s.deep_trap==0
-	if s.deep_cache:
-		cache_lid.rotation.x=1.25
+	if s.deep_cache and not cache_lid.has_meta("opening"):
+		animate_cache(false)
 	if s.deep_gate_open():
 		open_deep_gate()
 	if s.deep_reward!="":

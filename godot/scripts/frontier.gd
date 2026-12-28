@@ -30,10 +30,8 @@ func build()->void:
 	wood_mat=MeshFactory.material(Color("#a38a6a"),0.90,0,timber_tex)
 	bronze_mat=MeshFactory.material(Color("#99754a"),0.50,0.5)
 	magic_mat=MeshFactory.glow(Color("#b8e3d3"),0.85)
-	grass=MeshFactory.material(Color("#746c42"),0.97,0)
-	grass.albedo_texture=preload("res://assets/terrain-grass.webp")
-	grass.uv1_scale=Vector3(23,19,1)
-	roof_mat=MeshFactory.material(Color("#584641"),0.94,0,timber_tex)
+	grass=ExpeditionScenery.ground_material()
+	roof_mat=MeshFactory.material(Color("#a58a69"),0.88,0,timber_tex)
 	foliage=MeshFactory.material(Color("#517248"),0.93)
 	water=MeshFactory.material(Color("#588e99"),0.20,0.08)
 	grid.region=Rect2i(Vector2i.ZERO,FRONTIER_SIZE)
@@ -61,6 +59,14 @@ func build()->void:
 	npc(Vector2i(8,10),"resident","Мирон · житель гавани",Color("#72694b"),Vector3(0,0,1.5))
 	npc(Vector2i(5,12),"resident2","Ада · жительница гавани",Color("#82608a"),Vector3(1.4,0,0))
 	npc(Vector2i(20,12),"resident3","Ольвар · житель Дозора",Color("#8c7449"),Vector3(0,0,1.4))
+	npc(Vector2i(10,9),"leatherworker","Рута · кожевница",Color("#ac7850"),Vector3.ZERO)
+	npc(Vector2i(9,12),"woodworker","Яромир · плотник",Color("#67734b"),Vector3.ZERO)
+	npc(Vector2i(11,11),"jeweler","Селена · ювелир",Color("#9275a3"),Vector3.ZERO)
+	npc(Vector2i(5,9),"cook","Марта · повар",Color("#9b6254"),Vector3.ZERO)
+	craft_stall(Vector2i(10,9),"leatherworker")
+	craft_stall(Vector2i(9,12),"woodworker")
+	craft_stall(Vector2i(11,11),"jeweler")
+	craft_stall(Vector2i(5,9),"cook")
 	workshop(Vector2i(7,11),true)
 	workshop(Vector2i(4,12),false)
 	npc(Vector2i(21,9),"ironwatch","Тарен · комендант",Color("#83768f"),Vector3.ZERO)
@@ -109,8 +115,8 @@ func house(c:Vector2i,large:bool)->void:
 	var h:=3.7 if large else 3.2
 	MeshFactory.solid_box(n,Vector3(3.7,h,3.65),Vector3(0,h/2,0),wall_mat)
 	# Timber framing, recessed plaster panels, tiled eaves and shutters.
-	var plaster:=MeshFactory.material(Color("#c6b79b"),0.97,0,stone_tex)
-	var tile:=MeshFactory.material(Color("#795247") if large else Color("#646967"),0.94,0,timber_tex)
+	var plaster:=ExpeditionScenery.plaster_material()
+	var tile:=ExpeditionScenery.roof_material(large)
 	for side in [0,1,2,3]:
 		var f:=MeshFactory.pivot(n)
 		f.rotation.y=side*PI/2
@@ -203,23 +209,50 @@ func dark_window()->StandardMaterial3D:
 func fountain(c:Vector2i)->void:
 	grid.set_point_solid(c,true)
 	var n:=MeshFactory.pivot(self,cell_position(c))
-	MeshFactory.solid_box(n,Vector3(2.55,0.52,2.55),Vector3(0,0.26,0),stone_mat)
-	MeshFactory.cylinder(n,1.25,1.25,0.13,Vector3(0,0.57,0),water)
-	MeshFactory.cylinder(n,0.50,0.72,1.5,Vector3(0,1.08,0),stone_mat)
-	MeshFactory.cylinder(n,0.92,0.43,0.18,Vector3(0,1.84,0),stone_mat)
-	MeshFactory.sphere(n,0.24,Vector3(0,2.03,0),water,Vector3(0.7,1.5,0.7))
+	ExpeditionScenery.fountain(n,stone_mat)
 
 func tree(c:Vector2i)->void:
 	grid.set_point_solid(c,true)
 	var n:=MeshFactory.pivot(self,cell_position(c))
-	MeshFactory.solid_box(n,Vector3(0.7,3.3,0.7),Vector3(0,1.65,0),wood_mat).get_child(0).hide()
-	MeshFactory.cylinder(n,.13,.34,4.1,Vector3(0,2.05,0),wood_mat)
-	for k in range(5):
-		var a:=float(k)*TAU/5.0
-		MeshFactory.cylinder(n,.06,.12,1.65,Vector3(cos(a)*.47,3.2,sin(a)*.47),wood_mat,Vector3(sin(a)*.65,0,-cos(a)*.65))
-		var green:=MeshFactory.material(Color("#3c6038").lerp(Color("#74964a"),float(k)/5.0))
-		MeshFactory.rugged_rock(n,1.36,Vector3(cos(a)*.9,3.75+sin(a)*.23,sin(a)*.9),green,Vector3(1.1,.9,1.0),k+c.x+c.y)
-	MeshFactory.rugged_rock(n,1.5,Vector3(0,4.6,0),foliage,Vector3(1.0,.78,1.0),c.x+c.y)
+	MeshFactory.solid_box(n,Vector3(.72,4.0,.72),Vector3(0,2.0,0),wood_mat).get_child(0).hide()
+	ExpeditionScenery.tree(n,4.0+fmod(float(c.x*c.y)*.17,1.2),wood_mat,c.x*139+c.y*47)
+
+func craft_stall(c:Vector2i,kind:String)->void:
+	# All craft displays are offset inside the role's own square and are
+	# decorative; no new solid cells or interaction targets.
+	var n:=MeshFactory.pivot(self,cell_position(c)+Vector3(1.12,0,1.03))
+	var work_top:=MeshFactory.material(Color("#c4a582"),.90,0,timber_tex)
+	for x in [-.47,.47]:
+		for z in [-.25,.25]:
+			MeshFactory.cylinder(n,.043,.060,.78,Vector3(x,.39,z),wood_mat)
+	MeshFactory.box(n,Vector3(1.20,.12,.70),Vector3(0,.82,0),work_top)
+	var iron:=MeshFactory.material(Color("#8f9494"),.44,.68,steel_tex)
+	match kind:
+		"leatherworker":
+			var leather:=MeshFactory.material(Color("#9c7757"),.83,0,preload("res://assets/material-leather-v1.webp"))
+			MeshFactory.box(n,Vector3(.56,.035,.42),Vector3(.15,.901,.02),leather)
+			for i in range(3):
+				MeshFactory.cylinder(n,.07,.07,.30,Vector3(-.34,.92,-.17+i*.16),leather,Vector3(0,0,PI/2))
+			MeshFactory.cylinder(n,.018,.02,.28,Vector3(.31,.91,-.20),iron,Vector3(PI/2,0,0))
+		"woodworker":
+			for i in range(4):
+				MeshFactory.cylinder(n,.073,.085,.65,Vector3(0,.91,-.23+i*.15),wood_mat,Vector3(0,0,PI/2))
+			MeshFactory.box(n,Vector3(.34,.045,.10),Vector3(.06,1.03,.04),iron)
+			MeshFactory.cylinder(n,.036,.04,.16,Vector3(.31,1.03,.04),wood_mat,Vector3(0,0,PI/2))
+		"jeweler":
+			MeshFactory.box(n,Vector3(.53,.04,.38),Vector3(0,.90,0),MeshFactory.material(Color("#573d59"),.92))
+			for i in range(4):
+				var color:Color=[Color("#77c3c6"),Color("#c390d1"),Color("#c78d60"),Color("#9fc494")][i]
+				MeshFactory.rugged_rock(n,.055,Vector3(-.19+i*.13,.955,-.04),MeshFactory.material(color,.23,.22),Vector3(1.3,1.0,.81),i+93)
+			MeshFactory.cylinder(n,.09,.11,.08,Vector3(.42,.93,.01),bronze_mat)
+		"cook":
+			var pot:=MeshFactory.material(Color("#41464a"),.62,.45)
+			ExpeditionScenery.circular_loft(n,[Vector2(.16,.88),Vector2(.27,.96),Vector2(.28,1.10),Vector2(.23,1.16),Vector2(.20,1.16),Vector2(.19,.97)],pot,"Cookware")
+			MeshFactory.cylinder(n,.195,.195,.03,Vector3(0,1.025,0),MeshFactory.material(Color("#a17543"),.61))
+			MeshFactory.cylinder(n,.025,.030,.38,Vector3(.15,1.18,.06),wood_mat,Vector3(0,0,.62))
+			for i in range(3):
+				MeshFactory.rugged_rock(n,.075,Vector3(-.40+i*.15,.93,.22),MeshFactory.material(Color("#8a9d57"),.88),Vector3(1.2,.7,1),i+39)
+	MeshFactory.merge_visuals(n)
 
 func npc(c:Vector2i,id:String,caption:String,tint:Color,drift:Vector3)->void:
 	var n:=MeshFactory.pivot(self,cell_position(c))
@@ -282,10 +315,10 @@ func environment_outside()->void:
 	env.background_mode=Environment.BG_SKY
 	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color=Color("#c1cbd2")
-	env.ambient_light_energy=0.68
+	env.ambient_light_energy=0.48
 	env.fog_enabled=true
 	env.fog_light_color=Color("#a2adb0")
-	env.fog_density=0.005
+	env.fog_density=0.0040
 	town_environment=env
 	var we:=WorldEnvironment.new()
 	we.environment=env
@@ -295,6 +328,10 @@ func environment_outside()->void:
 	daylight.light_color=Color("#ffead0")
 	daylight.light_energy=1.2
 	daylight.shadow_enabled=true
+	daylight.directional_shadow_max_distance=72.0
+	daylight.directional_shadow_blend_splits=true
+	daylight.shadow_bias=.06
+	daylight.shadow_normal_bias=.40
 	add_child(daylight)
 
 func apply_daylight(minutes:int)->void:
@@ -308,7 +345,7 @@ func apply_daylight(minutes:int)->void:
 	daylight.light_color=Color("#9ab6de").lerp(Color("#ffe3c3"),sun)
 	if town_environment!=null:
 		town_environment.ambient_light_color=Color("#7f9bbb").lerp(Color("#c1cbd2"),sun)
-		town_environment.ambient_light_energy=.30+.38*sun
+		town_environment.ambient_light_energy=.33+.22*sun
 		town_environment.fog_light_color=Color("#465875").lerp(Color("#a2adb0"),sun)
 		if town_environment.sky!=null:
 			var sky:=town_environment.sky.sky_material as ProceduralSkyMaterial

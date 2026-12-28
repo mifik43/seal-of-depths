@@ -14,6 +14,11 @@ var live:bool=true
 var label:Label3D
 var parts:Dictionary={}
 var wolf_legs:Array[Node3D]=[]
+var creature_rig:Dictionary={}
+var other_rig:Dictionary={}
+var creature_gait:float=0.0
+var creature_strength:float=0.0
+var attack_pose:float=0.0
 var model:Node3D
 var phase:float=0
 var goal:Vector2i
@@ -46,14 +51,7 @@ func setup(id:String,cell:Vector2i,area:ExpeditionDungeon)->void:
 	elif kind=="ram":
 		build_ram()
 	elif kind=="wisp":
-		var ice:=MeshFactory.glow(Color("#79dded"),1.7)
-		var crystal:=MeshFactory.material(Color("#a5e0eb"),0.25,0.25)
-		MeshFactory.sphere(model,0.35,Vector3(0,1.0,0),ice,Vector3(0.75,1.35,0.75))
-		for i in range(6):
-			var angle:=float(i)*TAU/6.0
-			MeshFactory.cylinder(model,0.015,0.19,0.68,Vector3(cos(angle)*0.43,0.9+sin(angle*2)*0.1,sin(angle)*0.43),crystal,Vector3(sin(angle)*0.5,0,-cos(angle)*0.5))
-		for x in [-0.11,0.11]:
-			MeshFactory.sphere(model,0.045,Vector3(x,1.12,-0.30),MeshFactory.glow(Color("#eef8ff"),2.0))
+		other_rig=ExpeditionCreatureArt.build_wisp(model)
 	elif kind=="troll":
 		parts=MeshFactory.humanoid(model,"boss",Color("#7b8584"),world.steel_tex)
 		model.scale=Vector3(1.25,1.30,1.25)
@@ -65,13 +63,7 @@ func setup(id:String,cell:Vector2i,area:ExpeditionDungeon)->void:
 		var limb:BoneAttachment3D=MeshFactory.attachment(parts.skeleton,"right_arm")
 		MeshFactory.sword(limb,Vector3(0,-0.45,0))
 	else:
-		var skin:=MeshFactory.material(Color("#6d9970"),0.28,0.07)
-		MeshFactory.sphere(model,0.47,Vector3(0,0.44,0),skin,Vector3(1.25,0.86,1.05))
-		for i in range(5):
-			var a:=float(i)*TAU/5.0
-			MeshFactory.sphere(model,0.13,Vector3(cos(a)*0.39,0.64,sin(a)*0.34),MeshFactory.glow(Color("#91c1a0"),0.45))
-		for x in [-0.16,0.16]:
-			MeshFactory.sphere(model,0.07,Vector3(x,0.45,-0.43),MeshFactory.glow(Color("#eac986"),0.9))
+		other_rig=ExpeditionCreatureArt.build_bog(model)
 	label=world.marker(model,"",2.3 if kind=="troll" else 1.77 if kind in ["bandit","wisp"] else 1.38 if kind=="ram" else 1.22)
 	telegraph=MeshFactory.pivot(model,Vector3(0,0.06,0))
 	var ring:=MeshFactory.glow(Color("#f09a61"),0.6)
@@ -83,42 +75,20 @@ func setup(id:String,cell:Vector2i,area:ExpeditionDungeon)->void:
 	refresh_label()
 
 func build_wolf()->void:
-	var fur:=MeshFactory.material(Color("#666d63"),0.96)
-	var dark:=MeshFactory.material(Color("#454b47"),0.9)
-	var pale:=MeshFactory.material(Color("#a7a69a"),0.96)
-	MeshFactory.sphere(model,0.40,Vector3(0,0.67,0.12),fur,Vector3(0.75,0.78,1.85))
-	MeshFactory.sphere(model,0.29,Vector3(0,0.72,-0.45),fur,Vector3(0.92,1.20,1.15))
-	MeshFactory.sphere(model,0.25,Vector3(0,0.91,-0.68),dark,Vector3(1.05,1.15,1.05))
-	MeshFactory.sphere(model,0.18,Vector3(0,0.80,-0.91),pale,Vector3(0.82,0.65,1.40))
-	MeshFactory.sphere(model,0.075,Vector3(0,0.82,-1.13),dark)
-	for side in [-1,1]:
-		MeshFactory.cylinder(model,0.0,0.10,0.30,Vector3(side*0.16,1.19,-0.58),dark,Vector3(0,0,side*0.22))
-		MeshFactory.sphere(model,0.047,Vector3(side*0.15,0.97,-0.85),MeshFactory.glow(Color("#c5ad70"),0.6))
-		for z in [-0.32,0.49]:
-			var leg:=MeshFactory.pivot(model,Vector3(side*0.22,0.58,z))
-			wolf_legs.append(leg)
-			MeshFactory.cylinder(leg,0.09,0.065,0.50,Vector3(0,-0.25,0),fur,Vector3(0.08,0,0))
-			MeshFactory.sphere(leg,0.10,Vector3(0,-0.51,-0.04),dark,Vector3(0.75,0.55,1.4))
-	for j in range(4):
-		MeshFactory.sphere(model,0.13-float(j)*0.021,Vector3(0,0.69-float(j)*0.035,0.72+float(j)*0.18),dark)
+	creature_rig=ExpeditionCreatureArt.build_quadruped(model)
+	for leg_data in creature_rig.legs:wolf_legs.append(leg_data.upper)
 
 func build_ram()->void:
-	var fur:=MeshFactory.material(Color("#92938a"),0.94)
-	var dark:=MeshFactory.material(Color("#655b4e"),0.91)
-	var horn:=MeshFactory.material(Color("#c6ae89"),0.80)
-	MeshFactory.sphere(model,0.43,Vector3(0,0.75,0.08),fur,Vector3(0.93,0.95,1.45))
-	MeshFactory.sphere(model,0.29,Vector3(0,0.88,-0.54),fur,Vector3(0.85,1.16,1.15))
-	MeshFactory.sphere(model,0.19,Vector3(0,0.77,-0.81),dark,Vector3(0.85,0.82,1.15))
-	for side in [-1,1]:
-		for i in range(7):
-			var a:=float(i)*PI/6
-			MeshFactory.sphere(model,0.105-float(i)*0.009,Vector3(side*(0.23+0.15*sin(a)),1.0+cos(a)*0.28,-0.52+sin(a)*0.30),horn)
-		MeshFactory.sphere(model,0.045,Vector3(side*0.15,0.94,-0.72),MeshFactory.glow(Color("#d4bf7e"),0.6))
-		for z in [-0.28,0.44]:
-			var leg:=MeshFactory.pivot(model,Vector3(side*0.24,0.62,z))
-			wolf_legs.append(leg)
-			MeshFactory.cylinder(leg,0.09,0.065,0.54,Vector3(0,-0.27,0),dark)
-			MeshFactory.box(leg,Vector3(0.14,0.10,0.18),Vector3(0,-0.54,-0.03),dark)
+	creature_rig=ExpeditionCreatureArt.build_quadruped(model,true)
+	for leg_data in creature_rig.legs:wolf_legs.append(leg_data.upper)
+
+func animate_creature(delta:float,motion:float,bite:float=0.0)->void:
+	if creature_rig.is_empty():
+		if not other_rig.is_empty():ExpeditionCreatureArt.other_pose(other_rig,phase,motion)
+		return
+	creature_strength=move_toward(creature_strength,motion,delta*4.8)
+	creature_gait+=delta*lerpf(4.0,11.0,creature_strength)
+	ExpeditionCreatureArt.pose(creature_rig,phase,creature_strength,hot,maxf(attack_pose,bite),creature_gait)
 
 func refresh_label()->void:
 	var data:Dictionary=ExpeditionState.FIELD_MOBS[kind]
@@ -151,6 +121,12 @@ func animate_attack()->void:
 	if attack_tween and attack_tween.is_running():
 		attack_tween.kill()
 	attack_tween=create_tween()
+	if not creature_rig.is_empty():
+		# Anticipation and snap are in the articulated rig; the collision
+		# body and damage timing stay exactly as before.
+		attack_tween.tween_property(self,"attack_pose",1.0,.09)
+		attack_tween.tween_property(self,"attack_pose",0.0,.29)
+		return
 	attack_tween.tween_property(model,"rotation:x",-0.20,0.11)
 	attack_tween.tween_property(model,"rotation:x",0.15,0.13)
 	attack_tween.tween_property(model,"rotation:x",0.0,0.15)
@@ -175,6 +151,8 @@ func update_motion(delta:float,player:ExpeditionPlayer,paused:bool,night:bool=fa
 			hot=false
 			hero_engaged=false
 			goal=home
+			attack_pose=0.0
+			creature_strength=0.0
 			collision_layer=4
 			collision_mask=1|2|4
 			show()
@@ -195,6 +173,7 @@ func update_motion(delta:float,player:ExpeditionPlayer,paused:bool,night:bool=fa
 	if windup>=0:
 		velocity=Vector3.ZERO
 		windup=maxf(0,windup-delta)
+		animate_creature(delta,0.0,.62*(1.0-clampf(windup/float(data.get("windup",0.48)),0.0,1.0)))
 		if windup==0:
 			windup=-1.0
 			telegraph.hide()
@@ -207,6 +186,7 @@ func update_motion(delta:float,player:ExpeditionPlayer,paused:bool,night:bool=fa
 		return false
 	if hot and distance<reach and can_see(player.global_position):
 		velocity=Vector3.ZERO
+		animate_creature(delta,0.0)
 		look_at(Vector3(player.position.x,position.y,player.position.z),Vector3.UP)
 		if attack_cooldown==0:
 			windup=float(data.get("windup",0.48))
@@ -240,11 +220,11 @@ func update_motion(delta:float,player:ExpeditionPlayer,paused:bool,night:bool=fa
 		velocity=direction*speed+Vector3(0,-0.1 if is_on_floor() else velocity.y-18.0*delta,0)
 		look_at(position+direction,Vector3.UP)
 		move_and_slide()
-		for i in range(wolf_legs.size()):
-			wolf_legs[i].rotation.x=sin(phase*9.0+(PI if i in [1,2] else 0))*0.42
+		animate_creature(delta,.85 if hot else .45)
 		if not parts.is_empty():
 			MeshFactory.walk_pose(parts,phase*9)
 	else:
 		velocity=Vector3.ZERO
+		animate_creature(delta,0.0)
 	refresh_label()
 	return false

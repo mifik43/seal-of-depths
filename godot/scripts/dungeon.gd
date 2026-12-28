@@ -32,6 +32,7 @@ var grid:=AStarGrid2D.new()
 var interactables:Array[Dictionary]=[]
 var npcs:Dictionary={}
 var chest_lid:Node3D
+var chest_loot:Node3D
 var herbs_model:Node3D
 var gate:StaticBody3D
 var gate_shape:CollisionShape3D
@@ -99,6 +100,8 @@ func build() -> void:
 			if visible_wall:
 				MeshFactory.solid_box(self,Vector3(CELL,3.65,CELL),cell_position(cell)+Vector3(0,1.825,0),wall_mat)
 
+	ExpeditionScenery.masonry(self,stone_mat,3.65)
+
 	# Architectural ribs and archways around the real dungeon passages.
 	for cell in [Vector2i(3,4),Vector2i(6,7),Vector2i(9,4),Vector2i(9,8),Vector2i(12,4)]:
 		add_arch(cell,cell==Vector2i(6,7))
@@ -137,11 +140,11 @@ func add_environment()->void:
 	env.background_mode=Environment.BG_COLOR
 	env.background_color=Color("#101820")
 	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color=Color("#c1cbd9")
-	env.ambient_light_energy=0.55
+	env.ambient_light_color=Color("#b9c9de")
+	env.ambient_light_energy=0.40
 	env.fog_enabled=true
 	env.fog_light_color=Color("#222735")
-	env.fog_density=0.012
+	env.fog_density=0.017
 	var we:=WorldEnvironment.new()
 	we.environment=env
 	add_child(we)
@@ -163,13 +166,12 @@ func add_torch(cell:Vector2i,offset:Vector3,shadow:bool=false)->void:
 	var n:=MeshFactory.pivot(self,cell_position(cell)+offset)
 	MeshFactory.box(n,Vector3(0.22,0.42,0.22),Vector3(0,-0.27,0),bronze_mat)
 	MeshFactory.cylinder(n,0.12,0.07,0.33,Vector3(0,-0.03,0),wood_mat)
-	var flame:=MeshFactory.sphere(n,0.11,Vector3(0,0.17,0),MeshFactory.glow(Color("#f4a754"),1.7),Vector3(0.9,1.7,0.9))
-	flame.name="Flame"
-	MeshFactory.sphere(n,0.054,Vector3(0,0.22,0),MeshFactory.glow(Color("#ffe7a7"),2.1),Vector3(0.8,2,0.8))
+	ExpeditionScenery.flame(n,Vector3(0,.085,0),.46,.13)
+	ExpeditionScenery.flame(n,Vector3(0,.091,0),.29,.073)
 	var light:=OmniLight3D.new()
 	light.light_color=Color("#ffc48a")
-	light.light_energy=2.1
-	light.omni_range=7.6
+	light.light_energy=2.35
+	light.omni_range=8.0
 	light.omni_attenuation=1.3
 	light.shadow_enabled=shadow
 	light.position=Vector3(0,0.20,0)
@@ -210,7 +212,8 @@ func add_camp()->void:
 		MeshFactory.sphere(n,0.17,Vector3(cos(a)*0.46,0.16,sin(a)*0.46),mat,Vector3(1.1,0.7,0.95))
 	for i in range(3):
 		MeshFactory.cylinder(n,0.08,0.08,0.8,Vector3(0,0.13,0),wood_mat,Vector3(PI/2,i*PI/3.0,0))
-	MeshFactory.sphere(n,0.22,Vector3(0,0.30,0),MeshFactory.glow(Color("#f6ac62"),2),Vector3(1,1.8,1))
+	ExpeditionScenery.flame(n,Vector3(0,.21,0),.78,.24)
+	ExpeditionScenery.flame(n,Vector3(.07,.20,-.10),.54,.12)
 	var l:=OmniLight3D.new()
 	l.position=Vector3(0,0.8,0)
 	l.light_color=Color("#ffb56f")
@@ -223,23 +226,15 @@ func add_camp()->void:
 
 func add_chest()->void:
 	var n:=MeshFactory.pivot(self,cell_position(CHEST_CELL))
-	MeshFactory.solid_box(n,Vector3(1.12,0.60,0.77),Vector3(0,0.30,0),wood_mat)
-	for x in [-0.38,0.38]:
-		MeshFactory.box(n,Vector3(0.09,0.62,0.79),Vector3(x,0.31,0),bronze_mat)
-	chest_lid=MeshFactory.pivot(n,Vector3(0,0.61,0.37))
-	MeshFactory.box(chest_lid,Vector3(1.18,0.23,0.81),Vector3(0,0.115,-0.38),wood_mat)
-	for x in [-0.38,0.38]:
-		MeshFactory.box(chest_lid,Vector3(0.10,0.245,0.83),Vector3(x,0.12,-0.38),bronze_mat)
-	MeshFactory.box(chest_lid,Vector3(0.14,0.18,0.10),Vector3(0,0.03,-0.83),bronze_mat)
-	marker(n,"Старинный сундук",1.10)
+	n.name="CarvedCoffer"
+	var model:=ExpeditionChestModel.build(n,wood_mat,bronze_mat)
+	chest_lid=model.lid
+	chest_loot=model.loot
+	marker(n,"Старинный сундук",1.25)
 	interactables.append({"id":"chest","pos":n.position,"title":"Старинный сундук"})
 
 func animate_chest(animated:bool=true)->void:
-	if animated:
-		var tween:=create_tween()
-		tween.tween_property(chest_lid,"rotation:x",1.28,0.55).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	else:
-		chest_lid.rotation.x=1.28
+	ExpeditionChestModel.open_model(chest_lid,chest_loot,animated)
 
 func add_altar()->void:
 	var n:=MeshFactory.pivot(self,cell_position(ALTAR_CELL))
@@ -305,4 +300,4 @@ func _process(delta:float)->void:
 	time+=delta
 	for i in range(torch_lights.size()):
 		var l:=torch_lights[i]
-		l.light_energy=2.0+sin(time*7.0+i*2.35)*0.14+sin(time*11.0+i)*0.05
+		l.light_energy=2.22+sin(time*7.0+i*2.35)*0.20+sin(time*11.0+i)*0.10

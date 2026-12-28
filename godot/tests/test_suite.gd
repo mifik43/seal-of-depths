@@ -79,7 +79,7 @@ func run()->void:
 	check(game.dungeon.interactables.size()==10 and game.enemies.size()==3,"all real scene points and mobs")
 	var rig_parts:Dictionary=game.enemies.skeleton.parts
 	var sk:Skeleton3D=rig_parts.skeleton
-	check(sk is Skeleton3D and sk.get_bone_count()==6,"real six-bone actor skeleton")
+	check(sk is Skeleton3D and sk.get_bone_count()>=14,"real anatomical multi-bone skinned actor skeleton")
 	check(sk.get_bone_parent(int(rig_parts.bones.right_arm))==int(rig_parts.bones.torso),"arm bound to torso")
 	MeshFactory.joint(rig_parts,"right_arm",0.7)
 	check(absf(sk.get_bone_pose_rotation(int(rig_parts.bones.right_arm)).get_angle()-0.7)<0.01,"actual bone pose changes")
@@ -188,7 +188,7 @@ func run()->void:
 	check(frontier.grid.get_id_path(ExpeditionFrontier.ARRIVAL,ExpeditionFrontier.ORE_CELL).size()>0,"walkable mine from harbour")
 	check(frontier.grid.get_id_path(ExpeditionFrontier.ARRIVAL,ExpeditionFrontier.HERBS_CELL).size()>0,"walkable forest from harbour")
 	check(frontier.grid.get_id_path(ExpeditionFrontier.ARRIVAL,ExpeditionFrontier.CITY_CENTER).is_empty(),"physically partitioned city")
-	check(frontier.villagers.size()==8 and frontier.villagers[0].parts.skeleton is Skeleton3D,"eight articulated NPCs")
+	check(frontier.villagers.size()==12 and frontier.villagers[0].parts.skeleton is Skeleton3D,"twelve articulated NPCs")
 	game.action("map")
 	check(game.panel_id=="map" and game.hud.service_open,"live atlas opens")
 	game.hud.close_service()

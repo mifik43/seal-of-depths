@@ -19,6 +19,7 @@ var mobile:bool=false
 var swing_wait:float=0.0
 var field_guard_time:float=0.0
 var inventory_category:String="all"
+var craft_role:String=""
 var last_level:int=1
 var build_mode:String=""
 var allies:Dictionary={}
@@ -32,6 +33,7 @@ var detected_touch:bool=false
 var background_paused:bool=false
 var autosave_clock:float=0.0
 var pending_import_code:String=""
+var updater:ExpeditionUpdateChecker
 var cloud:ExpeditionCloudAccount
 var cloud_pending_code:String=""
 var cloud_pending_slot:int=0
@@ -97,6 +99,11 @@ func _ready()->void:
 	add_child(cloud)
 	cloud.completed.connect(cloud_completed)
 	make_hud()
+	updater=ExpeditionUpdateChecker.new()
+	add_child(updater)
+	updater.update_available.connect(func(manifest:Dictionary):
+		if started:hud.notify("Доступна версия "+str(manifest.version_name)+" · Android в рюкзаке"))
+	updater.startup_check(func():return not started)
 	sfx=ExpeditionSFX.new()
 	add_child(sfx)
 
@@ -583,7 +590,7 @@ func npc_routine(id:String,npc:Dictionary,delta:float)->void:
 	var phase:float=float(npc.get("routine_time",0.0))+delta
 	npc.routine_time=phase
 	var daylight:bool=not state.is_night()
-	var work:bool=daylight and id in ["smith","herbalist"]
+	var work:bool=daylight and id in ExpeditionCrafting.ROLES
 	var drift:Vector3=npc.get("drift",Vector3.ZERO)
 	if work:
 		n.rotation.y=PI
@@ -612,7 +619,7 @@ func npc_routine(id:String,npc:Dictionary,delta:float)->void:
 		else:
 			MeshFactory.walk_pose(npc.parts,0,0)
 		MeshFactory.joint(npc.parts,"head",sin(phase*.75)*.14,Vector3.UP)
-		npc.label.text=npc.title+(" · отдыхает" if not daylight and id in ["smith","herbalist"] else "")
+		npc.label.text=npc.title+(" · отдыхает" if not daylight and id in ExpeditionCrafting.ROLES else "")
 	npc.entry.pos=n.position
 
 func update_npcs(delta:float,paused:bool)->void:
@@ -839,6 +846,7 @@ func combat_action(id:String)->void:
 	hud.refresh(state,near_target)
 
 func outside_use(id:String)->bool:
+	if ExpeditionCrafting.apply_supply(id,state):return true
 	if ExpeditionNpcSimulation.apply_tonic(id,state):return true
 	var t:=state.stats()
 	if id=="potion" and state.hp<t.hp and state.take("potion"):
@@ -867,6 +875,10 @@ func outside_use(id:String)->bool:
 
 func action(id:String)->void:
 	if background_paused:
+		return
+	if id=="android_update":
+		if OS.get_name()=="Android" and not OS.has_feature("web") and (not started or state.active_enemy.is_empty()):
+			OS.shell_open(ExpeditionUpdateChecker.DOWNLOAD_PAGE)
 		return
 	if id=="cloud":
 		open_cloud()
@@ -1017,6 +1029,7 @@ func action(id:String)->void:
 				persist_silent()
 		elif target=="deep_cache":
 			if state.open_deep_cache():
+				(dungeon as ExpeditionCrypt).animate_cache()
 				(dungeon as ExpeditionCrypt).sync_crypt(state)
 				hud.notify("Тайник: два зелья и 28 золота.")
 				sfx.play("loot")
@@ -1127,6 +1140,17 @@ func handle_service(id:String)->void:
 		ok=state.buy(id.trim_prefix("buy:"))
 	elif id.begins_with("sell:") and panel_id=="merchant":
 		ok=state.sell(id.trim_prefix("sell:"))
+	elif id.begins_with("prof_role:") and panel_id=="altar":
+		var chosen:=id.trim_prefix("prof_role:")
+		if chosen=="" or chosen in ExpeditionCrafting.ROLES:
+			craft_role=chosen
+			open_panel("altar")
+		return
+	elif id.begins_with("prof_craft:"):
+		var parts:=id.split(":")
+		if parts.size()==3 and ((panel_id=="altar" and craft_role==parts[1]) or panel_id==parts[1] and panel_id in ExpeditionCrafting.ROLES):
+			ok=state.crafting.craft(parts[1],parts[2],state)
+			if ok:player.strike(true)
 	elif id.begins_with("craft:") and panel_id=="altar":
 		ok=state.craft(id.trim_prefix("craft:"))
 	elif id.begins_with("equip:") and panel_id=="inventory":
@@ -1159,7 +1183,7 @@ func handle_service(id:String)->void:
 		ok=state.claim_deep(id.trim_prefix("deep_reward:"))
 		if ok:
 			(dungeon as ExpeditionCrypt).sync_crypt(state)
-	elif id.begins_with("artisan_buy:") and panel_id in ["smith","herbalist"]:
+	elif id.begins_with("artisan_buy:") and panel_id in ExpeditionCrafting.ROLES:
 		ok=state.npc_sim.purchase(panel_id,id.trim_prefix("artisan_buy:"),state)
 	elif (panel_id=="smith" and id in ["smith_accept","smith_craft"]) or (panel_id=="herbalist" and id in ["herb_accept","herb_craft"]):
 		ok=state.profession(id)
@@ -1173,6 +1197,16 @@ func handle_service(id:String)->void:
 		persist_silent()
 	hud.notify("Действие выполнено." if ok else "Недостаточно ресурсов или действие недоступно.")
 	open_panel(panel_id)
+
+func draw_profession(role:String)->void:
+	hud.add_text(state.crafting.status_line(role),18,Color("#dcca8b"))
+	for id_recipe in state.crafting.recipes_for(role):
+		var recipe:Dictionary=ExpeditionCrafting.RECIPES[id_recipe]
+		var item:Dictionary=ExpeditionState.ITEMS[recipe.output]
+		var req:PackedStringArray=[]
+		for ingredient in recipe.need:
+			req.append(ExpeditionState.ITEMS[ingredient].name+" "+str(state.quantity(ingredient))+"/"+str(recipe.need[ingredient]))
+		hud.add_row(item.name+" ×"+str(recipe.count),item.desc+" · ранг "+str(recipe.rank)+" · +"+str(recipe.xp)+" опыта"+" · "+" · ".join(req),"Создать","prof_craft:"+role+":"+id_recipe,not state.crafting.can_craft(role,id_recipe,state))
 
 func artisan_catalog(role:String)->void:
 	hud.add_text("Мастерская · развитие и товары",20)
@@ -1209,10 +1243,16 @@ func open_panel(id:String)->void:
 			for id_item in state.inventory:
 				var item:Dictionary=ExpeditionState.ITEMS[id_item]
 				if int(item.sell)>0:
-					hud.add_row(item.name,"×"+str(state.quantity(id_item)),"Продать "+str(item.sell)+" ◉","sell:"+id_item,id_item in [state.weapon,state.armor] and state.quantity(id_item)==1)
+					hud.add_row(item.name,"×"+str(state.quantity(id_item)),"Продать "+str(item.sell)+" ◉","sell:"+id_item,id_item in [state.weapon,state.armor,state.accessory] and state.quantity(id_item)==1)
 		"altar":
 			hud.clear_service("Алтарь ремесла")
-			hud.add_text("Сочетай найденные материалы, чтобы получить снаряжение и припасы.")
+			hud.add_text("Шесть независимых профессий. Опыт и разнообразие изготовленных вещей открывают новые рецепты.")
+			hud.add_action("Базовые рецепты","prof_role:",craft_role=="")
+			for role in ExpeditionCrafting.ROLES:
+				hud.add_action(ExpeditionCrafting.ROLE_NAMES[role]+" · "+str(state.crafting.rank(role))+"/5","prof_role:"+role,craft_role==role)
+			if craft_role!="":
+				draw_profession(craft_role)
+				return
 			for id_item in ExpeditionState.RECIPES:
 				var recipe:Dictionary=ExpeditionState.RECIPES[id_item]
 				var req:PackedStringArray=[]
@@ -1295,7 +1335,7 @@ func open_panel(id:String)->void:
 				hud.add_row(ExpeditionState.ITEMS[item].name,"×"+str(box[item]),"Забрать "+str(quantity),"withdraw:"+item+":"+str(quantity),quantity<=0)
 			hud.add_text("Переложить из рюкзака",20)
 			for item in state.inventory:
-				var amount:int=mini(state.quantity(item)-(1 if item in [state.weapon,state.armor] else 0),99-int(box.get(item,0)))
+				var amount:int=mini(state.quantity(item)-(1 if item in [state.weapon,state.armor,state.accessory] else 0),99-int(box.get(item,0)))
 				hud.add_row(ExpeditionState.ITEMS[item].name,"В сумке "+str(state.quantity(item)),"Сложить "+str(amount),"deposit:"+item+":"+str(amount),amount<=0 or (not box.has(item) and box.size()>=ExpeditionBuildRules.STORAGE_TYPES))
 		"build":
 			hud.clear_service("Строительство · B")
@@ -1324,8 +1364,10 @@ func open_panel(id:String)->void:
 			hud.clear_service("Рюкзак · снаряжение и припасы")
 			hud.add_text("%d золота · %d видов предметов · уровень %d"%[state.gold,state.inventory.size(),state.level],17)
 			hud.add_text("Оружие: "+ExpeditionState.ITEMS[state.weapon].name+" | Броня: "+(ExpeditionState.ITEMS[state.armor].name if state.armor!="" else "не надета"),18)
-			hud.add_tabs([["Все","all"],["Оружие","weapon"],["Броня","armor"],["Расходники","supply"],["Материалы","material"],["Инструменты","tool"]],inventory_category)
+			hud.add_text("Украшение: "+(ExpeditionState.ITEMS[state.accessory].name if state.accessory!="" else "не надето"),16)
+			hud.add_tabs([["Все","all"],["Оружие","weapon"],["Броня","armor"],["Украшения","accessory"],["Припасы","supply"],["Материалы","material"],["Инструменты","tool"]],inventory_category)
 			hud.add_inventory(state,inventory_category)
+			if OS.get_name()=="Android" and not OS.has_feature("web"):hud.add_action("Android · обновление","android_update")
 			hud.add_action("K · Характеристики и таланты","skills")
 		"skills":
 			hud.clear_service("Развитие героя")
@@ -1382,6 +1424,7 @@ func open_panel(id:String)->void:
 					hud.add_text(ExpeditionState.HUNTS[kind].title+" · "+str(task.count)+"/"+str(ExpeditionState.HUNTS[kind].need)+" · завершено "+str(task.completed))
 			elif state.region=="frontier":
 				hud.add_text("Речная Гавань (3,10) — дорога на восток — Железный Дозор (21,10). Выходы: катакомбы (2,10), лес (2,9).")
+				hud.add_text("Мастера: Рута (10,9), Яромир (9,12), Селена (11,11), Марта (5,9).")
 				hud.add_text("Север: шахта (15,4), серая руда (16,3), голем (15,5).
 Юг: серебролист (10,14).")
 				hud.add_text("Профессии: кузнец "+str(state.smith_stage)+"/2, травница "+str(state.herb_stage)+"/2.
@@ -1410,6 +1453,7 @@ func open_panel(id:String)->void:
 			else:
 				hud.add_text("✓ Обучение завершено. Молот находится в рюкзаке.")
 			artisan_catalog("smith")
+			draw_profession("smith")
 		"herbalist":
 			hud.clear_service("Элина · обучение травничеству")
 			hud.add_text("«Я выдам нож травника. На юге от дороги растёт серебролист. Собери три стебля; я научу тебя готовить настой».")
@@ -1420,6 +1464,12 @@ func open_panel(id:String)->void:
 			else:
 				hud.add_text("✓ Обучение завершено.")
 			artisan_catalog("herbalist")
+			draw_profession("herbalist")
+		"leatherworker","woodworker","jeweler","cook":
+			hud.clear_service(ExpeditionCrafting.ROLE_NAMES[id])
+			hud.add_text("Учись на разных изделиях. Мастер исследует рецепты независимо и продаёт ограниченный запас.")
+			artisan_catalog(id)
+			draw_profession(id)
 		"enter_crypt":
 			hud.clear_service("Крипта Забытых")
 			hud.add_text("За городом лежит закрытая усыпальница: надписи, ловушки и Владыка Забытых. До входа нужно получить награду коменданта.")

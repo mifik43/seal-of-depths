@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#111a24">
+  <meta name="description" content="Официальная Android-сборка Печати глубин.">
+  <title>Печать глубин · Android</title>
+  <link rel="icon" href="index.icon.png">
+  <link rel="stylesheet" href="android.css">
+  <script type="module" src="android.js"></script>
+</head>
+<body>
+  <main>
+    <a class="back" href="/">← В игру</a>
+    <article>
+      <header>
+        <img src="index.icon.png" width="72" height="72" alt="">
+        <div><p class="eyebrow">ПЕЧАТЬ ГЛУБИН</p><h1>Версия для Android</h1></div>
+      </header>
+      <p class="lead">Официальная предварительная сборка игры. Можно обновлять поверх прежней версии без удаления данных.</p>
+      <dl>
+        <div><dt>Версия</dt><dd id="version">—</dd></div>
+        <div><dt>Размер</dt><dd id="size">—</dd></div>
+      </dl>
+      <p class="status" id="status" role="status" aria-live="polite">Проверяем доступность последней версии…</p>
+      <progress id="progress" value="0" max="1" hidden aria-label="Загрузка APK"></progress>
+      <button id="prepare" hidden type="button">Загрузить и проверить APK</button>
+      <button id="cancel" class="secondary" hidden type="button">Отмена</button>
+      <a id="download" class="button" hidden>Сохранить проверенный APK</a>
+      <button id="retry" class="secondary" hidden type="button">Повторить проверку</button>
+      <section>
+        <h2>Как установить</h2>
+        <ol>
+          <li>Загрузи APK. Сайт проверит размер и контрольную сумму SHA-256 всего файла.</li>
+          <li>Открой загруженный файл и подтверди обновление в Android. Система проверит подпись приложения.</li>
+          <li>Не удаляй старую игру: установка поверх сохраняет локальные данные. На всякий случай сохрани героя в облако.</li>
+        </ol>
+        <p class="note">Если системный установщик недоступен или подпись отличается, не продолжай установку. Это тестовая сборка, не Google Play.</p>
+      </section>
+      <noscript>Для проверки файла и загрузки включи JavaScript.</noscript>
+    </article>
+    <p class="footer">Без входа в аккаунт · Без обязательного обновления</p>
+  </main>
+</body>
+</html>

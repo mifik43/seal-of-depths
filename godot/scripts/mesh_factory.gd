@@ -6,7 +6,18 @@ const NORMALS:={
 	"material-paving-v1.webp":preload("res://assets/normal-paving.webp"),
 	"material-timber-v1.webp":preload("res://assets/normal-timber.webp"),
 	"material-leather-v1.webp":preload("res://assets/normal-leather.webp"),
-	"material-steel-v1.webp":preload("res://assets/normal-steel.webp")
+	"material-steel-v1.webp":preload("res://assets/normal-steel.webp"),
+	"terrain-grass.webp":preload("res://assets/normal-grass.webp"),
+	"material-cloth-v1.webp":preload("res://assets/normal-cloth-v1.webp")
+}
+
+const ROUGHNESS:={
+	"material-stone-v1.webp":preload("res://assets/roughness-stone.webp"),
+	"material-paving-v1.webp":preload("res://assets/roughness-paving.webp"),
+	"material-timber-v1.webp":preload("res://assets/roughness-timber.webp"),
+	"material-leather-v1.webp":preload("res://assets/roughness-leather.webp"),
+	"terrain-grass.webp":preload("res://assets/roughness-grass.webp"),
+	"material-cloth-v1.webp":preload("res://assets/roughness-cloth.webp")
 }
 
 static func material(color: Color, roughness: float=0.85, metallic: float=0.0, texture: Texture2D=null, tiling: Vector3=Vector3.ONE) -> StandardMaterial3D:
@@ -20,6 +31,8 @@ static func material(color: Color, roughness: float=0.85, metallic: float=0.0, t
 		m.normal_enabled=true
 		m.normal_texture=NORMALS[texture.resource_path.get_file()]
 		m.normal_scale=0.82
+	if texture!=null and ROUGHNESS.has(texture.resource_path.get_file()):
+		m.roughness_texture=ROUGHNESS[texture.resource_path.get_file()]
 	return m
 
 static func glow(color: Color, strength: float=1.0) -> StandardMaterial3D:
@@ -113,153 +126,472 @@ static func attachment(skeleton:Skeleton3D,id:String)->BoneAttachment3D:
 	skeleton.add_child(n)
 	return n
 
+## Rigid props follow the articulated rig; the limbs and clothing themselves
+## are actual weighted, smooth meshes with blended elbow/knee/waist weights.
 static func joint(parts:Dictionary,id:String,angle:float,axis:Vector3=Vector3.RIGHT)->void:
-	if parts.has("skeleton") and is_instance_valid(parts.skeleton) and parts.bones.has(id):
-		var sk:Skeleton3D=parts.skeleton
-		sk.set_bone_pose_rotation(int(parts.bones[id]),Quaternion(axis,angle))
+	if not parts.has("skeleton") or not is_instance_valid(parts.skeleton) or not parts.bones.has(id):
+		return
+	var sk:Skeleton3D=parts.skeleton
+	sk.set_bone_pose_rotation(int(parts.bones[id]),Quaternion(axis,angle))
+	# Existing strike/work call sites animate only the shoulder. Add natural
+	# elbow flex and wrist follow-through while retaining that public API.
+	if id in ["left_arm","right_arm"] and axis.is_equal_approx(Vector3.RIGHT):
+		var side:=id.trim_suffix("_arm")
+		if parts.bones.has(side+"_forearm"):
+			sk.set_bone_pose_rotation(int(parts.bones[side+"_forearm"]),Quaternion(Vector3.RIGHT,absf(angle)*0.43))
+			sk.set_bone_pose_rotation(int(parts.bones[side+"_hand"]),Quaternion(Vector3.RIGHT,-angle*0.17))
 
 static func walk_pose(parts:Dictionary,phase:float,strength:float=0.46)->void:
-	var leg:=sin(phase)*strength
-	joint(parts,"left_leg",leg)
-	joint(parts,"right_leg",-leg)
-	joint(parts,"left_arm",-leg*0.52)
-	joint(parts,"right_arm",leg*0.52)
-	joint(parts,"torso",sin(phase*0.5)*0.025,Vector3.FORWARD)
+	if not parts.has("skeleton") or not is_instance_valid(parts.skeleton):
+		return
+	var sk:Skeleton3D=parts.skeleton
+	var gain:=clampf(strength,0.0,0.8)
+	for side in ["left","right"]:
+		var ph:=phase+(PI if side=="right" else 0.0)
+		var swing:=sin(ph)
+		var hip:=swing*gain
+		var knee:=-maxf(0.0,sin(ph+0.78))*gain*1.35
+		joint(parts,side+"_leg",hip)
+		joint(parts,side+"_shin",knee)
+		joint(parts,side+"_foot",clampf(-hip*0.35-knee*0.5,-0.38,0.38))
+		joint(parts,side+"_arm",-hip*0.53)
+		joint(parts,side+"_forearm",0.08+gain*(0.2+0.22*maxf(0.0,-swing)))
+		joint(parts,side+"_hand",sin(ph+0.2)*gain*0.07)
+	if parts.bones.has("pelvis"):
+		var pelvis:int=parts.bones.pelvis
+		sk.set_bone_pose_position(pelvis,sk.get_bone_rest(pelvis).origin+Vector3(sin(phase)*gain*0.025,-absf(cos(phase))*gain*0.045,0))
+		sk.set_bone_pose_rotation(pelvis,Quaternion.from_euler(Vector3(0,cos(phase)*gain*0.085,sin(phase)*gain*0.055)))
+		sk.set_bone_pose_rotation(int(parts.bones.torso),Quaternion.from_euler(Vector3(0.025*gain,-cos(phase)*gain*0.14,-sin(phase)*gain*0.07)))
+		sk.set_bone_pose_rotation(int(parts.bones.neck),Quaternion(Vector3.RIGHT,sin(phase*2.0)*gain*0.025))
+		joint(parts,"cape",0.025*sin(phase*1.2)*gain)
+
+## Profiles are rings [height, radius X, radius Z, center X, center Z].
+## Rings share indexed vertices, explicit smooth normals/tangent basis and
+## optional four-wide Godot skin attributes. A ring carries blended weights
+## across joints instead of visible separated plastic capsules.
+static func character_point(row:Array,theta:float,mode:String)->Vector3:
+	var h:float=row[0]
+	var rx:float=row[1]
+	var rz:float=row[2]
+	var fold:=1.0
+	if mode in ["cloth","coat","tunic","boot"]:
+		fold+=0.027*sin(theta*7.0+h*19.0)+0.016*sin(theta*11.0-h*28.0)
+	elif mode=="hair":
+		fold+=.020*sin(theta*22.0+h*10.0)+.013*sin(theta*13.0-h*8.0)
+	var x:float=float(row[3])+sin(theta)*rx*fold
+	var z:float=float(row[4])-cos(theta)*rz*fold
+	if mode=="face":
+		var a:=absf(wrapf(theta,-PI,PI))
+		# Brow sockets, raised cheekbones, nose bridge and chin are sculpted
+		# into the same surface. Forward is -Z on every figure.
+		var eye:=exp(-pow((a-0.60)/0.24,2.0))*exp(-pow((h-0.025)/0.033,2.0))
+		var cheek:=exp(-pow((a-0.63)/0.31,2.0))*exp(-pow((h+0.036)/0.035,2.0))
+		var nose:=exp(-pow(a/0.22,2.0))*(0.027*exp(-pow((h+0.018)/0.038,2.0))+0.010*exp(-pow((h-0.035)/0.045,2.0)))
+		var lips:=0.008*exp(-pow(a/0.38,2.0))*exp(-pow((h+0.071)/0.018,2.0))
+		z+=eye*0.011-cheek*0.008-nose-lips
+	return Vector3(x,h,z)
+
+static func character_profile_mesh(rows:Array,segments:int=20,mode:String="",influences:Array=[])->ArrayMesh:
+	var vertices:=PackedVector3Array()
+	var normals:=PackedVector3Array()
+	var uv:=PackedVector2Array()
+	var colors:=PackedColorArray()
+	var tangents:=PackedFloat32Array()
+	var indices:=PackedInt32Array()
+	var bone_indices:=PackedInt32Array()
+	var bone_weights:=PackedFloat32Array()
+	var stride:=segments+1
+	for ring in range(rows.size()):
+		var low:int=maxi(0,ring-1)
+		var high:int=mini(rows.size()-1,ring+1)
+		for j in range(stride):
+			var a:=TAU*float(j)/float(segments)
+			var p:=character_point(rows[ring],a,mode)
+			var along:=character_point(rows[high],a,mode)-character_point(rows[low],a,mode)
+			var around:=character_point(rows[ring],a+.008,mode)-character_point(rows[ring],a-.008,mode)
+			var normal:=along.cross(around).normalized()
+			if normal.length_squared()<.001:normal=Vector3(sin(a),0,-cos(a))
+			var tangent:Vector3=(around-normal*normal.dot(around)).normalized()
+			if tangent.length_squared()<.001:tangent=Vector3(cos(a),0,sin(a))
+			vertices.append(p)
+			normals.append(normal)
+			uv.append(Vector2(float(j)/float(segments),float(ring)/float(rows.size()-1)))
+			tangents.append_array(PackedFloat32Array([tangent.x,tangent.y,tangent.z,1.0]))
+			var shade:=clampf(0.93+sin(a*5.0+float(ring)*1.6)*0.035+cos(a*3.0-float(ring)*.4)*0.03,0.82,1.0)
+			if mode=="hair":
+				shade=clampf(.80+.15*sin(a*22.0+float(ring)*.55)+.05*sin(a*13.0),.58,1.0)
+				colors.append(Color(shade,shade,shade,1.0))
+			elif mode=="face":
+				var cheeks:=exp(-pow((p.y+.04)/.035,2.0))*maxf(0.0,-cos(a)+.9)*.055
+				colors.append(Color(1.0,0.975-cheeks*.5,0.96-cheeks,1.0))
+			else:
+				colors.append(Color(shade,shade,shade,1.0))
+			if not influences.is_empty():
+				var w:Array=influences[ring]
+				bone_indices.append_array(PackedInt32Array([int(w[0]),int(w[1]),0,0]))
+				bone_weights.append_array(PackedFloat32Array([float(w[2]),1.0-float(w[2]),0.0,0.0]))
+	for i in range(rows.size()-1):
+		for j in range(segments):
+			var a:=i*stride+j
+			indices.append_array(PackedInt32Array([a,a+1,a+stride,a+1,a+stride+1,a+stride]))
+	var arrays:Array=[]
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX]=vertices
+	arrays[Mesh.ARRAY_NORMAL]=normals
+	arrays[Mesh.ARRAY_TANGENT]=tangents
+	arrays[Mesh.ARRAY_TEX_UV]=uv
+	arrays[Mesh.ARRAY_COLOR]=colors
+	arrays[Mesh.ARRAY_INDEX]=indices
+	if not influences.is_empty():
+		arrays[Mesh.ARRAY_BONES]=bone_indices
+		arrays[Mesh.ARRAY_WEIGHTS]=bone_weights
+	var mesh:=ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+	return mesh
+
+static func character_profile(parent:Node3D,rows:Array,mat:StandardMaterial3D,mode:String="",segments:int=20)->MeshInstance3D:
+	mat.vertex_color_use_as_albedo=true
+	return instance(parent,character_profile_mesh(rows,segments,mode),mat)
+
+static func weighted_profile(parent:Node3D,sk:Skeleton3D,skin_resource:Skin,rows:Array,mat:StandardMaterial3D,influences:Array,mode:String="cloth",segments:int=20)->MeshInstance3D:
+	mat.vertex_color_use_as_albedo=true
+	var n:=instance(parent,character_profile_mesh(rows,segments,mode,influences),mat)
+	n.skeleton=n.get_path_to(sk)
+	n.skin=skin_resource
+	return n
+
+static func chain_weights(rows:Array,first:int,second:int,threshold:float,span:float)->Array:
+	var result:Array=[]
+	for row in rows:
+		var w:=smoothstep(threshold-span,threshold+span,float(row[0]))
+		result.append([first,second,w])
+	return result
+
+## One continuous draped fabric panel: rows [height, halfwidth, depth,
+## longitudinal fold amplitude]. Used for apron/mantle/cape; no rigid boxes.
+static func garb_panel(parent:Node3D,rows:Array,mat:StandardMaterial3D,segments:int=16)->MeshInstance3D:
+	var vertices:=PackedVector3Array()
+	var uv:=PackedVector2Array()
+	var colors:=PackedColorArray()
+	var indices:=PackedInt32Array()
+	for i in range(rows.size()):
+		var row:Array=rows[i]
+		for j in range(segments+1):
+			var u:=float(j)/float(segments)
+			var x:float=(u*2.0-1.0)*float(row[1])
+			var z:float=float(row[2])+cos(u*TAU*3.0+i*.6)*float(row[3])+x*x*0.34
+			vertices.append(Vector3(x,float(row[0]),z))
+			uv.append(Vector2(u,float(i)/float(rows.size()-1)))
+			var v:=0.87+.09*sin(u*TAU*3.0+i*.3)
+			colors.append(Color(v,v,v,1.0))
+	for i in range(rows.size()-1):
+		for j in range(segments):
+			var k:=i*(segments+1)+j
+			indices.append_array(PackedInt32Array([k,k+1,k+segments+1,k+1,k+segments+2,k+segments+1]))
+	var arrays:Array=[]
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX]=vertices
+	arrays[Mesh.ARRAY_TEX_UV]=uv
+	arrays[Mesh.ARRAY_COLOR]=colors
+	arrays[Mesh.ARRAY_INDEX]=indices
+	var draft:=ArrayMesh.new()
+	draft.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+	var st:=SurfaceTool.new()
+	st.create_from(draft,0)
+	st.generate_normals()
+	st.generate_tangents()
+	mat.cull_mode=BaseMaterial3D.CULL_DISABLED
+	mat.vertex_color_use_as_albedo=true
+	return instance(parent,st.commit(),mat)
+
+static func add_hair(parent:Node3D,mat:StandardMaterial3D,long_hair:bool,seed_id:int)->void:
+	var rows:= [
+		[.018 if long_hair else .068,.108,.103,0,.014],
+		[.075,.111,.107,0,.012],[.107,.099,.098,0,.014],
+		[.138,.077,.074,0,.014],[.158,.048,.045,0,.015],[.163,.006,.008,0,.016]]
+	var hair_segments:=48
+	var mesh:=character_profile_mesh(rows,hair_segments,"hair")
+	var data:=mesh.surface_get_arrays(0)
+	var verts:PackedVector3Array=data[Mesh.ARRAY_VERTEX]
+	# Lower side and back hairline, parted crown and strand-shaped edge.
+	for j in range(hair_segments+1):
+		var a:=TAU*float(j)/float(hair_segments)
+		var p:Vector3=verts[j]
+		p.y+=0.046*cos(a)-.025+sin(a*7+seed_id)*.004+sin(a*2.0)*.010
+		if long_hair:p.y-=0.075*maxf(0.0,-cos(a))
+		verts[j]=p
+	data[Mesh.ARRAY_VERTEX]=verts
+	var cap:=ArrayMesh.new()
+	cap.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,data)
+	mat.vertex_color_use_as_albedo=true
+	instance(parent,cap,mat)
+	if long_hair:
+		for side in [-1,1]:
+			var lock_rows: Array=[
+				[-.17,.003,.008,side*.074,.047],[-.12,.025,.038,side*.081,.046],
+				[-.045,.037,.048,side*.083,.051],[.04,.037,.058,side*.079,.052],
+				[.09,.025,.04,side*.068,.048],[.112,.002,.003,side*.058,.045]]
+			character_profile(parent,lock_rows,mat,"hair",20)
+	else:
+		# Short strands part to either side and give a layered silhouette.
+		for side in [-1,1]:
+			character_profile(parent,[[.012,.003,.005,side*.102,-.027],[.04,.013,.028,side*.102,-.02],[.088,.017,.031,side*.091,-.025],[.12,.008,.012,side*.075,-.027]],mat,"cloth",12)
+
+static func create_face(head:Node3D,skin_mat:StandardMaterial3D,hair:StandardMaterial3D,role:String,civilian:bool)->void:
+	var feminine:=role in ["herbalist","merchant","resident2","frontier_captain","archivist"]
+	var jaw:=.072 if feminine else .081
+	var skull:=.096 if feminine else .103
+	character_profile(head,[
+		[-.134,.016,.031,0,-.015],[-.118,jaw*.75,.058,0,-.014],
+		[-.095,jaw,.075,0,-.011],[-.067,.084,.085,0,-.009],
+		[-.041,.092,.090,0,-.004],[-.014,skull,.094,0,.002],
+		[.012,skull,.093,0,.008],[.038,.098,.096,0,.012],
+		[.065,.104,.099,0,.013],[.098,.097,.092,0,.014],
+		[.130,.081,.075,0,.015],[.150,.045,.045,0,.016],[.158,.006,.008,0,.017]
+	],skin_mat,"face",44)
+	var lip:=material(Color("#765149").lerp(skin_mat.albedo_color,.25),.91)
+	var mouth_dark:=material(Color("#362421"),.98)
+	# A subtle narrow mouth opening + upper/lower lip silhouette.
+	sphere(head,.034,Vector3(0,-.078,-.102),lip,Vector3(1,.17,.10))
+	sphere(head,.027,Vector3(0,-.078,-.105),mouth_dark,Vector3(1,.065,.09))
+	for side in [-1,1]:
+		var eye:=material(Color("#c5bdb0") if civilian else Color("#817f71"),.78)
+		var iris:=material(Color("#3a493a") if role in ["herbalist","merchant","resident2"] else Color("#50392d"),.74)
+		var pupil:=material(Color("#191c1b"),.77)
+		var ex:=float(side)*.042
+		sphere(head,.020,Vector3(ex,.023,-.072),eye,Vector3(1,.46,.39))
+		sphere(head,.008,Vector3(ex,.023,-.081),iris,Vector3(.88,1,.50))
+		sphere(head,.0045,Vector3(ex,.023,-.085),pupil,Vector3(.90,1,.42))
+		sphere(head,.022,Vector3(ex,.031,-.073),skin_mat,Vector3(1,.17,.22))
+		sphere(head,.021,Vector3(ex,.015,-.073),skin_mat,Vector3(1,.15,.22))
+		sphere(head,.026,Vector3(ex,.047,-.077),hair,Vector3(1,.15,.16))
+		sphere(head,.005,Vector3(side*.014,-.040,-.109),mouth_dark,Vector3(1,.46,.42))
+		sphere(head,.028,Vector3(side*.096,-.019,.013),skin_mat,Vector3(.47,1.02,.58))
+		var inner:=material(skin_mat.albedo_color.darkened(.22),.9)
+		sphere(head,.014,Vector3(side*.104,-.018,.011),inner,Vector3(.35,.94,.52))
+	if civilian:
+		add_hair(head,hair,feminine or role=="herbalist",role.hash())
+		if role in ["smith","hunter","guide","ironwatch","resident3"]:
+			# Tapered trimmed beard with open upper lip and realistic chin.
+			character_profile(head,[[-.176,.003,.008,0,-.036],[-.153,.048,.045,0,-.047],[-.131,.064,.057,0,-.045],[-.113,.079,.062,0,-.038],[-.092,.075,.057,0,-.036],[-.085,.057,.048,0,-.043]],hair,"hair",32)
+			for x in [-.025,.025]:
+				var moustache:=sphere(head,.024,Vector3(x,-.067,-.104),hair,Vector3(1.25,.25,.23))
+				moustache.rotation.z=-x*6.0
+		else:
+			if role=="resident2":
+				sphere(head,.021,Vector3(0,-.133,.096),hair,Vector3(1,.9,1.15))
+
+static func palm_model(parent:Node3D,skin_mat:StandardMaterial3D,side:int)->void:
+	character_profile(parent,[[-.080,.015,.017,0,-.005],[-.061,.027,.022,0,-.004],[-.028,.032,.025,0,0],[.008,.026,.023,0,0],[.023,.022,.021,0,0]],skin_mat,"",18)
+	# Four fingers taper and curve towards the palm; thumb has a separate
+	# diagonal placement. At gameplay distance their silhouettes read as hands.
+	for i in range(4):
+		var x:float=(float(i)-1.5)*.014
+		var length:float=[.045,.054,.051,.041][i]
+		character_profile(parent,[[-.071-length,.003,.003,x,-.016],[-.060-length,.0065,.007,x,-.014],[-.080,.0075,.0085,x,-.010],[-.061,.0075,.009,x,-.005]],skin_mat,"",10)
+	var thumb:=pivot(parent,Vector3(-side*.027,-.033,-.006))
+	thumb.rotation.z=-side*.52
+	character_profile(thumb,[[-.063,.004,.004,0,-.007],[-.047,.008,.009,0,-.004],[-.022,.010,.011,0,0],[0,.007,.007,0,0]],skin_mat,"",12)
 
 static func humanoid(parent: Node3D, style: String, tint: Color, steel_tex:Texture2D=null)->Dictionary:
-	# Rigid armour pieces attach to articulated Skeleton3D bones.
-	# The skeleton is shared by the procedural actors, not painted sprites.
+	# Anatomy in a 1.8 m silhouette, 16 bones, continuous skinning around
+	# elbows and knees. No mesh has a gap at these moving joints.
 	var civilian:=style.begins_with("npc")
 	var role:=style.trim_prefix("npc:")
-	if role.begins_with("resident"):role="resident"
+	var feminine:=role in ["herbalist","merchant","resident2","frontier_captain","archivist"]
+	var broad:=role in ["smith","hunter","ironwatch"] or not civilian
 	var rig:=pivot(parent)
+	rig.name="ArticulatedCharacter"
 	var skeleton:=Skeleton3D.new()
 	rig.add_child(skeleton)
 	var bones:Dictionary={}
-	bones.torso=add_joint(skeleton,"torso",-1,Vector3(0,0.97,0))
-	bones.left_arm=add_joint(skeleton,"left_arm",bones.torso,Vector3(-0.34,0.48,0))
-	bones.right_arm=add_joint(skeleton,"right_arm",bones.torso,Vector3(0.34,0.48,0))
-	bones.left_leg=add_joint(skeleton,"left_leg",-1,Vector3(-0.14,0.94,0))
-	bones.right_leg=add_joint(skeleton,"right_leg",-1,Vector3(0.14,0.94,0))
-	bones.head=add_joint(skeleton,"head",bones.torso,Vector3(0,0.74,0))
-	var metal:=material(Color("#576070") if style=="shade" else Color("#5d4e75") if style=="lich" else Color("#8d7660") if style=="reaver" else Color("#777d83"),0.48,0.48,steel_tex)
-	var gold:=material(Color("#ad8950"),0.46,0.54)
-	var cloth:=material(tint,0.96)
-	var boots:=material(Color("#392e2b"),0.91)
-	var skin:=material(Color("#a58a72") if civilian else Color("#d6ccb3"),0.9)
+	bones.pelvis=add_joint(skeleton,"pelvis",-1,Vector3(0,.92,0))
+	bones.torso=add_joint(skeleton,"torso",bones.pelvis,Vector3(0,.1,0))
+	bones.neck=add_joint(skeleton,"neck",bones.torso,Vector3(0,.52,0))
+	bones.head=add_joint(skeleton,"head",bones.neck,Vector3(0,.115,0))
+	bones.cape=add_joint(skeleton,"cape",bones.torso,Vector3(0,.40,.10))
+	var shoulder:=.22 if broad else .202 if feminine else .211
+	for side in ["left","right"]:
+		var sign_value:=1 if side=="right" else -1
+		bones[side+"_arm"]=add_joint(skeleton,side+"_arm",bones.torso,Vector3(sign_value*shoulder,.42,0))
+		bones[side+"_forearm"]=add_joint(skeleton,side+"_forearm",bones[side+"_arm"],Vector3(sign_value*.024,-.28,.016))
+		bones[side+"_hand"]=add_joint(skeleton,side+"_hand",bones[side+"_forearm"],Vector3(sign_value*.010,-.25,-.010))
+		bones[side+"_leg"]=add_joint(skeleton,side+"_leg",bones.pelvis,Vector3(sign_value*.112,-.014,0))
+		bones[side+"_shin"]=add_joint(skeleton,side+"_shin",bones[side+"_leg"],Vector3(sign_value*.010,-.398,-.020))
+		bones[side+"_foot"]=add_joint(skeleton,side+"_foot",bones[side+"_shin"],Vector3(0,-.365,.020))
+	var skin_resource:=skeleton.create_skin_from_rest_transforms()
+	var leather_tex:Texture2D=preload("res://assets/material-leather-v1.webp")
+	var cloth_tex:Texture2D=preload("res://assets/material-cloth-v1.webp")
+	var cloth:=material(tint.lerp(Color("#392c26"),.12),.93,0,cloth_tex,Vector3(1.6,1.2,1))
+	var trousers:=material(tint.darkened(.48).lerp(Color("#48403b"),.25),.94,0,cloth_tex)
+	var boots:=material(Color("#49362a") if civilian else Color("#302b2a"),.85,0,leather_tex)
+	var metal:=material(Color("#576070") if style=="shade" else Color("#5d4e75") if style=="lich" else Color("#8d7660") if style=="reaver" else Color("#777d83"),.48,.55,steel_tex)
+	var gold:=material(Color("#ad8950"),.49,.55)
+	var skin_colors:Array[Color]=[Color("#cba58c"),Color("#bd9477"),Color("#a77d60"),Color("#d0b09a"),Color("#be9784")]
+	var skin_tone:Color=skin_colors[posmod(role.hash(),skin_colors.size())] if civilian else Color("#c4bcb0") if style=="skeleton" else Color("#887d6e")
+	var skin_mat:=material(skin_tone,.91)
+	var hair:=material(Color("#392920") if role=="smith" else Color("#67432d") if role=="herbalist" else Color("#876745") if role=="resident2" else Color("#262521") if role in ["frontier_captain","ironwatch","guide"] else Color("#3d2c25"),.96)
 	var upper:=attachment(skeleton,"torso")
 	var head:=attachment(skeleton,"head")
-	if civilian:
-		# Rounded garment, tapered waist, leather belt and real collar.
-		var garment:=material(tint,0.90,0,preload("res://assets/material-leather-v1.webp"))
-		sphere(upper,.30,Vector3(0,.27,0),garment,Vector3(1,.99,.59))
-		cylinder(upper,.21,.29,.26,Vector3(0,.03,0),garment)
-		for side in [-1,1]:
-			box(upper,Vector3(.09,.26,.055),Vector3(side*.07,.45,-.163),boots,Vector3(0,0,side*.38))
-		box(upper,Vector3(.51,.095,.34),Vector3(0,-.045,0),boots)
-		box(upper,Vector3(.12,.10,.045),Vector3(0,-.045,-.185),gold)
-		for j in range(3):sphere(upper,.025,Vector3(0,.12+j*.11,-.18),gold)
-	else:
-		box(upper,Vector3(0.52,0.61,0.31),Vector3(0,0.26,0),cloth)
-		box(upper,Vector3(0.57,0.42,0.30),Vector3(0,0.29,-0.075),metal)
-		box(upper,Vector3(0.58,0.10,0.35),Vector3(0,-0.03,0),gold)
-	sphere(head,0.23,Vector3(0,0,0),skin,Vector3(0.90,1.10,0.90))
-	box(head,Vector3(0.29,0.105,0.20),Vector3(0,-0.16,-0.06),skin)
-	if not civilian:
-		cylinder(head,0.16,0.25,0.19,Vector3(0,0.15,0),metal)
-		for x in [-0.09,0.09]:
-			sphere(head,0.036,Vector3(x,0.02,-0.19),glow(Color("#e8a767") if style=="boss" else Color("#d6a5ff") if style=="lich" else Color("#e88e73") if style=="reaver" else Color("#9fc9d3"),1.8))
-	else:
-		var hair_color:=Color("#513a28") if role in ["smith","settler","hunter"] else Color("#675343") if role in ["herbalist","merchant","resident"] else Color("#45423b")
-		var hair:=material(hair_color,.96)
-		var white:=material(Color("#e1d5bc"),.9)
-		var iris:=material(Color("#594c35"),.64)
-		# Temple locks, ears, nose, contrasting iris and eyebrows are geometry,
-		# not sprites. Keep proportions consistent with the body rig.
-		sphere(head,.217,Vector3(0,.082,.041),hair,Vector3(1.0,.88,.92))
-		for x in [-.19,.19]:
-			sphere(head,.069,Vector3(x,-.018,.015),skin,Vector3(.56,1.14,.92))
-			sphere(head,.095,Vector3(x,.08,.026),hair,Vector3(.52,1.27,.91))
-		for x in [-.085,.085]:
-			sphere(head,.046,Vector3(x,.012,-.191),white,Vector3(1,.56,.47))
-			sphere(head,.021,Vector3(x,.013,-.213),iris,Vector3(1,1,.48))
-			box(head,Vector3(.075,.019,.018),Vector3(x,.063,-.2),hair)
-		sphere(head,.060,Vector3(0,-.041,-.204),skin,Vector3(.65,1.15,.88))
-		box(head,Vector3(.10,.017,.024),Vector3(0,-.123,-.193),material(Color("#88584c")))
-		if role in ["smith","hunter","guide","ironwatch"]:
-			sphere(head,.151,Vector3(0,-.129,-.053),hair,Vector3(1,.81,1))
-		if role in ["archivist","mystic","herbalist"]:
-			cylinder(head,.09,.265,.20,Vector3(0,.23,.012),cloth)
-		elif role in ["guide","ironwatch","frontier_captain"]:
-			cylinder(head,.15,.25,.16,Vector3(0,.20,0),metal)
-		elif role in ["merchant","resident"]:
-			cylinder(head,.20,.25,.085,Vector3(0,.189,0),cloth)
-			cylinder(head,.285,.285,.035,Vector3(0,.15,0),cloth)
+	# Body shape and folds are made in model/rest coordinates. Hip → narrow
+	# waist → ribcage → shoulder slope → neck, with varied role proportions.
+	var width:=1.08 if broad else .92 if feminine else 1.0
+	var hip:=.225 if feminine else .207
+	var lower:=.75 if role in ["herbalist","archivist","resident2"] or style=="lich" else .85
+	var body_rows:Array=[
+		[lower,.195,.107,0,.006],[lower+.018,hip,.128,0,.010],
+		[.92,hip,.127,0,.010],[1.025,.148*width,.113,0,.006],
+		[1.105,.157*width,.112,0,.005],[1.20,.180*width,.129,0,-.006],
+		[1.29,.194*width,.143 if feminine else .129,0,-.010],[1.37,.206*width,.128,0,.000],
+		[1.42,.215*width,.100,0,.012],[1.48,.099,.082,0,.014],
+		[1.512,.062,.060,0,.013],[1.520,.057,.056,0,.013]]
+	weighted_profile(rig,skeleton,skin_resource,body_rows,cloth,chain_weights(body_rows,bones.torso,bones.pelvis,1.015,.12),"tunic",32)
+	character_profile(head,[[-.180,.057,.058,0,.015],[-.13,.061,.061,0,.014],[-.095,.062,.059,0,.010]],skin_mat,"",16)
+	create_face(head,skin_mat,hair,role,civilian)
+	var collar:=material(tint.darkened(.37),.92,0,cloth_tex)
+	character_profile(upper,[[.415,.112,.088,0,.013],[.448,.097,.076,0,.013],[.480,.071,.067,0,.014],[.508,.064,.063,0,.014],[.518,.063,.062,0,.014]],collar,"cloth",24)
+	if civilian and role!="smith":
+		var seam:=material(tint.darkened(.45),.98,0,cloth_tex)
+		garb_panel(upper,[[.04,.012,-.136,0],[.17,.012,-.137,0],[.27,.011,-.150,0],[.39,.011,-.133,0],[.44,.010,-.103,0]],seam,6)
+		for j in range(4):
+			sphere(upper,.013,Vector3(0,.085+float(j)*.072,-.150),gold,Vector3(.85,1,.5))
+	# A fitted belt and layered, curved collar (no detached rectangular slab).
+	character_profile(upper,[[-.116,.172*width,.116,0,.006],[-.096,.183*width,.129,0,.006],[-.063,.187*width,.126,0,.006],[-.047,.173*width,.117,0,.006]],boots,"",24)
+	var buckle:=pivot(upper,Vector3(0,-.079,-.121))
+	# Elliptical bronze buckle, with dark center and central tongue.
+	character_profile(buckle,[[-.031,.038,.009,0,0],[-.023,.044,.010,0,0],[.025,.044,.010,0,0],[.032,.038,.009,0,0]],gold,"",20)
+	sphere(buckle,.028,Vector3(0,0,-.011),boots,Vector3(1,.75,.22))
+	cylinder(buckle,.005,.005,.054,Vector3(0,0,-.017),gold,Vector3(0,0,PI/2))
+	for side in ["left","right"]:
+		var sign_value:=1 if side=="right" else -1
+		var sx:=float(sign_value)*shoulder
+		var arm_rows:Array=[
+			[.902,.032,.034,sx+sign_value*.034,.004],[.936,.041,.039,sx+sign_value*.034,.005],
+			[1.015,.052,.061,sx+sign_value*.032,.005],[1.095,.055,.061,sx+sign_value*.025,.012],
+			[1.145,.052,.058,sx+sign_value*.024,.016],[1.19,.058,.068,sx+sign_value*.020,.007],
+			[1.27,.071,.074,sx+sign_value*.016,.006],[1.35,.078,.074,sx+sign_value*.008,.003],
+			[1.41,.077,.070,sx,0],[1.445,.061,.058,sx,0],[1.475,.001,.001,sx*.94,.008]]
+		weighted_profile(rig,skeleton,skin_resource,arm_rows,cloth,chain_weights(arm_rows,bones[side+"_arm"],bones[side+"_forearm"],1.16,.09),"cloth",22)
+		var hand:=attachment(skeleton,side+"_hand")
+		palm_model(hand,skin_mat,sign_value)
+		var cuff:=attachment(skeleton,side+"_forearm")
+		character_profile(cuff,[[-.249,.042,.043,sign_value*.010,-.010],[-.212,.049,.048,sign_value*.009,-.007],[-.190,.045,.044,sign_value*.009,-.005]],boots,"",18)
+		var lx:=sign_value*.112
+		var leg_rows:Array=[
+			[.18,.042,.057,lx+sign_value*.010,.004],[.26,.056,.072,lx+sign_value*.010,.000],
+			[.34,.070,.077,lx+sign_value*.010,.000],[.42,.064,.071,lx+sign_value*.010,-.012],
+			[.50,.061,.074,lx+sign_value*.009,-.020],[.545,.075,.081,lx+sign_value*.008,-.017],
+			[.62,.091,.092,lx+sign_value*.006,.006],[.76,.110,.100,lx+sign_value*.003,.014],
+			[.85,.115,.105,lx,.012],[.92,.099,.087,lx*.96,0]]
+		if feminine:
+			for row in leg_rows:
+				row[1]=float(row[1])*.90
+		weighted_profile(rig,skeleton,skin_resource,leg_rows,trousers,chain_weights(leg_rows,bones[side+"_leg"],bones[side+"_shin"],.508,.10),"cloth",22)
+		var foot:=attachment(skeleton,side+"_foot")
+		character_profile(foot,[[-.132,.003,.010,0,-.051],[-.129,.068,.134,0,-.061],[-.105,.074,.142,0,-.062],[-.070,.074,.135,0,-.067],[-.025,.068,.097,0,-.030],[.025,.051,.064,0,.002],[.11,.050,.056,0,.004],[.173,.055,.061,0,.005],[.190,.053,.058,0,.006]],boots,"boot",24)
+		# Boot sole and raised stitched welt following the actual boot profile.
+		var sole:=material(Color("#292320"),.97)
+		character_profile(foot,[[-.139,.004,.012,0,-.052],[-.137,.070,.136,0,-.062],[-.125,.074,.142,0,-.062],[-.118,.070,.137,0,-.062]],sole,"",22)
+	# The hand attachment keeps hammers, swords and bottles in a flexing fist.
 	var left_arm:=attachment(skeleton,"left_arm")
 	var right_arm:=attachment(skeleton,"right_arm")
-	for arm in [left_arm,right_arm]:
-		sphere(arm,0.15,Vector3(0,0.015,0),cloth if civilian else metal,Vector3(1.0,0.82,1.05))
-		cylinder(arm,0.095,0.085,0.31,Vector3(0,-0.18,0),cloth)
-		cylinder(arm,0.085,0.072,0.29,Vector3(0,-0.46,-0.035),cloth if civilian else metal)
-		sphere(arm,0.085,Vector3(0,-0.63,-0.04),skin)
+	var left_hand:=attachment(skeleton,"left_hand")
+	var right_hand:=attachment(skeleton,"right_hand")
 	var left_leg:=attachment(skeleton,"left_leg")
 	var right_leg:=attachment(skeleton,"right_leg")
-	for leg in [left_leg,right_leg]:
-		cylinder(leg,0.12,0.10,0.43,Vector3(0,-0.25,0),cloth)
-		sphere(leg,0.10,Vector3(0,-0.48,0),cloth if civilian else metal)
-		cylinder(leg,0.085,0.11,0.33,Vector3(0,-0.68,0),boots if civilian else metal)
-		box(leg,Vector3(0.19,0.15,0.32),Vector3(0,-0.86,-0.065),boots)
-	if style=="lich":
-		var staff:=pivot(right_arm,Vector3(0,-0.62,-0.09))
-		cylinder(staff,0.045,0.060,1.55,Vector3(0,0.35,0),metal)
-		cylinder(staff,0.19,0.08,0.19,Vector3(0,1.17,0),gold)
-		sphere(staff,0.14,Vector3(0,1.34,0),glow(Color("#d8a2ff"),2.0))
-		box(upper,Vector3(0.78,1.10,0.10),Vector3(0,0.05,0.23),cloth,Vector3(0.15,0,0))
-		cylinder(head,0.07,0.31,0.38,Vector3(0,0.36,0),gold)
-	elif style=="reaver":
-		var axe:=pivot(right_arm,Vector3(0,-0.62,-0.06))
-		cylinder(axe,0.04,0.05,1.35,Vector3(0,0.37,0),boots)
-		box(axe,Vector3(0.55,0.36,0.11),Vector3(0.14,0.95,0),metal,Vector3(0,0,0.13))
-		box(axe,Vector3(0.08,0.39,0.13),Vector3(0.42,0.95,0),gold)
-		axe.rotation.x=-1.1
-		for x in [-0.37,0.37]:
-			cylinder(upper,0,0.10,0.30,Vector3(x,0.65,0),metal,Vector3(0,0,x*1.1))
-	elif not civilian:
-		var blade:=sword(right_arm,Vector3(0,-0.60,-0.05),style=="boss" or style=="shade")
+	if not civilian or role in ["guide","ironwatch","frontier_captain"]:
+		# Fitted curved plate over textile, with rounded pauldrons and dipped
+		# breastplate profile; shadows and material normals reveal contours.
+		var plate:=material(metal.albedo_color,.44,.60,steel_tex)
+		garb_panel(upper,[[-.058,.113,-.132,.004],[.02,.145,-.143,.006],[.17,.171,-.161,.006],[.28,.188,-.161,.008],[.39,.18,-.127,.004],[.44,.125,-.108,.003]],plate,20)
+		for side in [-1,1]:
+			var shoulder_node:=left_arm if side<0 else right_arm
+			character_profile(shoulder_node,[[-.105,.055,.053,0,0],[-.069,.082,.080,0,0],[.014,.102,.094,0,0],[.065,.073,.079,0,0],[.09,.012,.014,0,0]],metal,"",22)
+		for j in range(4):
+			var y:=.02+float(j)*.095
+			sphere(upper,.015,Vector3(0,y,-.169),gold)
+	if style=="lich" or style=="shade" or role in ["herbalist","archivist","frontier_captain","guide","hunter"]:
+		var cape:=attachment(skeleton,"cape")
+		var lining:=material(tint.darkened(.27),.94,0,cloth_tex)
+		garb_panel(cape,[[-.83,.24,.192,.025],[-.57,.243,.145,.032],[-.34,.224,.098,.024],[-.12,.218,.048,.015],[0,.18,.018,.012],[.055,.122,.010,.007]],lining,22)
+	# Distinct professions and face silhouettes.
+	if role=="smith":
+		var apron:=material(Color("#75503a"),.89,0,leather_tex)
+		garb_panel(upper,[[-.44,.202,-.153,.014],[-.18,.194,-.139,.012],[.01,.178,-.146,.006],[.22,.16,-.156,.008],[.39,.117,-.118,.004]],apron,18)
+		for x in [-.099,.099]:
+			cylinder(upper,.009,.009,.215,Vector3(x,.41,-.09),boots,Vector3(-.2,0,x*2.0))
+		var hammer:=pivot(right_hand,Vector3(0,-.047,-.015))
+		cylinder(hammer,.017,.021,.285,Vector3(0,.066,0),boots)
+		var head_piece:=pivot(hammer,Vector3(0,.19,0))
+		character_profile(head_piece,[[-.040,.04,.034,0,0],[-.03,.095,.044,0,0],[.03,.095,.044,0,0],[.04,.04,.034,0,0]],metal,"",18)
+		rig.scale=Vector3(1.035,1.035,1.035)
+	elif role in ["herbalist","archivist"]:
+		# Cloth cowl with real curved rim; face remains unobstructed.
+		var hood:=material(tint.darkened(.22),.93,0,cloth_tex)
+		garb_panel(head,[[-.15,.095,.092,.013],[-.04,.119,.10,.01],[.093,.113,.099,.008],[.17,.064,.045,.005]],hood,18)
+		var vial:=pivot(right_hand,Vector3(0,-.045,-.012))
+		character_profile(vial,[[-.065,.003,.004,0,0],[-.05,.036,.036,0,0],[0,.041,.041,0,0],[.036,.025,.025,0,0],[.070,.018,.018,0,0]],glow(Color("#78ad84"),.25),"",18)
+		cylinder(vial,.021,.021,.022,Vector3(0,.073,0),gold)
+		for side in [-1,1]:
+			character_profile(upper,[[-.195,.021,.016,side*.19,-.08],[-.157,.045,.036,side*.19,-.09],[-.105,.042,.031,side*.19,-.09],[-.079,.024,.021,side*.19,-.08]],boots,"",14)
+	elif role in ["merchant","resident","resident2","resident3","settler"]:
+		# Rolled rim cap, cloth mantle and tapered satchel; role skin/face
+		# coloring deliberately differs even for nearby residents.
+		var cap:=material(tint.darkened(.18),.95,0,cloth_tex)
+		if role!="resident2":
+			character_profile(head,[[.102,.106,.091,0,.011],[.112,.121,.113,0,.011],[.135,.117,.109,0,.013],[.167,.088,.084,0,.015],[.181,.037,.045,0,.017],[.185,.005,.006,0,.018]],cap,"cloth",24)
+		var pouch:=pivot(upper,Vector3(.183,-.132,.035))
+		character_profile(pouch,[[-.136,.025,.029,0,0],[-.109,.079,.047,0,0],[-.045,.083,.061,0,0],[.041,.059,.039,0,0],[.067,.048,.031,0,0]],boots,"",18)
+		cylinder(pouch,.010,.010,.105,Vector3(0,.015,-.062),gold,Vector3(0,0,PI/2))
+		garb_panel(upper,[[.06,.025,-.155,.0],[.20,.026,-.156,.0],[.37,.025,-.119,.0],[.49,.025,-.089,.0]],boots,6).rotation.z=-.49
+	elif role in ["guide","ironwatch","frontier_captain"]:
+		character_profile(head,[[.079,.105,.093,0,.013],[.105,.119,.110,0,.014],[.135,.110,.096,0,.014],[.167,.07,.07,0,.016],[.18,.006,.008,0,.017]],metal,"",24)
+		var blade:=sword(right_hand,Vector3(0,-.047,-.06),false)
 		blade.rotation.x=-1.42
-		box(left_arm,Vector3(0.33,0.53,0.12),Vector3(-0.02,-0.34,-0.15),metal)
-		box(left_arm,Vector3(0.10,0.43,0.15),Vector3(-0.02,-0.34,-0.18),gold)
-	if civilian:
-		# Personal profession props are attached to arms and move with pose.
-		if role=="smith":
-			var apron:=material(Color("#78513b"),.88,0,preload("res://assets/material-leather-v1.webp"))
-			box(upper,Vector3(.39,.65,.065),Vector3(0,.08,-.191),apron)
-			var hammer:=pivot(right_arm,Vector3(0,-.64,-.03))
-			cylinder(hammer,.036,.047,.36,Vector3(0,.05,0),boots)
-			box(hammer,Vector3(.23,.12,.12),Vector3(0,.245,0),metal)
-		elif role=="herbalist":
-			var vial:=pivot(right_arm,Vector3(0,-.66,-.02))
-			sphere(vial,.071,Vector3.ZERO,glow(Color("#74ba8c"),.45),Vector3(.78,1.05,.78))
-			cylinder(vial,.024,.024,.08,Vector3(0,.079,0),gold)
-			for side in [-1,1]:
-				sphere(upper,.07,Vector3(side*.21,-.10,-.18),glow(Color("#b6a36e") if side<0 else Color("#6685b6"),.3))
-		elif role in ["merchant","resident","settler"]:
-			box(upper,Vector3(.22,.24,.14),Vector3(.25,-.11,.02),boots)
-			box(upper,Vector3(.23,.075,.15),Vector3(.25,-.025,.01),gold)
-		elif role in ["guide","ironwatch","frontier_captain"]:
-			var blade:=sword(right_arm,Vector3(0,-.60,-.04),false)
+	if not civilian:
+		# More recognizable armored enemy styles, replacing body-shaped boxes.
+		if style=="skeleton":
+			for x in [-.040,.040]:
+				sphere(head,.024,Vector3(x,.025,-.084),material(Color("#292724"),.93),Vector3(1,.64,.34))
+				sphere(head,.013,Vector3(x,.024,-.091),glow(Color("#9fc9d3"),1.15))
+			for j in range(8):
+				var x:float=(float(j)-3.5)*.013
+				sphere(head,.009,Vector3(x,-.088,-.092),material(Color("#dcd1b5"),.92),Vector3(.7,1.15,.6))
+		else:
+			character_profile(head,[[.03,.107,.099,0,.009],[.085,.121,.112,0,.012],[.135,.102,.100,0,.013],[.165,.078,.068,0,.013],[.19,.006,.009,0,.014]],metal,"",24)
+			for x in [-.045,.045]:
+				sphere(head,.018,Vector3(x,.029,-.094),glow(Color("#e8a767") if style=="boss" else Color("#d6a5ff") if style=="lich" else Color("#e88e73"),1.8))
+		if style=="lich":
+			var staff:=pivot(right_hand,Vector3(0,-.046,-.036))
+			cylinder(staff,.025,.031,1.20,Vector3(0,.50,0),metal)
+			character_profile(staff,[[1.04,.028,.028,0,0],[1.10,.077,.077,0,0],[1.18,.045,.045,0,0]],gold,"",18)
+			sphere(staff,.085,Vector3(0,1.21,0),glow(Color("#d8a2ff"),2.0))
+		elif style=="reaver":
+			var axe:=pivot(right_hand,Vector3(0,-.047,-.04))
+			cylinder(axe,.022,.028,.90,Vector3(0,.31,0),boots)
+			character_profile(axe,[[.59,.032,.029,0,0],[.64,.225,.035,.15,0],[.78,.27,.04,.16,0],[.85,.10,.028,.08,0]],metal,"",20)
+			axe.rotation.x=-1.10
+		else:
+			var blade:=sword(right_hand,Vector3(0,-.047,-.06),style in ["boss","shade"])
 			blade.rotation.x=-1.42
-			box(upper,Vector3(.50,.28,.10),Vector3(0,.35,-.18),metal)
-	if style=="shade":
-		cylinder(head,0.05,0.29,0.30,Vector3(0,0.25,0),cloth)
-		box(upper,Vector3(0.69,0.94,0.08),Vector3(0,0.05,0.22),cloth,Vector3(0.12,0,0))
+			var shield:=pivot(left_hand,Vector3(0,.05,-.10))
+			character_profile(shield,[[-.20,.003,.013,0,0],[-.12,.12,.021,0,0],[.04,.164,.027,0,0],[.19,.14,.023,0,0],[.21,.007,.009,0,0]],metal,"",24)
+			sphere(shield,.055,Vector3(0,0,-.035),gold,Vector3(1,1,.50))
 	if style in ["boss","lich","reaver"]:
-		rig.scale=Vector3(1.30,1.30,1.30)
+		rig.scale=Vector3.ONE*1.28
 		if style=="boss":
-			box(head,Vector3(0.76,0.08,0.12),Vector3(0,0.25,-0.04),gold)
-			for x in [-0.18,0.0,0.18]:
-				cylinder(upper,0,0.06,0.18,Vector3(x,1.10,0),gold)
-	return {"rig":rig,"skeleton":skeleton,"bones":bones,"left_arm":left_arm,"right_arm":right_arm,"left_leg":left_leg,"right_leg":right_leg}
+			for side in [-1,1]:
+				cylinder(head,0,.049,.135,Vector3(side*.097,.166,0),gold,Vector3(0,0,-side*.37))
+	for child in skeleton.get_children():
+		if child is BoneAttachment3D:merge_character_props(child)
+	var result:Dictionary={"rig":rig,"skeleton":skeleton,"bones":bones,"left_arm":left_arm,"right_arm":right_arm,"left_leg":left_leg,"right_leg":right_leg,"left_hand":left_hand,"right_hand":right_hand}
+	return result
+
+static func merge_character_props(node:Node3D)->void:
+	for child in node.get_children():
+		if child is Node3D and not child is MeshInstance3D:
+			merge_character_props(child)
+	merge_visuals(node)
 
 ## Irregular, indexed rock surface. Deterministic deformation gives distinct
 ## strata without shipping heavy models; continuous UVs retain stone texture.
@@ -368,12 +700,15 @@ static func merge_visuals(parent:Node3D)->void:
 			var vertices:PackedVector3Array=surface[Mesh.ARRAY_VERTEX]
 			var normals:PackedVector3Array=surface[Mesh.ARRAY_NORMAL]
 			var uv:Variant=surface[Mesh.ARRAY_TEX_UV]
+			var vertex_colors:Variant=surface[Mesh.ARRAY_COLOR]
 			var indices:Variant=surface[Mesh.ARRAY_INDEX]
 			var count:int=indices.size() if indices!=null and indices.size()>0 else vertices.size()
 			for i in range(count):
 				var index:int=indices[i] if indices!=null and indices.size()>0 else i
 				st.set_normal((piece.transform.basis.inverse().transposed()*normals[index]).normalized())
 				st.set_uv(uv[index] if uv!=null and uv.size()>index else Vector2.ZERO)
+				if mat is StandardMaterial3D and mat.vertex_color_use_as_albedo:
+					st.set_color(vertex_colors[index] if vertex_colors!=null and vertex_colors.size()>index else Color.WHITE)
 				st.add_vertex(piece.transform*vertices[index])
 		if mat is StandardMaterial3D and mat.normal_enabled:st.generate_tangents()
 		st.index()

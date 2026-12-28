@@ -30,22 +30,8 @@ func build()->void:
 	magic_mat=MeshFactory.glow(Color("#b8e4d6"),0.7)
 	foliage=MeshFactory.material(Color("#49764a"),0.98)
 	soil=MeshFactory.material(Color("#a19779"),0.97,0,paving_tex,Vector3(5,1,1))
-	# Texture-free procedural ground shader gives continuous mottled grass,
-	# rather than stretching paving stones across a field.
-	var shader:=Shader.new()
-	shader.code="""shader_type spatial;
-		render_mode diffuse_burley;
-		varying vec3 world_pos;
-		float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
-		float n(vec2 p){vec2 i=floor(p);vec2 f=fract(p); f=f*f*(3.0-2.0*f);
-			return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
-		void vertex(){world_pos=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;}
-		void fragment(){float a=n(world_pos.xz*0.17);float b=n(world_pos.xz*2.7);float c=n(world_pos.xz*14.0);
-			ALBEDO=mix(vec3(0.22,0.31,0.12),vec3(0.37,0.45,0.22),a)* (0.78+0.27*b+0.12*c);
-			ROUGHNESS=0.98;}
-	"""
-	var field_mat:=ShaderMaterial.new()
-	field_mat.shader=shader
+	# Photogrammetric terrain with large-scale natural colour variation.
+	var field_mat:=ExpeditionScenery.natural_ground()
 	var land:=MeshFactory.solid_box(self,Vector3(244,0.5,172),Vector3(120,-0.25,84),MeshFactory.material(Color("#64734a")))
 	(land.get_child(0) as MeshInstance3D).material_override=field_mat
 	# Boundaries are physical low rock ridges with scenic terrain beyond.
@@ -60,7 +46,7 @@ func build()->void:
 		var angle:=float(i)*TAU/32.0
 		var radius:=world_rng.randf_range(12,25)
 		var pos:=Vector3(120+cos(angle)*143,-3.0,84+sin(angle)*105)
-		MeshFactory.sphere(self,radius,pos,MeshFactory.material(Color("#64795c").lerp(Color("#8d9073"),world_rng.randf())),Vector3(1.5,0.7,1.0))
+		ExpeditionScenery.mountain(self,pos,radius*1.35,radius*.92,64701+i*31,false)
 	# Curving paths through a camp and three distinct destinations.
 	path([Vector3(8,0.02,56),Vector3(24,0.02,56),Vector3(45,0.02,43),Vector3(56,0.02,33),Vector3(78,0.02,41),Vector3(116,0.02,48)],2.9)
 	path([Vector3(24,0.025,56),Vector3(43,0.025,66),Vector3(60,0.025,78),Vector3(74,0.025,81)],2.5)
@@ -134,7 +120,7 @@ func apply_daylight(minutes:int)->void:
 	daylight.light_color=Color("#9ab6de").lerp(Color("#ffe3c3"),sun)
 	if field_env!=null:
 		field_env.ambient_light_color=Color("#7f9bbb").lerp(Color("#c1cbd2"),sun)
-		field_env.ambient_light_energy=0.30+0.38*sun
+		field_env.ambient_light_energy=0.33+0.22*sun
 		field_env.fog_light_color=Color("#4a5b82").lerp(Color("#a2adb0"),sun)
 		if field_env.sky and field_env.sky.sky_material is ProceduralSkyMaterial:
 			var sky:=field_env.sky.sky_material as ProceduralSkyMaterial
@@ -167,13 +153,7 @@ func broadleaf(c:Vector2i)->void:
 	var h:=world_rng.randf_range(3.8,5.8)
 	var body:=MeshFactory.solid_box(n,Vector3(0.68,h,0.68),Vector3(0,h/2,0),wood_mat)
 	(body.get_child(0) as MeshInstance3D).hide()
-	MeshFactory.cylinder(n,0.20,0.44,h,Vector3(0,h/2,0),wood_mat)
-	for i in range(3):
-		var dir:=float(i)*TAU/3.0
-		MeshFactory.cylinder(n,0.095,0.16,1.7,Vector3(cos(dir)*0.65,h-1.0,sin(dir)*0.65),wood_mat,Vector3(sin(dir)*0.75,0,-cos(dir)*0.75))
-		var color:=Color("#426b39").lerp(Color("#779850"),world_rng.randf())
-		MeshFactory.sphere(n,world_rng.randf_range(1.45,2.0),Vector3(cos(dir)*1.3,h-0.1,sin(dir)*1.3),MeshFactory.material(color,0.96),Vector3(1.1,0.85,1.05))
-	MeshFactory.sphere(n,1.6,Vector3(0,h+0.75,0),foliage,Vector3(1.2,0.9,1.0))
+	ExpeditionScenery.tree(n,h,wood_mat,c.x*139+c.y*53+47363)
 	register_structure(c,"tree",n,true)
 
 func boulder(c:Vector2i)->void:
@@ -310,11 +290,11 @@ func spawn_building(kind:String,c:Vector2i)->void:
 			MeshFactory.cylinder(n,0.35,0.42,1.4,Vector3(0.55,1.9,0.35),wall_mat)
 			MeshFactory.box(n,Vector3(0.85,0.20,0.46),Vector3(-0.25,1.53,-0.52),bronze_mat)
 		"storehouse":
-			MeshFactory.solid_box(n,Vector3(1.7,0.78,1.12),Vector3(0,0.39,0),wood_mat)
-			MeshFactory.box(n,Vector3(1.76,0.21,1.16),Vector3(0,0.9,0),wood_mat)
-			for x in [-0.57,0.57]:
-				MeshFactory.box(n,Vector3(0.15,0.95,1.19),Vector3(x,0.5,0),bronze_mat)
-			MeshFactory.box(n,Vector3(0.22,0.25,0.09),Vector3(0,0.71,-0.60),bronze_mat)
+			var blocker:=MeshFactory.solid_box(n,Vector3(1.7,.78,1.12),Vector3(0,.39,0),wood_mat)
+			blocker.get_child(0).hide()
+			var chest:=MeshFactory.pivot(n)
+			chest.scale=Vector3(1.27,1.17,1.27)
+			ExpeditionChestModel.build(chest,wood_mat,bronze_mat,false,false,false)
 		"cookpot":
 			for i in range(3):
 				var a:=float(i)*TAU/3

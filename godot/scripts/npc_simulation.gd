@@ -5,18 +5,24 @@ extends RefCounted
 ## repeated experiments, consume their own supplies, and replace sold stock.
 ## This does not run code or generate arbitrary items and cannot award player
 ## XP/gold/materials by itself. Offline catch-up is deliberately capped.
-const VERSION:=1
+const VERSION:=2
+const LEGACY_ROLES:=["smith","herbalist"]
 const SHIFT_MINUTES:=120
 const OFFLINE_SHIFT_SECONDS:=1200
 const OFFLINE_CAP_SECONDS:=8*60*60
 const MAX_TURN:=1000000000
 const MAX_STAMP:=4102444800
 const MAX_SUPPLIES:=40
-const ROLES:=["smith","herbalist"]
-const ROLE_NAMES:={"smith":"Борин · кузнец","herbalist":"Элина · алхимик"}
+const ROLES:=["smith","herbalist","leatherworker","woodworker","jeweler","cook"]
+const ROLE_NAMES:={"smith":"Борин · кузнец","herbalist":"Элина · алхимик","leatherworker":"Рута · кожевница","woodworker":"Яромир · плотник","jeweler":"Селена · ювелир","cook":"Марта · повар"}
+const ROLE_OFFSET:={"smith":10,"herbalist":37,"leatherworker":17,"woodworker":23,"jeweler":41,"cook":53}
 const ROLE_ITEMS:={
 	"smith":["river_sabre","riveted_vest","tempered_spear","river_maul","river_plate"],
-	"herbalist":["mint_draught","blue_elixir","amber_tonic","moon_distillate"]
+	"herbalist":["mint_draught","blue_elixir","amber_tonic","moon_distillate"],
+	"leatherworker":["trail_leathers","field_wrap","studded_jerkin","hunter_brigandine","beastward_cloak"],
+	"woodworker":["forest_wand","ranger_pike","carved_scepter","ash_staff"],
+	"jeweler":["copper_band","river_amulet","ward_ring","sun_pendant","gem_scepter"],
+	"cook":["trail_ration","forest_broth","hunter_roast","mountain_stew","feast"]
 }
 # Item definitions are also referenced by ExpeditionState.ITEMS. Keeping the
 # stats here prevents disagreement between the workshop price and inventory.
@@ -29,7 +35,26 @@ const ITEMS:={
 	"mint_draught":{"name":"Мятный бальзам","type":"supply","price":16,"sell":5,"desc":"До +36 HP вне боя","heal_hp":36,"heal_mp":0},
 	"blue_elixir":{"name":"Синий эликсир","type":"supply","price":16,"sell":5,"desc":"До +26 MP вне боя","heal_hp":0,"heal_mp":26},
 	"amber_tonic":{"name":"Янтарный тоник","type":"supply","price":23,"sell":7,"desc":"До +32 HP и +16 MP вне боя","heal_hp":32,"heal_mp":16},
-	"moon_distillate":{"name":"Лунный дистиллят","type":"supply","price":32,"sell":10,"desc":"До +48 HP и +23 MP вне боя","heal_hp":48,"heal_mp":23}
+	"moon_distillate":{"name":"Лунный дистиллят","type":"supply","price":32,"sell":10,"desc":"До +48 HP и +23 MP вне боя","heal_hp":48,"heal_mp":23},
+	"trail_leathers":ExpeditionCrafting.ITEMS["trail_leathers"],
+	"field_wrap":ExpeditionCrafting.ITEMS["field_wrap"],
+	"studded_jerkin":ExpeditionCrafting.ITEMS["studded_jerkin"],
+	"hunter_brigandine":ExpeditionCrafting.ITEMS["hunter_brigandine"],
+	"beastward_cloak":ExpeditionCrafting.ITEMS["beastward_cloak"],
+	"forest_wand":ExpeditionCrafting.ITEMS["forest_wand"],
+	"ranger_pike":ExpeditionCrafting.ITEMS["ranger_pike"],
+	"carved_scepter":ExpeditionCrafting.ITEMS["carved_scepter"],
+	"ash_staff":ExpeditionCrafting.ITEMS["ash_staff"],
+	"copper_band":ExpeditionCrafting.ITEMS["copper_band"],
+	"river_amulet":ExpeditionCrafting.ITEMS["river_amulet"],
+	"ward_ring":ExpeditionCrafting.ITEMS["ward_ring"],
+	"sun_pendant":ExpeditionCrafting.ITEMS["sun_pendant"],
+	"gem_scepter":ExpeditionCrafting.ITEMS["gem_scepter"],
+	"trail_ration":ExpeditionCrafting.ITEMS["trail_ration"],
+	"forest_broth":ExpeditionCrafting.ITEMS["forest_broth"],
+	"hunter_roast":ExpeditionCrafting.ITEMS["hunter_roast"],
+	"mountain_stew":ExpeditionCrafting.ITEMS["mountain_stew"],
+	"feast":ExpeditionCrafting.ITEMS["feast"]
 }
 # Rank gates harder techniques; time and accumulated experiment quality gate
 # discoveries. A fixed recipe catalogue avoids arbitrary impossible gear.
@@ -42,7 +67,26 @@ const RULES:={
 	"mint_draught":{"rank":0,"cost":2,"capacity":6},
 	"blue_elixir":{"rank":9,"cost":2,"capacity":6},
 	"amber_tonic":{"rank":23,"cost":3,"capacity":5},
-	"moon_distillate":{"rank":44,"cost":4,"capacity":5}
+	"moon_distillate":{"rank":44,"cost":4,"capacity":5},
+	"trail_leathers":{"rank":0,"cost":2,"capacity":3},
+	"field_wrap":{"rank":9,"cost":2,"capacity":6},
+	"studded_jerkin":{"rank":23,"cost":3,"capacity":3},
+	"hunter_brigandine":{"rank":39,"cost":4,"capacity":3},
+	"beastward_cloak":{"rank":55,"cost":5,"capacity":3},
+	"forest_wand":{"rank":0,"cost":2,"capacity":3},
+	"ranger_pike":{"rank":9,"cost":3,"capacity":3},
+	"carved_scepter":{"rank":23,"cost":4,"capacity":3},
+	"ash_staff":{"rank":45,"cost":5,"capacity":3},
+	"copper_band":{"rank":0,"cost":2,"capacity":3},
+	"river_amulet":{"rank":9,"cost":3,"capacity":3},
+	"ward_ring":{"rank":23,"cost":4,"capacity":3},
+	"sun_pendant":{"rank":39,"cost":4,"capacity":3},
+	"gem_scepter":{"rank":55,"cost":5,"capacity":3},
+	"trail_ration":{"rank":0,"cost":2,"capacity":6},
+	"forest_broth":{"rank":9,"cost":2,"capacity":6},
+	"hunter_roast":{"rank":23,"cost":3,"capacity":5},
+	"mountain_stew":{"rank":39,"cost":4,"capacity":5},
+	"feast":{"rank":55,"cost":4,"capacity":5}
 }
 var turn:int=0
 var minutes:int=0
@@ -84,7 +128,7 @@ func _shift(role:String)->void:
 	var learn_id:=""
 	var best_progress:=-1
 	var index:=0
-	var role_offset:=10 if role=="smith" else 37
+	var role_offset:int=ROLE_OFFSET[role]
 	# Continue a promising experiment rather than erasing past experience.
 	# Stable recipe order and deterministic variation are used instead of RNG
 	# driven by machine time, so batching and individual shifts agree.
@@ -152,7 +196,7 @@ func activity_caption(role:String)->String:
 	match str(art.activity):
 		"research":return "проводит опыт"
 		"learned":return "открыл новую технику"
-		"crafted":return "куёт изделие" if role=="smith" else "готовит зелье"
+		"crafted":return {"smith":"куёт изделие","herbalist":"готовит зелье","leatherworker":"шьёт кожу","woodworker":"обрабатывает дерево","jeweler":"ограняет минерал","cook":"готовит блюдо"}.get(role,"работает")
 		_:return "проверяет запасы"
 
 func status_lines(role:String)->Array[String]:
@@ -218,13 +262,15 @@ static func from_data(raw:Variant,now:int=-1)->ExpeditionNpcSimulation:
 	if typeof(raw)!=TYPE_DICTIONARY:
 		return null
 	var d:Dictionary=raw
-	if d.size()!=6 or not _integer(d.get("schema"),VERSION,VERSION) or not _integer(d.get("turn"),0,MAX_TURN) or not _integer(d.get("minutes"),0,SHIFT_MINUTES-1) or not _integer(d.get("offline_seconds"),0,OFFLINE_SHIFT_SECONDS-1) or not _integer(d.get("saved_at"),0,MAX_STAMP) or typeof(d.get("artisans"))!=TYPE_DICTIONARY or d.artisans.size()!=ROLES.size():
+	if d.size()!=6 or not _integer(d.get("schema"),1,VERSION) or not _integer(d.get("turn"),0,MAX_TURN) or not _integer(d.get("minutes"),0,SHIFT_MINUTES-1) or not _integer(d.get("offline_seconds"),0,OFFLINE_SHIFT_SECONDS-1) or not _integer(d.get("saved_at"),0,MAX_STAMP) or typeof(d.get("artisans"))!=TYPE_DICTIONARY:
 		return null
+	var saved_roles:Array=LEGACY_ROLES if int(d.schema)==1 else ROLES
+	if d.artisans.size()!=saved_roles.size():return null
 	var sim:=ExpeditionNpcSimulation.new()
 	sim.turn=int(d.turn)
 	sim.minutes=int(d.minutes)
 	sim.offline_seconds=int(d.offline_seconds)
-	for role in ROLES:
+	for role in saved_roles:
 		var raw_art:Variant=d.artisans.get(role)
 		if typeof(raw_art)!=TYPE_DICTIONARY:
 			return null
