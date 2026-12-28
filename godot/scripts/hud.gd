@@ -447,7 +447,7 @@ func make_creation()->void:
 	var title:=text_label("ПЕЧАТЬ ГЛУБИН",36,Color("#f0d7a2"))
 	title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	c.add_child(title)
-	var subtitle:=text_label("GODOT 4.8  /  ВЕРСИЯ 0.24 · WEB + ANDROID",16,Color("#bccecb"))
+	var subtitle:=text_label("GODOT 4.8  /  ВЕРСИЯ 0.25 · WEB + ANDROID",16,Color("#bccecb"))
 	subtitle.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	c.add_child(subtitle)
 	c.add_child(button("Продолжить сохранение Godot",func():resume_requested.emit(),not ExpeditionSave.exists()))
@@ -680,7 +680,11 @@ func refresh(s:ExpeditionState,target:Dictionary)->void:
 	xp_bar.value=s.xp
 	xp_bar.tooltip_text="%d/%d XP · очки %d"%[s.xp,s.xp_need(),s.points]
 	quest_label.text="Поговори с капитаном Раданом." if s.quest==0 else "Сундук: %s  ·  Страж: %s\n%s"%["✓" if s.chest_opened else "—","✓" if s.gate_open() else "—","Вернись к Раданy." if s.quest_ready() else "Открой печать." if s.quest==1 else "✓ Поручение завершено!"]
-	if ExpeditionRealms.REALMS.has(s.region):
+	if s.region=="seal_temple":
+		quest_label.text="Храм трёх печатей · %d/3 · %s"%[s.temple_record.progress,"босс побеждён" if s.temple_record.boss else "хранитель жив"]
+	elif s.region=="legion_fort":
+		quest_label.text="Крепость · этап %d/3 · %s"%[s.legion_run.wave,"освобождена" if s.legion_run.finished() else s.legion_run.phase]
+	elif ExpeditionRealms.REALMS.has(s.region):
 		var progress:Dictionary=s.realm_progress[s.region]
 		quest_label.text=ExpeditionRealms.REALMS[s.region].name+" · стражи %d/3"%progress.kills
 	elif s.region=="moonwood":
@@ -874,6 +878,7 @@ func open_group(group:String,s:ExpeditionState,sound:bool,building:bool)->void:
 			add_action("Журнал странствий · поручения и трофеи","adventures")
 			add_action("Гильдии · репутация и поручения","guild_journal")
 			add_action("Три дальних царства","realm_journal")
+			add_action("Подземелья и штурмы","raid_journal")
 			add_action("Путевые истории · "+str(s.travel_stories.size())+"/"+str(ExpeditionStories.STORIES.size()),"story_journal")
 			add_action("Строительство (B)","build",s.region!="wilds")
 			add_action("Поселение · жители и производство","settlement",s.region!="wilds")

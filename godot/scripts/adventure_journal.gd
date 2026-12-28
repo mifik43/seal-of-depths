@@ -21,7 +21,7 @@ const TITLES:Dictionary={
 }
 const TITLE_THRESHOLDS:Array[int]=[3,10,25]
 const EVENTS:Array[String]=["field_kill","gather_resource","craft","visit","discover","ally_action","ally_gather"]
-const REGIONS:Array[String]=["dungeon","frontier","wilds","crypt","highlands","moonwood","obsidian","skyrealm","undersea","underworld"]
+const REGIONS:Array[String]=["dungeon","frontier","wilds","crypt","highlands","moonwood","obsidian","skyrealm","undersea","underworld","seal_temple","legion_fort"]
 ## Templates use explicit event verbs corresponding to successful game state
 ## mutations. Need/reward rows correspond to tiers 1/2/3.
 ## "subject" counts different event+subject pairs, "event" different activities.

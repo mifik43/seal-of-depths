@@ -237,6 +237,8 @@ func resume_game()->void:
 	hud.notify("Сохранение загружено. Ты вернулся к безопасному лагерю своей области.")
 
 func arrival_cell()->Vector2i:
+	if state.region=="seal_temple":return ExpeditionSealTemple.ARRIVAL_TEMPLE
+	if state.region=="legion_fort":return ExpeditionLegionFort.ARRIVAL_FORT
 	if state.region=="underworld":return ExpeditionUnderworld.ARRIVAL_UNDER
 	if state.region=="skyrealm":return ExpeditionSkyrealm.ARRIVAL_SKY
 	if state.region=="undersea":return ExpeditionUndersea.ARRIVAL_SEA
@@ -277,13 +279,14 @@ func start(next:ExpeditionState,from_crypt:bool=false,from_highlands:bool=false,
 	build_mode=""
 	companion_notice=0
 	assist_turn=0
-	dungeon=ExpeditionUnderworld.new() if state.region=="underworld" else ExpeditionSkyrealm.new() if state.region=="skyrealm" else ExpeditionUndersea.new() if state.region=="undersea" else ExpeditionMoonwood.new() if state.region=="moonwood" else ExpeditionObsidian.new() if state.region=="obsidian" else ExpeditionHighlands.new() if state.region=="highlands" else ExpeditionWilds.new() if state.region=="wilds" else ExpeditionFrontier.new() if state.region=="frontier" else ExpeditionCrypt.new() if state.region=="crypt" else ExpeditionDungeon.new()
+	dungeon=ExpeditionSealTemple.new() if state.region=="seal_temple" else ExpeditionLegionFort.new() if state.region=="legion_fort" else ExpeditionUnderworld.new() if state.region=="underworld" else ExpeditionSkyrealm.new() if state.region=="skyrealm" else ExpeditionUndersea.new() if state.region=="undersea" else ExpeditionMoonwood.new() if state.region=="moonwood" else ExpeditionObsidian.new() if state.region=="obsidian" else ExpeditionHighlands.new() if state.region=="highlands" else ExpeditionWilds.new() if state.region=="wilds" else ExpeditionFrontier.new() if state.region=="frontier" else ExpeditionCrypt.new() if state.region=="crypt" else ExpeditionDungeon.new()
 	add_child(dungeon)
 	dungeon.show_markers=full_hints
 	dungeon.build()
 	ExpeditionEasternWorldStyle.decorate(dungeon,state.region)
 	story_models=ExpeditionStories.spawn(dungeon,state)
 	spawn_realm_gate()
+	spawn_raid_portal()
 	if is_instance_valid(graphics_budget):graphics_budget.bind_world(dungeon)
 	player=ExpeditionPlayer.new()
 	add_child(player)
@@ -309,7 +312,11 @@ func start(next:ExpeditionState,from_crypt:bool=false,from_highlands:bool=false,
 			dungeon.add_child(enemy)
 			enemy.setup(id,dungeon,ExpeditionFrontier.BOSS_CELL if id=="golem" else ExpeditionCrypt.MOB_CELLS[id] if state.region=="crypt" else ExpeditionObsidian.MOB_CELLS[id] if state.region=="obsidian" else Vector2i(-1,-1))
 			enemies[id]=enemy
-	if ExpeditionRealms.REALMS.has(state.region):
+	if ExpeditionRaidRoutes.RAIDS.has(state.region):
+		raid_hazard_time=0.;raid_attacks=0;raid_hazard_center=Vector3.ZERO
+		sync_raid(false)
+		if state.region=="legion_fort" and not state.legion_run.pending.is_empty():raid_hazard_time=2.2
+	elif ExpeditionRealms.REALMS.has(state.region):
 		var area:=dungeon as ExpeditionWilds
 		for mob in area.field_mobs.duplicate():
 			if not state.valid_field_kind(mob.kind):
@@ -366,7 +373,7 @@ func start(next:ExpeditionState,from_crypt:bool=false,from_highlands:bool=false,
 	panel_id=""
 	hud.show_game()
 	player.lock_controls(false)
-	hud.notify("Подземное царство. Ардрах ждёт в тронном зале; Печать пепла защищает от жара." if state.region=="underworld" else "Жемчужное царство. Жемчужина позволяет дышать под водой. Нерей ждёт у дворца." if state.region=="undersea" else "Небесное царство. Аэлис ждёт за воздушным порталом. Крылья экипированы." if state.region=="skyrealm" else "Лунолесье. Староста ждёт в посёлке; опасные звери за его стенами." if state.region=="moonwood" else "Обсидиановый храм. Победи стражей, открой врата и найди реликвию." if state.region=="obsidian" else "Северный перевал. Исса ждёт у лагеря. Пробел — уклонение от замаха." if state.region=="highlands" else "Лесные угодья. Эрвин выдаёт повторяемые задания; Shift — бег, ЛКМ — удар." if state.region=="wilds" else "Речная Гавань. Лиара, кузнец и травница ждут путников. Атлас (M) отмечает выходы." if state.region=="frontier" else "Крипта Забытых. Поговори с архивариусом, найди надписи." if state.region=="crypt" else "Подойди к капитану и поговори: E. Клик по сцене — захват мыши, Esc — курсор.")
+	hud.notify("Храм трёх печатей. Найди три алтаря и реши загадку." if state.region=="seal_temple" else "Крепость расколотого легиона. Начни штурм у колокола; после поражения незаконченная вылазка сбрасывается." if state.region=="legion_fort" else "Подземное царство. Ардрах ждёт в тронном зале; Печать пепла защищает от жара." if state.region=="underworld" else "Жемчужное царство. Жемчужина позволяет дышать под водой. Нерей ждёт у дворца." if state.region=="undersea" else "Небесное царство. Аэлис ждёт за воздушным порталом. Крылья экипированы." if state.region=="skyrealm" else "Лунолесье. Староста ждёт в посёлке; опасные звери за его стенами." if state.region=="moonwood" else "Обсидиановый храм. Победи стражей, открой врата и найди реликвию." if state.region=="obsidian" else "Северный перевал. Исса ждёт у лагеря. Пробел — уклонение от замаха." if state.region=="highlands" else "Лесные угодья. Эрвин выдаёт повторяемые задания; Shift — бег, ЛКМ — удар." if state.region=="wilds" else "Речная Гавань. Лиара, кузнец и травница ждут путников. Атлас (M) отмечает выходы." if state.region=="frontier" else "Крипта Забытых. Поговори с архивариусом, найди надписи." if state.region=="crypt" else "Подойди к капитану и поговори: E. Клик по сцене — захват мыши, Esc — курсор.")
 	update_target()
 	hud.refresh(state,near_target)
 
@@ -627,8 +634,8 @@ func free_bow_swing(skill:bool)->void:
 	rune_hit(target,damage)
 	if skill and damage>0 and state.class_id=="ranger":target.slow_timer=maxf(target.slow_timer,1.8)
 	bow_effect(point,damage,skill,damage>0 and roll==20)
-	if killed and state.field_kill(target.kind):
-		hud.notify("%s повержен · +%d XP · добыча в рюкзаке"%[ExpeditionState.FIELD_MOBS[target.kind].name,ExpeditionState.FIELD_MOBS[target.kind].xp])
+	if killed and record_field_kill(target.kind):
+		hud.notify(raid_kill_message(target.kind))
 	else:hud.notify("%s · %.1f м · %d урона"%[ExpeditionState.FIELD_MOBS[target.kind].name,distance,damage])
 	persist_silent()
 
@@ -698,8 +705,8 @@ func free_swing(skill:bool=false)->void:
 			if skill:
 				ExpeditionEffects.projectile(dungeon,player.camera.global_position-player.camera.global_transform.basis.z*.45,mob.position)
 			sfx.play("hit")
-			if killed and state.field_kill(mob.kind):
-				hud.notify("%s повержен · +%d XP · добыча в рюкзаке"%[ExpeditionState.FIELD_MOBS[mob.kind].name,ExpeditionState.FIELD_MOBS[mob.kind].xp])
+			if killed and record_field_kill(mob.kind):
+				hud.notify(raid_kill_message(mob.kind))
 				persist_silent()
 			else:
 				hud.notify("%s · %d урона"%[ExpeditionState.FIELD_MOBS[mob.kind].name,damage])
@@ -959,8 +966,8 @@ func update_companions(delta:float,paused:bool)->void:
 				ally.action_clock=1.6
 				ally.animate("attack")
 				if role=="mystic":ExpeditionEffects.projectile(dungeon,ally.position,target.position,true)
-				if target.hit(amount) and state.field_kill(target.kind):
-					hud.notify(ExpeditionCompanion.NAMES[role]+" завершил бой · добыча в рюкзаке")
+				if target.hit(amount) and record_field_kill(target.kind):
+					hud.notify(ExpeditionCompanion.NAMES[role]+" завершил бой · "+raid_kill_message(target.kind))
 					persist_silent()
 		elif decision=="heal" and ally.sees(player.position) and state.ally_action(role,"heal"):
 			ally.action_clock=3.0
@@ -1072,6 +1079,13 @@ func update_npcs(delta:float,paused:bool)->void:
 func field_defeat()->void:
 	state.gold-=floori(state.gold*0.15)
 	state.restore()
+	if state.region=="seal_temple":
+		raid_hazard_time=0.;raid_attacks=0;dungeon.clear_telegraph()
+	if state.region=="legion_fort" and not state.legion_run.finished():
+		state.legion_run.reset()
+		start(state)
+		hud.notify("Штурм сорван. Ты вернулся к входу; прогресс незаконченной вылазки сброшен.")
+		persist_silent();return
 	var safe:=ExpeditionDungeon.cell_position(arrival_cell())
 	player.position=safe+Vector3(0,dungeon.ground_height(safe)+0.90,0)
 	player.velocity=Vector3.ZERO
@@ -1094,7 +1108,7 @@ func update_field(delta:float,paused:bool)->void:
 				if mob.position.distance_to(player.position)<7:
 					mob.live=false;mob.night_hidden=true;mob.respawn=0;mob.hide();mob.collision_layer=0;mob.collision_mask=0
 				area.field_mobs.append(mob)
-	var sites:Dictionary={} if ExpeditionRealms.REALMS.has(state.region) else ExpeditionMoonwood.MOON_SITES if state.region=="moonwood" else ExpeditionHighlands.HIGH_SITES if state.region=="highlands" else ExpeditionWilds.DISCOVERY_CELLS
+	var sites:Dictionary={} if ExpeditionRealms.REALMS.has(state.region) or ExpeditionRaidRoutes.RAIDS.has(state.region) else ExpeditionMoonwood.MOON_SITES if state.region=="moonwood" else ExpeditionHighlands.HIGH_SITES if state.region=="highlands" else ExpeditionWilds.DISCOVERY_CELLS
 	for id in sites:
 		var p:=ExpeditionDungeon.cell_position(sites[id])
 		p.y=dungeon.ground_height(p)
@@ -1104,7 +1118,8 @@ func update_field(delta:float,paused:bool)->void:
 				hud.notify("Открыта локация: "+str(ExpeditionState.MOON_LOCATIONS[id] if state.region=="moonwood" else ExpeditionState.HIGHLAND_LOCATIONS[id] if state.region=="highlands" else ExpeditionState.LOCATIONS[id])+" · опыт получен")
 				persist_silent()
 	for mob in area.field_mobs:
-		if mob.update_motion(delta,player,paused,state.is_night()):
+		if mob.update_motion(delta,player,paused,state.is_night() and not ExpeditionRaidRoutes.RAIDS.has(state.region)):
+			if ExpeditionRaidRoutes.boss(mob.kind):raid_boss_response(mob)
 			if player.is_evading():
 				hud.notify("Уворот! Атака не попала.")
 				ExpeditionEffects.impact(dungeon,player.position,0,true)
@@ -1122,6 +1137,7 @@ func update_field(delta:float,paused:bool)->void:
 				if not support.is_empty():
 					damage-=int(support.amount)
 					pet_effect(support,player.position)
+			if state.region=="legion_fort":damage=state.legion_run.consume_ward(damage)
 			state.hp=maxi(0,state.hp-damage)
 			hud.hit_feedback(damage,ExpeditionDamageDirection.bearing(player.camera.global_transform,mob.global_position))
 			player.impact_recoil()
@@ -1133,6 +1149,7 @@ func update_field(delta:float,paused:bool)->void:
 				field_defeat()
 				return
 			persist_silent()
+	update_raid_hazards(delta,paused)
 
 func update_resources()->void:
 	if state.region=="dungeon":
@@ -1246,7 +1263,7 @@ func field_cast(index:int)->bool:
 			else:
 				ExpeditionEffects.impact(dungeon,mob.position,damage,true)
 				if kind!="area":ExpeditionEffects.projectile(dungeon,player.camera.global_position,mob.position,kind=="slow")
-			if dead:state.field_kill(mob.kind)
+			if dead:record_field_kill(mob.kind)
 		hud.notify(str(ability.name)+" · "+str(total)+" урона")
 		sfx.play("hit")
 	if kind in ["guard","heal","evade"]:
@@ -1340,7 +1357,7 @@ func ambience_area()->String:
 		"wilds":return "forest"
 		"highlands","skyrealm":return "road"
 		"undersea":return "cave"
-		"crypt","obsidian","underworld":return "cave"
+		"crypt","obsidian","underworld","seal_temple","legion_fort":return "cave"
 		_:return "dungeon"
 
 func _process(_delta:float)->void:
@@ -1654,7 +1671,7 @@ func action(id:String)->void:
 	if id in ["field_ability_1","field_ability_2"]:
 		field_cast(0 if id=="field_ability_1" else 1)
 		return
-	if id in ["story_journal","realm_journal","kingdoms","adventures"]:
+	if id in ["story_journal","realm_journal","kingdoms","adventures","raid_journal"]:
 		open_panel(id)
 		return
 	if id=="guild_journal":
@@ -1820,6 +1837,8 @@ func action(id:String)->void:
 			open_panel(target)
 		hud.refresh(state,near_target)
 	elif id=="rest" and (panel_id=="camp" or near_target.get("id","")=="camp"):
+		if state.region=="legion_fort" and state.legion_run.phase=="active":
+			hud.notify("Нельзя отдыхать во время штурма. Отступи к выходу, чтобы начать заново.");return
 		state.restore()
 		state.advance_world(120)
 		update_resources()
@@ -1835,6 +1854,9 @@ func action(id:String)->void:
 	hud.refresh(state,near_target)
 
 func handle_service(id:String)->void:
+	if id.begins_with("raid_") or id.begins_with("temple_") or id.begins_with("fort_"):
+		handle_raid(id)
+		return
 	if id.begins_with("adventure_"):
 		handle_adventure(id)
 		return
@@ -1892,21 +1914,21 @@ func handle_service(id:String)->void:
 	if id.begins_with("travel:"):
 		var destination:=id.trim_prefix("travel:")
 		var destinations:Dictionary={
-			"exit_skyrealm":["highlands"],"exit_undersea":["moonwood"],"exit_underworld":["crypt"],
+			"exit_skyrealm":["highlands"],"exit_undersea":["moonwood"],"exit_underworld":["crypt"],"exit_seal_temple":["frontier"],"exit_legion_fort":["wilds"],
 			"enter_highlands":["highlands"],"exit_highlands":["wilds"],
 			"enter_wilds":["wilds"],"exit_wilds":["dungeon","frontier"],
 			"enter_harbour":["frontier"],"finish":["frontier"],"return_frontier":["frontier"],
 			"return_dungeon":["dungeon"],"enter_crypt":["crypt"],
 			"enter_moonwood":["moonwood"],"exit_moonwood":["highlands"],"enter_obsidian":["obsidian"],"exit_obsidian":["moonwood"]
 		}
-		if destination not in destinations.get(panel_id,[]) or (panel_id in ["exit_skyrealm","exit_undersea","exit_underworld"] and not at_realm_object(panel_id)):
+		if destination not in destinations.get(panel_id,[]) or (panel_id in ["exit_skyrealm","exit_undersea","exit_underworld","exit_seal_temple","exit_legion_fort"] and not at_realm_object(panel_id)):
 			return
 		var from_crypt:=state.region=="crypt"
 		var from_highlands:=state.region=="highlands"
 		var origin:=state.region
-		var arrival_override:Vector2i=ExpeditionRealms.REALMS[origin].cell if ExpeditionRealms.REALMS.has(origin) else Vector2i(41,16) if origin=="moonwood" and destination=="highlands" else Vector2i(30,14) if origin=="obsidian" and destination=="moonwood" else Vector2i(-1,-1)
+		var arrival_override:Vector2i=ExpeditionRaidRoutes.RAIDS[origin].cell if ExpeditionRaidRoutes.RAIDS.has(origin) else ExpeditionRealms.REALMS[origin].cell if ExpeditionRealms.REALMS.has(origin) else Vector2i(41,16) if origin=="moonwood" and destination=="highlands" else Vector2i(30,14) if origin=="obsidian" and destination=="moonwood" else Vector2i(-1,-1)
 		if state.can_travel(destination):
-			var titles:Dictionary={"underworld":"Подземное царство","undersea":"Жемчужное царство","skyrealm":"Небесное царство","dungeon":"Катакомбы","frontier":"Речная Гавань","wilds":"Лесные угодья","highlands":"Северный перевал","crypt":"Крипта Забытых","moonwood":"Лунолесье","obsidian":"Обсидиановый храм"}
+			var titles:Dictionary={"seal_temple":"Храм трёх печатей","legion_fort":"Крепость расколотого легиона","underworld":"Подземное царство","undersea":"Жемчужное царство","skyrealm":"Небесное царство","dungeon":"Катакомбы","frontier":"Речная Гавань","wilds":"Лесные угодья","highlands":"Северный перевал","crypt":"Крипта Забытых","moonwood":"Лунолесье","obsidian":"Обсидиановый храм"}
 			var animate:bool=DisplayServer.get_name()!="headless" and is_instance_valid(travel_overlay)
 			if animate:
 				sfx.play("transition")
@@ -2172,6 +2194,15 @@ func artisan_catalog(role:String)->void:
 func open_panel(id:String)->void:
 	panel_id=id
 	player.lock_controls(true)
+	if id=="raid_journal" or id.begins_with("raid_gate:") or id.begins_with("temple_") or id.begins_with("fort_"):
+		draw_raid_panel(id)
+		return
+	if id in ["exit_seal_temple","exit_legion_fort"]:
+		hud.clear_service("Выход из подземелья")
+		if at_realm_object(id):
+			if id=="exit_legion_fort" and not state.legion_run.finished():hud.add_text("Отступление сбросит незавершённый штурм. Награду можно получить лишь после всех трёх этапов.")
+			hud.add_action("Вернуться на поверхность","travel:"+str(ExpeditionRaidRoutes.RAIDS[state.region].origin))
+		return
 	if id=="adventures":
 		draw_adventures()
 		return
@@ -2569,7 +2600,9 @@ func open_panel(id:String)->void:
 			hud.clear_service("Атлас и журнал")
 			var cell:=ExpeditionDungeon.world_cell(player.position)
 			hud.add_text("Твоя позиция: "+str(cell.x)+", "+str(cell.y)+" · север на верхней стороне карты.")
-			if ExpeditionRealms.REALMS.has(state.region):
+			if ExpeditionRaidRoutes.RAIDS.has(state.region):
+				hud.add_text(ExpeditionRaidRoutes.RAIDS[state.region].desc)
+			elif ExpeditionRealms.REALMS.has(state.region):
 				var realm:Dictionary=ExpeditionRealms.REALMS[state.region]
 				hud.add_text(realm.name+" · "+realm.story)
 				for site in realm.sites:
@@ -2603,10 +2636,11 @@ func open_panel(id:String)->void:
 				hud.add_text("Катакомбы. Найди старинный сундук и победи стража печати. У лагеря: выход в Гавань (3,3), выход в лес (2,3). Северные врата — печать сюжета.")
 			var waypoints:Dictionary={}
 			for entry in dungeon.interactables:
-				if entry.id in ["enter_wilds","exit_wilds","enter_highlands","exit_highlands","enter_harbour","return_dungeon","return_frontier","enter_crypt","exit","city_gate","guild_board","magic_altar","enter_moonwood","exit_moonwood","enter_obsidian","exit_obsidian","obsidian_relic","moon_guide"] or entry.id in ExpeditionCrafting.ROLES or entry.id.begins_with("waystone:") or entry.id.begins_with("realm_gate:") or entry.id in ["realm_guide","exit_undersea","exit_skyrealm","exit_underworld"] or entry.id.begins_with("visit_undersea:") or entry.id.begins_with("visit_skyrealm:") or entry.id.begins_with("visit_underworld:"):
+				if entry.id in ["enter_wilds","exit_wilds","enter_highlands","exit_highlands","enter_harbour","return_dungeon","return_frontier","enter_crypt","exit","city_gate","guild_board","magic_altar","enter_moonwood","exit_moonwood","enter_obsidian","exit_obsidian","obsidian_relic","moon_guide"] or entry.id in ExpeditionCrafting.ROLES or entry.id.begins_with("waystone:") or entry.id.begins_with("realm_gate:") or entry.id in ["realm_guide","exit_undersea","exit_skyrealm","exit_underworld"] or entry.id.begins_with("visit_undersea:") or entry.id.begins_with("visit_skyrealm:") or entry.id.begins_with("visit_underworld:") or entry.id.begins_with("raid_gate:") or entry.id.begins_with("temple_") or entry.id.begins_with("fort_") or entry.id in ["exit_seal_temple","exit_legion_fort"]:
 					waypoints[ExpeditionDungeon.world_cell(entry.pos)]=str(entry.title)
 			hud.add_map(dungeon.grid,cell,waypoints)
 			hud.add_action("Журнал дальних царств","realm_journal")
+			hud.add_action("Подземелья и штурмы","raid_journal")
 			hud.add_text("Сеть путевых камней · %d/%d настроено"%[state.waystones.size(),ExpeditionWaystones.STONES.size()],18)
 			for stone_id in ExpeditionWaystones.STONES:
 				var stone:Dictionary=ExpeditionWaystones.STONES[stone_id]
@@ -3028,3 +3062,194 @@ func handle_adventure(id:String)->void:
 				sfx.play("loot")
 	if done:persist_silent()
 	draw_adventures()
+
+var raid_hazard_time:=0.0
+var raid_attacks:=0
+var raid_hazard_center:=Vector3.ZERO
+var raid_hazard_radius:=3.5
+
+func spawn_raid_portal()->void:
+	for id in ExpeditionRaidRoutes.RAIDS:
+		var q:Dictionary=ExpeditionRaidRoutes.RAIDS[id]
+		if q.origin!=state.region or not dungeon.grid.is_in_boundsv(q.cell) or dungeon.grid.is_point_solid(q.cell):continue
+		var p:=ExpeditionDungeon.cell_position(q.cell);p.y=dungeon.ground_height(p)
+		var arch:=ExpeditionEasternWorldStyle.gate(dungeon,p,0,.62,"underworld" if id=="legion_fort" else "")
+		arch.name="RaidPortal_"+id
+		dungeon.marker(arch,q.name,3.8)
+		dungeon.interactables.append({"id":"raid_gate:"+id,"pos":p,"title":q.name})
+
+func sync_raid(animated:bool=true)->void:
+	if not ExpeditionRaidRoutes.RAIDS.has(state.region):return
+	var area:=dungeon as ExpeditionWilds
+	var specs:Array[Dictionary]=[]
+	if state.region=="seal_temple":
+		(dungeon as ExpeditionSealTemple).sync_temple(state.temple_record,animated)
+		for id in ExpeditionSealTemple.MOB_CELLS:
+			if state.valid_field_kind(id):specs.append({"id":id,"cell":ExpeditionSealTemple.MOB_CELLS[id]})
+	else:
+		(dungeon as ExpeditionLegionFort).sync_encounter(state.legion_run,animated)
+		specs=state.legion_run.spawn_specs()
+	for spec in specs:
+		var exists:=false
+		for mob in area.field_mobs:
+			if mob.kind==spec.id and mob.live:exists=true;break
+		if not exists and state.valid_field_kind(spec.id):
+			var mob:=ExpeditionWildMob.new();area.add_child(mob);mob.setup(spec.id,spec.cell,area);area.field_mobs.append(mob)
+
+func record_field_kill(kind:String)->bool:
+	if not state.field_kill(kind):return false
+	if not ExpeditionRaidRoutes.mob_region(kind).is_empty():
+		if ExpeditionRaidRoutes.boss(kind):
+			raid_hazard_time=0.
+			if dungeon is ExpeditionSealTemple:dungeon.clear_telegraph()
+		call_deferred("sync_raid")
+	return true
+
+func raid_kill_message(kind:String)->String:
+	var mob:Dictionary=ExpeditionState.FIELD_MOBS[kind]
+	return mob.name+" повержен · проверь цель подземелья" if not ExpeditionRaidRoutes.mob_region(kind).is_empty() else "%s повержен · +%d XP · добыча в рюкзаке"%[mob.name,mob.xp]
+
+func raid_boss_response(mob:ExpeditionWildMob)->void:
+	if not ExpeditionRaidRoutes.RAIDS.has(state.region) or raid_hazard_time>0.0:return
+	if state.region=="legion_fort":
+		var previous:=state.legion_run.pending.is_empty()
+		var result:=state.legion_run.advance_boss_turn(ExpeditionDungeon.world_cell(player.position))
+		if previous and not result.is_empty():
+			raid_hazard_time=2.2
+			(dungeon as ExpeditionLegionFort).sync_encounter(state.legion_run)
+			hud.notify("Маршал готовит "+ExpeditionLegionEncounter.PATTERNS[int(result.pattern)].name+"! Уйди с красных клеток.")
+			sfx.play("rune")
+	else:
+		raid_attacks+=1
+		var enraged:=mob.health<int(ExpeditionState.FIELD_MOBS[mob.kind].hp)/2
+		if raid_attacks%(2 if enraged else 3)==0:
+			raid_hazard_center=player.position
+			raid_hazard_center.y=dungeon.ground_height(raid_hazard_center)
+			raid_hazard_radius=4.5 if enraged else 3.2
+			raid_hazard_time=1.9
+			(dungeon as ExpeditionSealTemple).show_telegraph(raid_hazard_center,raid_hazard_radius,0.,Color("#e47751"))
+			hud.notify("Хранитель заряжает удар по площади. Отойди из круга!")
+			sfx.play("rune")
+
+func update_raid_hazards(delta:float,paused:bool)->void:
+	if paused or raid_hazard_time<=0.0 or not ExpeditionRaidRoutes.RAIDS.has(state.region):return
+	raid_hazard_time=maxf(0.,raid_hazard_time-delta)
+	if state.region=="seal_temple":
+		if state.temple_record.boss:
+			raid_hazard_time=0.;(dungeon as ExpeditionSealTemple).clear_telegraph();return
+		if raid_hazard_time>0:
+			(dungeon as ExpeditionSealTemple).show_telegraph(raid_hazard_center,raid_hazard_radius,clampf(1.-raid_hazard_time/1.9,0.,1.),Color("#e47751"))
+			return
+	var damage:=0
+	if raid_hazard_time>0:return
+	if state.region=="legion_fort":
+		var cell:=ExpeditionDungeon.world_cell(player.position)
+		# Retreat from the boss room means the warning has not hit the hero;
+		# choose a legal safe cell for the pure resolver if outside.
+		if not state.legion_run.boss_cell_valid(cell):
+			state.legion_run.pending.clear()
+		else:
+			var result:=state.legion_run.resolve_telegraph(cell,field_guard_time>0 or player.is_evading())
+			damage=int(result.get("damage",0))
+		(dungeon as ExpeditionLegionFort).sync_encounter(state.legion_run)
+	else:
+		(dungeon as ExpeditionSealTemple).clear_telegraph()
+		if Vector2(player.position.x-raid_hazard_center.x,player.position.z-raid_hazard_center.z).length()<=raid_hazard_radius and not player.is_evading():
+			damage=18 if field_guard_time<=0 else 8
+	if damage>0:
+		state.hp=maxi(0,state.hp-damage)
+		hud.hit_feedback(damage);player.impact_recoil()
+		hud.notify("Атака по площади · −%d HP"%damage);sfx.play("hurt")
+		if state.hp==0:field_defeat();return
+	else:hud.notify("Ты избежал атаки по площади.")
+	persist_silent()
+
+func draw_raid_panel(id:String)->void:
+	if id=="raid_journal":
+		hud.clear_service("Подземелья и штурмы")
+		for raid in ExpeditionRaidRoutes.RAIDS:
+			var q:Dictionary=ExpeditionRaidRoutes.RAIDS[raid]
+			hud.add_text(q.name+" · уровень "+str(q.min),22)
+			hud.add_text(q.desc+" · вход: "+("Речная Гавань" if raid=="seal_temple" else "Лесные угодья")+" (%d,%d)"%[q.cell.x,q.cell.y])
+		hud.add_text("Храм: печати %d/3 · %s"%[state.temple_record.progress,"награда получена" if state.temple_record.claimed else "реликвия ждёт"])
+		hud.add_text("Крепость: этап %d/3 · %s"%[state.legion_run.wave,"награда получена" if state.legion_run.reward!="" else "испытание ждёт"])
+		return
+	if id.begins_with("raid_gate:"):
+		var raid:=id.get_slice(":",1)
+		if not ExpeditionRaidRoutes.RAIDS.has(raid):return
+		var q:Dictionary=ExpeditionRaidRoutes.RAIDS[raid]
+		hud.clear_service(q.name);hud.add_text(q.desc)
+		hud.add_action("Войти в подземелье","raid_enter:"+raid,not state.can_travel(raid) or not at_realm_object(id) or not waystone_safe())
+		return
+	if state.region=="seal_temple":
+		var p:Dictionary=state.temple_record
+		hud.clear_service("Храм трёх печатей")
+		if id=="temple_guide":
+			hud.add_text(ExpeditionTemplePuzzle.INTRO)
+			hud.add_text("Печати %d/3 · страж %s"%[p.progress,"побеждён" if p.guard else "жив"])
+		elif id.begins_with("temple_rune:"):
+			var rune:=id.get_slice(":",1)
+			hud.add_text(ExpeditionTemplePuzzle.NAMES.get(rune,"Алтарь"),22)
+			hud.add_text(ExpeditionTemplePuzzle.clue(rune))
+			hud.add_action("Зажечь печать","temple_activate:"+rune,p.boss or p.progress==3 or rune in ExpeditionTemplePuzzle.lit_runes(p))
+		elif id=="temple_reward":
+			hud.add_text("Талисман Трёх Печатей · 100 золота · 160 XP")
+			hud.add_action("Забрать реликвию","temple_claim",not p.boss or p.claimed or state.gold>99900)
+		return
+	if state.region=="legion_fort":
+		var run:=state.legion_run;var cell:=ExpeditionDungeon.world_cell(player.position)
+		hud.clear_service("Крепость расколотого легиона")
+		if id=="fort_guide":
+			hud.add_text("Звони в колокола по мере продвижения. Сначала два легионера, потом оборона двора, затем маршал. На втором этапе используй печать щита и запас лекаря. В финале избегай красных клеток и пользуйся укрытиями.")
+		elif id.begins_with("fort_bell:"):
+			var wave:=int(id.get_slice(":",1))
+			hud.add_text(ExpeditionLegionEncounter.TITLES.get(wave,"Колокол"))
+			hud.add_action("Начать этап","fort_begin:"+str(wave),not run.can_begin(wave,cell))
+		elif id.begins_with("fort_platform:"):
+			var platform:=id.get_slice(":",1)
+			hud.add_text("Два ослабленных удара" if platform=="shield" else "Восстановление до 24 HP")
+			hud.add_action("Использовать","fort_use:"+platform,not run.can_use_platform(platform,cell,int(state.stats().hp)-state.hp))
+		elif id=="fort_reward":
+			hud.add_text("Выбери один трофей. Дополнительно 110 золота и 200 опыта.")
+			for item in ExpeditionLegionEncounter.REWARDS:
+				hud.add_row(ExpeditionState.ITEMS[item].name,ExpeditionState.ITEMS[item].desc,"Забрать","fort_claim:"+item,not run.can_claim(item,cell,state.gold<=99890 and state.quantity(item)==0))
+
+func handle_raid(id:String)->void:
+	var op:=id.get_slice(":",0);var arg:=id.get_slice(":",1)
+	if op=="raid_enter":
+		if not ExpeditionRaidRoutes.RAIDS.has(arg) or panel_id!="raid_gate:"+arg or not at_realm_object(panel_id) or not waystone_safe() or not state.can_travel(arg):return
+		var q:Dictionary=ExpeditionRaidRoutes.RAIDS[arg]
+		var animate:=DisplayServer.get_name()!="headless" and is_instance_valid(travel_overlay)
+		if animate:
+			player.lock_controls(true)
+			if not await travel_overlay.begin(q.name,"Спуск в подземелье"):return
+		if state.travel(arg):hud.close_service();start(state);persist_silent()
+		if animate:
+			player.lock_controls(true);await travel_overlay.finish();player.lock_controls(background_paused or hud.service_open)
+		return
+	if not at_realm_object(panel_id):return
+	var done:=false
+	if state.region=="seal_temple":
+		if op=="temple_activate" and panel_id=="temple_rune:"+arg:
+			var result:=state.temple_activate(arg)
+			done=result.get("ok",false)
+			if done:
+				hud.notify("Неверный порядок. Печати погасли, попробуй снова." if result.reason=="wrong_order" else "Печать зажжена.")
+		elif op=="temple_claim" and panel_id=="temple_reward":done=state.claim_temple()
+	elif state.region=="legion_fort":
+		var cell:=ExpeditionDungeon.world_cell(player.position)
+		if op=="fort_begin" and panel_id=="fort_bell:"+arg and arg.is_valid_int():
+			done=state.legion_run.begin_wave(int(arg),cell)
+			if done:
+				hud.close_service();panel_id="";player.lock_controls(false)
+				hud.notify("Штурм начался!");sfx.play("transition")
+		elif op=="fort_use" and panel_id=="fort_platform:"+arg:
+			var result:=state.legion_run.use_platform(arg,cell,int(state.stats().hp)-state.hp)
+			done=not result.is_empty()
+			if done:
+				if result.kind=="heal":state.hp+=int(result.amount)
+				hud.notify(result.text);hud.close_service();panel_id="";player.lock_controls(false)
+		elif op=="fort_claim" and panel_id=="fort_reward":done=state.claim_fort(arg,cell)
+	if done:
+		sync_raid();persist_silent();sfx.play("rune")
+	if panel_id!="":draw_raid_panel(panel_id)

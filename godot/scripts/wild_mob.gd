@@ -39,6 +39,7 @@ var spawn_height:float=0.48
 func setup(id:String,cell:Vector2i,area:ExpeditionDungeon)->void:
 	kind=id
 	visual_kind={"moon_wolf":"wolf","moon_bandit":"bandit","moon_wisp":"wisp"}.get(id,id)
+	if not ExpeditionRaidRoutes.mob_region(id).is_empty():visual_kind="raid_boss" if ExpeditionRaidRoutes.boss(id) else "bandit"
 	nocturnal=bool(ExpeditionState.FIELD_MOBS[id].get("night_only",false))
 	home=cell
 	goal=cell
@@ -53,6 +54,9 @@ func setup(id:String,cell:Vector2i,area:ExpeditionDungeon)->void:
 	if id in ["reef_guard","abyssal_leviathan","cloud_guard","storm_eagle","nether_guard","magma_colossus"]:
 		shape.radius=.8 if id=="magma_colossus" else .75 if id=="abyssal_leviathan" else .62 if id=="storm_eagle" else .45
 		shape.height=3.3 if id=="magma_colossus" else 2.4 if id=="abyssal_leviathan" else 1.8 if id in ["cloud_guard","nether_guard"] else 1.55
+	if not ExpeditionRaidRoutes.mob_region(id).is_empty():
+		shape.radius=.64 if ExpeditionRaidRoutes.boss(id) else .44
+		shape.height=2.3 if ExpeditionRaidRoutes.boss(id) else 1.8
 	if nocturnal:
 		shape.radius=.62
 		shape.height=2.65 if id=="moss_warden" else 1.55
@@ -69,6 +73,19 @@ func setup(id:String,cell:Vector2i,area:ExpeditionDungeon)->void:
 		realm_rig=ExpeditionSkyrealmArt.build(model,id)
 	elif id in ["nether_guard","magma_colossus"]:
 		realm_rig=ExpeditionUnderworldArt.build(model,id)
+	elif not ExpeditionRaidRoutes.mob_region(id).is_empty():
+		var boss:=ExpeditionRaidRoutes.boss(id)
+		parts=MeshFactory.humanoid(model,"boss" if boss else "npc",Color("#43696a") if id in ExpeditionRaidRoutes.TEMPLE_MOBS else Color("#79493d"),world.steel_tex)
+		if boss:model.scale=Vector3(1.20,1.27,1.20)
+		var limb:BoneAttachment3D=MeshFactory.attachment(parts.skeleton,"right_arm")
+		MeshFactory.weapon_mace(MeshFactory.pivot(limb,Vector3(0,-.46,0)),boss)
+		var left_arm:BoneAttachment3D=MeshFactory.attachment(parts.skeleton,"left_arm")
+		var emblem:=MeshFactory.material(Color("#a68d58"),.45,.65)
+		MeshFactory.cylinder(left_arm,.25,.25,.048,Vector3(0,-.38,-.16),emblem,Vector3(PI/2,0,0))
+		if boss:
+			var torso:BoneAttachment3D=MeshFactory.attachment(parts.skeleton,"torso")
+			var crest:=MeshFactory.glow(Color("#72cfbc") if id=="seal_keeper" else Color("#ed9c61"),.7)
+			MeshFactory.sphere(torso,.065,Vector3(0,.29,-.175),crest,Vector3(1,1,.4))
 	elif nocturnal:
 		night_rig=ExpeditionNightCreatureArt.build(model,id)
 	elif visual_kind=="wolf":
@@ -93,7 +110,7 @@ func setup(id:String,cell:Vector2i,area:ExpeditionDungeon)->void:
 		model.scale*=Vector3(1.09,1.08,1.09)
 	model_base_position=model.position
 	model_base_rotation=model.rotation
-	label=world.marker(model,"",3.7 if id=="magma_colossus" else 2.2 if id=="nether_guard" else 2.8 if id=="abyssal_leviathan" else 2.2 if id in ["cloud_guard","storm_eagle"] else 1.7 if id=="reef_guard" else 2.3 if visual_kind=="troll" else 1.77 if visual_kind in ["bandit","wisp"] else 1.38 if visual_kind=="ram" else 1.22)
+	label=world.marker(model,"",2.65 if ExpeditionRaidRoutes.boss(id) else 2.0 if not ExpeditionRaidRoutes.mob_region(id).is_empty() else 3.7 if id=="magma_colossus" else 2.2 if id=="nether_guard" else 2.8 if id=="abyssal_leviathan" else 2.2 if id in ["cloud_guard","storm_eagle"] else 1.7 if id=="reef_guard" else 2.3 if visual_kind=="troll" else 1.77 if visual_kind in ["bandit","wisp"] else 1.38 if visual_kind=="ram" else 1.22)
 	telegraph=MeshFactory.pivot(model,Vector3(0,0.06,0))
 	var ring:=MeshFactory.glow(Color("#f09a61"),0.6)
 	for i in range(18):
@@ -138,6 +155,9 @@ func refresh_label()->void:
 	label.visible=world.show_markers and live and not night_hidden
 
 func can_see(pos:Vector3)->bool:
+	var cell:=ExpeditionDungeon.world_cell(pos)
+	if kind=="legion_commander" and not ExpeditionLegionEncounter.COMMAND.has_point(cell):return false
+	if kind=="seal_keeper" and cell.y<=ExpeditionSealTemple.TEMPLE_GATE.y:return false
 	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(global_position,pos,1,[get_rid()])).is_empty()
 
 func hit(amount:int)->bool:
@@ -150,7 +170,7 @@ func hit(amount:int)->bool:
 	if health>0:
 		return false
 	live=false
-	respawn=-1.0 if visual_kind=="troll" or ExpeditionRealms.is_boss(kind) else 45.0 if nocturnal else 24.0 if visual_kind=="bandit" else 18.0
+	respawn=-1.0 if visual_kind=="troll" or ExpeditionRealms.is_boss(kind) or not ExpeditionRaidRoutes.mob_region(kind).is_empty() else 45.0 if nocturnal else 24.0 if visual_kind=="bandit" else 18.0
 	windup=-1
 	telegraph.hide()
 	collision_layer=0

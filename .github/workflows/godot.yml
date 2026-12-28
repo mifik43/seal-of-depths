@@ -115,6 +115,12 @@ jobs:
           if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:|^FAIL:' /tmp/campaign_suite.log; then exit 1; fi
           timeout 160s Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://tests/adventure_integration_suite.gd --fixed-fps 60 2>&1 | tee /tmp/adventure_integration_suite.log
           if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:|^FAIL:' /tmp/adventure_integration_suite.log; then exit 1; fi
+          timeout 180s Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://tests/raid_integration_suite.gd --fixed-fps 60 2>&1 | tee /tmp/raid_integration_suite.log
+          if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:|^FAIL:' /tmp/raid_integration_suite.log; then exit 1; fi
+          timeout 180s Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://tests/legion_fort_suite.gd --fixed-fps 60 2>&1 | tee /tmp/legion_fort_suite.log
+          if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:|^FAIL:' /tmp/legion_fort_suite.log; then exit 1; fi
+          timeout 180s Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://tests/seal_temple_suite.gd --fixed-fps 60 2>&1 | tee /tmp/seal_temple_suite.log
+          if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:|^FAIL:' /tmp/seal_temple_suite.log; then exit 1; fi
           timeout 160s Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://tests/adventure_journal_suite.gd --fixed-fps 60 2>&1 | tee /tmp/adventure_journal_suite.log
           if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:|^FAIL:' /tmp/adventure_journal_suite.log; then exit 1; fi
           timeout 160s Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://tests/eastern_world_suite.gd --fixed-fps 60 2>&1 | tee /tmp/eastern_world_suite.log
@@ -320,6 +326,12 @@ jobs:
           if ($LASTEXITCODE -ne 0 -or (Select-String -Path campaign_suite.log -Pattern "SCRIPT ERROR|Parse Error|^ERROR:|^FAIL:")) { exit 1 }
           & $engine --headless --path godot --script res://tests/adventure_integration_suite.gd --fixed-fps 60 2>&1 | Tee-Object -FilePath adventure_integration_suite.log
           if ($LASTEXITCODE -ne 0 -or (Select-String -Path adventure_integration_suite.log -Pattern "SCRIPT ERROR|Parse Error|^ERROR:|^FAIL:")) { exit 1 }
+          & $engine --headless --path godot --script res://tests/raid_integration_suite.gd --fixed-fps 60 2>&1 | Tee-Object -FilePath raid_integration_suite.log
+          if ($LASTEXITCODE -ne 0 -or (Select-String -Path raid_integration_suite.log -Pattern "SCRIPT ERROR|Parse Error|^ERROR:|^FAIL:")) { exit 1 }
+          & $engine --headless --path godot --script res://tests/legion_fort_suite.gd --fixed-fps 60 2>&1 | Tee-Object -FilePath legion_fort_suite.log
+          if ($LASTEXITCODE -ne 0 -or (Select-String -Path legion_fort_suite.log -Pattern "SCRIPT ERROR|Parse Error|^ERROR:|^FAIL:")) { exit 1 }
+          & $engine --headless --path godot --script res://tests/seal_temple_suite.gd --fixed-fps 60 2>&1 | Tee-Object -FilePath seal_temple_suite.log
+          if ($LASTEXITCODE -ne 0 -or (Select-String -Path seal_temple_suite.log -Pattern "SCRIPT ERROR|Parse Error|^ERROR:|^FAIL:")) { exit 1 }
           & $engine --headless --path godot --script res://tests/adventure_journal_suite.gd --fixed-fps 60 2>&1 | Tee-Object -FilePath adventure_journal_suite.log
           if ($LASTEXITCODE -ne 0 -or (Select-String -Path adventure_journal_suite.log -Pattern "SCRIPT ERROR|Parse Error|^ERROR:|^FAIL:")) { exit 1 }
           & $engine --headless --path godot --script res://tests/eastern_world_suite.gd --fixed-fps 60 2>&1 | Tee-Object -FilePath eastern_world_suite.log

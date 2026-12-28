@@ -3,9 +3,9 @@ config_version=5
 
 [application]
 config/name="Печать глубин — Godot"
-config/description="Godot 3D 0.24: восточное фэнтези и журнал странствий."
-config/version="0.24.0"
-config/android_preview_version_code=24
+config/description="Godot 3D 0.25: Храм трёх печатей и Крепость расколотого легиона."
+config/version="0.25.0"
+config/android_preview_version_code=25
 run/main_scene="res://scenes/expedition.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 config/icon="res://assets/icon.svg"
