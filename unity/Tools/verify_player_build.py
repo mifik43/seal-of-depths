@@ -6,7 +6,8 @@ from pathlib import Path
 root = Path(__file__).resolve().parents[1] / "Builds"
 target = sys.argv[1]
 if target == "Android":
-    path = root / "SealOfDepths-Unity-demo.apk"
+    path = Path(sys.argv[2]) if len(sys.argv) > 2 else root / "SealOfDepths-Unity-demo.apk"
+    assert not path.is_symlink(), "unexpected APK symlink"
     assert path.is_file() and path.stat().st_size > 1_000_000, "APK missing/truncated"
     with zipfile.ZipFile(path) as apk:
         assert apk.testzip() is None, "corrupt APK archive"
@@ -17,7 +18,8 @@ if target == "Android":
     print(f"Native ARM64 Unity APK: {path.stat().st_size:,} bytes")
     print("Cryptographic verification is performed by apksigner next.")
 elif target == "WebGL":
-    web = root / "Web"
+    web = Path(sys.argv[2]) if len(sys.argv) > 2 else root / "Web"
+    assert not web.is_symlink(), "unexpected WebGL directory symlink"
     assert (web / "index.html").stat().st_size > 100, "HTML launcher missing"
     build = web / "Build"
     for extension in (".loader.js", ".framework.js", ".data", ".wasm"):

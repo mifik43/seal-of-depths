@@ -57,10 +57,10 @@ jobs:
         include:
           - target: Android
             image: 'unityci/editor:ubuntu-6000.3.31f1-android-4.0.0@sha256:4b3b326db52e6dd414cc81f065df9b68b2b4fe04e36d4da1e4670692456c940f'
-            artifact-path: unity/Builds/SealOfDepths-Unity-demo.apk
+            artifact-path: unity/Builds/Android/SealOfDepths-Unity-demo.apk
           - target: WebGL
             image: 'unityci/editor:ubuntu-6000.3.31f1-webgl-4.0.0@sha256:83c0b0887751fdc77d0b17fb6fd8806ce2828622e589ba4b020c653fca81da0c'
-            artifact-path: unity/Builds/Web
+            artifact-path: unity/Builds/WebGL/SealOfDepths-Unity-demo
 
     steps:
       - name: Checkout trusted branch
@@ -113,6 +113,7 @@ jobs:
         env:
           TARGET: ${{ matrix.target }}
           WRAPPER_OUTCOME: ${{ steps.unity_compile.outcome }}
+          PLAYER_PATH: ${{ matrix.artifact-path }}
         run: |
           set -euo pipefail
           # A failed/cancelled Unity compilation or license activation must never
@@ -121,21 +122,12 @@ jobs:
           test -f "$marker"
           test "$(cat "$marker")" = "$TARGET"
           echo "Unity player BuildReport.Succeeded; GameCI wrapper outcome: $WRAPPER_OUTCOME"
-          # GameCI writes the platform-specific customBuildPath.
-          # Move the completed player to the stable paths used by local checks and artifacts.
-          case "$TARGET" in
-            Android)
-              mv unity/Builds/Android/SealOfDepths-Unity-demo.apk unity/Builds/SealOfDepths-Unity-demo.apk
-              ;;
-            WebGL)
-              mv unity/Builds/WebGL/SealOfDepths-Unity-demo unity/Builds/Web
-              ;;
-            *) exit 2 ;;
-          esac
-          /usr/bin/python3 unity/Tools/verify_player_build.py "$TARGET"
+          # The editor runs in a container, so its output directory is root-owned.
+          # Read and upload the verified player in place; no rename/chmod/chown needed.
+          /usr/bin/python3 unity/Tools/verify_player_build.py "$TARGET" "$PLAYER_PATH"
           if [[ "$TARGET" == Android ]]; then
-            apksigner verify --verbose unity/Builds/SealOfDepths-Unity-demo.apk
-            badging="$(aapt dump badging unity/Builds/SealOfDepths-Unity-demo.apk)"
+            apksigner verify --verbose "$PLAYER_PATH"
+            badging="$(aapt dump badging "$PLAYER_PATH")"
             grep -q "^package: name='com.sealofdepths.unitydemo'" <<< "$badging"
           fi
           if [[ "$WRAPPER_OUTCOME" != success ]]; then
