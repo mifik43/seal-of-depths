@@ -99,7 +99,10 @@ test('mage costs, damage boosts, victory mana and warrior defense recovery match
  assert.equal(E.skillCost(mage),4);assert.equal(E.signatureCost(mage),8);assert.equal(E.gearEffects(mage).skillDamage,15);
  const o=enemy(mage),mp=mage.mp,events=[];
  assert.equal(E.fight(mage,'skill',()=>.5,events),true);assert.equal(mage.mp,mp-4);
- const expected=Math.round(Math.max(4,Math.round(E.stats(mage).atk*1.65)+6)*1.15);
+ // The test opponent is an ice creature: the established mastery bonus
+ // applies first, then the new +25% fire vulnerability.
+ assert.equal(E.attackSchool(mage,o,'skill').multiplier,125);
+ const expected=Math.round(Math.round(Math.max(4,Math.round(E.stats(mage).atk*1.65)+6)*1.15)*1.25);
  assert.equal(events[0].damage,expected);
  o.hp=1;const before=mage.mp;mage.xp=0;
  assert.equal(E.fight(mage,'attack',()=>.5),true);

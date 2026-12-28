@@ -207,3 +207,20 @@ body{background:radial-gradient(ellipse at 42% 0,#22312b 0,transparent 58%),line
 .story-history{display:grid;gap:4px;margin-top:12px}.story-history p{font-size:13px;margin:0 0 6px}
 @media(max-width:620px){.bestiary-grid,.story-options{grid-template-columns:1fr}.story-ranks{grid-template-columns:1fr}}
 #mobile-battle .condition-summary{font-size:11px;line-height:1.1;margin:1px 0}
+
+
+/* Solo combat school indicators, with explicit +/- numbers (not color alone). */
+.affinity-details{border:1px solid #53675c;border-radius:8px;background:#1a2a2a;padding:6px 9px;margin:6px 0}
+.affinity-details p{margin:3px 0;font-size:13px;line-height:1.35}
+.affinity-weak{color:#a9e3b2!important}.affinity-resist{color:#f3be8a!important}
+.school-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0}
+.school-row{display:flex;flex-direction:column;gap:4px;padding:8px;border:1px solid #4d6671;border-radius:7px;background:#192a32;overflow-wrap:anywhere}
+.school-row strong{color:#ebd5a5}.school-row span{font-size:13px}.school-row small{color:#bfcdc8;line-height:1.35}
+.enemy-effects{padding:7px 9px;background:#25342d;border:1px solid #648474;border-radius:7px;margin:6px 0}
+.enemy-effects p{font-size:13px;margin:3px 0}
+.battle-affinity{font-size:12px;line-height:1.2;margin:3px 0}
+.actions button[data-affinity=weak]{border-color:#86c795}.actions button[data-affinity=resist]{border-color:#bd9269}
+.attack-affinity{font-size:12px;font-weight:700;white-space:nowrap}
+.actions button[data-affinity=weak] .attack-affinity{color:#a9e3b2}
+.actions button[data-affinity=resist] .attack-affinity{color:#f3be8a}
+@media(max-width:540px){.school-grid{grid-template-columns:1fr}.school-row{padding:6px}.battle-affinity{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}

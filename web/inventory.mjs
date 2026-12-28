@@ -48,7 +48,7 @@ export function inventoryRows(s,{category='all',search='',sort='rarity'}={}){
     }).filter(row=>{
       if(category!=='all'&&(category==='equipped'?!row.equipped:row.category!==category))return false;
       if(!needle)return true;
-      return normalize([row.name,row.item.desc,TYPES[row.item.type],RARITIES[row.rarity],requirementText(row.item),row.id].join(' ')).includes(needle);
+      return normalize([row.name,row.item.desc,row.item.type==='weapon'?E.DAMAGE_TYPES[E.weaponType(row.id)].name:'',TYPES[row.item.type],RARITIES[row.rarity],requirementText(row.item),row.id].join(' ')).includes(needle);
     });
   const compare=sort==='name'?names:sort==='quantity'?(a,b)=>b.count-a.count||names(a,b):
     sort==='type'?(a,b)=>CATEGORIES.findIndex(([id])=>id===a.category)-CATEGORIES.findIndex(([id])=>id===b.category)||names(a,b):
@@ -239,6 +239,12 @@ export function initInventory({state,thumb,perform,fight,onOpen,notify}){
     text.append(node('h4',row.name,'rarity-'+row.rarity),node('span',labelFor(row)+' · '+RARITIES[row.rarity],'muted'));
     text.append(node('p','Всего: '+row.count+(row.equipped?' · надет: 1 · в запасе: '+row.stored:'')));
     top.append(art,text);detailBody.append(top,node('p',row.item.desc||''));
+    if(row.item.type==='weapon'){
+     const type=E.DAMAGE_TYPES[E.weaponType(row.id)];
+     detailBody.append(node('p','Тип обычного удара: '+type.icon+' '+type.name+'. Навык и особый приём имеют собственную стихию.','inventory-requirements'));
+     const current=E.DAMAGE_TYPES[E.weaponType(s.equip.weapon)];
+     if(current!==type&&!row.equipped)detailBody.append(node('p','Сейчас: '+current.name+'. Тип урона может оказаться важнее количества атаки.','muted'));
+    }
     const requirement=requirementText(row.item);
     if(requirement)detailBody.append(node('p',requirement,'inventory-requirements'));
     const school=E.gearSetStatus(s)?.set;if(school?.[row.item.type]?.includes(row.id))detailBody.append(node('p','Часть комплекта: '+school.name+' · бонусы за 2/3 предмета.','inventory-requirements'));

@@ -41,3 +41,10 @@ test('new combat conditions and actual story choices produce one distinct sound;
  hero.conditions.poison=1;s.observe(hero);assert.equal(calls.length,1);hero.conditions={};hero.combat=null;hero.storyPath[1]='guard';s.observe(hero);assert.deepEqual(calls,['status-poison','quest']);
  s.observe({...hero,conditions:{burn:2}});assert.equal(calls.length,2);
 });
+test('enemy effect cue plays on fresh effect only and never replays on importing',()=>{
+ const s=fake(),calls=[];s.interaction=kind=>calls.push(kind);s.monster=()=>{};
+ const h={level:1,hp:30,depth:1,combat:'a',floor:{objects:[]},enemyEffects:{}};
+ s.observe(h);h.enemyEffects.exposed=2;s.observe(h);s.observe(h);
+ assert.deepEqual(calls,['enemy-exposed']);h.enemyEffects.exposed=1;s.observe(h);
+ assert.equal(calls.length,1);s.observe({...h,enemyEffects:{burn:2}});assert.equal(calls.length,1)
+});

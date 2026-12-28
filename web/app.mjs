@@ -318,6 +318,19 @@ function intentText(intent){
  return [intent.name,intent.damageTaken<100?'щит −'+(100-intent.damageTaken)+'% урона':null,
   intent.effect?'угроза: '+E.CONDITIONS[intent.effect].name:null].filter(Boolean).join(' · ');
 }
+function typesText(types){return types.map(id=>E.DAMAGE_TYPES[id].icon+' '+E.DAMAGE_TYPES[id].name).join(', ')}
+function affinityDetails(o){
+ const a=E.affinityFor(o),box=create('div','','affinity-details');
+ if(a.weak.length)box.append(create('p','Слабость +25%: '+typesText(a.weak),'affinity-weak'));
+ if(a.resist.length)box.append(create('p','Сопротивление −20%: '+typesText(a.resist),'affinity-resist'));
+ if(a.immune.length)box.append(create('p','Иммунитет: '+a.immune.map(id=>E.ENEMY_EFFECTS[id].name).join(', '),'muted'));
+ return box;
+}
+function schoolText(school){
+ const t=E.DAMAGE_TYPES[school.type],n=school.multiplier;
+ return t.icon+' '+t.name+(n>100?' +25%':n<100?' −20%':'')+(school.effect?' · '+(school.immune?'иммунитет: ':'')+E.ENEMY_EFFECTS[school.effect].name:'');
+}
+function enemyStatusText(){return E.activeEnemyEffects(s).map(c=>c.icon+' '+c.name+' '+c.left+'х').join(' · ')}
 function statusText(){return E.activeConditions(s).map(c=>c.icon+' '+c.name+' '+c.left+'х').join(' · ')}
 function remediesFor(condition){return Object.entries(E.ITEMS).filter(([id,it])=>it.cleanse?.includes(condition)).map(([id,it])=>it.name+' ×'+E.quantity(s,id)).join(' · ')}
 function conditionDetails(box){
@@ -335,9 +348,11 @@ function bestiaryContent(){
   else media.append(span('◈','context-icon'));
   const details=create('div'),special=e.profile.special;details.append(create('small',e.kind==='boss'?'СТРАЖ ПЕЧАТИ':e.elite?'ЭЛИТНЫЙ · '+e.temperament:e.temperament,'eyebrow'),create('h3',e.name),create('strong',e.profile.style),create('p',e.profile.description),
    create('p','Особый приём · каждый '+special.period+'-й ход: '+special.name+(special.effect?' · '+E.CONDITIONS[special.effect].name:'')+(special.damageTaken<100?' · щит −'+(100-special.damageTaken)+'% урона':''),'muted'));
-  card.append(media,details);box.append(card)
+  details.append(affinityDetails(e));card.append(media,details);box.append(card)
  }
  for(const [id,c] of Object.entries(E.CONDITIONS)){const el=create('div','','condition-guide-entry');el.append(create('strong',c.icon+' '+c.name+' · '+c.turns+' хода'),create('p',c.description),create('small','Лечение: '+remediesFor(id)));guide.append(el)}
+ for(const c of Object.values(E.ENEMY_EFFECTS)){const el=create('div','','condition-guide-entry');el.append(create('strong','Враг · '+c.icon+' '+c.name),create('p',c.description));guide.append(el)}
+ guide.append(create('p','Эффекты героя вступают в силу после ответа врага, действуют два следующих успешных хода и не складываются; повторное попадание обновляет срок. Иммунный враг не получает этот эффект. Временный урон не завершает бой сам.','note'));
  guide.append(create('p','Защита или уклонение предотвращают новые состояния. Вредящие состояния не убивают сами по себе, но могут оставить 1 HP. При отступлении и после боя состояния исчезают.','note'));
 }
 function openBestiary(){
@@ -372,7 +387,17 @@ function tacticsContent(){
  const choices=$('tactics-choices'),forecast=$('tactics-forecast'),enemy=E.currentEnemy(s);replace(choices);replace(forecast);
  if(enemy){const intent=E.enemyIntent(enemy);forecast.append(create('strong',enemy.name+' · '+intentText(intent),intent.power>1||intent.effect?'danger':'muted'),create('p',intent.effect?'Особый удар может наложить '+E.CONDITIONS[intent.effect].name+'. Защита или уклонение предотвращают эффект.':intent.damageTaken<100?'Враг закрывается щитом. Лучше восстановить ману или применить припасы.':intent.power>1?'Враг готовит усиленный удар. Оборона помогает пережить ответ.':'Взвесь силу удара, вероятность попадания и ответный урон.','muted'))}
  else forecast.append(create('p','Стойка сохранится до следующей смены, в том числе между сражениями.','muted'));
- conditionDetails(forecast);if(enemy){const tick=E.tacticalForecast(s,enemy).conditionTick;if(tick)forecast.append(create('p','Отдельно: до '+tick+' HP от текущих состояний в конце хода. Не входит в прогноз ответного удара.','condition-summary'));}
+ conditionDetails(forecast);if(enemy){
+ const f=E.tacticalForecast(s,enemy);forecast.append(affinityDetails(enemy));
+ const schools=create('div','','school-grid');
+ for(const [id,title] of [['attack','Обычный удар'],['skill','Навык'],['special','Особый приём']]){
+  const school=f.schools[id],row=create('div','','school-row');row.append(create('strong',title),create('span',schoolText(school),school.multiplier>100?'affinity-weak':school.multiplier<100?'affinity-resist':''));
+  if(school.effect&&!school.immune)row.append(create('small',E.ENEMY_EFFECTS[school.effect].description+' Действует 2 следующих хода.'));schools.append(row)
+ }
+ forecast.append(schools);if(f.enemyEffects.length){const el=create('div','','enemy-effects');el.append(create('strong','Действующие эффекты врага'));for(const c of f.enemyEffects)el.append(create('p',c.icon+' '+c.name+' · '+c.left+' х. · '+c.description));forecast.append(el)}
+ if(f.enemyTick)forecast.append(create('p','Урон врагу от текущих состояний: до '+f.enemyTick+' HP отдельно в конце хода.','affinity-weak'));
+ if(f.conditionTick)forecast.append(create('p','Отдельно: до '+f.conditionTick+' HP от текущих состояний в конце хода. Не входит в прогноз ответного удара.','condition-summary'));
+ }
  for(const [id,stance] of Object.entries(E.STANCES)){
   const selected=E.stanceId(s)===id,card=create('section','','tactics-card'+(selected?' selected':''));
   card.append(create('h3',stance.icon+' '+stance.name),create('p',stance.desc));
@@ -419,14 +444,18 @@ function contractsDialog(){let box=$('guide-content'),guide=E.GUIDES[s.depth-1],
 }
 function contractSummary(){let box=$('contract-summary'),q=s.contracts[s.depth];replace(box,span('ПОРУЧЕНИЕ ПРОВОДНИКА','eyebrow'));if(q){let p=E.contractProgress(s,q.id);box.append(create('h3',E.CONTRACTS[q.id].name),create('p',q.claimed?'Награда получена':p.value+'/'+p.goal+' '+E.CONTRACTS[q.id].unit+(p.ready?' · готово к сдаче':'')),btn('Журнал квестов',openContracts,'quiet'))}else{box.append(create('h3','Выбери поручение'),create('p',Object.keys(E.CONTRACTS).length+' поручений на этаж. Проводник ждёт у костра.'),btn('Открыть квесты',openContracts,'quiet'))}}
 function context(){let box=$('context'),o=E.at(s),enemy=E.currentEnemy(s),t=E.stats(s);replace(box);if(s.won){let chapter=s.depth===3;box.append(banner('♛',chapter?'Первая глава завершена!':'Владыка глубин!',(chapter?'Три печати разрушены. Впереди Ледяные чертоги, Кузня падшего солнца и Разлом вечности. Герой сохранит всё снаряжение и развитие.':'Разлом закрыт. Все шесть подземелий покорены.')+' Побеждено '+s.kills+' монстров, собрано '+s.chests+' сундуков.'));if(chapter)box.append(btn('Начать вторую главу',()=>act(()=>E.continueChapter(s)),'primary'));else box.append(btn('Начать новое приключение',()=>{$('confirm-new').textContent='Выбрать героя';$('reset-dialog').showModal()},'primary'));return}
- if(enemy){let intent=E.enemyIntent(enemy),b=create('div','','battle-card'),art=create('canvas','','battle-art');art.setAttribute('aria-label','Портрет: '+enemy.name);portrait(art,enemy,s);b.append(art,create('div',enemy.kind==='boss'?'СТРАЖ ПЕЧАТИ':enemy.elite?'ЭЛИТНЫЙ ВРАГ':'ПРОТИВНИК','eyebrow'),create('h3',enemy.name),create('p','Следующий ход: '+intentText(intent)+' · '+E.stanceOf(s).name,intent.power>1||intent.effect?'intent danger':'intent'));if(statusText())b.append(create('p','Состояния: '+statusText(),'condition-summary'));if(E.isD20(s)){let p=E.combatProfile(s,enemy);b.append(create('p','Защита врага '+p.dc+' · твоя броня '+p.armor+' · враг попадёт: '+p.enemyChance+'%','check-info'))}box.append(b,meter('Здоровье врага',enemy.hp,enemy.maxHp,'hp'));let a=create('div','','actions'),c=E.CLASSES[s.classId],cost=E.skillCost(s),sig=E.SIGNATURES[s.classId],sigCost=E.signatureCost(s),recovery=E.guardRecovery(s);
+ if(enemy){let intent=E.enemyIntent(enemy),b=create('div','','battle-card'),art=create('canvas','','battle-art');art.setAttribute('aria-label','Портрет: '+enemy.name);portrait(art,enemy,s);b.append(art,create('div',enemy.kind==='boss'?'СТРАЖ ПЕЧАТИ':enemy.elite?'ЭЛИТНЫЙ ВРАГ':'ПРОТИВНИК','eyebrow'),create('h3',enemy.name),create('p','Следующий ход: '+intentText(intent)+' · '+E.stanceOf(s).name,intent.power>1||intent.effect?'intent danger':'intent'));const f=E.tacticalForecast(s,enemy),a=E.affinityFor(enemy);
+ if(a.weak.length)b.append(create('p','Слабость: '+typesText(a.weak),'affinity-weak battle-affinity'));
+ const statuses=[statusText()?'Ты: '+statusText():'',enemyStatusText()?'Враг: '+enemyStatusText():''].filter(Boolean).join(' | ');
+ if(statuses)b.append(create('p',statuses,'condition-summary'));if(E.isD20(s)){let p=E.combatProfile(s,enemy);b.append(create('p','Защита врага '+p.dc+' · твоя броня '+p.armor+' · враг попадёт: '+p.enemyChance+'%','check-info'))}box.append(b,meter('Здоровье врага',enemy.hp,enemy.maxHp,'hp'));let a=create('div','','actions'),c=E.CLASSES[s.classId],cost=E.skillCost(s),sig=E.SIGNATURES[s.classId],sigCost=E.signatureCost(s),recovery=E.guardRecovery(s);
  const actions=[['attack','⚔ Атака','attack',false],['skill','✦ '+c.skill+' · '+cost+' MP','skill',s.mp<cost],['special','✹ '+sig.name+' · '+sigCost+' MP'+(s.level<3?' · ур. 3':s.specialCooldown?' · ещё '+s.specialCooldown+' хода':''),'special',s.level<3||s.specialCooldown>0||s.mp<sigCost],['guard','⬟ Защита · +'+recovery.mp+' MP'+(recovery.hp?' +'+recovery.hp+' HP':''),'',false]];
  for(const [id,it] of Object.entries(E.ITEMS))if(it.type==='consumable'&&(id==='potion'||id==='ether'||E.quantity(s,id)))actions.push([id,it.icon+' '+it.name+' · '+E.quantity(s,id),'',!E.canUse(s,id)]);
  actions.push(['retreat','Отступить','quiet',false]);
  for(let [id,label,cls,disabled] of actions){if(E.isD20(s)&&['attack','skill','special'].includes(id))label+=' · '+E.combatProfile(s,enemy,id).hitChance+'%';let b=btn(label,()=>fightAction(id),cls,disabled);b.dataset.combatAction=id;if(COMBAT_LABELS[id]){b.dataset.desktopKey=COMBAT_LABELS[id];b.title='Клавиша '+COMBAT_LABELS[id]}
  const chance=E.isD20(s)&&['attack','skill','special'].includes(id)?' '+E.combatProfile(s,enemy,id).hitChance+'%':'';
  b.dataset.mobileLabel=id==='attack'?'⚔ Удар'+chance:id==='skill'?'Навык '+cost+' MP'+chance:id==='special'?'Особый '+(s.level<3?'ур.3':s.specialCooldown?'КД '+s.specialCooldown:sigCost+' MP'+chance):id==='guard'?'Защита +'+recovery.mp+' MP':id==='potion'?'Зелье · '+E.quantity(s,id):id==='retreat'?'Отступить':label;
- if(id==='special')b.title=sig.desc+' Перезарядка: 3 боевых хода.';if(E.ITEMS[id]?.type==='consumable')b.title=gearDescription(E.ITEMS[id]);a.append(b)}
+ if(Object.hasOwn(f.schools,id)){const school=f.schools[id];b.title+=(b.title?' · ':'')+schoolText(school)+(id==='special'?' · '+sig.desc+' Перезарядка: 3 боевых хода.':'');
+ if(school.multiplier!==100){b.dataset.mobileLabel+=(school.multiplier>100?' +25%':' −20%');b.dataset.affinity=school.multiplier>100?'weak':'resist';b.append(create('span',school.multiplier>100?' +25%':' −20%','attack-affinity'))}}if(E.ITEMS[id]?.type==='consumable')b.title=gearDescription(E.ITEMS[id]);a.append(b)}
  a.append(btn('Тактика · '+E.stanceOf(s).name,openTactics,'quiet',false),btn('Бестиарий',openBestiary,'quiet',false));
  if(E.isD20(s))a.append(btn('Уклонение · 3 MP',()=>fightAction('dodge'),'quiet',s.mp<3),btn('Обманный манёвр · 3 MP',()=>fightAction('feint'),'quiet',s.mp<3||s.d20.focus),btn(s.d20.focus?'Преимущество готово':'Выждать момент · 2d20',()=>fightAction('focus'),'quiet',s.d20.focus));box.append(a);return}
  const secret=E.secretAt(s);if(secret){const type=E.SECRET_TYPES[secret.id],scene=create('div','','secret-choice');scene.append(banner(type.icon,type.name,E.secretLore(s,secret.id)),create('p','Ты можешь выбрать осторожный путь или рискнуть. Каждая тайна раскрывается только один раз.','note'),btn(type.safe+' · малая награда',()=>perform(()=>E.resolveSecret(s,secret.id,'safe'),'secret'),'quiet'),create('p',E.isD20(s)?'Риск: проверка «'+E.ABILITIES[type.ability]+'», сложность '+E.secretDC(s)+'. При неудаче потеряешь часть HP или MP.':'Риск: 65% успеха. При неудаче потеряешь часть HP или MP.','note'),btn(type.risk+' · редкая награда',()=>perform(()=>E.resolveSecret(s,secret.id,'risk'),'secret'),'primary'));box.append(scene);return}

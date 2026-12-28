@@ -44,8 +44,8 @@ test('preview handles attack, skill and special with the same formula and consum
   const s=hero(classId);s.level=3;s.hp=E.stats(s).hp;s.mp=E.stats(s).mp;const o=engage(s);
   E.setStance(s,stance);const f=E.tacticalForecast(s,o,stance),events=[];
   const hp=o.hp;assert.ok(E.fight(s,'skill',()=>.5,events));assert.equal(events[0].damage,Math.min(hp,f.skill));
-  if(!s.combat)continue;s.mp=E.stats(s).mp;const remaining=o.hp,events2=[];
-  assert.ok(E.fight(s,'special',()=>.5,events2));assert.equal(events2[0].damage,Math.min(remaining,E.tacticalForecast(s,o,stance).special));
+  if(!s.combat)continue;s.mp=E.stats(s).mp;const remaining=o.hp,events2=[],beforeSpecial=E.tacticalForecast(s,o,stance).special;
+  assert.ok(E.fight(s,'special',()=>.5,events2));assert.equal(events2[0].damage,Math.min(remaining,beforeSpecial));
  }
 });
 test('each class can earn a partial and full set; remove one piece and bonuses disappear',()=>{
