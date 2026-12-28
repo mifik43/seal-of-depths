@@ -1,0 +1,51 @@
+name: Godot Web preview
+on:
+  push:
+    branches: ['engine/godot']
+    paths: ['godot/**', '.github/workflows/godot-web.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install official Godot 4.8
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip -o /tmp/godot.zip
+          unzip -q /tmp/godot.zip -d /tmp/godot-engine
+          chmod +x /tmp/godot-engine/Godot_v4.8-stable_linux.x86_64
+          echo /tmp/godot-engine >> "$GITHUB_PATH"
+      - name: Cache official Web export template
+        id: templates
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/share/godot/export_templates/4.8.stable/web_nothreads_release.zip
+          key: godot-4.8-stable-web-nothreads-v1
+      - name: Obtain official template
+        if: steps.templates.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.local/share/godot/export_templates/4.8.stable
+          curl --fail --location --retry 3 https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_export_templates.tpz -o /tmp/templates.tpz
+          unzip -j /tmp/templates.tpz templates/web_nothreads_release.zip -d ~/.local/share/godot/export_templates/4.8.stable
+      - name: Build and verify Web export
+        run: |
+          set -euo pipefail
+          engine=Godot_v4.8-stable_linux.x86_64
+          mkdir -p "$RUNNER_TEMP/raw" "$RUNNER_TEMP/site"
+          "$engine" --headless --path godot --editor --import --quit 2>&1 | tee /tmp/web-import.log
+          if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:' /tmp/web-import.log; then exit 1; fi
+          "$engine" --headless --path godot --export-release Web "$RUNNER_TEMP/raw/index.html" 2>&1 | tee /tmp/web-export.log
+          if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:' /tmp/web-export.log; then exit 1; fi
+          python3 godot/deploy/prepare_web.py "$RUNNER_TEMP/raw" "$RUNNER_TEMP/site"
+          node godot/deploy/test_web_loader.mjs "$RUNNER_TEMP/site"
+      - name: Upload static Web preview
+        uses: actions/upload-artifact@v4
+        with:
+          name: seal-of-depths-godot-web
+          path: ${{ runner.temp }}/site
+          retention-days: 7

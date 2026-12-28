@@ -3,6 +3,12 @@ extends CanvasLayer
 signal new_requested(hero:String,race:String,school:String)
 signal resume_requested
 signal action_requested(id:String)
+signal layout_requested(mode:String)
+var control_mode:String="auto"
+var transfer_input:TextEdit
+var transfer_result:Label
+var transfer_confirm:Button
+var transfer_export:TextEdit
 
 var root:Control
 var ui_theme:Theme
@@ -114,8 +120,9 @@ func bar(parent:Control,color:Color,caption:String)->ProgressBar:
 	parent.add_child(b)
 	return b
 
-func build(is_mobile:bool)->void:
+func build(is_mobile:bool,mode:String="auto")->void:
 	mobile=is_mobile
+	control_mode=mode
 	ui_theme=build_theme()
 	root=Control.new()
 	root.theme=ui_theme
@@ -187,7 +194,7 @@ func build(is_mobile:bool)->void:
 	(second_row if mobile else action_row).add_child(sound_button)
 	var utility:=horizontal(v,6)
 	utility.alignment=BoxContainer.ALIGNMENT_CENTER
-	for pair in [["skills","K · Навыки"],["build","B · Строить"],["cancel_build","X · Отмена"],["party","P · Спутники"],["map","M · Карта"],["dodge","Пробел · Уворот"]]:
+	for pair in [["skills","K · Навыки"],["build","B · Строить"],["cancel_build","X · Отмена"],["party","P · Спутники"],["map","M · Карта"],["dodge","Пробел · Уворот"],["transfer","⇄ · Перенос"]]:
 		var id:String=pair[0]
 		var b:=button(str(pair[1]).get_slice("·",1).strip_edges() if mobile else pair[1],func():action_requested.emit(id))
 		if mobile:
@@ -242,15 +249,29 @@ func build(is_mobile:bool)->void:
 	show_creation()
 
 func make_creation()->void:
-	creation=panel_at(Control.PRESET_CENTER,Vector4(-370,-315,370,315))
-	var c:=vertical(creation,12)
+	creation=panel_at(Control.PRESET_CENTER,Vector4(-390,-335,390,335))
+	var scroll:=ScrollContainer.new()
+	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	creation.add_child(scroll)
+	var c:=vertical(scroll,9)
+	c.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	var title:=text_label("ПЕЧАТЬ ГЛУБИН",36,Color("#f0d7a2"))
 	title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	c.add_child(title)
-	var subtitle:=text_label("GODOT 4.8  /  ЛЕСНЫЕ УГОДЬЯ · 0.6",16,Color("#bccecb"))
+	var subtitle:=text_label("GODOT 4.8  /  ВЕРСИЯ 0.10 · WEB + ANDROID",16,Color("#bccecb"))
 	subtitle.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	c.add_child(subtitle)
 	c.add_child(text_label("Создай героя. Можно начать с катакомб или охотничьих угодий, тренироваться, развиваться и вернуться к сюжетным заданиям. Сохранения браузерной RPG не заменяются.",17))
+	var control_row:=horizontal(c,8)
+	control_row.add_child(text_label("Управление",15,Color("#d6c498")))
+	var controls:=OptionButton.new()
+	controls.custom_minimum_size=Vector2(220,43)
+	for pair in [["auto","Автоматически"],["desktop","Клавиатура + мышь"],["mobile","Сенсорный экран"]]:
+		controls.add_item(pair[1])
+		controls.set_item_metadata(controls.item_count-1,pair[0])
+		if pair[0]==control_mode: controls.select(controls.item_count-1)
+	controls.item_selected.connect(func(_i):layout_requested.emit(str(controls.get_selected_metadata())))
+	control_row.add_child(controls)
 	c.add_child(text_label("Имя героя",15,Color("#d6c498")))
 	name_field=LineEdit.new()
 	name_field.max_length=24
@@ -281,9 +302,24 @@ func make_creation()->void:
 	race_select.item_selected.connect(func(_i):update_creation_preview())
 	class_select.item_selected.connect(func(_i):update_creation_preview())
 	update_creation_preview()
-	c.add_child(button("Начать новый поход",func():new_requested.emit(name_field.text,str(race_select.get_selected_metadata()),str(class_select.get_selected_metadata()))))
+	c.add_child(button("Начать новый поход",func():
+		if ExpeditionSave.exists():
+			var confirmation:=ConfirmationDialog.new()
+			confirmation.title="Новый поход"
+			confirmation.dialog_text="Новый герой заменит локальное сохранение. Сначала можно перенести старый поход в отдельный код."
+			confirmation.ok_button_text="Начать новый"
+			root.add_child(confirmation)
+			confirmation.confirmed.connect(func():new_requested.emit(name_field.text,str(race_select.get_selected_metadata()),str(class_select.get_selected_metadata())))
+			confirmation.confirmed.connect(confirmation.queue_free)
+			confirmation.canceled.connect(confirmation.queue_free)
+			confirmation.popup_centered()
+		else:
+			new_requested.emit(name_field.text,str(race_select.get_selected_metadata()),str(class_select.get_selected_metadata()))))
 	c.add_child(button("Продолжить сохранение Godot",func():resume_requested.emit(),not ExpeditionSave.exists()))
-	c.add_child(button("Совместный поход · локальный сервер",func():get_tree().change_scene_to_file("res://scenes/network_lab.tscn")))
+	c.add_child(button("Перенос сохранения между устройствами",func():action_requested.emit("transfer")))
+	c.add_child(button("Совместный поход · отдельный сервер",func():get_tree().change_scene_to_file("res://scenes/network_lab.tscn")))
+	if OS.has_feature("web") or OS.has_feature("mobile"):
+		c.add_child(text_label("Одиночная игра работает без аккаунта. Совместный поход требует отдельно настроенного WSS-сервера.",14,Color("#b7c8c0")))
 	c.add_child(text_label("ПК: WASD, Shift, ЛКМ, E, I, K, клавиши 1–6. Смартфон: экранные кнопки, свайп обзор; удобнее горизонтально.",15,Color("#9eb6b7")))
 
 func update_creation_preview()->void:
@@ -471,3 +507,52 @@ func close_service()->void:
 	service_open=false
 	dialog.hide()
 	action_requested.emit("close")
+
+
+func release_inputs()->void:
+	if is_instance_valid(mobile_stick):
+		mobile_stick.release()
+	for id in ["move_left","move_right","move_forward","move_back","sprint","look_left","look_right"]:
+		Input.action_release(id)
+
+func show_transfer(code:String)->void:
+	clear_service("Перенос сохранения · ПК / браузер / Android")
+	add_text("Код переносит только одиночный поход. Это не облачная синхронизация и не доступ к аккаунту. Перед заменой сохрани прежний код.")
+	transfer_export=TextEdit.new()
+	transfer_export.editable=false
+	transfer_export.text=code
+	transfer_export.custom_minimum_size=Vector2(0,120)
+	transfer_export.wrap_mode=TextEdit.LINE_WRAPPING_BOUNDARY
+	transfer_export.placeholder_text="Нет сохранённого похода."
+	dialog_body.add_child(transfer_export)
+	if not code.is_empty():
+		dialog_body.add_child(button("Копировать код",func():
+			DisplayServer.clipboard_set(code)
+			transfer_export.select_all()))
+		if OS.has_feature("web"):
+			dialog_body.add_child(button("Скачать код в текстовый файл",func():JavaScriptBridge.download_buffer(code.to_utf8_buffer(),"seal-depths-save.txt","text/plain")))
+	add_text("Импорт: вставь код с другого устройства",19)
+	transfer_input=TextEdit.new()
+	transfer_input.custom_minimum_size=Vector2(0,140)
+	transfer_input.wrap_mode=TextEdit.LINE_WRAPPING_BOUNDARY
+	transfer_input.placeholder_text="SEAL-GODOT-1:..."
+	dialog_body.add_child(transfer_input)
+	var paste:=button("Вставить из буфера",func():
+		var value:=DisplayServer.clipboard_get()
+		if value.length()<=ExpeditionSave.PORTABLE_LIMIT:
+			transfer_input.text=value)
+	dialog_body.add_child(paste)
+	dialog_body.add_child(button("Проверить код",func():action_requested.emit("transfer_check")))
+	transfer_result=text_label("",16,Color("#e7c98f"))
+	dialog_body.add_child(transfer_result)
+	transfer_confirm=button("Заменить локальное сохранение",func():action_requested.emit("transfer_apply"),true)
+	dialog_body.add_child(transfer_confirm)
+	transfer_input.text_changed.connect(func():
+		transfer_confirm.disabled=true
+		transfer_result.text="")
+
+func transfer_feedback(message:String,valid:bool)->void:
+	if is_instance_valid(transfer_result):
+		transfer_result.text=message
+	if is_instance_valid(transfer_confirm):
+		transfer_confirm.disabled=not valid

@@ -1,0 +1,12 @@
+:root{color-scheme:dark;font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:#091018;color:#edf0e7}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}body{touch-action:none}
+#canvas{display:block;width:100%;height:100%;outline:none;background:#0a1119}
+.screen{position:absolute;inset:0;display:grid;place-items:center;padding:clamp(16px,5vw,46px);overflow:auto;touch-action:pan-y;background:radial-gradient(ellipse at 75% 16%,#304339 0%,transparent 42%),linear-gradient(145deg,#17232c,#081018 75%)}
+.card{width:min(690px,100%);padding:clamp(20px,4vw,36px);background:#101b24e8;border:1px solid #736746;border-radius:20px;box-shadow:0 12px 70px #0007}
+.brand{display:flex;align-items:center;gap:14px;color:#d4be85;letter-spacing:.08em;font-weight:650;font-size:.88rem}
+.brand img{border-radius:16px}h1{font-size:clamp(2rem,7vw,3.8rem);line-height:1;margin:20px 0 16px;color:#f1dba4}p{line-height:1.55}.lead{font-size:1.12rem;color:#d6e0d9}.pills{display:flex;gap:8px;flex-wrap:wrap;margin:20px 0}.pills span{padding:7px 10px;border:1px solid #526968;border-radius:999px;color:#b9d1c6;font-size:.85rem}
+button{font:inherit;cursor:pointer;border:1px solid #b6a46c;border-radius:10px;padding:12px 18px;background:#d7b86d;color:#17221e;font-weight:750}.primary{width:100%;font-size:1.15rem;min-height:54px}.primary:disabled{opacity:.55;cursor:progress}button:focus-visible{outline:3px solid #76bdc4;outline-offset:3px}#status{min-height:2.7em;font-size:.95rem;color:#e3ddba}#status.error{color:#ffc6b8}progress{width:100%;height:14px;margin-top:12px;accent-color:#c5ab6c}.control,.note{font-size:.9rem;color:#afbfbe}.note{border-top:1px solid #3c4d4b;padding-top:12px}#full{position:fixed;right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));padding:5px 9px;min-width:40px;min-height:40px;background:#172b30b8;color:#eee0b0;font-size:1.1rem;z-index:5}
+#portrait{position:fixed;inset:0;z-index:10;background:#091018ed;place-items:center;text-align:center;padding:24px;display:none}#portrait div{max-width:440px}#portrait h2{color:#f1dba4}#portrait.shown{display:grid}
+[hidden]{display:none!important}@media(max-height:520px){.card{padding:16px}.brand img{width:42px;height:42px}.brand{font-size:.75rem}h1{font-size:2rem;margin:10px 0}.lead,.control,.note{margin:8px 0}.pills{margin:10px 0}.screen{padding:12px;place-items:start center}.primary{min-height:44px}}
+
+a{color:#dfc487;text-underline-offset:3px}a:focus-visible{outline:2px solid #76bdc4}

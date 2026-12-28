@@ -2,12 +2,14 @@ class_name ExpeditionSave
 extends RefCounted
 const PATH:="user://seal_godot_lab_v1.json"
 const LIMIT:=256*1024
+const PORTABLE_PREFIX:="SEAL-GODOT-1:"
+const PORTABLE_LIMIT:=((LIMIT+2)/3)*4+100
 
 static func exists()->bool:
 	return FileAccess.file_exists(PATH)
 
 static func save(state:ExpeditionState,path:String=PATH)->bool:
-	if not state.active_enemy.is_empty():
+	if state==null or not state.active_enemy.is_empty():
 		return false
 	var data:=JSON.stringify(state.save_data())
 	if data.to_utf8_buffer().size()>LIMIT:
@@ -31,3 +33,62 @@ static func load_saved(path:String=PATH)->ExpeditionState:
 	var data:Variant=JSON.parse_string(file.get_as_text())
 	file.close()
 	return ExpeditionState.load_data(data)
+
+
+## Offline transfer only. The checksum detects damaged copies, not cheating.
+static func portable_code(state:ExpeditionState)->String:
+	if state==null or not state.active_enemy.is_empty():
+		return ""
+	var data:=JSON.stringify(state.save_data())
+	var bytes:=data.to_utf8_buffer()
+	if bytes.size()>LIMIT:
+		return ""
+	return PORTABLE_PREFIX+Marshalls.raw_to_base64(bytes)+":"+data.sha256_text()
+
+static func from_portable(text:String)->ExpeditionState:
+	if text.length()>PORTABLE_LIMIT:
+		return null
+	var code:=text.strip_edges()
+	if not code.begins_with(PORTABLE_PREFIX):
+		return null
+	var tail:=code.trim_prefix(PORTABLE_PREFIX)
+	var items:=tail.split(":")
+	if items.size()!=2 or items[0].is_empty() or items[0].length()%4!=0 or items[1].length()!=64:
+		return null
+	var regex:=RegEx.new()
+	if regex.compile("^[A-Za-z0-9+/]+={0,2}$")!=OK or regex.search(items[0])==null:
+		return null
+	var bytes:=Marshalls.base64_to_raw(items[0])
+	if bytes.is_empty() or bytes.size()>LIMIT or Marshalls.raw_to_base64(bytes)!=items[0]:
+		return null
+	# Hex digest over the raw bytes avoids decoding corrupted or non-UTF8 input.
+	var context:=HashingContext.new()
+	context.start(HashingContext.HASH_SHA256)
+	context.update(bytes)
+	if context.finish().hex_encode()!=items[1]:
+		return null
+	var data:=bytes.get_string_from_utf8()
+	if data.to_utf8_buffer()!=bytes:
+		return null
+	return ExpeditionState.load_data(JSON.parse_string(data))
+
+static func read_control_mode()->String:
+	var config:=ConfigFile.new()
+	if config.load("user://seal_controls.cfg")!=OK:
+		return "auto"
+	var value:Variant=config.get_value("controls","mode","auto")
+	return str(value) if value in ["auto","desktop","mobile"] else "auto"
+
+static func write_control_mode(value:String)->bool:
+	if not value in ["auto","desktop","mobile"]:
+		return false
+	var config:=ConfigFile.new()
+	config.set_value("controls","mode",value)
+	return config.save("user://seal_controls.cfg")==OK
+
+static func resolve_mobile(mode:String,native_mobile:bool,web_touch:bool)->bool:
+	if mode=="mobile":
+		return true
+	if mode=="desktop":
+		return false
+	return native_mobile or web_touch

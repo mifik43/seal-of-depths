@@ -42,6 +42,9 @@ jobs:
           timeout 90s Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://tests/highlands_suite.gd --fixed-fps 60 2>&1 | tee /tmp/highland-tests.log
           if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:' /tmp/highland-tests.log; then exit 1; fi
           grep -E 'HIGHLAND TESTS: [0-9]+/[0-9]+ passed' /tmp/highland-tests.log
+          timeout 90s Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://tests/portable_suite.gd --fixed-fps 60 2>&1 | tee /tmp/portable-tests.log
+          if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:' /tmp/portable-tests.log; then exit 1; fi
+          grep -E 'PORTABLE TESTS: [0-9]+/[0-9]+ passed' /tmp/portable-tests.log
 
 
 
@@ -128,3 +131,6 @@ jobs:
 
           & $engine --headless --path godot --script res://tests/highlands_suite.gd --fixed-fps 60 2>&1 | Tee-Object -FilePath mountain.log
           if ($LASTEXITCODE -ne 0 -or (Select-String -Path mountain.log -Pattern 'SCRIPT ERROR|Parse Error|^ERROR:')) { exit 1 }
+
+          & $engine --headless --path godot --script res://tests/portable_suite.gd --fixed-fps 60 2>&1 | Tee-Object -FilePath portable.log
+          if ($LASTEXITCODE -ne 0 -or (Select-String -Path portable.log -Pattern 'SCRIPT ERROR|Parse Error|^ERROR:')) { exit 1 }

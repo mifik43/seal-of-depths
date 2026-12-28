@@ -1,3 +1,13 @@
+## 0.10 — Web + Android
+
+- Public Godot 3D browser preview: https://seal-of-depths-3d.maroonstoat4096.chatgpt.site . Older JS/PWA stays separate.
+- Web uses native single-threaded Godot 4.8 WebAssembly, WebGL 2, compressed WASM asset and Russian launch screen. Browser must support WebGL 2; no install required. Cloud browser validation could not exercise actual 3D because WebGL 2 was unavailable. Web loader decompresses and verifies actual WASM in automated checks.
+- Android preview APK: package `org.sealofdepths.game.preview10`, versionCode 10, versionName 0.10.0, minimum API 24, target API 36, arm64-v8a and x86_64. New preview signing key due to reset of the old signing environment: installs alongside 0.8/0.9, does not overwrite their saves. Private preview key is not production signing authority. No stores, purchases or real payments are enabled.
+- All platforms support copying an offline portable save code. Validate first, then confirm replacement. Original saves v1–7 remain readable. The checksum is for corruption detection, not an anti-cheat signature. Neither player accounts nor paid values are imported. Periodic saves and suspend/resume keep controls and world time sane.
+- Explicit desktop/touch/auto controls at character creation, with preference saved locally. Mobile browsers are recommended in landscape. The online laboratory still needs a separately configured WSS server; solo requires no server.
+- Build a raw Web export, then run `python3 godot/deploy/prepare_web.py /path/to/raw /empty/path/to/site` and `node godot/deploy/test_web_loader.mjs /path/to/site`. Deploy output at HTTPS static origin. It contains no production keys or private data. Do not mix exports from different builds.
+- Before store submission: pick a permanent package identifier and owner-held release key, use signed release AAB, implement platform-specific privacy/account deletion/consent if applicable, verify billing only against the actual store APIs, test physical devices and browser support; current app is a preview, not store-ready.
+
 # Печать глубин — Godot 3D (экспериментальная ветка)
 
 Самостоятельный вертикальный срез RPG, а не замена версии 0.21. Логика реализована на GDScript, сцена и физика — на Godot 4.8, Web-экспорт использует WebAssembly и WebGL 2 (Compatibility). Внешние серверы и платежи не используются; локальные аккаунты описаны в разделе 0.4.

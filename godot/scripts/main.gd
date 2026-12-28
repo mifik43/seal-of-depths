@@ -27,6 +27,11 @@ var assist_turn:int=0
 var world_clock:float=0
 var gather_orders:Dictionary={}
 var active_workstation:String=""
+var control_mode:String="auto"
+var detected_touch:bool=false
+var background_paused:bool=false
+var autosave_clock:float=0.0
+var pending_import_code:String=""
 
 func key_action(id:String,keys:Array)->void:
 	if not InputMap.has_action(id):
@@ -76,15 +81,99 @@ func _ready()->void:
 		return
 	configure_input()
 	rng.randomize()
-	mobile=OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios") or DisplayServer.is_touchscreen_available()
+	control_mode=ExpeditionSave.read_control_mode()
+	detected_touch=OS.has_feature("web_android") or OS.has_feature("web_ios")
+	if OS.has_feature("web") and not detected_touch:
+		var window:=JavaScriptBridge.get_interface("window")
+		if window!=null:
+			var media:Variant=window.matchMedia("(pointer: coarse)")
+			detected_touch=media!=null and media.matches==true
+	mobile=ExpeditionSave.resolve_mobile(control_mode,OS.has_feature("mobile"),detected_touch)
+	make_hud()
+	sfx=ExpeditionSFX.new()
+	add_child(sfx)
+
+func make_hud()->void:
 	hud=ExpeditionHUD.new()
 	add_child(hud)
-	hud.build(mobile)
+	hud.build(mobile,control_mode)
+	hud.layout_requested.connect(change_layout)
 	hud.new_requested.connect(new_game)
 	hud.resume_requested.connect(resume_game)
 	hud.action_requested.connect(action)
-	sfx=ExpeditionSFX.new()
-	add_child(sfx)
+
+func change_layout(mode:String)->void:
+	if started or not mode in ["auto","desktop","mobile"]:
+		return
+	control_mode=mode
+	ExpeditionSave.write_control_mode(mode)
+	mobile=ExpeditionSave.resolve_mobile(mode,OS.has_feature("mobile"),detected_touch)
+	var name:=hud.name_field.text
+	var race_index:=hud.race_select.selected
+	var class_index:=hud.class_select.selected
+	remove_child(hud)
+	hud.queue_free()
+	make_hud()
+	hud.name_field.text=name
+	hud.race_select.select(race_index)
+	hud.class_select.select(class_index)
+	hud.update_creation_preview()
+
+func _notification(what:int)->void:
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_APPLICATION_PAUSED]:
+		set_background_paused(true)
+	elif what in [NOTIFICATION_APPLICATION_FOCUS_IN,NOTIFICATION_APPLICATION_RESUMED]:
+		set_background_paused(false)
+
+func set_background_paused(value:bool)->void:
+	if not started or background_paused==value:
+		return
+	background_paused=value
+	hud.release_inputs()
+	if value:
+		player.lock_controls(true)
+		persist_silent()
+	else:
+		player.lock_controls(hud.service_open or not state.active_enemy.is_empty())
+		hud.notify("Поход продолжен. Клик по сцене активирует обзор." if not mobile else "Поход продолжен.")
+		fight_delay=maxf(fight_delay,1.0)
+
+func open_transfer()->void:
+	if started and not state.active_enemy.is_empty():
+		hud.notify("Перенос сохранения доступен после боя.")
+		return
+	pending_import_code=""
+	if started:
+		player.lock_controls(true)
+		panel_id="transfer"
+	var source:=state if started else ExpeditionSave.load_saved()
+	hud.show_transfer(ExpeditionSave.portable_code(source))
+
+func transfer_check()->void:
+	if not hud.service_open or not is_instance_valid(hud.transfer_input):
+		return
+	pending_import_code=""
+	var value:=hud.transfer_input.text
+	var next:=ExpeditionSave.from_portable(value)
+	if next==null:
+		hud.transfer_feedback("Код неверен, повреждён или относится к другой версии. Сохранение не изменено.",false)
+		return
+	pending_import_code=value
+	hud.transfer_feedback("Герой: %s · уровень %d · %s. Нажми «Заменить локальное сохранение», только если хочешь восстановить этот поход."%[next.hero_name,next.level,next.region],true)
+
+func transfer_apply()->void:
+	if not save_enabled or not hud.service_open or not is_instance_valid(hud.transfer_input) or pending_import_code.is_empty() or pending_import_code!=hud.transfer_input.text:
+		return
+	if started and not state.active_enemy.is_empty():
+		return
+	var next:=ExpeditionSave.from_portable(pending_import_code)
+	if next==null or not ExpeditionSave.save(next):
+		hud.transfer_feedback("Не удалось записать сохранение. Старый поход не заменён.",false)
+		return
+	pending_import_code=""
+	hud.close_service()
+	start(next)
+	hud.notify("Поход перенесён. Герой восстановлен у безопасного лагеря.")
 
 func new_game(hero:String,race:String,school:String)->void:
 	var next:=ExpeditionState.new()
@@ -174,6 +263,8 @@ func start(next:ExpeditionState,from_crypt:bool=false,from_highlands:bool=false)
 		companion.visible=state.companions[role]
 		allies[role]=companion
 	started=true
+	background_paused=false
+	autosave_clock=0.0
 	fight_delay=1.5
 	panel_id=""
 	hud.show_game()
@@ -552,8 +643,12 @@ func update_field(delta:float,paused:bool)->void:
 			persist_silent()
 
 func _physics_process(delta:float)->void:
-	if not started:
+	if not started or background_paused:
 		return
+	autosave_clock+=delta
+	if autosave_clock>=20.0 and state.active_enemy.is_empty():
+		autosave_clock=0.0
+		persist_silent()
 	fight_delay=maxf(0,fight_delay-delta)
 	swing_wait=maxf(0,swing_wait-delta)
 	field_guard_time=maxf(0,field_guard_time-delta)
@@ -686,6 +781,17 @@ func outside_use(id:String)->bool:
 	return false
 
 func action(id:String)->void:
+	if background_paused:
+		return
+	if id=="transfer":
+		open_transfer()
+		return
+	if id=="transfer_check":
+		transfer_check()
+		return
+	if id=="transfer_apply":
+		transfer_apply()
+		return
 	if not started:
 		return
 	if id=="cancel_build":
