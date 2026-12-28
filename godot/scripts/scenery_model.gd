@@ -10,6 +10,7 @@ const ROCK_TEX:=preload("res://assets/material-stone-v1.webp")
 const BROADLEAF_TEX:=preload("res://assets/foliage-broadleaf.webp")
 const PINE_TEX:=preload("res://assets/foliage-pine.webp")
 static var cached_contact:ShaderMaterial
+static var cached_grass:Dictionary={}
 static func ground_material()->StandardMaterial3D:
 	# Town soil is now actual photographed leaf litter with subdued colours
 	# rather than the old yellow light-drenched checker.
@@ -27,6 +28,7 @@ static func natural_ground()->ShaderMaterial:
 		uniform sampler2D litter_color : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 		uniform sampler2D litter_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 		uniform sampler2D litter_arm : filter_linear_mipmap_anisotropic, repeat_enable;
+		uniform float terrain_detail = .35;
 		varying vec3 world_pos;
 		float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 		float n(vec2 p){vec2 i=floor(p);vec2 f=fract(p); f=f*f*(3.0-2.0*f);
@@ -38,7 +40,13 @@ static func natural_ground()->ShaderMaterial:
 			vec3 leaf=texture(ground_color,uv).rgb*vec3(.87,.94,.83);
 			vec3 soil=texture(litter_color,uv*.85).rgb*vec3(.94,.89,.83);
 			ALBEDO=mix(leaf,soil,litter)*(.82+.24*a+.1*b)*(.86+.26*macro);
-			NORMAL_MAP=mix(texture(ground_normal,uv).rgb,texture(litter_normal,uv*.85).rgb,litter); NORMAL_MAP_DEPTH=.82;
+			vec3 large_norm=mix(texture(ground_normal,uv).rgb,texture(litter_normal,uv*.85).rgb,litter);
+			float near_detail=terrain_detail*(1.-smoothstep(7.,24.,length(VERTEX)));
+			if (near_detail>.01){
+				vec3 detail_norm=texture(ground_normal,uv*3.1+vec2(.31,.17)).rgb;
+				large_norm.xy=clamp(large_norm.xy+(detail_norm.xy-.5)*near_detail*.44,vec2(.05),vec2(.95));
+			}
+			NORMAL_MAP=large_norm; NORMAL_MAP_DEPTH=.82+near_detail*.22;
 			vec3 arm=texture(litter_arm,uv*.85).rgb;
 			ROUGHNESS=mix(texture(ground_rough,uv).r,arm.g,litter);
 			AO=mix(1.,arm.r,litter*.75);}
@@ -534,11 +542,13 @@ static func floor_relief(world:ExpeditionDungeon,floor_mat:StandardMaterial3D)->
 		MeshFactory.rugged_rock(small,size,p+Vector3(0,size*.35,0),floor_mat,Vector3(1.4,.48,.8),i+712)
 	MeshFactory.merge_visuals(small)
 
-static func grass_mesh()->ArrayMesh:
+static func grass_mesh(detail:String="full")->ArrayMesh:
+	if cached_grass.has(detail):return cached_grass[detail]
 	# Narrow curving blades with continuous silhouette and dry tips.
 	var st:=SurfaceTool.new();st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var rng:=RandomNumberGenerator.new();rng.seed=8842
-	for i in range(9):
+	var segments:=2 if detail=="low" else 4
+	for i in range(5 if detail=="low" else 9):
 		var angle:=rng.randf_range(0,TAU)
 		var side:=Vector3(cos(angle),0,sin(angle))
 		var direction:=Vector3(-sin(angle),0,cos(angle))
@@ -547,15 +557,17 @@ static func grass_mesh()->ArrayMesh:
 		var width:=rng.randf_range(.012,.024)
 		var lean:=rng.randf_range(.08,.19)
 		var prev:=base;var old_width:=width
-		for j in range(1,5):
-			var frac:=float(j)/4
+		for j in range(1,segments+1):
+			var frac:=float(j)/float(segments)
 			var next:=base+Vector3.UP*h*(frac-.12*frac*frac)+direction*lean*frac*frac
 			var nw:=width*(1.0-frac*.86)
 			var col:=Color("#58704a").lerp(Color("#b1ba81"),frac*.65)
-			if j==4:col=col.lerp(Color("#bbad78"),rng.randf()*.44)
+			if j==segments:col=col.lerp(Color("#bbad78"),rng.randf()*.44)
 			polygon(st,PackedVector3Array([prev-side*old_width,prev+side*old_width,next+side*nw,next-side*nw]),(direction+Vector3.UP*.55).normalized(),col)
 			prev=next;old_width=nw
-	return st.commit()
+	st.index()
+	var mesh:=st.commit();cached_grass[detail]=mesh
+	return mesh
 
 static func grass_material()->ShaderMaterial:
 	var shader:=Shader.new()
@@ -568,7 +580,7 @@ static func grass_material()->ShaderMaterial:
 			float bend=sin(TIME*1.75+wp.x*.7+wp.z*.43)+sin(TIME*2.7+wp.z*.61)*.37;
 			VERTEX.x+=bend*h*h*.32;VERTEX.z+=cos(TIME*1.35+wp.x*.6)*h*h*.16;
 		}
-		void fragment(){ALBEDO=COLOR.rgb*vec3(.92,.97,.86);ROUGHNESS=.94;}
+		void fragment(){ALBEDO=COLOR.rgb*vec3(.92,.97,.86);ROUGHNESS=.94;EMISSION=ALBEDO*.035;}
 	"""
 	var mat:=ShaderMaterial.new();mat.shader=shader
 	return mat

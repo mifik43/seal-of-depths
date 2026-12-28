@@ -97,6 +97,12 @@ func build()->void:
 	for id in ExpeditionResources.WILD_NODES:
 		add_resource(id,ground_point(ExpeditionResources.WILD_NODES[id][1]))
 	grass_clumps()
+	ExpeditionGroundCover.build(self,221462,[
+		[Vector2(8,56),Vector2(24,56),Vector2(45,43),Vector2(56,33),Vector2(78,41),Vector2(116,48)],
+		[Vector2(24,56),Vector2(43,66),Vector2(60,78),Vector2(74,81)],
+		[Vector2(116,48),Vector2(148,46),Vector2(168,28),Vector2(205,25)],
+		[Vector2(74,81),Vector2(100,112),Vector2(143,144),Vector2(190,128),Vector2(222,112)]],
+		[Rect2(8,40,28,30),Rect2(140,46,24,24)],false,false)
 	environment_outside()
 	for child in get_children():
 		if child is WorldEnvironment:
@@ -290,6 +296,13 @@ func grass_clumps()->void:
 			var mm:=MultiMesh.new();mm.transform_format=MultiMesh.TRANSFORM_3D;mm.use_colors=true;mm.mesh=blade
 			# Put transforms in chunk-local coordinates so renderer can cull
 			# the whole bounded patch rather than the whole 240m region.
+			# Stable Fisher-Yates distribution avoids low-tier visible prefix forming
+			# unnaturally empty strips within every chunk.
+			var shuffle_rng:=RandomNumberGenerator.new();shuffle_rng.seed=221461+cx*137+cz*43
+			for i in range(positions.size()-1,0,-1):
+				var j:=shuffle_rng.randi_range(0,i)
+				var tp:=positions[i];positions[i]=positions[j];positions[j]=tp
+				var tc:=colors[i];colors[i]=colors[j];colors[j]=tc
 			mm.instance_count=positions.size()
 			var center:=Vector3(float(cx)+SIDE*.5,0,float(cz)+SIDE*.5)
 			for i in range(positions.size()):
@@ -297,6 +310,7 @@ func grass_clumps()->void:
 				mm.set_instance_transform(i,t);mm.set_instance_color(i,colors[i])
 			var holder:=MultiMeshInstance3D.new();holder.multimesh=mm;holder.material_override=mat
 			holder.name="GrassPatch_%d_%d"%[cx,cz]
+			holder.set_meta("vegetation_kind","grass")
 			holder.position=center
 			holder.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			holder.visibility_range_end=54.0

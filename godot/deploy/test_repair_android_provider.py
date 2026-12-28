@@ -50,7 +50,7 @@ class AndroidProviderTests(unittest.TestCase):
         self.assertEqual(repair_manifest(good), (good, False))
 
     def test_wrong_package_unknown_provider_or_exported_rejected(self):
-        for bad in [fixture(package="other.app"), fixture(startup_suffix=".unknown"), fixture(exported=0xFFFFFFFF)]:
+        for bad in [fixture(package="other.app"), fixture(package="org.sealofdepths.game.preview10"), fixture(startup_suffix=".unknown"), fixture(exported=0xFFFFFFFF)]:
             with self.assertRaises(ValueError):
                 repair_manifest(bad)
 

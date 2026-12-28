@@ -18,11 +18,13 @@ import zipfile
 from pathlib import Path
 from repair_android_provider import repair_manifest
 
-PACKAGE = "org.sealofdepths.game.preview10"
-PREVIEW_CERT_SHA256 = "5413f754662235c0a215b1e38ac5dc007085365bee1abb517431246e5e88e901"
+PACKAGE = "org.sealofdepths.game.preview20"
+PREVIEW_CERT_SHA256 = "97804ac1113647b870eecd75968cf78afe81d5245cf736f25646085140131267"
 CHUNK_SIZE = 20 * 1024 * 1024
 MAX_APK_SIZE = 256 * 1024 * 1024
+MIN_VERSION_CODE = 20
 MAX_VERSION_CODE = 2100000000
+MANIFEST_NAME = "update-v20.json"
 VERSION_PATTERN = re.compile(r"(?:0|[1-9][0-9]{0,9})\.(?:0|[1-9][0-9]{0,9})\.(?:0|[1-9][0-9]{0,9})\Z")
 
 
@@ -61,7 +63,7 @@ def package_update(apk: Path, dest: Path, version_code: int, version_name: str, 
     apk, dest = apk.resolve(), dest.resolve()
     if not apk.is_file() or apk.suffix.lower()!=".apk":
         raise ValueError("A signed APK is required")
-    if not isinstance(version_code, int) or isinstance(version_code,bool) or not 1<=version_code<=MAX_VERSION_CODE or not isinstance(version_name,str) or len(version_name)>32 or not VERSION_PATTERN.fullmatch(version_name):
+    if not isinstance(version_code, int) or isinstance(version_code,bool) or not MIN_VERSION_CODE<=version_code<=MAX_VERSION_CODE or not isinstance(version_name,str) or len(version_name)>32 or not VERSION_PATTERN.fullmatch(version_name):
         raise ValueError("Invalid version metadata")
     size = apk.stat().st_size
     if not 4<=size<=MAX_APK_SIZE:
@@ -72,7 +74,12 @@ def package_update(apk: Path, dest: Path, version_code: int, version_name: str, 
     dest.mkdir(parents=True,exist_ok=True)
     # A fresh release directory is expected; never leave stale chunk assets
     # or overwrite a previously prepared manifest by accident.
-    if (dest/"update.json").exists() or any(dest.glob("android-v*-part-*.bin")):
+    # Retain the old preview10 endpoint and old-version chunks unchanged.
+    # Refuse stale new-line assets; the only coexisting files are legacy.
+    new_chunks = [p for p in dest.glob("android-v*-part-*.bin")
+                  if (m := re.fullmatch(r"android-v(\d+)-part-\d+\.bin", p.name))
+                  and int(m.group(1)) >= MIN_VERSION_CODE]
+    if (dest/MANIFEST_NAME).exists() or new_chunks:
         raise FileExistsError("Update assets already exist; prepare into a fresh release directory")
     chunks=[]
     digest=hashlib.sha256()
@@ -107,7 +114,7 @@ def package_update(apk: Path, dest: Path, version_code: int, version_name: str, 
             "package":PACKAGE,"version_code":version_code,"version_name":version_name,
             "sha256":digest.hexdigest(),"size":total,"chunks":chunks,
         }
-        manifest_path=stage/"update.json"
+        manifest_path=stage/MANIFEST_NAME
         manifest_path.write_text(json.dumps(manifest,ensure_ascii=True,separators=(",",":"))+"\n",encoding="utf-8")
         if manifest_path.stat().st_size>8192:
             raise ValueError("Manifest exceeds update limits")
@@ -119,7 +126,7 @@ def package_update(apk: Path, dest: Path, version_code: int, version_name: str, 
                 copied.append(dest/name)
             # Publish the manifest last. If anything fails, remove the
             # just-created chunks; no prior release was touched.
-            shutil.move(str(manifest_path),dest/"update.json")
+            shutil.move(str(manifest_path),dest/MANIFEST_NAME)
         except Exception:
             for p in copied:
                 p.unlink(missing_ok=True)

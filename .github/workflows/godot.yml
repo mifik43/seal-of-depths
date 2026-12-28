@@ -89,6 +89,14 @@ jobs:
           if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:|^FAIL:' /tmp/magic_suite.log; then exit 1; fi
           timeout 90s Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://tests/graphics_profile_suite.gd --fixed-fps 60 2>&1 | tee /tmp/graphics_profile_suite.log
           if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:|^FAIL:' /tmp/graphics_profile_suite.log; then exit 1; fi
+          timeout 160s Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://tests/mobile_input_suite.gd --fixed-fps 60 2>&1 | tee /tmp/mobile_input_suite.log
+          if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:|^FAIL:' /tmp/mobile_input_suite.log; then exit 1; fi
+          timeout 160s Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://tests/graphics_budget_suite.gd --fixed-fps 60 2>&1 | tee /tmp/graphics_budget_suite.log
+          if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:|^FAIL:' /tmp/graphics_budget_suite.log; then exit 1; fi
+          timeout 160s Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://tests/world_graphics_suite.gd --fixed-fps 60 2>&1 | tee /tmp/world_graphics_suite.log
+          if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:|^FAIL:' /tmp/world_graphics_suite.log; then exit 1; fi
+          timeout 160s Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://tests/ui_motion_suite.gd --fixed-fps 60 2>&1 | tee /tmp/ui_motion_suite.log
+          if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:|^FAIL:' /tmp/ui_motion_suite.log; then exit 1; fi
           timeout 90s Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://tests/update_suite.gd --fixed-fps 60 2>&1 | tee /tmp/update_suite.log
           if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:' /tmp/update_suite.log; then exit 1; fi
           grep -E 'ANDROID UPDATE TESTS: [0-9]+/[0-9]+ passed' /tmp/update_suite.log
@@ -258,6 +266,14 @@ jobs:
           if ($LASTEXITCODE -ne 0 -or (Select-String -Path archery_suite.log -Pattern "SCRIPT ERROR|Parse Error|^ERROR:|^FAIL:")) { exit 1 }
           & $engine --headless --path godot --script res://tests/mobile_combat_suite.gd --fixed-fps 60 2>&1 | Tee-Object -FilePath mobile_combat_suite.log
           if ($LASTEXITCODE -ne 0 -or (Select-String -Path mobile_combat_suite.log -Pattern "SCRIPT ERROR|Parse Error|^ERROR:|^FAIL:")) { exit 1 }
+          & $engine --headless --path godot --script res://tests/mobile_input_suite.gd --fixed-fps 60 2>&1 | Tee-Object -FilePath mobile_input_suite.log
+          if ($LASTEXITCODE -ne 0 -or (Select-String -Path mobile_input_suite.log -Pattern "SCRIPT ERROR|Parse Error|^ERROR:|^FAIL:")) { exit 1 }
+          & $engine --headless --path godot --script res://tests/graphics_budget_suite.gd --fixed-fps 60 2>&1 | Tee-Object -FilePath graphics_budget_suite.log
+          if ($LASTEXITCODE -ne 0 -or (Select-String -Path graphics_budget_suite.log -Pattern "SCRIPT ERROR|Parse Error|^ERROR:|^FAIL:")) { exit 1 }
+          & $engine --headless --path godot --script res://tests/world_graphics_suite.gd --fixed-fps 60 2>&1 | Tee-Object -FilePath world_graphics_suite.log
+          if ($LASTEXITCODE -ne 0 -or (Select-String -Path world_graphics_suite.log -Pattern "SCRIPT ERROR|Parse Error|^ERROR:|^FAIL:")) { exit 1 }
+          & $engine --headless --path godot --script res://tests/ui_motion_suite.gd --fixed-fps 60 2>&1 | Tee-Object -FilePath ui_motion_suite.log
+          if ($LASTEXITCODE -ne 0 -or (Select-String -Path ui_motion_suite.log -Pattern "SCRIPT ERROR|Parse Error|^ERROR:|^FAIL:")) { exit 1 }
           & $engine --headless --path godot --script res://tests/waystone_suite.gd --fixed-fps 60 2>&1 | Tee-Object -FilePath waystone_suite.log
           if ($LASTEXITCODE -ne 0 -or (Select-String -Path waystone_suite.log -Pattern "SCRIPT ERROR|Parse Error|^ERROR:|^FAIL:")) { exit 1 }
           & $engine --headless --path godot --script res://tests/cinematic_art_suite.gd --fixed-fps 60 2>&1 | Tee-Object -FilePath cinematic_art_suite.log

@@ -22,12 +22,18 @@ static func photo_sky()->Sky:
 		uniform sampler2D photo_night : source_color, filter_linear_mipmap, repeat_enable;
 		uniform vec3 phase_weights = vec3(1.,0.,0.);
 		uniform float azimuth = 0.0;
+		uniform float sky_quality = .35;
 		void sky(){
 			vec2 uv=vec2(fract(SKY_COORDS.x+azimuth),clamp(SKY_COORDS.y,0.,1.));
-			vec3 day=texture(photo_day,uv).rgb*.98;
-			vec3 dusk=texture(photo_dusk,uv).rgb*.82;
-			vec3 night=texture(photo_night,uv).rgb*vec3(.15,.20,.27);
-			COLOR=day*phase_weights.x+dusk*phase_weights.y+night*phase_weights.z;
+			// Uniform phase branches are coherent across sky fragments and
+			// avoid paying for three large texture samples all day long.
+			vec3 result=vec3(0.);
+			if(phase_weights.x>.001) result+=texture(photo_day,uv).rgb*.98*phase_weights.x;
+			if(phase_weights.y>.001) result+=texture(photo_dusk,uv).rgb*.82*phase_weights.y;
+			if(phase_weights.z>.001) result+=texture(photo_night,uv).rgb*vec3(.15,.20,.27)*phase_weights.z;
+			float horizon=1.-smoothstep(.0,.12,abs(SKY_COORDS.y-.5));
+			vec3 mist=vec3(.34,.43,.48)*phase_weights.x+vec3(.36,.22,.16)*phase_weights.y+vec3(.035,.05,.080)*phase_weights.z;
+			COLOR=mix(result,mist,horizon*(.06+.12*sky_quality));
 		}
 	"""
 	var m:=ShaderMaterial.new();m.shader=shader

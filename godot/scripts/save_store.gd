@@ -117,3 +117,29 @@ static func write_compact_mobile(value:bool)->bool:
 	config.load("user://seal_controls.cfg")
 	config.set_value("controls","compact_mobile",value)
 	return config.save("user://seal_controls.cfg")==OK
+
+## Local input preferences, not character progress or cloud save fields.
+static func read_touch_sensitivity()->float:
+	var config:=ConfigFile.new()
+	if config.load("user://seal_controls.cfg")!=OK:return 1.0
+	var value:Variant=config.get_value("controls","touch_sensitivity",1.0)
+	if typeof(value) not in [TYPE_FLOAT,TYPE_INT] or not is_finite(float(value)) or float(value)<.6 or float(value)>2.0:return 1.0
+	return float(value)
+
+static func write_touch_sensitivity(value:float)->bool:
+	if not is_finite(value) or value<.6 or value>2.0:return false
+	var config:=ConfigFile.new()
+	config.load("user://seal_controls.cfg")
+	config.set_value("controls","touch_sensitivity",value)
+	return config.save("user://seal_controls.cfg")==OK
+
+static func read_edge_sprint()->bool:
+	var config:=ConfigFile.new()
+	if config.load("user://seal_controls.cfg")!=OK:return true
+	return config.get_value("controls","edge_sprint",true)!=false
+
+static func write_edge_sprint(value:bool)->bool:
+	var config:=ConfigFile.new()
+	config.load("user://seal_controls.cfg")
+	config.set_value("controls","edge_sprint",value)
+	return config.save("user://seal_controls.cfg")==OK

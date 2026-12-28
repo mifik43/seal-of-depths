@@ -79,6 +79,8 @@ func build()->void:
 		add_resource(id,at(ExpeditionResources.HIGH_NODES[id][1]))
 	build_shrine()
 	build_waterfall()
+	ExpeditionGroundCover.build(self,92716,[[Vector2(0,64),Vector2(176,64)]],
+		[Rect2(75,0,26,128),Rect2(10,55,24,20)],true,true)
 	environment_outside()
 	for child in get_children():
 		if child is WorldEnvironment:

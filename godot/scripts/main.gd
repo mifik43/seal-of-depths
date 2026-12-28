@@ -2,6 +2,7 @@ extends Node3D
 ## Native Godot controller: scene graph, physics, independent RPG rules,
 ## real 3D actors, and Control UI. No HTML/JS gameplay in this prototype.
 var state:ExpeditionState
+var graphics_budget:ExpeditionGraphicsBudget
 var dungeon:ExpeditionDungeon
 var player:ExpeditionPlayer
 var hud:ExpeditionHUD
@@ -105,6 +106,9 @@ func _ready()->void:
 		add_child(host)
 		return
 	configure_input()
+	graphics_budget=ExpeditionGraphicsBudget.new()
+	add_child(graphics_budget)
+	graphics_budget.setup(get_viewport())
 	rng.randomize()
 	control_mode=ExpeditionSave.read_control_mode()
 	full_hints=ExpeditionSave.read_full_hints()
@@ -138,6 +142,8 @@ func make_hud()->void:
 	hud.build(mobile,control_mode)
 	hud.full_hints=full_hints
 	hud.layout_requested.connect(change_layout)
+	hud.touch_sensitivity_requested.connect(func(value:float):
+		if is_instance_valid(player):player.set_touch_sensitivity(value))
 	hud.new_requested.connect(new_game)
 	hud.resume_requested.connect(resume_game)
 	hud.action_requested.connect(action)
@@ -271,6 +277,7 @@ func start(next:ExpeditionState,from_crypt:bool=false,from_highlands:bool=false,
 	add_child(dungeon)
 	dungeon.show_markers=full_hints
 	dungeon.build()
+	if is_instance_valid(graphics_budget):graphics_budget.bind_world(dungeon)
 	player=ExpeditionPlayer.new()
 	add_child(player)
 	player.build()
@@ -279,6 +286,7 @@ func start(next:ExpeditionState,from_crypt:bool=false,from_highlands:bool=false,
 	player.position=spawn_pos+Vector3(0,dungeon.ground_height(spawn_pos)+0.90,0)
 	player.rotation.y=-PI/2
 	player.mobile=mobile
+	player.set_touch_sensitivity(hud.touch_sensitivity)
 	player.max_stamina=135 if state.talents.has("runner") else 100
 	player.stamina=player.max_stamina
 	player.sprint_bonus=0.8 if state.talents.has("swift") else 0.0
@@ -1270,6 +1278,24 @@ func ambience_area()->String:
 		"crypt","obsidian":return "cave"
 		_:return "dungeon"
 
+func _process(_delta:float)->void:
+	if is_instance_valid(graphics_budget):
+		graphics_budget.set_active(started and not background_paused and is_instance_valid(hud) and not hud.service_open and (not is_instance_valid(travel_overlay) or not travel_overlay.active))
+
+func show_graphics_settings()->void:
+	if (started and not state.active_enemy.is_empty()) or not is_instance_valid(graphics_budget):return
+	panel_id="graphics_settings"
+	if is_instance_valid(player):player.lock_controls(true)
+	hud.clear_service("Графика и FPS")
+	hud.add_text(graphics_budget.status_text(),17,Color("#d6c498"))
+	hud.add_text("Управляй нагрузкой на видеокарту. Настройки хранятся на этом устройстве и не влияют на сохранения, управление, сетевой режим или игровую физику.",15)
+	for key in ["auto","low","balanced","high","ultra"]:
+		hud.add_row(ExpeditionGraphicsBudget.NAMES[key],ExpeditionGraphicsBudget.DESCRIPTIONS[key],"Выбрано" if graphics_budget.mode==key else "Выбрать","graphics_mode:"+key,graphics_budget.mode==key)
+	hud.add_text("Лимит FPS",19,Color("#d6c498"))
+	for fps in ExpeditionGraphicsBudget.CAPS:
+		hud.add_action(str(fps)+" FPS"+(" · Выбрано" if graphics_budget.cap==fps else ""),"graphics_cap:"+str(fps),graphics_budget.cap==fps)
+	hud.add_text("Авто повышает качество только после нескольких стабильных измерений. Если телефон нагревается или разряжается, выбери экономный режим и 30 FPS.",14)
+
 func _physics_process(delta:float)->void:
 	if not started or background_paused or (is_instance_valid(travel_overlay) and travel_overlay.active):
 		return
@@ -1338,6 +1364,7 @@ func _physics_process(delta:float)->void:
 			update_target()
 		hud.refresh(state,near_target)
 	hud.update_field_bar(state,field_cooldowns,locked_mob,find_tameable(),locked_enemy)
+	player.stick_sprint=mobile and hud.compact_mobile and is_instance_valid(hud.mobile_arena) and hud.mobile_arena.visible and hud.mobile_arena.stick.sprint_active
 	hud.update_mobile_timing(state,field_cooldowns,player.dodge_cooldown,swing_wait,fight_delay,field_guard_time,player.mobile_run,not build_mode.is_empty())
 
 func update_battle_space(enemy:ExpeditionEnemy)->void:
@@ -1504,6 +1531,18 @@ func action(id:String)->void:
 		return
 	if id=="transfer_apply":
 		transfer_apply()
+		return
+	if id=="graphics_settings":
+		show_graphics_settings()
+		return
+	if id.begins_with("graphics_mode:") or id.begins_with("graphics_cap:"):
+		if panel_id!="graphics_settings" or (started and not state.active_enemy.is_empty()):return
+		var value:=id.get_slice(":",1)
+		if id.begins_with("graphics_mode:"):
+			graphics_budget.set_mode(value)
+		elif value.is_valid_int():
+			graphics_budget.set_cap(int(value))
+		show_graphics_settings()
 		return
 	if not started:
 		if id=="close":panel_id=""
@@ -1982,6 +2021,7 @@ func handle_service(id:String)->void:
 		persist_silent()
 	hud.notify("Действие выполнено." if ok else "Недостаточно ресурсов или действие недоступно.")
 	open_panel(panel_id)
+	hud.feedback_action(id,ok)
 
 func draw_profession(role:String)->void:
 	hud.add_text(state.crafting.status_line(role),18,Color("#dcca8b"))

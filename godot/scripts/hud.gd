@@ -4,6 +4,7 @@ signal new_requested(hero:String,race:String,school:String)
 signal resume_requested
 signal action_requested(id:String)
 signal layout_requested(mode:String)
+signal touch_sensitivity_requested(value:float)
 var control_mode:String="auto"
 var transfer_input:TextEdit
 var transfer_result:Label
@@ -71,9 +72,14 @@ var active_group:String=""
 var group_home_title:String=""
 var dialog_search:LineEdit
 var searchable_cards:Array[Control]=[]
+var ui_motion:=ExpeditionUIMotion.new()
+var dialog_veil:ColorRect
+var dialog_revision:int=0
 const MobileArena=preload("res://scripts/mobile_combat_hud.gd")
 var mobile_arena:MobileArena
 var compact_mobile:bool=true
+var touch_sensitivity:float=1.0
+var edge_sprint:bool=true
 
 func style(bg:Color,border:Color,radius:int=10)->StyleBoxFlat:
 	var b:=StyleBoxFlat.new()
@@ -121,6 +127,7 @@ func button(label:String,fn:Callable,disabled:bool=false)->Button:
 	b.disabled=disabled
 	b.focus_mode=Control.FOCUS_NONE
 	b.pressed.connect(fn)
+	ui_motion.wire_button(b)
 	return b
 
 func panel_at(preset:Control.LayoutPreset,offset:Vector4)->PanelContainer:
@@ -162,6 +169,9 @@ func build(is_mobile:bool,mode:String="auto")->void:
 	mobile=is_mobile
 	control_mode=mode
 	compact_mobile=ExpeditionSave.read_compact_mobile()
+	touch_sensitivity=ExpeditionSave.read_touch_sensitivity()
+	edge_sprint=ExpeditionSave.read_edge_sprint()
+	ui_motion.read_preference()
 	ui_theme=build_theme()
 	root=Control.new()
 	root.theme=ui_theme
@@ -308,11 +318,25 @@ func build(is_mobile:bool,mode:String="auto")->void:
 		root.add_child(mobile_arena)
 		mobile_arena.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		mobile_arena.build()
+		mobile_arena.set_edge_sprint(edge_sprint)
 		mobile_arena.action_requested.connect(func(id:String):action_requested.emit(id))
 		mobile_arena.hide()
 
 	make_creation()
+	dialog_veil=ColorRect.new()
+	dialog_veil.name="DialogVeil"
+	dialog_veil.color=Color(.015,.025,.042,0)
+	dialog_veil.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	root.add_child(dialog_veil)
+	dialog_veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	dialog_veil.hide()
 	dialog=panel_at(Control.PRESET_CENTER,Vector4(-435,-300,435,300))
+	dialog.name="AdventureDialog"
+	var frame:=style(Color(.046,.070,.108,.97),Color("#927547"),12)
+	frame.shadow_color=Color(.005,.009,.014,.58)
+	frame.shadow_size=12
+	frame.shadow_offset=Vector2(0,6)
+	dialog.add_theme_stylebox_override("panel",frame)
 	var outer:=vertical(dialog,7)
 	var header:=horizontal(outer)
 	group_back=button("← Раздел",func():
@@ -323,6 +347,11 @@ func build(is_mobile:bool,mode:String="auto")->void:
 	dialog_title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	header.add_child(dialog_title)
 	header.add_child(button("✕",func():close_service()))
+	var divider:=ColorRect.new()
+	divider.color=Color("#816b4a")
+	divider.custom_minimum_size.y=1
+	divider.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	outer.add_child(divider)
 	dialog_search=LineEdit.new()
 	dialog_search.placeholder_text="Поиск по списку…"
 	dialog_search.custom_minimum_size=Vector2(0,55 if mobile else 38)
@@ -355,6 +384,7 @@ func build(is_mobile:bool,mode:String="auto")->void:
 func _resize_canvas()->void:
 	var win:=get_window()
 	if win==null or win.get_meta("expedition_scale_owner",0)!=get_instance_id():return
+	if mobile:release_inputs()
 	var physical:=win.size
 	var desired:=Vector2i(640,1120) if physical.y>physical.x else Vector2i(1120,640) if mobile else Vector2i(1280,720)
 	if win.content_scale_size!=desired:
@@ -411,7 +441,7 @@ func make_creation()->void:
 	var title:=text_label("ПЕЧАТЬ ГЛУБИН",36,Color("#f0d7a2"))
 	title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	c.add_child(title)
-	var subtitle:=text_label("GODOT 4.8  /  ВЕРСИЯ 0.18 · WEB + ANDROID",16,Color("#bccecb"))
+	var subtitle:=text_label("GODOT 4.8  /  ВЕРСИЯ 0.20 · WEB + ANDROID",16,Color("#bccecb"))
 	subtitle.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	c.add_child(subtitle)
 	c.add_child(text_label("Создай героя. Можно начать с катакомб или охотничьих угодий, тренироваться, развиваться и вернуться к сюжетным заданиям. Сохранения браузерной RPG не заменяются.",17))
@@ -431,6 +461,8 @@ func make_creation()->void:
 			toggle_compact_mobile()
 			hud_mode.text=compact_caption())
 		c.add_child(hud_mode)
+		add_touch_settings(c)
+	c.add_child(button("Графика и FPS",func():action_requested.emit("graphics_settings")))
 	c.add_child(text_label("Имя героя",15,Color("#d6c498")))
 	name_field=LineEdit.new()
 	name_field.max_length=24
@@ -513,18 +545,51 @@ func toggle_compact_mobile()->void:
 	ExpeditionSave.write_compact_mobile(compact_mobile)
 	set_game_layers(game_visible and not service_open)
 
+## Settings only; actual combat controls and movement stay in the player.
+func add_touch_settings(parent:Control)->void:
+	var row:=horizontal(parent,8)
+	var title:=text_label("Скорость обзора",16,Color("#d6c498"))
+	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	row.add_child(title)
+	var sensitivity:=OptionButton.new()
+	sensitivity.name="TouchSensitivity"
+	sensitivity.custom_minimum_size=Vector2(128,54 if mobile else 42)
+	var choices:=[.6,.8,1.0,1.25,1.55,2.0]
+	var nearest:=0
+	for i in range(choices.size()):
+		var value:float=choices[i]
+		sensitivity.add_item(str(roundi(value*100))+"%")
+		sensitivity.set_item_metadata(i,value)
+		if absf(value-touch_sensitivity)<absf(float(choices[nearest])-touch_sensitivity):nearest=i
+	sensitivity.select(nearest)
+	row.add_child(sensitivity)
+	sensitivity.item_selected.connect(func(index:int):
+		touch_sensitivity=float(sensitivity.get_item_metadata(index))
+		ExpeditionSave.write_touch_sensitivity(touch_sensitivity)
+		touch_sensitivity_requested.emit(touch_sensitivity))
+	var sprint_switch:=button("Бег за краем стика: "+("вкл." if edge_sprint else "выкл."),func():pass)
+	sprint_switch.name="TouchEdgeSprint"
+	sprint_switch.pressed.connect(func():
+		edge_sprint=not edge_sprint
+		ExpeditionSave.write_edge_sprint(edge_sprint)
+		if is_instance_valid(mobile_arena):mobile_arena.set_edge_sprint(edge_sprint)
+		sprint_switch.text="Бег за краем стика: "+("вкл." if edge_sprint else "выкл."))
+	parent.add_child(sprint_switch)
+	var help:=text_label("Свайп по свободному экрану — обзор. Потяни джойстик за круг — бег (в компактном режиме).",14,Color("#b9cccb"))
+	parent.add_child(help)
+
 func show_creation()->void:
 	game_visible=false
 	service_open=false
 	creation.show()
 	set_game_layers(false)
-	dialog.hide()
+	ui_motion.reset(dialog,dialog_body,dialog_veil)
 
 func show_game()->void:
 	game_visible=true
 	service_open=false
 	creation.hide()
-	dialog.hide()
+	ui_motion.reset(dialog,dialog_body,dialog_veil)
 	set_game_layers(true)
 
 func notify(message:String)->void:
@@ -533,7 +598,9 @@ func notify(message:String)->void:
 	if is_instance_valid(mobile_arena):mobile_arena.toast(message,message_until)
 	if service_open and is_instance_valid(dialog_notice):
 		dialog_notice.text=message
+		dialog_notice.add_theme_color_override("font_color",Color("#e7c98f"))
 		dialog_notice.visible=not message.is_empty()
+		if dialog_notice.visible:ui_motion.notice(dialog_notice)
 
 func update_field_bar(s:ExpeditionState,cooldowns:Dictionary,locked:ExpeditionWildMob,tame:ExpeditionWildMob,classic_lock:String="")->void:
 	if is_instance_valid(mobile_arena):mobile_arena.sync_field(s,cooldowns,locked,tame,classic_lock)
@@ -659,9 +726,15 @@ func refresh(s:ExpeditionState,target:Dictionary)->void:
 
 func clear_service(title:String)->void:
 	release_inputs()
-	var previous_scroll:=service_scroll.scroll_vertical if service_open and dialog_title.text==title else 0
-	var filter:=dialog_search.text if service_open and dialog_title.text==title else ""
+	var was_open:=service_open
+	var same_page:=was_open and dialog_title.text==title
+	var previous_scroll:=service_scroll.scroll_vertical if same_page else 0
+	var filter:=dialog_search.text if same_page else ""
+	var old_notice:=dialog_notice.text if same_page and Time.get_ticks_msec()<message_until and dialog_notice.visible else ""
+	var old_notice_color:=dialog_notice.get_theme_color("font_color")
 	service_open=true
+	dialog_revision+=1
+	var revision:=dialog_revision
 	set_game_layers(false)
 	if not game_visible:creation.hide()
 	dialog_title.text=title
@@ -669,13 +742,71 @@ func clear_service(title:String)->void:
 	searchable_cards.clear()
 	dialog_search.hide()
 	dialog_search.text=filter
-	dialog_notice.hide()
-	dialog_notice.text=""
+	dialog_notice.text=old_notice
+	dialog_notice.add_theme_color_override("font_color",old_notice_color if not old_notice.is_empty() else Color("#e7c98f"))
+	dialog_notice.visible=not old_notice.is_empty()
+	dialog_notice.modulate=Color.WHITE
 	for child in dialog_body.get_children():
 		dialog_body.remove_child(child)
 		child.queue_free()
-	dialog.show()
-	service_scroll.set_deferred("scroll_vertical",previous_scroll)
+	ui_motion.open(dialog,dialog_body,dialog_veil,was_open)
+	_restore_dialog_scroll.call_deferred(revision,previous_scroll)
+
+func _restore_dialog_scroll(revision:int,scroll:int)->void:
+	if revision==dialog_revision and service_open:
+		service_scroll.scroll_vertical=scroll
+
+func motion_caption()->String:
+	return "Анимации интерфейса: "+("Уменьшенные" if ui_motion.reduced else "Полные")
+
+func set_reduced_motion(value:bool,persist:bool=true)->void:
+	ui_motion.set_preference(value,persist)
+	if service_open:
+		ui_motion.open(dialog,dialog_body,dialog_veil,true)
+	else:
+		ui_motion.reset(dialog,dialog_body,dialog_veil)
+
+## Feedback is emitted only after the actual controller approves or rejects
+## a transaction. No animations infer success from a button press.
+func feedback_action(action_id:String,ok:bool)->void:
+	if not service_open:return
+	var parts:=action_id.split(":")
+	var verb:String=parts[0] if not parts.is_empty() else ""
+	var item_id:String=parts[1] if parts.size()>1 else ""
+	var item_name:String=_inventory_name(item_id) if ExpeditionState.ITEMS.has(item_id) else ""
+	var caption:=""
+	if ok:
+		match verb:
+			"equip":caption="✓ Экипировано: "+item_name
+			"use":caption="✓ Использовано: "+item_name
+			"buy","artisan_buy":caption="✓ Куплено: "+item_name
+			"sell":caption="✓ Продано: "+item_name
+			"craft","prof_craft","process":caption="✓ Изготовлено"
+			"train","talent":caption="✓ Навык улучшен"
+			_:caption="✓ Действие выполнено"
+		if caption.ends_with(": "):caption=caption.trim_suffix(": ")
+	else:
+		caption="Не выполнено: недостаточно ресурсов или действие недоступно."
+	dialog_notice.text=caption
+	dialog_notice.add_theme_color_override("font_color",Color("#9ad7ab") if ok else Color("#f0af8d"))
+	dialog_notice.visible=true
+	message_until=Time.get_ticks_msec()+6500
+	ui_motion.notice(dialog_notice)
+	# Pulse the card that now reflects the transaction, not the freed old
+	# button. This survives immediate inventory rebuilds.
+	if ok:
+		for card in dialog_body.get_children():
+			if card is Control and str(card.get_meta("ui_action_card",""))==action_id:ui_motion.card_feedback(card)
+		var grid:=dialog_body.find_child("InventoryItems",true,false)
+		if is_instance_valid(grid):
+			for card in grid.get_children():
+				if card is Control and str(card.get_meta("item_id",""))==item_id:ui_motion.card_feedback(card)
+		if verb=="equip":
+			var equipment:=dialog_body.find_child("EquipmentSlots",true,false)
+			if is_instance_valid(equipment) and ExpeditionState.ITEMS.has(item_id):
+				var kind:String=ExpeditionState.ITEMS[item_id].type
+				for slot in equipment.get_children():
+					if slot is Control and str(slot.get_meta("slot_kind",""))==kind:ui_motion.card_feedback(slot)
 
 func set_sound_enabled(enabled:bool)->void:
 	settings_sound_enabled=enabled
@@ -717,7 +848,16 @@ func open_group(group:String,s:ExpeditionState,sound:bool,building:bool)->void:
 			if mobile:dialog_body.add_child(button(compact_caption(),func():
 				toggle_compact_mobile()
 				open_group("system",s,sound,building)))
+			if mobile:add_touch_settings(dialog_body)
 			add_action("Подсказки: "+("полные" if full_hints else "минимум"),"hints_toggle")
+			var motion_button:=button(motion_caption(),func():
+				set_reduced_motion(not ui_motion.reduced)
+				# Update the live option without rebuilding the entire menu.
+				var option:=dialog_body.get_node_or_null("MotionPreference") as Button
+				if is_instance_valid(option):option.text=motion_caption())
+			motion_button.name="MotionPreference"
+			dialog_body.add_child(motion_button)
+			add_action("Графика и FPS","graphics_settings")
 			add_action("Сохранить поход (F5)","save")
 			add_action("Личный кабинет и облачные слоты","cloud")
 			add_action("Перенос сохранения между устройствами","transfer")
@@ -754,6 +894,9 @@ func add_tabs(values:Array,selected:String,prefix:String="filter:")->void:
 	for pair in values:
 		var id:String=pair[1]
 		var b:=button(pair[0],func():action_requested.emit(prefix+id),id==selected)
+		if id==selected:
+			b.add_theme_stylebox_override("disabled",style(Color("#30403c"),Color("#e2c47e"),7))
+			b.add_theme_color_override("font_disabled_color",Color("#f1d99f"))
 		b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		row.add_child(b)
 
@@ -1016,7 +1159,9 @@ func _inventory_inspect(s:ExpeditionState,id:String,detail:VBoxContainer,grid:Gr
 	detail.add_child(text_label("У торговца: %d золота за шт."%sell if sell>0 else "Продажа недоступна",15,Color("#ddc68b")))
 	if sell>0 and id in [s.weapon,s.armor,s.accessory] and quantity==1:detail.add_child(text_label("Последний надетый предмет защищён от продажи.",14,Color("#bfcdcd")))
 	detail.add_child(button("К списку предметов",func():service_scroll.ensure_control_visible(list_anchor)))
-	if scroll_to_detail and portrait:service_scroll.call_deferred("ensure_control_visible",detail.get_parent())
+	if scroll_to_detail:
+		ui_motion.detail(detail)
+		if portrait:service_scroll.call_deferred("ensure_control_visible",detail.get_parent())
 
 func _inventory_selection_from_filter(s:ExpeditionState,detail:VBoxContainer,grid:GridContainer,slot_buttons:Dictionary,list_anchor:Control,count:Label,empty:Label)->void:
 	var visible_ids:Array[String]=[]
@@ -1130,7 +1275,8 @@ func add_inventory(s:ExpeditionState,category:String)->void:
 		inventory_sort=index
 		var ordered:=inventory_order(s,category,index)
 		for i in range(ordered.size()):grid.move_child(buttons_by_id[ordered[i]],i)
-		_inventory_selection_from_filter(s,detail,grid,slot_buttons,count,count,empty))
+		_inventory_selection_from_filter(s,detail,grid,slot_buttons,count,count,empty)
+		ui_motion.detail(grid))
 	dialog_search.visible=true
 	_inventory_selection_from_filter(s,detail,grid,slot_buttons,count,count,empty)
 	# Recreate details after equipping/consuming when the menu refreshes, even if
@@ -1146,6 +1292,7 @@ func add_action(label:String,action_id:String,disabled:bool=false)->void:
 
 func add_row(label:String,description:String,action_text:String,id:String,disabled:bool=false)->void:
 	var card:=PanelContainer.new()
+	card.set_meta("ui_action_card",id)
 	card.add_theme_stylebox_override("panel",style(Color("#1a2930"),Color("#53645b"),8))
 	dialog_body.add_child(card)
 	_register_search(card,label+" "+description)
@@ -1173,7 +1320,12 @@ func add_map(map_grid:AStarGrid2D,hero:Vector2i,waypoints:Dictionary={})->void:
 			tile.mouse_filter=Control.MOUSE_FILTER_IGNORE
 			tile.color=Color("#e2af59") if cell==hero else Color("#5dc8db") if waypoints.has(cell) else Color("#323a43") if map_grid.is_point_solid(cell) else Color("#859787")
 			box.add_child(tile)
+			if cell==hero:
+				tile.name="MapHeroMarker"
+				tile.set_meta("animated_hero_marker",true)
 	dialog_body.add_child(box)
+	var marker:=box.get_node_or_null("MapHeroMarker") as ColorRect
+	if is_instance_valid(marker):ui_motion.map_marker(marker)
 	add_text("Золото — герой · голубое — выходы и ворота · тёмное — препятствия · зелёное — проходы",14)
 	for c in waypoints:
 		add_text("◆ "+str(c.x)+", "+str(c.y)+" · "+str(waypoints[c]),14)
@@ -1196,7 +1348,8 @@ func close_service()->void:
 	service_open=false
 	active_group=""
 	group_home_title=""
-	dialog.hide()
+	dialog_revision+=1
+	ui_motion.close(dialog,dialog_body,dialog_veil)
 	set_game_layers(game_visible)
 	creation.visible=not game_visible
 	action_requested.emit("close")

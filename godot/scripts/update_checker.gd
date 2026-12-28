@@ -5,11 +5,12 @@ extends Node
 ## Never installs silently or touches game saves.
 signal update_available(manifest:Dictionary)
 const ORIGIN:="https://seal-of-depths-3d.maroonstoat4096.chatgpt.site"
-const MANIFEST_URL:=ORIGIN+"/update.json"
+const MANIFEST_URL:=ORIGIN+"/update-v20.json"
 const DOWNLOAD_PAGE:=ORIGIN+"/android.html" # legacy first-install page only
-const SIGNER_SHA256:="5413f754662235c0a215b1e38ac5dc007085365bee1abb517431246e5e88e901"
-const PACKAGE_ID:="org.sealofdepths.game.preview10"
+const SIGNER_SHA256:="97804ac1113647b870eecd75968cf78afe81d5245cf736f25646085140131267"
+const PACKAGE_ID:="org.sealofdepths.game.preview20"
 const MANIFEST_LIMIT:=8192
+const MIN_VERSION_CODE:=20
 const MAX_VERSION_CODE:=2100000000
 const MAX_APK_SIZE:=256*1024*1024
 const MAX_CHUNK_SIZE:=20*1024*1024
@@ -71,7 +72,7 @@ static func chunk_path(version:int,index:int)->String:
 
 static func validate_manifest(raw:Variant)->Dictionary:
 	if typeof(raw)!=TYPE_DICTIONARY or raw.size()!=6:return {}
-	if raw.get("package")!=PACKAGE_ID or not integer_between(raw.get("version_code"),1,MAX_VERSION_CODE) or not valid_version_name(raw.get("version_name")) or not valid_sha(raw.get("sha256")):
+	if raw.get("package")!=PACKAGE_ID or not integer_between(raw.get("version_code"),MIN_VERSION_CODE,MAX_VERSION_CODE) or not valid_version_name(raw.get("version_name")) or not valid_sha(raw.get("sha256")):
 		return {}
 	if not integer_between(raw.get("size"),1,MAX_APK_SIZE) or typeof(raw.get("chunks"))!=TYPE_ARRAY or raw.chunks.is_empty() or raw.chunks.size()>MAX_CHUNKS:
 		return {}

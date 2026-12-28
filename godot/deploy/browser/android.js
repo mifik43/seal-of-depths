@@ -1,7 +1,18 @@
 /** Public Android preview delivery. Fixed host, strict paths and bounded
  * response sizes; all bytes are checked before offering the APK. */
 export const ORIGIN = "https://seal-of-depths-3d.maroonstoat4096.chatgpt.site";
-export const PACKAGE_ID = "org.sealofdepths.game.preview10";
+export const PACKAGE_ID = "org.sealofdepths.game.preview20";
+export const LEGACY_PACKAGE_ID = "org.sealofdepths.game.preview10";
+export const MANIFEST_PATH = "/update-v20.json";
+export const LEGACY_MANIFEST_PATH = "/update.json";
+const LINES = Object.freeze({
+  current:Object.freeze({package:PACKAGE_ID,path:MANIFEST_PATH,min:20,max:2100000000}),
+  legacy:Object.freeze({package:LEGACY_PACKAGE_ID,path:LEGACY_MANIFEST_PATH,min:1,max:19})
+});
+const releaseLine = line => {
+  if(line!=="current" && line!=="legacy") throw new Error("invalid_release_line");
+  return LINES[line];
+};
 export const MANIFEST_LIMIT = 8192;
 export const MAX_APK_SIZE = 256 * 1024 * 1024;
 export const MAX_CHUNK_SIZE = 20 * 1024 * 1024;
@@ -16,9 +27,10 @@ const versionName = value => typeof value === "string" && value.length <= 32 &&
   /^(?:0|[1-9][0-9]{0,9})\.(?:0|[1-9][0-9]{0,9})\.(?:0|[1-9][0-9]{0,9})$/.test(value);
 export const chunkPath = (version, index) => "/android-v" + version + "-part-" + String(index).padStart(2, "0") + ".bin";
 
-export function validateManifest(raw) {
+export function validateManifest(raw,line="current") {
+  const info=releaseLine(line);
   if (!exactKeys(raw, ["package","version_code","version_name","sha256","size","chunks"]) ||
-      raw.package !== PACKAGE_ID || !int(raw.version_code, 1, MAX_VERSION_CODE) ||
+      raw.package !== info.package || !int(raw.version_code, info.min, info.max) ||
       !versionName(raw.version_name) || typeof raw.sha256 !== "string" || !/^[a-f0-9]{64}$/.test(raw.sha256) ||
       !int(raw.size, 1, MAX_APK_SIZE) || !Array.isArray(raw.chunks) || raw.chunks.length < 1 || raw.chunks.length > MAX_CHUNKS)
     throw new Error("invalid_manifest");
@@ -32,7 +44,7 @@ export function validateManifest(raw) {
   });
   if (total !== raw.size || total > MAX_APK_SIZE) throw new Error("size_mismatch");
   return Object.freeze({
-    package: PACKAGE_ID, version_code: raw.version_code, version_name: raw.version_name,
+    package: info.package, version_code: raw.version_code, version_name: raw.version_name,
     sha256: raw.sha256, size: total, chunks: Object.freeze(chunks)
   });
 }
@@ -78,16 +90,17 @@ async function readInto(reader, buffer, start, max, exact) {
   }
 }
 
-export async function fetchManifest(fetcher=globalThis.fetch, signal) {
+export async function fetchManifest(fetcher=globalThis.fetch, signal, line="current") {
+  const info=releaseLine(line);
   const buffer = new Uint8Array(MANIFEST_LIMIT);
-  const bytes = await fetchBounded("/update.json",fetcher,signal,10000,
+  const bytes = await fetchBounded(info.path,fetcher,signal,10000,
     reader=>readInto(reader,buffer,0,buffer.length,false));
   const json = new TextDecoder("utf-8",{fatal:true}).decode(buffer.subarray(0,bytes));
-  return validateManifest(JSON.parse(json));
+  return validateManifest(JSON.parse(json),line);
 }
 
-export async function downloadApk(rawManifest,{fetcher=globalThis.fetch,subtle=globalThis.crypto?.subtle,signal,onProgress=()=>{}}={}) {
-  const manifest=validateManifest(rawManifest);
+export async function downloadApk(rawManifest,{fetcher=globalThis.fetch,subtle=globalThis.crypto?.subtle,signal,onProgress=()=>{},line="current"}={}) {
+  const manifest=validateManifest(rawManifest,line);
   if (!subtle) throw new Error("secure_context_required");
   let target = new Uint8Array(manifest.size);
   let offset=0;
@@ -112,6 +125,7 @@ export async function downloadApk(rawManifest,{fetcher=globalThis.fetch,subtle=g
 }
 
 function launchPage() {
+  const line=document.documentElement.dataset.androidLine==="legacy"?"legacy":"current";
   const get=id=>document.getElementById(id);
   const status=get("status"), version=get("version"), size=get("size"), progress=get("progress");
   const prepare=get("prepare"), retry=get("retry"), cancel=get("cancel"), download=get("download");
@@ -126,7 +140,7 @@ function launchPage() {
     }
     operation=new AbortController();status.textContent="Проверяем доступность последней версии…";
     try {
-      manifest=await fetchManifest(globalThis.fetch,operation.signal);
+      manifest=await fetchManifest(globalThis.fetch,operation.signal,line);
       version.textContent=manifest.version_name;
       size.textContent=(manifest.size/1048576).toFixed(1)+" МБ";
       status.textContent="Версия доступна. При загрузке учитывай расход мобильного трафика.";
@@ -140,12 +154,12 @@ function launchPage() {
     progress.max=manifest.size;progress.value=0;
     operation=new AbortController();
     try {
-      const apk=await downloadApk(manifest,{signal:operation.signal,onProgress:(done,total)=>{
+      const apk=await downloadApk(manifest,{line,signal:operation.signal,onProgress:(done,total)=>{
         progress.value=done;
         status.textContent=done===total?"Проверяем SHA-256 всего файла…":"Загрузка: "+Math.floor(done*100/total)+"%";
       }});
       url=URL.createObjectURL(new Blob([apk],{type:"application/vnd.android.package-archive"}));
-      download.href=url;download.download="SealOfDepths-"+manifest.version_name+"-preview.apk";download.hidden=false;
+      download.href=url;download.download="SealOfDepths-"+manifest.version_name+"-"+(line==="legacy"?"preview10":"preview20")+".apk";download.hidden=false;
       status.textContent="Контрольная сумма совпала. Сохрани файл и подтверди установку в Android.";
     } catch {
       if(operation.signal.aborted) status.textContent="Загрузка отменена. Прежняя игра не изменена.";

@@ -14,6 +14,9 @@ var visual_enchant:String=""
 var rune_marks:Node3D
 var tool_active:bool=false
 var touch_index:int=-1
+var touch_sensitivity:float=1.0
+var mobile_mouse_look:bool=false
+var pending_touch_look:Vector2=Vector2.ZERO
 var stamina:float=100
 var max_stamina:float=100
 var sprint_bonus:float=0
@@ -21,6 +24,7 @@ var running:bool=false
 var exhausted:bool=false
 var stride:float=0
 var mobile_run:bool=false
+var stick_sprint:bool=false
 var dodge_time:float=0
 var dodge_cooldown:float=0
 var dodge_direction:Vector3=Vector3.ZERO
@@ -62,6 +66,7 @@ func hand_rest_rotation()->Vector3:
 	return Vector3(-.26,-.04,-.34*hand_width_factor())
 
 func refresh_hand_frame()->void:
+	reset_touch_look()
 	if is_instance_valid(weapon_pivot) and not (is_instance_valid(attack_anim) and attack_anim.is_running()):
 		weapon_pivot.position=hand_rest_position()
 		weapon_pivot.rotation=hand_rest_rotation()
@@ -197,7 +202,8 @@ func lock_controls(locked:bool)->void:
 	controls_locked=locked
 	if locked:
 		Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
-		touch_index=-1
+		reset_touch_look()
+		stick_sprint=false
 		velocity=Vector3.ZERO
 		running=false
 		dodge_time=0
@@ -212,6 +218,60 @@ func look(relative:Vector2)->void:
 	rotate_y(-relative.x*look_sensitivity)
 	camera.rotation.x=clampf(camera.rotation.x-relative.y*look_sensitivity,-1.2,1.2)
 
+func reset_touch_look()->void:
+	touch_index=-1
+	mobile_mouse_look=false
+	pending_touch_look=Vector2.ZERO
+
+func set_touch_sensitivity(value:float)->void:
+	touch_sensitivity=clampf(value,.6,2.0) if is_finite(value) else 1.0
+
+## The same fraction of the display moves the view by the same angle on a
+## large tablet and a small phone. The viewport already transforms input
+## coordinates to its logical resolution; no raw-pixel DPI assumption.
+func queue_touch_look(relative:Vector2)->void:
+	if controls_locked or not mobile or not relative.is_finite():return
+	var extent:=get_viewport().get_visible_rect().size
+	var normalized:=Vector2(relative.x/maxf(1,extent.x),relative.y/maxf(1,extent.y)).limit_length(.35)
+	pending_touch_look+=Vector2(normalized.x*TAU*.9,normalized.y*PI*.82)*touch_sensitivity
+
+func apply_smoothed_touch_look(delta:float)->void:
+	if controls_locked or not mobile:
+		pending_touch_look=Vector2.ZERO
+		return
+	if pending_touch_look==Vector2.ZERO:return
+	var movement:=pending_touch_look*(1.0-exp(-maxf(0,delta)*32.0))
+	if pending_touch_look.length()<.001:
+		movement=pending_touch_look
+	pending_touch_look-=movement
+	rotate_y(-movement.x)
+	camera.rotation.x=clampf(camera.rotation.x-movement.y,-1.2,1.2)
+
+func _process(delta:float)->void:
+	if mobile:apply_smoothed_touch_look(delta)
+
+## Only the initial world press comes through unhandled input. Once a finger
+## owns the camera, its drags/release remain ours even over a combat button.
+## Other fingers continue through GUI routing independently (stick/skills).
+func _input(event:InputEvent)->void:
+	if not mobile:return
+	if event is InputEventScreenTouch and event.index==touch_index and (not event.pressed or event.canceled):
+		touch_index=-1
+		get_viewport().set_input_as_handled()
+	elif event is InputEventScreenDrag and event.index==touch_index:
+		queue_touch_look(event.relative)
+		get_viewport().set_input_as_handled()
+	elif mobile_mouse_look and event.device!=InputEvent.DEVICE_ID_EMULATION:
+		if event is InputEventMouseMotion:
+			queue_touch_look(event.relative)
+			get_viewport().set_input_as_handled()
+		elif event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and not event.pressed:
+			mobile_mouse_look=false
+			get_viewport().set_input_as_handled()
+
+func _notification(what:int)->void:
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_APPLICATION_PAUSED]:reset_touch_look()
+
 func _unhandled_input(event:InputEvent)->void:
 	if event.is_action_pressed("ui_cancel"):
 		Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
@@ -220,23 +280,29 @@ func _unhandled_input(event:InputEvent)->void:
 			action_pressed.emit("attack")
 		else:
 			capture_mouse()
-	elif event is InputEventMouseMotion and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED:
+	elif event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT and mobile and event.device!=InputEvent.DEVICE_ID_EMULATION and not controls_locked and touch_index<0 and event.position.x>get_viewport().get_visible_rect().size.x*.35:
+		mobile_mouse_look=true
+		get_viewport().set_input_as_handled()
+	elif event is InputEventMouseMotion and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED and not mobile:
 		look(event.relative)
 	elif event is InputEventScreenTouch:
-		if event.pressed and event.position.x>get_viewport().get_visible_rect().size.x*0.38 and not controls_locked:
+		if mobile and event.pressed and not event.canceled and touch_index<0 and not mobile_mouse_look and event.position.x>get_viewport().get_visible_rect().size.x*.35 and not controls_locked:
 			touch_index=event.index
-		elif not event.pressed and event.index==touch_index:
-			touch_index=-1
-	elif event is InputEventScreenDrag and event.index==touch_index:
-		look(event.relative*1.6)
+			get_viewport().set_input_as_handled()
 	for id in ["interact","attack","skill","guard","potion","ether","retreat","inventory","skills","build","party","cancel_build","dodge","map","save","rest","target_lock","field_ability_1","field_ability_2"]:
 		if event.is_action_pressed(id) and not event.is_echo():
 			action_pressed.emit(id)
 
+func movement_input()->Vector2:
+	# The touch stick provides a radial dead zone and analog strengths already.
+	# Applying the InputMap default dead zone a second time makes its first
+	# half feel unresponsive. Desktop keeps the original InputMap behaviour.
+	return Input.get_vector("move_left","move_right","move_forward","move_back",0.0 if mobile else -1.0)
+
 func dodge()->bool:
 	if controls_locked or dodge_cooldown>0 or stamina<22:
 		return false
-	var input:=Input.get_vector("move_left","move_right","move_forward","move_back")
+	var input:=movement_input()
 	dodge_direction=(basis*Vector3(input.x,0,input.y)).normalized() if input.length()>0.05 else -basis.z.normalized()
 	dodge_time=0.31
 	dodge_cooldown=1.15
@@ -263,9 +329,9 @@ func _physics_process(delta:float)->void:
 		move_and_slide()
 		return
 	camera.rotation.z=lerpf(camera.rotation.z,0.0,minf(1,delta*12))
-	var input:=Input.get_vector("move_left","move_right","move_forward","move_back")
+	var input:=movement_input()
 	var direction:=basis*Vector3(input.x,0,input.y)
-	var wants_run:bool=(Input.is_action_pressed("sprint") or mobile_run) and input.length()>0.05
+	var wants_run:bool=(Input.is_action_pressed("sprint") or mobile_run or (mobile and stick_sprint)) and input.length()>0.05
 	if exhausted and (not wants_run or stamina>=max_stamina*0.35):
 		exhausted=false
 	running=wants_run and not exhausted and stamina>0.1

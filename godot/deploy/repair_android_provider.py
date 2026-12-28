@@ -13,7 +13,7 @@ from pathlib import Path
 import struct
 import zipfile
 
-PACKAGE = "org.sealofdepths.game.preview10"
+PACKAGE = "org.sealofdepths.game.preview20"
 FILE_PROVIDER = "androidx.core.content.FileProvider"
 START_PROVIDER = "androidx.startup.InitializationProvider"
 ANDROID_NS = "http://schemas.android.com/apk/res/android"

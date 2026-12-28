@@ -107,6 +107,12 @@ func build()->void:
 		broadleaf(c)
 	for c in [Vector2i(4,8),Vector2i(20,8),Vector2i(26,9),Vector2i(27,21),Vector2i(28,19),Vector2i(17,24),Vector2i(32,7)]:
 		boulder(c)
+	ExpeditionGroundCover.build(self,164830,[
+		[Vector2(8,56),Vector2(124,56)],
+		[Vector2(40,56),Vector2(48,43),Vector2(60,36)],
+		[Vector2(96,56),Vector2(96,88)],
+		[Vector2(112,56),Vector2(112,20)]],
+		[Rect2(12,38,40,38),Rect2(49,12,22,22)],false,true)
 	environment_outside()
 	for child in get_children():
 		if child is WorldEnvironment:field_env=child.environment

@@ -175,6 +175,7 @@ var stat_rect:=Rect2()
 var target_rect:=Rect2()
 var notice_rect:=Rect2()
 var panel_style:StyleBoxFlat
+var last_layout_size:=Vector2.ZERO
 
 func build()->void:
 	name="CompactCombatHUD"
@@ -188,6 +189,8 @@ func build()->void:
 	stick.name="CompactJoystick"
 	add_child(stick)
 	stick.custom_minimum_size=Vector2(142,142)
+	stick.edge_sprint_enabled=true
+	stick.tooltip_text="Движение · потяни за край круга для бега"
 	for key in COLORS:
 		var orb:=Orb.new()
 		orb.name="Touch_"+key
@@ -232,6 +235,11 @@ func orb_at(key:String,center:Vector2,diam:float)->void:
 
 func layout()->void:
 	if size.x<200 or size.y<200 or not is_instance_valid(stick):return
+	if last_layout_size!=size:
+		# A rotation moves every touch hit area. Existing pointers must be
+		# released instead of carrying their old position into the new view.
+		if last_layout_size!=Vector2.ZERO:release_inputs()
+		last_layout_size=size
 	var width:=size.x
 	var height:=size.y
 	var portrait:=height>width
@@ -277,6 +285,12 @@ func layout()->void:
 func release_inputs()->void:
 	if is_instance_valid(stick):stick.release()
 	for orb in orbs.values():orb.release()
+
+func set_edge_sprint(enabled:bool)->void:
+	stick.edge_sprint_enabled=enabled
+	if not enabled:stick.sprint_active=false
+	stick.tooltip_text="Движение · потяни за край круга для бега" if enabled else "Движение · бег включается отдельной кнопкой"
+	stick.queue_redraw()
 
 func sync_snapshot(s:ExpeditionState,target:Dictionary,quest:String="")->void:
 	var stats:=s.stats()
@@ -386,7 +400,8 @@ func sync_timing(s:ExpeditionState,field_cooldowns:Dictionary,dodge_left:float,s
 	orbs.guard.set_status("Щит",not fighting or turn_left<=.025,guard_left>0,turn_left if fighting else 0.0,.95)
 	orbs.retreat.set_status("Отступ",turn_left<=.025,false,turn_left,.95)
 	orbs.dodge.set_status("Уворот",not fighting and dodge_left<=.025 and stamina>=22,false,dodge_left,1.15)
-	orbs.run_toggle.set_status("Бег" if run_mode else "Шаг",not fighting,run_mode)
+	orbs.run_toggle.set_status("Бег" if run_mode else "Авто" if stick.sprint_active else "Шаг",not fighting,run_mode or stick.sprint_active)
+	orbs.run_toggle.tooltip_text="Переключить постоянный бег · зелёная дуга показывает активный режим"
 	orbs.interact.set_status("Строй" if building else "Действие",not fighting and (target_ready or building))
 	orbs.potion.set_status("HP ×"+str(potion_count),base_potion_ready and (not fighting or turn_left<=.025))
 	orbs.ether.set_status("MP ×"+str(ether_count),base_ether_ready and (not fighting or turn_left<=.025))
