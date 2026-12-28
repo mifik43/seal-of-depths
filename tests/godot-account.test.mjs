@@ -1,0 +1,81 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {godotAPI,GODOT_ORIGIN} from '../worker/godot-account.mjs';
+import {makeDB} from './d1-adapter.mjs';
+const PREFIX='https://seal-of-depths-rpg.maroonstoat4096.chatgpt.site/api/godot/v1';
+const code=(name='Тестер',extra={})=>{
+ const d={version:7,hero_name:name,level:3,race:'human',class:'warrior',region:'highlands',inventory:{potion:2},training:{atk:1},enemy_hp:{},hp:40,mp:10,...extra};
+ const raw=Buffer.from(JSON.stringify(d));
+ return 'SEAL-GODOT-1:'+raw.toString('base64')+':'+createHash('sha256').update(raw).digest('hex');
+};
+async function call(db,path,method='GET',data,token,origin=GODOT_ORIGIN,now=1700000000000){
+ const h={};if(origin!==null)h.Origin=origin;if(token)h['X-Seal-Session']=token;if(data!==undefined)h['Content-Type']='application/json';
+ const r=await godotAPI(new Request(PREFIX+path,{method,headers:h,...(data!==undefined?{body:JSON.stringify(data)}:{})}),{DB:db},()=>now);
+ return {status:r.status,headers:r.headers,...r.status===204?{}:await r.json()};
+}
+const register=(db,name='Тестер')=>call(db,'/register','POST',{displayName:name});
+test('register returns unique recovery key, stores hashes only, independent users',async()=>{
+ const db=makeDB(),a=await register(db),b=await register(db);
+ assert.equal(a.status,201);assert.notEqual(a.key,b.key);assert.notEqual(a.account.id,b.account.id);
+ assert.match(a.key,/^SEAL3D-[a-f0-9]{64}$/);assert.match(a.token,/^SEAL3D-S-[a-f0-9]{64}$/);
+ assert.equal(db.raw.prepare('SELECT key_hash FROM godot_accounts WHERE id=?').get(a.account.id).key_hash.length,64);
+ assert.equal(db.raw.prepare('SELECT token_hash FROM godot_sessions LIMIT 1').get().token_hash.length,64);
+ assert(!JSON.stringify(db.raw.prepare('SELECT * FROM godot_accounts').all()).includes(a.key));
+ assert(!JSON.stringify(db.raw.prepare('SELECT * FROM godot_sessions').all()).includes(a.token));
+ assert.equal((await call(db,'/me','GET',undefined,a.token)).slots.length,4);
+ assert.equal((await call(db,'/me')).status,401);
+});
+test('login by key across devices and logout only current device',async()=>{
+ const db=makeDB(),a=await register(db),b=await call(db,'/login','POST',{key:a.key},undefined,null);
+ assert.equal(b.status,200);assert.equal(b.account.id,a.account.id);assert.notEqual(b.token,a.token);assert.equal(b.key,undefined);
+ assert.equal((await call(db,'/logout','POST',{},a.token)).status,200);
+ assert.equal((await call(db,'/me','GET',undefined,a.token)).status,401);
+ assert.equal((await call(db,'/me','GET',undefined,b.token)).status,200);
+ assert.equal((await call(db,'/login','POST',{key:'SEAL3D-'+'a'.repeat(64)})).status,401);
+ assert.equal((await call(db,'/me','GET',undefined,b.token,GODOT_ORIGIN,1700000000000+8*86400000)).status,401);
+});
+test('CORS exact origin; native no-origin; no credentials; preflight',async()=>{
+ const db=makeDB(),p=await call(db,'/me','OPTIONS');
+ assert.equal(p.status,204);assert.equal(p.headers.get('Access-Control-Allow-Origin'),GODOT_ORIGIN);assert.equal(p.headers.get('Access-Control-Allow-Credentials'),null);
+ const bad=await call(db,'/register','POST',{displayName:'bad'},undefined,'https://evil.example');
+ assert.equal(bad.status,403);assert.equal(bad.headers.get('Access-Control-Allow-Origin'),null);
+ assert.equal((await call(db,'/register','POST',{displayName:'native'},undefined,null)).status,201);
+});
+test('solo slot CAS, account isolation and separate old tables',async()=>{
+ const db=makeDB(),a=await register(db,'A'),b=await register(db,'B'),c=code();
+ assert.equal((await call(db,'/slots/2','PUT',{revision:0,code:c},a.token)).status,200);
+ assert.equal((await call(db,'/slots/2','GET',undefined,b.token)).code,null);
+ assert.equal((await call(db,'/slots/2','GET',undefined,a.token)).code,c);
+ assert.equal((await call(db,'/slots/2','PUT',{revision:1,code:c},b.token)).status,409);
+ const rs=await Promise.all([call(db,'/slots/2','PUT',{revision:1,code:code('Один')},a.token),call(db,'/slots/2','PUT',{revision:1,code:code('Два')},a.token)]);
+ assert.deepEqual(rs.map(x=>x.status).sort(),[200,409]);
+ assert.equal(db.raw.prepare('SELECT COUNT(*) AS n FROM solo_saves').get().n,0);
+ assert.equal(db.raw.prepare('SELECT COUNT(*) AS n FROM premium_wallets').get().n,0);
+ assert.equal((await call(db,'/slots/5','GET',undefined,a.token)).status,404);
+});
+test('invalid/corrupt/oversized save; metadata from payload, not arbitrary supplied identity',async()=>{
+ const db=makeDB(),a=await register(db);
+ for(const val of ['abc',code().slice(0,-1)+'!',code('bad',{level:100}),code('x',{version:999}),code('x',{region:'evil'}),'a'.repeat(350001)]){
+  const r=await call(db,'/slots/1','PUT',{revision:0,code:val},a.token);assert([400,413].includes(r.status));
+ }
+ assert.equal((await call(db,'/slots/1','PUT',{revision:0,code:code(),accountId:'other'},a.token)).status,400);
+ assert.equal((await call(db,'/slots/1','GET',undefined,a.token)).revision,0);
+});
+test('delete requires same account recovery key, all sessions and backups revoked',async()=>{
+ const db=makeDB(),a=await register(db),b=await register(db);
+ await call(db,'/slots/1','PUT',{revision:0,code:code()},a.token);
+ assert.equal((await call(db,'/delete-account','POST',{key:b.key,confirm:true},a.token)).status,403);
+ assert.equal((await call(db,'/delete-account','POST',{key:a.key,confirm:false},a.token)).status,400);
+ assert.equal((await call(db,'/delete-account','POST',{key:a.key,confirm:true},a.token)).status,200);
+ assert.equal((await call(db,'/login','POST',{key:a.key})).status,401);
+ assert.equal((await call(db,'/me','GET',undefined,a.token)).status,401);
+ assert.equal(db.raw.prepare('SELECT COUNT(*) AS n FROM godot_slots').get().n,0);
+ assert.equal((await call(db,'/me','GET',undefined,b.token)).status,200);
+});
+test('atomic registration cap and bounded sessions',async()=>{
+ const db=makeDB(),a=await register(db);for(let i=0;i<10;i++)assert.equal((await call(db,'/login','POST',{key:a.key},undefined,null,1700000000000+i+1)).status,200);
+ assert.equal(db.raw.prepare('SELECT COUNT(*) AS n FROM godot_sessions WHERE account_id=?').get(a.account.id).n,8);
+ db.raw.prepare('UPDATE godot_rate SET hits=200 WHERE scope=?').run('register');
+ assert.equal((await register(db)).status,429);
+});
