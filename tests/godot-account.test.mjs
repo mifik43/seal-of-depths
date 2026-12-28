@@ -91,3 +91,10 @@ test('v10 professions and accessory save accepted while prior v9 remains readabl
  assert.equal((await call(db,'/slots/1','PUT',{revision:0,code:code('Тестер',{version:10,accessory:'copper_band',crafting:{schema:1}})},a.token)).status,200);
  assert.equal((await call(db,'/slots/2','PUT',{revision:0,code:code('Тестер',{version:9})},a.token)).status,200);
 });
+
+test('v11 companion roster saves accepted; prior v10 and future invalid version',async()=>{
+ const db=makeDB(),a=await register(db);
+ assert.equal((await call(db,'/slots/1','PUT',{revision:0,code:code('Тестер',{version:11,ally_roster:{schema:1}})},a.token)).status,200);
+ assert.equal((await call(db,'/slots/2','PUT',{revision:0,code:code('Тестер',{version:10})},a.token)).status,200);
+ assert.notEqual((await call(db,'/slots/3','PUT',{revision:0,code:code('Тестер',{version:12})},a.token)).status,200);
+});
