@@ -77,7 +77,7 @@ jobs:
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/local/lib/android /opt/hostedtoolcache/CodeQL
           sudo apt-get update -qq
           # Ubuntu's Blender glTF importer uses system NumPy; --no-install-recommends would omit it.
-          sudo apt-get install -y --no-install-recommends blender python3-pil python3-numpy apksigner
+          sudo apt-get install -y --no-install-recommends blender python3-pil python3-numpy apksigner aapt
           blender -b --python-exit-code 1 --python-expr 'import numpy; print("Blender NumPy:", numpy.__version__)'
           /usr/bin/python3 unity/Tools/prepare_textures.py godot/assets
           blender -b --python-exit-code 1 --python unity/Tools/convert_models.py -- godot/assets
@@ -85,6 +85,11 @@ jobs:
           df -h .
 
       - name: Licensed Unity player compilation
+        id: unity_compile
+        # The pinned GameCI wrapper has reported failure after BuildReport.Succeeded
+        # and a real APK at its own customBuildPath. Its exit code is not sufficient.
+        # Only the strict independent verification below can allow artifact upload.
+        continue-on-error: true
         uses: game-ci/unity-builder@0f5bb589bc44895b88a5ce023182e4271420cf54 # v6.0.1
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
@@ -107,9 +112,16 @@ jobs:
         shell: bash
         env:
           TARGET: ${{ matrix.target }}
+          WRAPPER_OUTCOME: ${{ steps.unity_compile.outcome }}
         run: |
           set -euo pipefail
-          # GameCI validates and writes its platform-specific customBuildPath.
+          # A failed/cancelled Unity compilation or license activation must never
+          # publish an artifact. This marker is written only on BuildReport.Succeeded.
+          marker="unity/Builds/.unity-$TARGET.success"
+          test -f "$marker"
+          test "$(cat "$marker")" = "$TARGET"
+          echo "Unity player BuildReport.Succeeded; GameCI wrapper outcome: $WRAPPER_OUTCOME"
+          # GameCI writes the platform-specific customBuildPath.
           # Move the completed player to the stable paths used by local checks and artifacts.
           case "$TARGET" in
             Android)
@@ -123,6 +135,11 @@ jobs:
           /usr/bin/python3 unity/Tools/verify_player_build.py "$TARGET"
           if [[ "$TARGET" == Android ]]; then
             apksigner verify --verbose unity/Builds/SealOfDepths-Unity-demo.apk
+            badging="$(aapt dump badging unity/Builds/SealOfDepths-Unity-demo.apk)"
+            grep -q "^package: name='com.sealofdepths.unitydemo'" <<< "$badging"
+          fi
+          if [[ "$WRAPPER_OUTCOME" != success ]]; then
+            echo "::warning::GameCI wrapper returned failure after Unity succeeded; native player independently verified."
           fi
 
       - name: Upload verified player

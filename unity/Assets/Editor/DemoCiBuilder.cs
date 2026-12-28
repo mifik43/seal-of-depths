@@ -98,6 +98,9 @@ namespace SealUnity.Editor
             });
             if (report.summary.result != BuildResult.Succeeded)
                 throw new InvalidOperationException("Player build failed: " + report.summary.result);
+            // An independent success signal for CI; never written if BuildPlayer failed.
+            // Generated in the same fresh checkout as the actual player.
+            File.WriteAllText(Path.Combine(projectRoot, "Builds", ".unity-" + target + ".success"), target.ToString());
             Debug.Log("Unity demo player successfully built: " + output + " (" + report.summary.totalSize + " bytes)");
         }
     }
