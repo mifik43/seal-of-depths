@@ -27,6 +27,10 @@ static func material(color: Color, roughness: float=0.85, metallic: float=0.0, t
 	m.metallic=metallic
 	m.albedo_texture=texture
 	m.uv1_scale=tiling
+	var real_key:=ExpeditionRealMaterials.key_for(texture)
+	if not real_key.is_empty():
+		ExpeditionRealMaterials.apply_maps(m,real_key)
+		return m
 	if texture!=null and NORMALS.has(texture.resource_path.get_file()):
 		m.normal_enabled=true
 		m.normal_texture=NORMALS[texture.resource_path.get_file()]
@@ -94,20 +98,214 @@ static func solid_box(parent:Node3D,size:Vector3,pos:Vector3,mat:Material)->Stat
 	b.add_child(collider)
 	return b
 
-static func sword(parent: Node3D, pos: Vector3=Vector3.ZERO, luminous: bool=false)->Node3D:
+## Original forged fantasy weapon geometry. PBR surface follows the actual
+## profile; the hollow fuller is cut into the cross-section, not a painted
+## line or a second rectangular mesh.
+static func weapon_steel(dark:bool=false)->StandardMaterial3D:
+	var m:=material(Color("#a6aaa9") if not dark else Color("#777d80"),.76,.86,preload("res://assets/weapon-steel-albedo.webp"))
+	m.normal_enabled=true
+	m.normal_texture=preload("res://assets/weapon-steel-normal.webp")
+	m.normal_scale=.30
+	m.roughness_texture=preload("res://assets/weapon-steel-roughness.webp")
+	m.vertex_color_use_as_albedo=true
+	return m
+
+static func weapon_band_normal(rows:Array,r:int,j:int,k:int)->Vector3:
+	var previous:int=maxi(r-1,0)
+	var following:int=mini(r+1,rows.size()-1)
+	var before:Vector3=(rows[previous][j]+rows[previous][k])*.5
+	var after:Vector3=(rows[following][j]+rows[following][k])*.5
+	var across:Vector3=rows[r][k]-rows[r][j]
+	var normal:Vector3=(after-before).cross(across).normalized()
+	return normal if normal.length_squared()>.001 else Vector3.FORWARD
+
+static func weapon_faceted_loft(rows:Array,mat:StandardMaterial3D,band_tints:PackedColorArray=PackedColorArray())->ArrayMesh:
+	# Rings run from handle towards the tip. Adjacent bands have their own
+	# crisp normals, including the defined cutting bevel and recessed fuller.
+	var st:=SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var sides:int=rows[0].size()
+	for r in range(rows.size()-1):
+		for j in range(sides):
+			var k:=(j+1)%sides
+			var a:Vector3=rows[r][j]
+			var b:Vector3=rows[r][k]
+			var c:Vector3=rows[r+1][j]
+			var d:Vector3=rows[r+1][k]
+			var n0:=weapon_band_normal(rows,r,j,k)
+			var n1:=weapon_band_normal(rows,r+1,j,k)
+			var tint:=band_tints[j] if j<band_tints.size() else Color.WHITE
+			var u0:=float(j)/float(sides)
+			var u1:=float(j+1)/float(sides)
+			var low:float=rows[0][j].y
+			var height:float=maxf(.001,rows.back()[j].y-low)
+			var v0:float=(a.y-low)/height
+			var v1:float=(c.y-low)/height
+			var points:=[a,b,c,b,d,c]
+			var uvs:=[Vector2(u0,v0),Vector2(u1,v0),Vector2(u0,v1),Vector2(u1,v0),Vector2(u1,v1),Vector2(u0,v1)]
+			var ns:=[n0,n0,n1,n0,n1,n1]
+			for q in range(6):
+				st.set_normal(ns[q])
+				st.set_uv(uvs[q])
+				st.set_color(tint)
+				st.add_vertex(points[q])
+	st.generate_tangents()
+	st.set_material(mat)
+	return st.commit()
+
+static func weapon_blade(parent:Node3D,dagger:bool,steel:StandardMaterial3D)->MeshInstance3D:
+	# Each ring describes cross-section [height, half-width, thickness,
+	# fuller depth]. The fuller closes smoothly before the point.
+	var sections:Array=[
+		[.157,.034,.010,.20],[.179,.036,.0105,.40],[.205,.035,.010,.78],
+		[.245,.034,.0096,1.0],[.35,.0325,.009,1.0],[.57,.0275,.0085,1.0],
+		[.72,.023,.0077,.65],[.80,.0185,.0067,0.0],[.88,.011,.0046,0.0],
+		[.94,.0007,.00065,0.0]]
+	if dagger:
+		sections=[[.145,.028,.008,0.0],[.160,.031,.009,.15],[.19,.028,.008,1.0],
+			[.255,.024,.007,1.0],[.33,.019,.0055,.30],[.38,.014,.0045,0.0],[.445,.0008,.00065,0.0]]
+	var rings:Array=[]
+	for sec in sections:
+		var y:float=sec[0]
+		var w:float=sec[1]
+		var thick:float=sec[2]
+		var groove:float=sec[3]
+		var depth:=thick*(1.0-.76*groove)
+		var front:Array[Vector2]=[
+			Vector2(-w,0),Vector2(-w*.74,-thick*.70),
+			Vector2(-w*.36,-thick),Vector2(-w*.18,-depth),
+			Vector2(0,-depth*.94),Vector2(w*.18,-depth),
+			Vector2(w*.36,-thick),Vector2(w*.74,-thick*.70),Vector2(w,0)]
+		var ring:=PackedVector3Array()
+		for q in front:ring.append(Vector3(q.x,y,q.y))
+		for q in range(front.size()-2,0,-1):ring.append(Vector3(front[q].x,y,-front[q].y))
+		rings.append(ring)
+	var tints:=PackedColorArray()
+	for i in range(16):
+		var face_band:=i if i<8 else i-8
+		# Subtly honed edges, darker actual recessed groove; no white edge
+		# overlay. Lighting responds to the real plane normals.
+		var strength:float=[1.0,.90,.76,.69,.69,.76,.90,1.0][face_band]
+		tints.append(Color(strength,strength,strength*.985,1.0))
+	var blade:=instance(parent,weapon_faceted_loft(rings,steel,tints),steel)
+	blade.name="ForgedBlade"
+	return blade
+
+static func weapon_grip(parent:Node3D,leather:StandardMaterial3D,brass:StandardMaterial3D,dagger:bool=false)->void:
+	var rows:Array=[]
+	var low:float=-.097 if not dagger else -.082
+	var high:float=.143 if not dagger else .131
+	for i in range(43):
+		var t:=float(i)/42.0
+		var wrap:=.00115*cos(t*TAU*8.0)
+		var radius:=.031+sin(t*PI)*.004+wrap
+		rows.append([lerpf(low,high,t),radius,radius*.84,0,0])
+	var handle:=character_profile(parent,rows,leather,"",22)
+	handle.name="WrappedOvalGrip"
+	for y in [low+.009,high-.009]:
+		character_profile(parent,[[y-.009,.033,.031,0,0],[y-.005,.038,.034,0,0],[y+.005,.038,.034,0,0],[y+.009,.032,.030,0,0]],brass,"",20)
+
+static func sword(parent: Node3D, pos: Vector3=Vector3.ZERO, luminous: bool=false, variant:String="sword")->Node3D:
 	var n:=pivot(parent,pos)
-	var steel:=material(Color("#c5cad0"),0.32,0.72)
-	var edge:=material(Color("#ede6d7"),0.28,0.79)
-	var bronze:=material(Color("#ad8248"),0.48,0.65)
-	var leather:=material(Color("#533d32"))
-	box(n,Vector3(0.10,0.26,0.10),Vector3(0,0.05,0),leather)
-	cylinder(n,0.073,0.083,0.07,Vector3(0,-0.10,0),bronze)
-	box(n,Vector3(0.40,0.055,0.10),Vector3(0,0.22,0),bronze)
-	box(n,Vector3(0.12,0.65,0.045),Vector3(0,0.58,0),steel)
-	box(n,Vector3(0.035,0.64,0.052),Vector3(0.062,0.58,0),edge)
-	cylinder(n,0,0.065,0.14,Vector3(0,0.96,0),edge)
+	var dagger:=variant=="dagger"
+	n.name="ForgedDagger" if dagger else "ForgedSword"
+	var steel:=weapon_steel()
+	var fittings:=weapon_steel(true)
+	var brass:=material(Color("#a37c42"),.47,.72)
+	var leather:=material(Color("#62432d"),.87,0,preload("res://assets/material-leather-v1.webp"))
+	weapon_blade(n,dagger,steel)
+	weapon_grip(n,leather,brass,dagger)
+	# Quillons are one curved forged crossbar, with tapered rounded ends.
+	var g:=pivot(n,Vector3(0,.154 if not dagger else .141,0))
+	g.name="CurvedQuillons"
+	g.rotation.z=PI/2
+	var span:=.158 if not dagger else .102
+	var guard_rows:Array=[]
+	for t in [-1.0,-.93,-.78,-.52,-.28,0.0,.28,.52,.78,.93,1.0]:
+		var radius:=.012+.011*(1.0-absf(t))
+		if absf(t)>.99:radius=.002
+		var curl:=.029*pow(absf(t),1.6)
+		guard_rows.append([span*t,radius,radius*.90,curl,0])
+	character_profile(g,guard_rows,fittings,"",20)
+	# Small brass collars and inset shoulder of the blade, rather than a
+	# flat rectangular crossguard.
+	character_profile(n,[[.131,.031,.019,0,0],[.144,.043,.023,0,0],[.158,.048,.025,0,0],[.177,.036,.018,0,0]],brass,"",24)
+	var pommel:=pivot(n,Vector3(0,-.111 if not dagger else -.093,0))
+	pommel.name="ForgedPommel"
+	character_profile(pommel,[[-.067,.006,.007,0,0],[-.057,.027,.022,0,0],[-.035,.040,.026,0,0],[-.012,.042,.027,0,0],[.009,.028,.021,0,0],[.023,.018,.019,0,0]],fittings,"",24)
+	for side in [-1,1]:
+		var crest:=sphere(pommel,.024,Vector3(0,-.029,side*.025),brass,Vector3(1,1,.20))
+		crest.name="PommelMedallion"
+	# Magic is restrained: a small inset gemstone, never a glowing white blade.
 	if luminous:
-		box(n,Vector3(0.022,0.52,0.052),Vector3(0,0.60,0),glow(Color("#eacb8b"),1.1))
+		var gem:=material(Color("#72b7ae"),.22,.16)
+		gem.emission_enabled=true
+		gem.emission=Color("#86c5bd")
+		gem.emission_energy_multiplier=.45
+		sphere(n,.016,Vector3(0,.158,-.026),gem,Vector3(.8,1,.46))
+	return n
+
+static func weapon_mace(parent:Node3D,hammer:bool=false)->Node3D:
+	var n:=pivot(parent)
+	n.name="ForgedHammer" if hammer else "FlangedMace"
+	var steel:=weapon_steel(true)
+	var iron:=weapon_steel()
+	var leather:=material(Color("#5b4130"),.89,0,preload("res://assets/material-leather-v1.webp"))
+	var wood:=material(Color("#776043"),.86,0,preload("res://assets/material-timber-v1.webp"))
+	var brass:=material(Color("#927347"),.54,.65)
+	weapon_grip(n,leather,brass)
+	character_profile(n,[[.12,.025,.025,0,0],[.20,.029,.029,0,0],[.35,.024,.024,0,0],[.48,.027,.027,0,0],[.60,.036,.036,0,0]],wood,"",20)
+	if hammer:
+		var h:=pivot(n,Vector3(0,.625,0))
+		h.rotation.z=PI/2
+		character_profile(h,[[-.142,.042,.042,0,0],[-.132,.065,.060,0,0],[-.094,.067,.062,0,0],[-.062,.043,.043,0,0],[.03,.04,.04,0,0],[.082,.031,.032,0,0],[.125,.012,.023,0,0]],steel,"",16)
+	else:
+		var rings:Array=[]
+		for section in [[.515,.008,0.0],[.54,.037,.015],[.575,.045,.055],[.64,.045,.080],[.708,.042,.064],[.735,.033,.026],[.756,.009,0.0]]:
+			var ring:=PackedVector3Array()
+			for i in range(24):
+				var angle:=TAU*float(i)/24.0
+				# Six prominent forged flanges; recesses run the whole head.
+				var rad:float=section[1]+section[2]*(1.0 if i%4==0 else .19 if i%4 in [1,3] else 0.0)
+				ring.append(Vector3(sin(angle)*rad,float(section[0]),-cos(angle)*rad))
+			rings.append(ring)
+		var head:=instance(n,weapon_faceted_loft(rings,iron),iron)
+		head.name="SixFlangeHead"
+	character_profile(n,[[.475,.030,.030,0,0],[.485,.044,.044,0,0],[.517,.044,.044,0,0],[.53,.031,.031,0,0]],brass,"",20)
+	character_profile(n,[[-.14,.005,.006,0,0],[-.129,.032,.028,0,0],[-.096,.037,.031,0,0],[-.08,.026,.025,0,0]],steel,"",20)
+	return n
+
+static func weapon_staff(parent:Node3D,light:bool=false)->Node3D:
+	var n:=pivot(parent)
+	n.name="RitualScepter" if light else "EmberStaff"
+	var wood:=material(Color("#684f36"),.91,0,preload("res://assets/material-timber-v1.webp"))
+	var leather:=material(Color("#4b3426"),.93,0,preload("res://assets/material-leather-v1.webp"))
+	var brass:=material(Color("#8f7146"),.46,.75)
+	var iron:=weapon_steel(true)
+	weapon_grip(n,leather,brass)
+	# Slightly crooked real wooden haft with tapered shoulders and knots.
+	character_profile(n,[[-.145,.014,.016,0,0],[-.12,.031,.029,0,0],[.0,.029,.029,0,0],[.15,.027,.029,0,0],[.25,.032,.027,.011,.005],[.37,.030,.025,.002,.013],[.49,.036,.030,-.018,.004],[.62,.043,.037,-.021,-.007],[.70,.050,.043,0,0]],wood,"cloth",24)
+	character_profile(n,[[.60,.043,.043,-.014,0],[.62,.060,.054,-.012,0],[.66,.061,.055,-.007,0],[.685,.044,.042,0,0]],brass,"",24)
+	var gem_tone:=Color("#e4c487") if light else Color("#a74c2a")
+	var crystal:=material(gem_tone,.23,.25)
+	crystal.emission_enabled=true
+	crystal.emission=Color("#e2b765") if light else Color("#f7823e")
+	crystal.emission_energy_multiplier=.42
+	var rings:Array=[]
+	for sec in [[.675,.008],[.715,.045],[.765,.057],[.825,.045],[.89,.001]]:
+		var ring:=PackedVector3Array()
+		for i in range(6):
+			var a:=TAU*float(i)/6.0
+			ring.append(Vector3(float(sec[1])*sin(a),float(sec[0]),-float(sec[1])*cos(a)))
+		rings.append(ring)
+	var stone:=instance(n,weapon_faceted_loft(rings,crystal),crystal)
+	stone.name="FacetedRitualCrystal"
+	# Four curving forged claws cradle the stone with negative space, so
+	# the crystal does not look like a ball glued to a stick.
+	for i in range(4):
+		var claw:=pivot(n)
+		claw.rotation.y=TAU*float(i)/4.0
+		character_profile(claw,[[.654,.021,.020,.038,0],[.697,.020,.017,.068,0],[.747,.016,.014,.080,0],[.794,.013,.011,.070,0],[.833,.009,.009,.053,0],[.850,.003,.004,.046,0]],iron,"",16)
 	return n
 
 static func add_joint(skeleton:Skeleton3D,id:String,parent:int,offset:Vector3)->int:
@@ -370,26 +568,43 @@ static func human_face_mesh(feminine:bool,weathered:bool)->ArrayMesh:
 	_anatomy_faces[k]=mesh
 	return mesh
 
+static func face_texture(role:String,feminine:bool,weathered:bool)->Texture2D:
+	if role in ["woodworker","cook"]:return preload("res://assets/faces/matron.webp") if role=="cook" else preload("res://assets/faces/traveller.webp")
+	if feminine:return preload("res://assets/faces/merchant.webp")
+	if weathered:return preload("res://assets/faces/veteran.webp")
+	return preload("res://assets/faces/guard.webp")
+
 static func create_face(head:Node3D,skin_mat:StandardMaterial3D,hair:StandardMaterial3D,role:String,civilian:bool)->void:
-	var feminine:=role in ["herbalist","merchant","resident2","frontier_captain","archivist"]
+	var feminine:=role in ["herbalist","merchant","resident2","frontier_captain","archivist","leatherworker","jeweler","cook"]
 	var weathered:=role in ["smith","hunter","guide","ironwatch","resident3"]
 	skin_mat.vertex_color_use_as_albedo=true
 	skin_mat.roughness=.76
 	skin_mat.metallic_specular=.28
-	instance(head,human_face_mesh(feminine,weathered),skin_mat)
+	var face_mat:=skin_mat.duplicate() as StandardMaterial3D
+	if civilian:
+		# Skin photography matches the precise retained MakeHuman UV atlas.
+		# No exaggerated colored cheeks or white plastic sheen.
+		face_mat.albedo_color=Color.WHITE
+		face_mat.vertex_color_use_as_albedo=false
+		face_mat.albedo_texture=face_texture(role,feminine,weathered)
+		face_mat.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		face_mat.roughness=.69
+		face_mat.metallic_specular=.24
+	instance(head,human_face_mesh(feminine,weathered),face_mat).name="AnatomicalFace"
 	# Anatomically positioned eyeballs based on original helper-eye coordinates;
 	# eyelid surfaces are already integral to the head, not floating spheres.
-	var eye:=material(Color("#d7cfc2"),.31)
+	var eye:=material(Color("#bfb7aa"),.38)
 	var iris:=material(Color("#5a7356") if feminine else Color("#67503b"),.42)
 	var pupil:=material(Color("#161716"),.24)
 	for side in [-1,1]:
 		var ex:=float(side)*.0354
-		sphere(head,.0158,Vector3(ex,.0051,-.0696),eye,Vector3(.99,1,1.04))
+		sphere(head,.0155,Vector3(ex,.0051,-.0693),eye,Vector3(.99,1,1.04))
 		sphere(head,.0068,Vector3(ex,.0051,-.0857),iris,Vector3(1,1,.20))
 		sphere(head,.0035,Vector3(ex,.0051,-.087),pupil,Vector3(1,1,.20))
 		# Eyebrow arches, tapered and slightly angled with distinct profiles.
-		var brow:=sphere(head,.019,Vector3(ex,.029,-.094),hair,Vector3(1.25,.13,.20))
-		brow.rotation.z=side*-.13
+		if not civilian:
+			var brow:=sphere(head,.016,Vector3(ex,.029,-.094),hair,Vector3(1.15,.095,.15))
+			brow.rotation.z=side*-.13
 	if civilian:
 		add_hair(head,hair,feminine or role=="herbalist",role.hash())
 		if weathered:
@@ -417,7 +632,7 @@ static func humanoid(parent: Node3D, style: String, tint: Color, steel_tex:Textu
 	# elbows and knees. No mesh has a gap at these moving joints.
 	var civilian:=style.begins_with("npc")
 	var role:=style.trim_prefix("npc:")
-	var feminine:=role in ["herbalist","merchant","resident2","frontier_captain","archivist"]
+	var feminine:=role in ["herbalist","merchant","resident2","frontier_captain","archivist","leatherworker","jeweler","cook"]
 	var broad:=role in ["smith","hunter","ironwatch"] or not civilian
 	var rig:=pivot(parent)
 	rig.name="ArticulatedCharacter"
@@ -448,7 +663,13 @@ static func humanoid(parent: Node3D, style: String, tint: Color, steel_tex:Textu
 	var gold:=material(Color("#ad8950"),.49,.55)
 	var skin_colors:Array[Color]=[Color("#cba58c"),Color("#bd9477"),Color("#a77d60"),Color("#d0b09a"),Color("#be9784")]
 	var skin_tone:Color=skin_colors[posmod(role.hash(),skin_colors.size())] if civilian else Color("#c4bcb0") if style=="skeleton" else Color("#887d6e")
-	if role in ["smith","hunter","guide","resident3"]:skin_tone=skin_tone.darkened(.085)
+	if civilian:
+		# Match hands/neck to the role's photographic face atlas.
+		if role=="woodworker":skin_tone=Color("#916a53")
+		elif role=="cook":skin_tone=Color("#c6a58c")
+		elif feminine:skin_tone=Color("#c6a58e")
+		elif role in ["smith","hunter","guide","ironwatch","resident3"]:skin_tone=Color("#b7977e")
+		else:skin_tone=Color("#c6a78f")
 	var skin_mat:=material(skin_tone,.91)
 	var hair:=material(Color("#392920") if role=="smith" else Color("#67432d") if role=="herbalist" else Color("#876745") if role=="resident2" else Color("#262521") if role in ["frontier_captain","ironwatch","guide"] else Color("#3d2c25"),.96)
 	var upper:=attachment(skeleton,"torso")

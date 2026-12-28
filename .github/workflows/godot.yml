@@ -72,6 +72,16 @@ jobs:
           if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:|^FAIL:' /tmp/apprenticeship_suite.log; then exit 1; fi
           timeout 110s Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://tests/archery_suite.gd --fixed-fps 60 2>&1 | tee /tmp/archery_suite.log
           if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:|^FAIL:' /tmp/archery_suite.log; then exit 1; fi
+          timeout 160s Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://tests/mobile_combat_suite.gd --fixed-fps 60 2>&1 | tee /tmp/mobile_combat_suite.log
+          if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:|^FAIL:' /tmp/mobile_combat_suite.log; then exit 1; fi
+          timeout 160s Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://tests/waystone_suite.gd --fixed-fps 60 2>&1 | tee /tmp/waystone_suite.log
+          if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:|^FAIL:' /tmp/waystone_suite.log; then exit 1; fi
+          timeout 160s Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://tests/cinematic_art_suite.gd --fixed-fps 60 2>&1 | tee /tmp/cinematic_art_suite.log
+          if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:|^FAIL:' /tmp/cinematic_art_suite.log; then exit 1; fi
+          timeout 160s Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://tests/weapon_art_suite.gd --fixed-fps 60 2>&1 | tee /tmp/weapon_art_suite.log
+          if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:|^FAIL:' /tmp/weapon_art_suite.log; then exit 1; fi
+          timeout 160s Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://tests/gate_landscape_suite.gd --fixed-fps 60 2>&1 | tee /tmp/gate_landscape_suite.log
+          if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:|^FAIL:' /tmp/gate_landscape_suite.log; then exit 1; fi
           timeout 90s Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://tests/scenery_suite.gd --fixed-fps 60 2>&1 | tee /tmp/scenery_suite.log
           if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:' /tmp/scenery_suite.log; then exit 1; fi
           grep -E 'SCENERY TESTS: [0-9]+/[0-9]+ PASS' /tmp/scenery_suite.log
@@ -242,6 +252,16 @@ jobs:
           if ($LASTEXITCODE -ne 0 -or (Select-String -Path apprenticeship_suite.log -Pattern "SCRIPT ERROR|Parse Error|^ERROR:|^FAIL:")) { exit 1 }
           & $engine --headless --path godot --script res://tests/archery_suite.gd --fixed-fps 60 2>&1 | Tee-Object -FilePath archery_suite.log
           if ($LASTEXITCODE -ne 0 -or (Select-String -Path archery_suite.log -Pattern "SCRIPT ERROR|Parse Error|^ERROR:|^FAIL:")) { exit 1 }
+          & $engine --headless --path godot --script res://tests/mobile_combat_suite.gd --fixed-fps 60 2>&1 | Tee-Object -FilePath mobile_combat_suite.log
+          if ($LASTEXITCODE -ne 0 -or (Select-String -Path mobile_combat_suite.log -Pattern "SCRIPT ERROR|Parse Error|^ERROR:|^FAIL:")) { exit 1 }
+          & $engine --headless --path godot --script res://tests/waystone_suite.gd --fixed-fps 60 2>&1 | Tee-Object -FilePath waystone_suite.log
+          if ($LASTEXITCODE -ne 0 -or (Select-String -Path waystone_suite.log -Pattern "SCRIPT ERROR|Parse Error|^ERROR:|^FAIL:")) { exit 1 }
+          & $engine --headless --path godot --script res://tests/cinematic_art_suite.gd --fixed-fps 60 2>&1 | Tee-Object -FilePath cinematic_art_suite.log
+          if ($LASTEXITCODE -ne 0 -or (Select-String -Path cinematic_art_suite.log -Pattern "SCRIPT ERROR|Parse Error|^ERROR:|^FAIL:")) { exit 1 }
+          & $engine --headless --path godot --script res://tests/weapon_art_suite.gd --fixed-fps 60 2>&1 | Tee-Object -FilePath weapon_art_suite.log
+          if ($LASTEXITCODE -ne 0 -or (Select-String -Path weapon_art_suite.log -Pattern "SCRIPT ERROR|Parse Error|^ERROR:|^FAIL:")) { exit 1 }
+          & $engine --headless --path godot --script res://tests/gate_landscape_suite.gd --fixed-fps 60 2>&1 | Tee-Object -FilePath gate_landscape_suite.log
+          if ($LASTEXITCODE -ne 0 -or (Select-String -Path gate_landscape_suite.log -Pattern "SCRIPT ERROR|Parse Error|^ERROR:|^FAIL:")) { exit 1 }
 
           & $engine --headless --path godot --script res://tests/scenery_suite.gd --fixed-fps 60 2>&1 | Tee-Object -FilePath scenery_suite.log
           if ($LASTEXITCODE -ne 0 -or (Select-String -Path scenery_suite.log -Pattern "SCRIPT ERROR|Parse Error|^ERROR:")) { exit 1 }

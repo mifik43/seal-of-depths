@@ -6,6 +6,7 @@ var dungeon:ExpeditionDungeon
 var player:ExpeditionPlayer
 var hud:ExpeditionHUD
 var travel_overlay:ExpeditionTravelTransition
+var waystone_models:Dictionary={}
 var target_glint:ExpeditionTargetIndicator
 var pet_actor:ExpeditionPetActor
 var pet_clock:float=0.0
@@ -285,7 +286,7 @@ func start(next:ExpeditionState,from_crypt:bool=false,from_highlands:bool=false,
 	swing_wait=0.0
 	field_guard_time=0.0
 	player.action_pressed.connect(action)
-	player.set_visual_weapon(state.weapon_visual())
+	player.set_visual_weapon(state.weapon_visual(),state.weapon)
 	for id in ([] if state.is_field_region() else (["golem"] if state.won else []) if state.region=="frontier" else ExpeditionCrypt.MOB_CELLS.keys() if state.region=="crypt" else ExpeditionObsidian.MOB_CELLS.keys() if state.region=="obsidian" else ExpeditionDungeon.ENEMY_CELLS.keys()):
 		if int(state.enemy_hp[id])>0:
 			var enemy:=ExpeditionEnemy.new()
@@ -316,6 +317,7 @@ func start(next:ExpeditionState,from_crypt:bool=false,from_highlands:bool=false,
 		dungeon.herbs_model.visible=state.resource_remaining("herbs")==0
 		if state.gate_open():
 			dungeon.open_gate(false)
+	waystone_models=ExpeditionWaystones.spawn(dungeon,state)
 	for role in ["guardian","mystic"]:
 		var companion:=ExpeditionCompanion.new()
 		dungeon.add_child(companion)
@@ -352,6 +354,75 @@ func visible_between(pos:Vector3)->bool:
 	# may be the ray's endpoint. Only hits well BEFORE the target block.
 	var hit:Dictionary=player.get_world_3d().direct_space_state.intersect_ray(query)
 	return hit.is_empty() or origin.distance_to(hit.position)>=origin.distance_to(target)-0.65
+
+func at_waystone(id:String)->bool:
+	if not started or not waystone_models.has(id) or not ExpeditionWaystones.permitted(id,state):return false
+	var pos:Vector3=waystone_models[id].entry.pos
+	return Vector2(player.position.x-pos.x,player.position.z-pos.z).length()<=2.35 and absf(player.position.y-pos.y)<2.1 and visible_between(pos)
+
+func waystone_safe()->bool:
+	if not state.active_enemy.is_empty():return false
+	if state.is_field_region():
+		for mob in (dungeon as ExpeditionWilds).field_mobs:
+			if mob.live and (mob.hot or mob.hero_engaged) and mob.position.distance_to(player.position)<15.0:return false
+	for npc in dungeon.npcs.values():
+		if npc.provoked and npc.node.position.distance_to(player.position)<15.0:return false
+	return true
+
+func draw_waystone(id:String)->void:
+	hud.clear_service("Путевой камень · "+ExpeditionWaystones.STONES[id].name)
+	hud.add_text("Сначала настрой камень лично. Перемещаться можно только между настроенными камнями, вне боя. Подземелья доступны лишь через сюжетные ворота.")
+	if not at_waystone(id):
+		hud.add_text("Подойди к камню. Для этого направления также должны быть выполнены сюжетные условия.")
+		return
+	if not waystone_safe():
+		hud.add_text("Рядом враги. Сначала выйди из боя.")
+		return
+	if not state.waystones.has(id):
+		hud.add_action("Настроить камень · бесплатно","waystone_attune")
+		return
+	hud.add_text("Настроено: %d/%d · стоимость пути: %d золота · у тебя %d"%[state.waystones.size(),ExpeditionWaystones.STONES.size(),ExpeditionWaystones.FARE,state.gold])
+	for dest in ExpeditionWaystones.STONES:
+		if dest==id:continue
+		var unlocked:bool=state.waystones.has(dest) and ExpeditionWaystones.permitted(dest,state)
+		hud.add_row(ExpeditionWaystones.STONES[dest].name,"Настроен" if unlocked else "Нужно посетить и настроить камень лично","Перенестись" if unlocked else "Не открыт","waystone_go:"+dest,not state.can_waystone_travel(id,dest))
+
+func use_waystone(id:String,destination:String)->void:
+	if not at_waystone(id) or not waystone_safe() or not state.can_waystone_travel(id,destination):
+		hud.notify("Перенос недоступен. Подойди к настроенному камню вне боя.")
+		return
+	var old_region:=state.region
+	var dest:Dictionary=ExpeditionWaystones.STONES[destination]
+	if old_region==dest.region and (not dungeon.grid.is_in_boundsv(dest.arrival) or dungeon.grid.is_point_solid(dest.arrival)):
+		hud.notify("Место назначения занято. Путь не оплачен.")
+		return
+	var animate:bool=DisplayServer.get_name()!="headless" and is_instance_valid(travel_overlay)
+	if animate:
+		sfx.play("transition")
+		player.lock_controls(true)
+		if not await travel_overlay.begin(dest.name,ExpeditionWaystones.STONES[id].name):return
+	if at_waystone(id) and waystone_safe() and state.waystone_travel(id,destination):
+		hud.close_service()
+		if old_region==state.region:
+			# Preserve live creatures/health and scenery in the same loaded
+			# region; moving between its stones is not a map reset.
+			var pos:=ExpeditionDungeon.cell_position(dest.arrival)
+			player.position=pos+Vector3(0,dungeon.ground_height(pos)+.90,0)
+			player.velocity=Vector3.ZERO
+			locked_mob=null;locked_enemy=""
+			gather_orders.clear()
+			update_resources()
+			if dungeon is ExpeditionFrontier:dungeon.apply_daylight(state.world_minutes)
+			update_target()
+			hud.refresh(state,near_target)
+		else:
+			start(state,false,false,dest.arrival)
+		persist_silent()
+		hud.notify("Перенос завершён · "+dest.name)
+	if animate:
+		player.lock_controls(true)
+		await travel_overlay.finish()
+		player.lock_controls(background_paused or hud.service_open)
 
 func update_target()->void:
 	near_target={}
@@ -1240,6 +1311,7 @@ func _physics_process(delta:float)->void:
 			update_target()
 		hud.refresh(state,near_target)
 	hud.update_field_bar(state,field_cooldowns,locked_mob,find_tameable(),locked_enemy)
+	hud.update_mobile_timing(state,field_cooldowns,player.dodge_cooldown,swing_wait,fight_delay,field_guard_time,player.mobile_run,not build_mode.is_empty())
 
 func update_battle_space(enemy:ExpeditionEnemy)->void:
 	state.set_combat_space(player.global_position.distance_to(enemy.global_position),bow_clear(enemy))
@@ -1604,6 +1676,20 @@ func action(id:String)->void:
 	hud.refresh(state,near_target)
 
 func handle_service(id:String)->void:
+	if panel_id.begins_with("waystone:"):
+		var origin:=panel_id.trim_prefix("waystone:")
+		if not ExpeditionWaystones.STONES.has(origin):return
+		if id=="waystone_attune":
+			if at_waystone(origin) and waystone_safe() and state.activate_waystone(origin):
+				ExpeditionWaystones.refresh(waystone_models,origin,state)
+				persist_silent()
+				sfx.play("rune")
+				hud.notify("Камень настроен. Теперь он доступен в сети.")
+			draw_waystone(origin)
+		elif id.begins_with("waystone_go:"):
+			use_waystone(origin,id.trim_prefix("waystone_go:"))
+		return
+	if id=="waystone_attune" or id.begins_with("waystone_go:"):return
 	if id.begins_with("travel:"):
 		var destination:=id.trim_prefix("travel:")
 		var destinations:Dictionary={
@@ -1797,7 +1883,7 @@ func handle_service(id:String)->void:
 	elif id.begins_with("equip:") and panel_id=="inventory":
 		ok=state.equip(id.trim_prefix("equip:"))
 		if ok:
-			player.set_visual_weapon(state.weapon_visual())
+			player.set_visual_weapon(state.weapon_visual(),state.weapon)
 	elif id.begins_with("train:") and panel_id in ["inventory","skills"]:
 		ok=state.train(id.trim_prefix("train:"))
 	elif id.begins_with("use:") and panel_id=="inventory":
@@ -1882,6 +1968,9 @@ func artisan_catalog(role:String)->void:
 func open_panel(id:String)->void:
 	panel_id=id
 	player.lock_controls(true)
+	if id.begins_with("waystone:") and ExpeditionWaystones.STONES.has(id.trim_prefix("waystone:")):
+		draw_waystone(id.trim_prefix("waystone:"))
+		return
 	match id:
 		"guide":
 			hud.clear_service("Радан · капитан")
@@ -2246,9 +2335,13 @@ func open_panel(id:String)->void:
 				hud.add_text("Катакомбы. Найди старинный сундук и победи стража печати. У лагеря: выход в Гавань (3,3), выход в лес (2,3). Северные врата — печать сюжета.")
 			var waypoints:Dictionary={}
 			for entry in dungeon.interactables:
-				if entry.id in ["enter_wilds","exit_wilds","enter_highlands","exit_highlands","enter_harbour","return_dungeon","return_frontier","enter_crypt","exit","city_gate","guild_board","enter_moonwood","exit_moonwood","enter_obsidian","exit_obsidian","obsidian_relic","moon_guide"] or entry.id in ExpeditionCrafting.ROLES:
+				if entry.id in ["enter_wilds","exit_wilds","enter_highlands","exit_highlands","enter_harbour","return_dungeon","return_frontier","enter_crypt","exit","city_gate","guild_board","enter_moonwood","exit_moonwood","enter_obsidian","exit_obsidian","obsidian_relic","moon_guide"] or entry.id in ExpeditionCrafting.ROLES or entry.id.begins_with("waystone:"):
 					waypoints[ExpeditionDungeon.world_cell(entry.pos)]=str(entry.title)
 			hud.add_map(dungeon.grid,cell,waypoints)
+			hud.add_text("Сеть путевых камней · %d/%d настроено"%[state.waystones.size(),ExpeditionWaystones.STONES.size()],18)
+			for stone_id in ExpeditionWaystones.STONES:
+				var stone:Dictionary=ExpeditionWaystones.STONES[stone_id]
+				hud.add_text(stone.name+" · "+("настроен" if state.waystones.has(stone_id) else "не открыт")+" · (%d,%d)"%[stone.cell.x,stone.cell.y],15)
 			for profession_role in ExpeditionCrafting.MENTORS:
 				if state.crafting.stage(profession_role)!=1:continue
 				var lesson:Dictionary=ExpeditionCrafting.MENTORS[profession_role]

@@ -71,6 +71,9 @@ var active_group:String=""
 var group_home_title:String=""
 var dialog_search:LineEdit
 var searchable_cards:Array[Control]=[]
+const MobileArena=preload("res://scripts/mobile_combat_hud.gd")
+var mobile_arena:MobileArena
+var compact_mobile:bool=true
 
 func style(bg:Color,border:Color,radius:int=10)->StyleBoxFlat:
 	var b:=StyleBoxFlat.new()
@@ -158,6 +161,7 @@ func bar(parent:Control,color:Color,caption:String)->ProgressBar:
 func build(is_mobile:bool,mode:String="auto")->void:
 	mobile=is_mobile
 	control_mode=mode
+	compact_mobile=ExpeditionSave.read_compact_mobile()
 	ui_theme=build_theme()
 	root=Control.new()
 	root.theme=ui_theme
@@ -299,6 +303,13 @@ func build(is_mobile:bool,mode:String="auto")->void:
 		b.button_up.connect(func():Input.action_release(move_id))
 		row.add_child(b)
 	touch_controls.visible=mobile
+	if mobile:
+		mobile_arena=MobileArena.new()
+		root.add_child(mobile_arena)
+		mobile_arena.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		mobile_arena.build()
+		mobile_arena.action_requested.connect(func(id:String):action_requested.emit(id))
+		mobile_arena.hide()
 
 	make_creation()
 	dialog=panel_at(Control.PRESET_CENTER,Vector4(-435,-300,435,300))
@@ -400,7 +411,7 @@ func make_creation()->void:
 	var title:=text_label("ПЕЧАТЬ ГЛУБИН",36,Color("#f0d7a2"))
 	title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	c.add_child(title)
-	var subtitle:=text_label("GODOT 4.8  /  ВЕРСИЯ 0.17 · WEB + ANDROID",16,Color("#bccecb"))
+	var subtitle:=text_label("GODOT 4.8  /  ВЕРСИЯ 0.18 · WEB + ANDROID",16,Color("#bccecb"))
 	subtitle.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	c.add_child(subtitle)
 	c.add_child(text_label("Создай героя. Можно начать с катакомб или охотничьих угодий, тренироваться, развиваться и вернуться к сюжетным заданиям. Сохранения браузерной RPG не заменяются.",17))
@@ -414,6 +425,12 @@ func make_creation()->void:
 		if pair[0]==control_mode: controls.select(controls.item_count-1)
 	controls.item_selected.connect(func(_i):layout_requested.emit(str(controls.get_selected_metadata())))
 	control_row.add_child(controls)
+	if mobile:
+		var hud_mode:=button(compact_caption(),func():pass)
+		hud_mode.pressed.connect(func():
+			toggle_compact_mobile()
+			hud_mode.text=compact_caption())
+		c.add_child(hud_mode)
 	c.add_child(text_label("Имя героя",15,Color("#d6c498")))
 	name_field=LineEdit.new()
 	name_field.max_length=24
@@ -475,12 +492,26 @@ func update_creation_preview()->void:
 	if s.has_bow():preview_label.text+="\nЛук: %.0f м · стреляй до сближения. Tab — выбрать цель."%s.bow_reach()
 
 func set_game_layers(value:bool)->void:
-	top_left.visible=value
-	top_right.visible=value
-	menu_bar.visible=value
-	bottom.visible=value
+	var compact:=mobile and compact_mobile and is_instance_valid(mobile_arena)
+	top_left.visible=value and not compact
+	top_right.visible=value and not compact
+	menu_bar.visible=value and not compact
+	bottom.visible=value and not compact
 	crosshair.visible=value
-	touch_controls.visible=value and mobile
+	touch_controls.visible=value and mobile and not compact
+	if is_instance_valid(mobile_arena):
+		mobile_arena.visible=value and compact
+		if not mobile_arena.visible:mobile_arena.release_inputs()
+
+func compact_caption()->String:
+	return "Боевой экран: "+("Компактный" if compact_mobile else "Классический")
+
+func toggle_compact_mobile()->void:
+	if not mobile:return
+	release_inputs()
+	compact_mobile=not compact_mobile
+	ExpeditionSave.write_compact_mobile(compact_mobile)
+	set_game_layers(game_visible and not service_open)
 
 func show_creation()->void:
 	game_visible=false
@@ -499,11 +530,13 @@ func show_game()->void:
 func notify(message:String)->void:
 	message_label.text=message
 	message_until=Time.get_ticks_msec()+6500
+	if is_instance_valid(mobile_arena):mobile_arena.toast(message,message_until)
 	if service_open and is_instance_valid(dialog_notice):
 		dialog_notice.text=message
 		dialog_notice.visible=not message.is_empty()
 
 func update_field_bar(s:ExpeditionState,cooldowns:Dictionary,locked:ExpeditionWildMob,tame:ExpeditionWildMob,classic_lock:String="")->void:
+	if is_instance_valid(mobile_arena):mobile_arena.sync_field(s,cooldowns,locked,tame,classic_lock)
 	field_bar.visible=(s.is_field_region() or s.has_bow()) and s.active_enemy.is_empty()
 	if not field_bar.visible:return
 	for i in range(2):
@@ -574,7 +607,7 @@ func refresh(s:ExpeditionState,target:Dictionary)->void:
 	var fighting:=not s.active_enemy.is_empty()
 	quest_label.visible=full_hints or fighting
 	message_label.visible=full_hints or fighting or Time.get_ticks_msec()<message_until
-	if game_visible and not service_open:top_right.visible=full_hints or fighting or s.is_field_region() or s.has_bow()
+	if game_visible and not service_open:top_right.visible=not (mobile and compact_mobile) and (full_hints or fighting or s.is_field_region() or s.has_bow())
 	category_grid.visible=not fighting
 	stance_grid.visible=fighting
 	for id in stance_buttons:
@@ -616,6 +649,7 @@ func refresh(s:ExpeditionState,target:Dictionary)->void:
 	buttons.ether.disabled=s.quantity("ether")==0 or s.mp>=t.mp
 	buttons.potion.text=("Зелье ×" if mobile else "4 · Зелье ×")+str(s.quantity("potion"))
 	buttons.ether.text=("Мана ×" if mobile else "6 · Мана ×")+str(s.quantity("ether"))
+	if is_instance_valid(mobile_arena):mobile_arena.sync_snapshot(s,target,quest_label.text if full_hints else "")
 
 func clear_service(title:String)->void:
 	release_inputs()
@@ -674,6 +708,9 @@ func open_group(group:String,s:ExpeditionState,sound:bool,building:bool)->void:
 			if building:add_action("Отменить строительство (X)","cancel_build")
 		"system":
 			clear_service("☰ Система")
+			if mobile:dialog_body.add_child(button(compact_caption(),func():
+				toggle_compact_mobile()
+				open_group("system",s,sound,building)))
 			add_action("Подсказки: "+("полные" if full_hints else "минимум"),"hints_toggle")
 			add_action("Сохранить поход (F5)","save")
 			add_action("Личный кабинет и облачные слоты","cloud")
@@ -697,6 +734,10 @@ func update_stamina(value:float,maximum:float,running:bool)->void:
 	stamina_bar.max_value=maximum
 	stamina_bar.value=value
 	stamina_text.text="%d/%d · %s"%[value,maximum,"Бег" if running else "Шаг"]
+	if is_instance_valid(mobile_arena):mobile_arena.set_stamina(value,maximum)
+
+func update_mobile_timing(s:ExpeditionState,cooldowns:Dictionary,dodge_left:float,swing_left:float,turn_left:float,guard_left:float,run_mode:bool,building:bool)->void:
+	if is_instance_valid(mobile_arena):mobile_arena.sync_timing(s,cooldowns,dodge_left,swing_left,turn_left,guard_left,run_mode,building)
 
 func add_tabs(values:Array,selected:String,prefix:String="filter:")->void:
 	var row:=GridContainer.new()
@@ -1151,6 +1192,7 @@ func close_service()->void:
 
 
 func release_inputs()->void:
+	if is_instance_valid(mobile_arena):mobile_arena.release_inputs()
 	if is_instance_valid(mobile_stick):
 		mobile_stick.release()
 	for id in ["move_left","move_right","move_forward","move_back","sprint","look_left","look_right"]:

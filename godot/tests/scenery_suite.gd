@@ -92,7 +92,7 @@ func run()->void:
 	check(town.find_children("CarvedBasin","MeshInstance3D",true,false).size()==1 and town.find_children("FallingWaterJets","MeshInstance3D",true,false).size()==1,"physical basin and water streams")
 	for id in ["leatherworker","woodworker","jeweler","cook"]:
 		check(town.npcs.has(id) and not town.grid.is_point_solid(ExpeditionDungeon.world_cell(town.npcs[id].node.position)),"new accessible independent artisan "+id)
-	check(town.grass.albedo_texture==ExpeditionScenery.GRASS_TEX and town.grass.normal_enabled,"photographic ground and normal depth")
+	check(town.grass.albedo_texture==ExpeditionRealMaterials.MAPS.forest[0] and town.grass.normal_enabled and town.grass.ao_enabled,"photographic ground and normal depth")
 	town.queue_free();await process_frame
 	var field:=ExpeditionWilds.new();root.add_child(field);field.build();await physics_frame
 	check(field.find_children("DistantRockRidge*","MeshInstance3D",true,false).size()>=24,"non-spherical distant ridges")
@@ -105,6 +105,14 @@ func run()->void:
 	check(absf(field.ground_height(Vector3(156,0,68)))<.001 and absf(field.ground_height(Vector3(36,0,132)))<.001 and absf(field.ground_height(Vector3(24,0,56)))<.001,"construction pads and starter camp flat")
 	check(absf(field.ground_height(Vector3(240,0,44)))<.001,"boundary terrain cannot climb over perimeter barrier")
 	check(field.find_children("ContouredEarthTrail*","MeshInstance3D",true,false).size()==4 and field.get_node_or_null("SwayingGrassTufts")!=null,"contoured paths and batched swaying grass")
+	var grass_group:=field.get_node("SwayingGrassTufts")
+	var count:=0
+	var bounded:=true
+	for patch in grass_group.get_children():
+		count+=patch.multimesh.instance_count
+		if patch.visibility_range_end>60 or patch.multimesh.instance_count>300:bounded=false
+	check(count>4500 and grass_group.get_child_count()>20 and bounded,"dense grass patches with spatial culling")
+
 	check(field.gather_models.size()==ExpeditionResources.WILD_NODES.size(),"terrain retains resource nodes")
 	var selected:=Vector2i(ExpeditionBuildRules.TREES[0])
 	check(field.grid.is_point_solid(selected),"tree collisions retained")

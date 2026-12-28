@@ -105,3 +105,15 @@ static func write_full_hints(value:bool)->bool:
 	config.load("user://seal_controls.cfg")
 	config.set_value("controls","full_hints",value)
 	return config.save("user://seal_controls.cfg")==OK
+
+## Independent touch HUD preference; a UI change never alters a hero save.
+static func read_compact_mobile()->bool:
+	var config:=ConfigFile.new()
+	if config.load("user://seal_controls.cfg")!=OK:return true
+	return config.get_value("controls","compact_mobile",true)!=false
+
+static func write_compact_mobile(value:bool)->bool:
+	var config:=ConfigFile.new()
+	config.load("user://seal_controls.cfg")
+	config.set_value("controls","compact_mobile",value)
+	return config.save("user://seal_controls.cfg")==OK

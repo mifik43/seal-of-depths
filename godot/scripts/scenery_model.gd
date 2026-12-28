@@ -11,9 +11,10 @@ const BROADLEAF_TEX:=preload("res://assets/foliage-broadleaf.webp")
 const PINE_TEX:=preload("res://assets/foliage-pine.webp")
 static var cached_contact:ShaderMaterial
 static func ground_material()->StandardMaterial3D:
-	var mat:=MeshFactory.material(Color("#f0eee3"),.97,0,GRASS_TEX,Vector3(23,19,1))
-	mat.normal_enabled=true;mat.normal_texture=GRASS_NORMAL;mat.normal_scale=.62
-	mat.roughness_texture=GRASS_ROUGHNESS
+	# Town soil is now actual photographed leaf litter with subdued colours
+	# rather than the old yellow light-drenched checker.
+	var mat:=ExpeditionRealMaterials.material("forest",Color("#b7b9ad"),Vector3(26,21,1))
+	mat.normal_scale=.85
 	return mat
 
 static func natural_ground()->ShaderMaterial:
@@ -23,61 +24,41 @@ static func natural_ground()->ShaderMaterial:
 		uniform sampler2D ground_color : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 		uniform sampler2D ground_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 		uniform sampler2D ground_rough : filter_linear_mipmap_anisotropic, repeat_enable;
+		uniform sampler2D litter_color : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+		uniform sampler2D litter_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+		uniform sampler2D litter_arm : filter_linear_mipmap_anisotropic, repeat_enable;
 		varying vec3 world_pos;
 		float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 		float n(vec2 p){vec2 i=floor(p);vec2 f=fract(p); f=f*f*(3.0-2.0*f);
 			return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
 		void vertex(){world_pos=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;}
-		void fragment(){vec2 uv=world_pos.xz*.25;
-			float a=n(world_pos.xz*.10);float b=n(world_pos.xz*.9);float macro=n(world_pos.xz*.032);
-			vec3 leaf=texture(ground_color,uv).rgb;
-			vec3 soil=leaf*vec3(1.09,.98,.89);
-			ALBEDO=mix(leaf*vec3(.90,1.09,.86),soil,smoothstep(.26,.76,a+b*.24))*(.74+.38*a+.12*b)*(.79+.44*macro);
-			NORMAL_MAP=texture(ground_normal,uv).rgb; NORMAL_MAP_DEPTH=.68;
-			ROUGHNESS=mix(.88,1.0,texture(ground_rough,uv).r);}
+		void fragment(){vec2 uv=world_pos.xz*.39;
+			float a=n(world_pos.xz*.085);float b=n(world_pos.xz*.85);float macro=n(world_pos.xz*.026);
+			float litter=smoothstep(.33,.73,a+b*.27);
+			vec3 leaf=texture(ground_color,uv).rgb*vec3(.87,.94,.83);
+			vec3 soil=texture(litter_color,uv*.85).rgb*vec3(.94,.89,.83);
+			ALBEDO=mix(leaf,soil,litter)*(.82+.24*a+.1*b)*(.86+.26*macro);
+			NORMAL_MAP=mix(texture(ground_normal,uv).rgb,texture(litter_normal,uv*.85).rgb,litter); NORMAL_MAP_DEPTH=.82;
+			vec3 arm=texture(litter_arm,uv*.85).rgb;
+			ROUGHNESS=mix(texture(ground_rough,uv).r,arm.g,litter);
+			AO=mix(1.,arm.r,litter*.75);}
 	"""
 	var mat:=ShaderMaterial.new();mat.shader=shader
 	mat.set_shader_parameter("ground_color",GRASS_TEX)
 	mat.set_shader_parameter("ground_normal",GRASS_NORMAL)
 	mat.set_shader_parameter("ground_rough",GRASS_ROUGHNESS)
+	mat.set_shader_parameter("litter_color",ExpeditionRealMaterials.MAPS.forest[0])
+	mat.set_shader_parameter("litter_normal",ExpeditionRealMaterials.MAPS.forest[1])
+	mat.set_shader_parameter("litter_arm",ExpeditionRealMaterials.MAPS.forest[2])
 	return mat
 
-static func plaster_material()->ShaderMaterial:
-	var shader:=Shader.new()
-	shader.code="""shader_type spatial;
-		varying vec3 wp;
-		float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
-		float n(vec2 p){vec2 i=floor(p);vec2 f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
-		void vertex(){wp=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;}
-		void fragment(){vec2 p=vec2(wp.x+wp.z,wp.y);
-			float broad=n(p*1.6);float grain=n(p*37.);
-			float grime=exp(-abs(fract(wp.y*.32)-.10)*9.)*.14;
-			ALBEDO=mix(vec3(.43,.36,.25),vec3(.76,.67,.50),broad*.70+.15)*(0.90+.17*grain-grime);
-			ROUGHNESS=.96;}
-	"""
-	var mat:=ShaderMaterial.new();mat.shader=shader
-	return mat
+static func plaster_material()->StandardMaterial3D:
+	return ExpeditionRealMaterials.material("plaster",Color("#e0d9c8"),Vector3(1.0,1.35,1.0))
 
-static func roof_material(terracotta:bool)->ShaderMaterial:
-	var shader:=Shader.new()
-	shader.code="""shader_type spatial;
-		uniform vec3 base_tint : source_color = vec3(.32,.23,.19);
-		float hash(vec2 p){return fract(sin(dot(p,vec2(125.1,311.7)))*43758.54);}
-		void fragment(){
-			vec2 uv=UV*vec2(9.0,12.0);float row=floor(uv.x);
-			uv.y+=mod(row,2.0)*.5;
-			vec2 f=fract(uv);float v=hash(floor(uv));
-			float groove=smoothstep(.01,.08,f.y)*(1.0-smoothstep(.88,.99,f.y));
-			float edge=smoothstep(.02,.13,f.x);
-			float text=sin(f.y*3.14159)*.32+.68;
-			ALBEDO=base_tint*(.72+.57*v)*(.64+.36*groove)*(.76+.24*edge)*text;
-			NORMAL_MAP=vec3(.5+sin(f.x*6.28318)*.14,.5+cos(f.y*6.28318)*.16,.96);NORMAL_MAP_DEPTH=.65;
-			ROUGHNESS=.91;
-		}
-	"""
-	var mat:=ShaderMaterial.new();mat.shader=shader
-	mat.set_shader_parameter("base_tint",Color("#99513d") if terracotta else Color("#646d72"))
-	return mat
+static func roof_material(terracotta:bool)->StandardMaterial3D:
+	var m:=ExpeditionRealMaterials.material("tile" if terracotta else "slate",Color("#c8c0b3") if terracotta else Color("#b7bdc2"),Vector3(1.35,2.1,1.0))
+	m.normal_scale=.92
+	return m
 
 static func mesh_material(mat:Material,parent:Node3D,st:SurfaceTool,name_value:String)->MeshInstance3D:
 	st.index()
@@ -258,10 +239,8 @@ static func tree(root:Node3D,h:float,wood:StandardMaterial3D,seed_value:int,pine
 			leaf_cloud(greens,rng,end,h*.205,76)
 		leaf_cloud(greens,rng,Vector3(lean.x*1.8,h*.94,lean.z),h*.24,112)
 	trunks.generate_tangents()
-	var bark:=wood.duplicate() as StandardMaterial3D
-	bark.albedo_color=Color("#9c8067")
-	bark.uv1_scale=Vector3(1.4,1.6,1)
-	bark.normal_scale=1.02
+	var bark:=ExpeditionRealMaterials.material("bark",Color("#c3b9ab"),Vector3(1.25,1.65,1))
+	bark.normal_scale=1.0
 	mesh_material(bark,root,trunks,"GnarlyTrunkAndBranches")
 	var mat:=StandardMaterial3D.new();mat.albedo_color=Color("#e6f0da")
 	mat.albedo_texture=PINE_TEX if pine else BROADLEAF_TEX
@@ -274,34 +253,85 @@ static func tree(root:Node3D,h:float,wood:StandardMaterial3D,seed_value:int,pine
 	# casting helps mobile/WebGL; trunk remains a genuine occluder.
 	leaves.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
+static func ridge_height(p:Vector2,noise:FastNoiseLite,phase:float)->float:
+	# Several offset peaks share one long ridge, with foothills rather than a
+	# single radial cone. The smooth envelope blends into the distant ground.
+	var x:=p.x;var z:=p.y
+	var edge:=(1.0-smoothstep(.62,1.0,absf(x)))*(1.0-smoothstep(.59,1.0,absf(z)))
+	var spine:=.20*sin(x*3.4+phase)+.10*sin(x*8.6+phase*.6)
+	var peaks:=.43+.25*sin(x*5.4+phase)+.13*cos(x*10.4-phase*.9)
+	var ridge:=exp(-pow((z-spine)/.39,2))*peaks
+	var foothills:=.18*exp(-pow((z+.36)/.47,2))
+	var detail:=noise.get_noise_2d(x*4.3,z*4.3)*.125
+	var gully:=absf(noise.get_noise_2d(x*8.7+42,z*12.7))*.08
+	return maxf(0.0,edge*(ridge+foothills+detail-gully))
+
 static func mountain(parent:Node3D,center:Vector3,radius:float,height:float,seed_value:int,snow:bool)->void:
 	var rng:=RandomNumberGenerator.new();rng.seed=seed_value
-	const N:=18
-	var rim:Array[Vector3]=[]
-	var profile:Array[float]=[]
-	for i in range(N):
-		profile.append(rng.randf_range(.73,1.18))
-	var st:=SurfaceTool.new();st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var prev:=PackedVector3Array()
-	for row in range(6):
-		var t:=float(row)/5
-		var radial:=pow(1.0-t,.78)*radius
-		var ring:=PackedVector3Array()
-		for i in range(N):
-			var angle:=float(i)*TAU/N
-			var ratio:float=profile[i]*(.94+.10*sin(angle*3.0+row))
-			ring.append(Vector3(cos(angle)*radial*ratio+t*t*radius*.14,height*t+sin(angle*5.0+row)*height*.055*(1-t),sin(angle)*radial*ratio*.83-t*t*radius*.12))
-		if row>0:
-			for i in range(N):
-				var j:=(i+1)%N
-				var normal:=Vector3(prev[i].x+prev[j].x,radius*.60,prev[i].z+prev[j].z).normalized()
-				var tint:=Color("#596c62").lerp(Color("#899182"),rng.randf_range(.08,.84)) if not snow else Color("#6a747a").lerp(Color("#9ba7ae"),rng.randf_range(.03,.85))
-				if snow and row>=4:tint=tint.lerp(Color("#d1dce0"),.72 if row==4 else .94)
-				polygon(st,PackedVector3Array([prev[i],prev[j],ring[j],ring[i]]),normal,tint)
-		prev=ring
-	var mat:=StandardMaterial3D.new();mat.vertex_color_use_as_albedo=true;mat.roughness=.98
-	var model:=mesh_material(mat,parent,st,"DistantRockRidge")
-	model.position=center;model.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var noise:=FastNoiseLite.new();noise.seed=seed_value;noise.frequency=.62
+	noise.fractal_octaves=3
+	var phase:=rng.randf_range(0,TAU)
+	const NX:=41
+	const NZ:=29
+	var wide:=radius*1.67;var deep:=radius*1.14;var hscale:=height*.83
+	var samples:=PackedFloat32Array();samples.resize(NX*NZ)
+	var v:=PackedVector3Array();var n:=PackedVector3Array()
+	var uv:=PackedVector2Array();var colors:=PackedColorArray();var indices:=PackedInt32Array()
+	for z in range(NZ):
+		for x in range(NX):
+			var q:=Vector2(float(x)/(NX-1)*2.0-1.0,float(z)/(NZ-1)*2.0-1.0)
+			var h:=ridge_height(q,noise,phase)*hscale
+			samples[z*NX+x]=h;v.append(Vector3(q.x*wide,h,q.y*deep))
+			uv.append(Vector2(q.x*wide*.20,q.y*deep*.20))
+	var dx:=2.0*wide/(NX-1);var dz:=2.0*deep/(NZ-1)
+	for z in range(NZ):
+		for x in range(NX):
+			var k:=z*NX+x
+			var h:=samples[k]
+			var grad_x:=(samples[z*NX+mini(x+1,NX-1)]-samples[z*NX+maxi(x-1,0)])/(dx*2.0)
+			var grad_z:=(samples[mini(z+1,NZ-1)*NX+x]-samples[maxi(z-1,0)*NX+x])/(dz*2.0)
+			var normal:=Vector3(-grad_x,1,-grad_z).normalized()
+			n.append(normal)
+			var slope:=1.0-normal.y
+			var altitude:=h/maxf(hscale,.1)
+			var grain:=noise.get_noise_2d(float(x)*.24,float(z)*.29)*.5+.5
+			var low:=Color("#758d79") if not snow else Color("#768790")
+			var rock:=Color("#929d96") if not snow else Color("#9ea7b0")
+			var tint:=low.lerp(rock,clampf(slope*2.5+altitude*.49+grain*.19,0,1))
+			if snow:
+				var snowline:=smoothstep(.40,.66,altitude+grain*.085-slope*.22)
+				tint=tint.lerp(Color("#e1e9ed"),snowline*.94)
+			colors.append(tint)
+	for z in range(NZ-1):
+		for x in range(NX-1):
+			var i:=z*NX+x
+			indices.append_array(PackedInt32Array([i,i+1,i+NX,i+1,i+NX+1,i+NX]))
+	var arrays:Array=[];arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX]=v;arrays[Mesh.ARRAY_NORMAL]=n
+	arrays[Mesh.ARRAY_TEX_UV]=uv;arrays[Mesh.ARRAY_COLOR]=colors;arrays[Mesh.ARRAY_INDEX]=indices
+	var mesh:=ArrayMesh.new();mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+	var mat:=StandardMaterial3D.new();mat.vertex_color_use_as_albedo=true
+	mat.vertex_color_is_srgb=true;mat.roughness=.97;mat.albedo_color=Color("#bfc8cb")
+	# Mipmapped stone phototexture supplies fine details while vertex colours
+	# give the rolling terrain continuous forest, scree and snow lines.
+	mat.albedo_texture=preload("res://assets/material-stone-v1.webp")
+	mat.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	var placement:=center
+	# These are backdrop silhouettes only. Broadening the terrain must never
+	# create a non-colliding rock inside the region players can walk in.
+	if parent is ExpeditionDungeon:
+		var limit:=Vector2(parent.grid.region.size-Vector2i.ONE)*ExpeditionDungeon.CELL
+		var distances:=Vector4(-center.x,center.x-limit.x,-center.z,center.z-limit.y)
+		var greatest:=maxf(maxf(distances.x,distances.y),maxf(distances.z,distances.w))
+		var margin:=radius*2.10+3.0
+		if greatest==distances.x:placement.x=minf(center.x,-margin)
+		elif greatest==distances.y:placement.x=maxf(center.x,limit.x+margin)
+		elif greatest==distances.z:placement.z=minf(center.z,-margin)
+		else:placement.z=maxf(center.z,limit.y+margin)
+	var model:=MeshFactory.instance(parent,mesh,mat,placement)
+	model.name="DistantRockRidge_%d"%seed_value
+	model.rotation.y=rng.randf_range(-.45,.45)+atan2(center.x,center.z)*.30
+	model.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 static func circular_loft(parent:Node3D,profile:Array,mat:Material,label:String)->MeshInstance3D:
 	var st:=SurfaceTool.new();st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -327,8 +357,10 @@ static func water_material()->ShaderMaterial:
 			float w=sin(wp.x*8.6+wp.z*6.4-TIME*3.1)*.5+.5;
 			float b=sin(wp.z*18.0-wp.x*3.8+TIME*3.7)*.5+.5;
 			float c=sin(wp.x*27.0+wp.z*21.0-TIME*1.17)*.5+.5;
-			ALBEDO=mix(vec3(.07,.22,.28),vec3(.36,.58,.60),w*.47+b*.18+c*.06);
-			ROUGHNESS=.20;METALLIC=.17;SPECULAR=.65;
+			float fresnel=pow(1.0-clamp(abs(dot(NORMAL,VIEW)),0.0,1.0),4.0);
+			vec3 deep=mix(vec3(.055,.105,.112),vec3(.14,.21,.23),w*.35+b*.12+c*.05);
+			ALBEDO=mix(deep,vec3(.32,.39,.45),fresnel*.72);
+			ROUGHNESS=.16;METALLIC=0.0;SPECULAR=.52;
 			NORMAL_MAP=vec3(.5+(b-.5)*.24,.5+(w-.5)*.25,.97);NORMAL_MAP_DEPTH=.8;}
 	"""
 	var mat:=ShaderMaterial.new();mat.shader=shader
@@ -381,29 +413,30 @@ static func flame(parent:Node3D,p:Vector3,height:float,radius:float)->void:
 	instance.position=p;instance.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 static func natural_trail()->ShaderMaterial:
-	# Faded dirt tracks follow physical terrain, with irregular grass
-	# shoulders instead of hovering wooden/stone-textured rectangles.
 	var shader:=Shader.new()
 	shader.code="""shader_type spatial;
 		render_mode cull_disabled,blend_mix,depth_draw_never;
-		uniform sampler2D ground_detail : source_color, filter_linear_mipmap, repeat_enable;
+		uniform sampler2D ground_detail : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+		uniform sampler2D ground_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+		uniform sampler2D ground_arm : filter_linear_mipmap_anisotropic, repeat_enable;
 		varying vec3 wp;
 		float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 		float n(vec2 p){vec2 i=floor(p);vec2 f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
 		void vertex(){wp=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;}
 		void fragment(){
-			vec3 gravel=texture(ground_detail,wp.xz*.60).rgb;
-			float dirt=n(wp.xz*4.);float broad=n(wp.xz*.35);
-			vec3 earth=mix(vec3(.26,.17,.095),vec3(.55,.41,.26),dirt*.58+broad*.42);
-			float tracks=1.-abs(abs(UV.x-.5)-.20)*3.1;
-			ALBEDO=(earth*.73+gravel*.27)*(.91+.12*clamp(tracks,0.,1.));
+			vec2 coords=wp.xz*.48;
+			vec3 gravel=texture(ground_detail,coords).rgb;
+			float broad=n(wp.xz*.32);
+			ALBEDO=gravel*vec3(.88,.81,.72)*(.88+.21*broad);
+			NORMAL_MAP=texture(ground_normal,coords).rgb; NORMAL_MAP_DEPTH=.82;
+			vec3 arm=texture(ground_arm,coords).rgb; AO=arm.r; ROUGHNESS=arm.g;
 			float edge=min(UV.x,1.-UV.x);
-			ALPHA=smoothstep(.04,.23,edge+(n(wp.xz*5.)-.5)*.11);
-			ROUGHNESS=.96;
-		}
+			ALPHA=smoothstep(.035,.23,edge+(n(wp.xz*4.5)-.5)*.11);}
 	"""
 	var mat:=ShaderMaterial.new();mat.shader=shader
-	mat.set_shader_parameter("ground_detail",GRASS_TEX)
+	mat.set_shader_parameter("ground_detail",ExpeditionRealMaterials.MAPS.trail[0])
+	mat.set_shader_parameter("ground_normal",ExpeditionRealMaterials.MAPS.trail[1])
+	mat.set_shader_parameter("ground_arm",ExpeditionRealMaterials.MAPS.trail[2])
 	return mat
 
 static func contact_material()->ShaderMaterial:
@@ -516,20 +549,26 @@ static func floor_relief(world:ExpeditionDungeon,floor_mat:StandardMaterial3D)->
 	MeshFactory.merge_visuals(small)
 
 static func grass_mesh()->ArrayMesh:
-	# Multimesh uses a tuft of curved narrow blades rather than one prism.
-	# One atlas-free low-poly tuft = 12 crossed curved triangles.
+	# Narrow curving blades with continuous silhouette and dry tips.
 	var st:=SurfaceTool.new();st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var rng:=RandomNumberGenerator.new();rng.seed=8842
-	for i in range(6):
-		var a:=rng.randf_range(0,TAU)
-		var side:=Vector3(cos(a),0,sin(a))
-		var direction:=Vector3(-sin(a),0,cos(a))
-		var base:=side*rng.randf_range(.015,.070)
-		var h:=rng.randf_range(.27,.44)
-		var mid:=base+Vector3.UP*h*.48+direction*.06
-		var tip:=base+Vector3.UP*h+direction*.14
-		polygon(st,PackedVector3Array([base-side*.021,base+side*.021,mid+side*.014,mid-side*.014]),direction,Color("#5a813e"))
-		polygon(st,PackedVector3Array([mid-side*.014,mid+side*.014,tip]),direction,Color("#77994c"))
+	for i in range(9):
+		var angle:=rng.randf_range(0,TAU)
+		var side:=Vector3(cos(angle),0,sin(angle))
+		var direction:=Vector3(-sin(angle),0,cos(angle))
+		var base:=side*rng.randf_range(.015,.095)
+		var h:=rng.randf_range(.19,.42)
+		var width:=rng.randf_range(.012,.024)
+		var lean:=rng.randf_range(.08,.19)
+		var prev:=base;var old_width:=width
+		for j in range(1,5):
+			var frac:=float(j)/4
+			var next:=base+Vector3.UP*h*(frac-.12*frac*frac)+direction*lean*frac*frac
+			var nw:=width*(1.0-frac*.86)
+			var col:=Color("#58704a").lerp(Color("#b1ba81"),frac*.65)
+			if j==4:col=col.lerp(Color("#bbad78"),rng.randf()*.44)
+			polygon(st,PackedVector3Array([prev-side*old_width,prev+side*old_width,next+side*nw,next-side*nw]),(direction+Vector3.UP*.55).normalized(),col)
+			prev=next;old_width=nw
 	return st.commit()
 
 static func grass_material()->ShaderMaterial:
@@ -543,7 +582,7 @@ static func grass_material()->ShaderMaterial:
 			float bend=sin(TIME*1.75+wp.x*.7+wp.z*.43)+sin(TIME*2.7+wp.z*.61)*.37;
 			VERTEX.x+=bend*h*h*.32;VERTEX.z+=cos(TIME*1.35+wp.x*.6)*h*h*.16;
 		}
-		void fragment(){ALBEDO=COLOR.rgb;ROUGHNESS=.96;}
+		void fragment(){ALBEDO=COLOR.rgb*vec3(.92,.97,.86);ROUGHNESS=.94;}
 	"""
 	var mat:=ShaderMaterial.new();mat.shader=shader
 	return mat

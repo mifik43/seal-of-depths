@@ -129,10 +129,7 @@ func make_deep_gate()->void:
 	gate_shape.shape=shape
 	gate_shape.position.y=1.75
 	gate.add_child(gate_shape)
-	for i in range(-4,5):
-		MeshFactory.box(gate,Vector3(0.16,3.4,0.18),Vector3(float(i)*0.43,1.7,0),bronze_mat)
-	for y in [0.35,1.6,3.1]:
-		MeshFactory.box(gate,Vector3(3.8,0.16,0.23),Vector3(0,y,0),bronze_mat)
+	gate_leaves=ExpeditionGateArt.build_pair(gate,3.8,3.4,bronze_mat,wood_mat,false)
 	marker(gate,"Врата Забытых",3.7)
 	interactables.append({"id":"deep_gate","pos":gate.position,"title":"Врата Забытых"})
 
@@ -142,7 +139,7 @@ func open_deep_gate()->void:
 	gate_opened=true
 	grid.set_point_solid(DEEP_GATE,false)
 	gate_shape.set_deferred("disabled",true)
-	create_tween().tween_property(gate,"position:y",4.1,0.85)
+	ExpeditionGateArt.open_pair(gate_leaves)
 
 func make_core(c:Vector2i)->void:
 	core=MeshFactory.pivot(self,cell_position(c))

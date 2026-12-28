@@ -39,11 +39,6 @@ func build()->void:
 	grid.set_point_solid(OBSIDIAN_GATE,true)
 	ExpeditionScenery.masonry(self,stone_mat,4.06)
 	ExpeditionScenery.floor_relief(self,floor_mat)
-	for entry in [[Vector2i(0,3),Vector3(.58,0,0)],[Vector2i(7,2),Vector3(-.58,0,0)],[Vector2i(10,2),Vector3(0,0,.58)],[Vector2i(15,5),Vector3(-.58,0,0)],[Vector2i(7,11),Vector3(.58,0,0)],[Vector2i(18,11),Vector3(-.58,0,0)]]:
-		var c:Vector2i=entry[0]
-		var offset:Vector3=entry[1]
-		# Relief projects a little from the solid wall, retaining clear routes.
-		ExpeditionScannedProps.spawn(self,"cliff",cell_position(c)+offset+Vector3(0,-.05,0),Vector3(3.95,4.0,3.95),float(c.x+c.y)*.31)
 	add_arch(DOORS[0],true)
 	add_arch(DOORS[1],false)
 	build_obsidian_gate()
@@ -125,11 +120,7 @@ func build_obsidian_gate()->void:
 	gate_shape=CollisionShape3D.new()
 	var shape:=BoxShape3D.new();shape.size=Vector3(3.9,3.8,.47)
 	gate_shape.shape=shape;gate_shape.position.y=1.9;gate.add_child(gate_shape)
-	for i in range(-4,5):
-		MeshFactory.box(gate,Vector3(.16,3.6,.18),Vector3(i*.43,1.8,0),bronze_mat)
-		MeshFactory.cylinder(gate,0,.10,.25,Vector3(i*.43,.14,0),bronze_mat,Vector3(PI,0,0))
-	for y in [.42,1.8,3.3]:
-		MeshFactory.box(gate,Vector3(3.87,.17,.22),Vector3(0,y,0),bronze_mat)
+	gate_leaves=ExpeditionGateArt.build_pair(gate,3.86,3.6,bronze_mat,wood_mat,false)
 	marker(gate,"Врата дракона · победите стражей",3.7)
 
 func solid_architecture(c:Vector2i)->bool:
@@ -139,7 +130,6 @@ func sync_obsidian(s:ExpeditionState,animated:bool=true)->void:
 	if s.obsidian_gate_open() and not gate_opened:
 		gate_opened=true;grid.set_point_solid(OBSIDIAN_GATE,false)
 		gate_shape.set_deferred("disabled",true)
-		if animated:create_tween().tween_property(gate,"position:y",4.4,.85)
-		else:gate.position.y=4.4
+		ExpeditionGateArt.open_pair(gate_leaves,animated)
 	if s.moon_quest>=2 and is_instance_valid(relic_crystal):
 		relic_crystal.hide();relic_light.light_energy=.16

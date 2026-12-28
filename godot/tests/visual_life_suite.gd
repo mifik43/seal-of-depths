@@ -12,11 +12,14 @@ func shot(game:Node3D,pos:Vector3,yaw:float,pitch:float,filename:String)->void:
 	await RenderingServer.frame_post_draw
 	var output:=OS.get_environment("SEAL_VISUAL_DIR")+"/"+filename+".png"
 	var img:=root.get_texture().get_image()
-	if img==null:
+	if img==null or img.is_empty():
 		printerr("No rendered frame")
 		quit(1)
 		return
-	print("VISUAL ",filename," ",img.save_png(output))
+	var result:=img.save_png(output)
+	if result!=OK:
+		printerr("Screenshot write failed ",output);quit(1);return
+	print("VISUAL ",filename," OK")
 func run()->void:
 	var game:Node3D=load("res://scenes/expedition.tscn").instantiate()
 	root.add_child(game);await process_frame
@@ -30,6 +33,9 @@ func run()->void:
 	await process_frame
 	await shot(game,Vector3(19,0,38),-PI/2,-.03,"harbour")
 	await shot(game,Vector3(26,0,43.2),-PI/2,-.05,"smith")
+	game.state.world_minutes=1090
+	game.dungeon.apply_daylight(1090)
+	await shot(game,Vector3(19,0,38),-PI/2,-.03,"harbour_dusk")
 	game.state.travel("wilds")
 	game.start(game.state)
 	await process_frame

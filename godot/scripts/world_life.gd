@@ -124,7 +124,7 @@ func build_clouds()->void:
 			vec3 dark=mix(vec3(.12,.17,.26),vec3(.62,.67,.73),illumination);
 			vec3 white=mix(vec3(.28,.35,.47),vec3(.98,.96,.91),illumination);
 			ALBEDO=mix(dark,white,light);
-			ALPHA=density*.83;
+			ALPHA=density*.23;
 		}
 	"""
 	cloud_material=ShaderMaterial.new();cloud_material.shader=shader
@@ -133,7 +133,7 @@ func build_clouds()->void:
 		var plane:=PlaneMesh.new()
 		plane.size=Vector2(rng.randf_range(31,51),rng.randf_range(18,30))
 		var x:=fmod(float(i)*bounds.x/float(cloud_count)*1.5,bounds.x+50)-14
-		var node:=MeshFactory.instance(self,plane,cloud_material,Vector3(x,rng.randf_range(17,29),rng.randf_range(-10,bounds.y+8)),Vector3(rng.randf_range(-.12,.12),rng.randf_range(0,TAU),rng.randf_range(-.10,.10)))
+		var node:=MeshFactory.instance(self,plane,cloud_material,Vector3(x,rng.randf_range(35,55),rng.randf_range(-10,bounds.y+8)),Vector3(rng.randf_range(-.12,.12),rng.randf_range(0,TAU),rng.randf_range(-.10,.10)))
 		node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		clouds.append({"node":node,"start_x":x,"speed":rng.randf_range(.55,1.07),"width":plane.size.x})
 

@@ -2,7 +2,7 @@ class_name ExpeditionState
 extends RefCounted
 ## Pure, testable campaign rules. World and UI may not invent item prices,
 ## damage, experience, or rewards. Separate from the legacy web campaign.
-const VERSION := 12
+const VERSION := 13
 const RACES := {
 	"human": {"name": "Человек", "hp": 6, "mp": 6, "atk": 1, "def": 0},
 	"elf": {"name": "Эльф", "hp": 0, "mp": 14, "atk": 2, "def": 0},
@@ -228,6 +228,7 @@ var companion_guard:bool=false
 var wild_origin:String="dungeon"
 var contracts:Dictionary={}
 var field_discoveries:Dictionary={}
+var waystones:Dictionary={}
 const HUNTS:={
 	"wolf":{"title":"Стая у рощи","need":3,"xp":55,"gold":20},
 	"bog":{"title":"Болотные огоньки","need":4,"xp":60,"gold":22},
@@ -336,6 +337,7 @@ func new_hero(hero: String, race: String, school: String) -> bool:
 	ally_focus={"guardian":50,"mystic":50}
 	companion_guard=false
 	field_discoveries={}
+	waystones={}
 	contracts={}
 	for k in HUNTS:
 		contracts[k]={"active":false,"count":0,"completed":0}
@@ -751,6 +753,25 @@ func travel(destination:String)->bool:
 	if destination=="wilds" and region!="highlands":
 		wild_origin=region
 	region=destination
+	return true
+
+func activate_waystone(id:String)->bool:
+	if not active_enemy.is_empty() or waystones.has(id) or not ExpeditionWaystones.permitted(id,self):return false
+	if ExpeditionWaystones.STONES[id].region!=region:return false
+	waystones[id]=true
+	return true
+
+func can_waystone_travel(origin:String,destination:String)->bool:
+	return active_enemy.is_empty() and origin!=destination and gold>=ExpeditionWaystones.FARE and waystones.has(origin) and waystones.has(destination) and ExpeditionWaystones.permitted(origin,self) and ExpeditionWaystones.permitted(destination,self) and ExpeditionWaystones.STONES[origin].region==region
+
+func waystone_travel(origin:String,destination:String)->bool:
+	if not can_waystone_travel(origin,destination):return false
+	var next_region:String=ExpeditionWaystones.STONES[destination].region
+	gold-=ExpeditionWaystones.FARE
+	# Only the two valid legacy approach regions may be stored in wild_origin.
+	if next_region=="wilds" and region=="frontier":wild_origin="frontier"
+	region=next_region
+	advance_world(ExpeditionWaystones.MINUTES)
 	return true
 
 func gather_frontier(id:String)->bool:
@@ -1318,7 +1339,7 @@ func claim_moon_hunt(kind:String)->bool:
 	return true
 
 func save_data() -> Dictionary:
-	return {"version":VERSION,"hero_name":hero_name,"race":race_id,"class":class_id,"level":level,"xp":xp,"points":points,"gold":gold,"hp":hp,"mp":mp,"training":training.duplicate(),"inventory":inventory.duplicate(),"weapon":weapon,"armor":armor,"accessory":accessory,"enemy_hp":enemy_hp.duplicate(),"quest":quest,"chest":chest_opened,"herbs":herbs_collected,"won":won,"region":region,"frontier_ore":frontier_ore,"frontier_herbs":frontier_herbs,"smith_stage":smith_stage,"herb_stage":herb_stage,"city_reward":city_reward,"talents":talents.duplicate(),"deep_quest":deep_quest,"deep_clues":deep_clues.duplicate(),"deep_runes":deep_runes,"deep_attempts":deep_attempts,"deep_trap":deep_trap,"deep_cache":deep_cache,"deep_reward":deep_reward,"wild_origin":wild_origin,"contracts":contracts.duplicate(true),"field_discoveries":field_discoveries.duplicate(),"world_destroyed":world_destroyed.duplicate(),"resource_ready":resource_ready.duplicate(),"npc_sim":npc_sim.save_data(),"crafting":crafting.save_data(),"guilds":guilds.save_data(),"settlement":settlement.save_data(),"pets":pets.duplicate(true),"field_spell_slots":field_spell_slots.duplicate(),"buildings":buildings.duplicate(),"companions":companions.duplicate(),"ally_roster":ally_roster.duplicate(true),"ally_focus":ally_focus.duplicate(),"world_minutes":world_minutes,"camp_stage":camp_stage,"camp_processed":camp_processed,"camp_night_kills":camp_night_kills,"survey_claimed":survey_claimed,"storage":storage.duplicate(true),"highland_quest":highland_quest,"highland_sites":highland_sites.duplicate(),"highland_boss":highland_boss,"highland_reward":highland_reward,"moon_quest":moon_quest,"moon_sites":moon_sites.duplicate(),"moon_reward":moon_reward,"moon_hunts":moon_hunts.duplicate(true)}
+	return {"version":VERSION,"hero_name":hero_name,"race":race_id,"class":class_id,"level":level,"xp":xp,"points":points,"gold":gold,"hp":hp,"mp":mp,"training":training.duplicate(),"inventory":inventory.duplicate(),"weapon":weapon,"armor":armor,"accessory":accessory,"enemy_hp":enemy_hp.duplicate(),"quest":quest,"chest":chest_opened,"herbs":herbs_collected,"won":won,"region":region,"frontier_ore":frontier_ore,"frontier_herbs":frontier_herbs,"smith_stage":smith_stage,"herb_stage":herb_stage,"city_reward":city_reward,"talents":talents.duplicate(),"deep_quest":deep_quest,"deep_clues":deep_clues.duplicate(),"deep_runes":deep_runes,"deep_attempts":deep_attempts,"deep_trap":deep_trap,"deep_cache":deep_cache,"deep_reward":deep_reward,"wild_origin":wild_origin,"contracts":contracts.duplicate(true),"field_discoveries":field_discoveries.duplicate(),"waystones":waystones.duplicate(),"world_destroyed":world_destroyed.duplicate(),"resource_ready":resource_ready.duplicate(),"npc_sim":npc_sim.save_data(),"crafting":crafting.save_data(),"guilds":guilds.save_data(),"settlement":settlement.save_data(),"pets":pets.duplicate(true),"field_spell_slots":field_spell_slots.duplicate(),"buildings":buildings.duplicate(),"companions":companions.duplicate(),"ally_roster":ally_roster.duplicate(true),"ally_focus":ally_focus.duplicate(),"world_minutes":world_minutes,"camp_stage":camp_stage,"camp_processed":camp_processed,"camp_night_kills":camp_night_kills,"survey_claimed":survey_claimed,"storage":storage.duplicate(true),"highland_quest":highland_quest,"highland_sites":highland_sites.duplicate(),"highland_boss":highland_boss,"highland_reward":highland_reward,"moon_quest":moon_quest,"moon_sites":moon_sites.duplicate(),"moon_reward":moon_reward,"moon_hunts":moon_hunts.duplicate(true)}
 
 static func integer(value: Variant, lo: int, hi: int) -> bool:
 	return (typeof(value)==TYPE_INT or typeof(value)==TYPE_FLOAT) and is_finite(float(value)) and float(value)==floor(float(value)) and float(value)>=lo and float(value)<=hi
@@ -1606,6 +1627,9 @@ static func load_data(raw: Variant) -> ExpeditionState:
 			if not bool(entry.permanent) and int(entry.until)>old_minute:
 				entry.until=mini(1000000000,int(entry.until)+offline_minutes)
 			s.sync_ally(role)
+	if int(d.version)>=13:
+		if not ExpeditionWaystones.validate(d.get("waystones"),s):return null
+		s.waystones=d.waystones.duplicate()
 	var t:=s.stats()
 	if not integer(d.hp,1,t.hp) or not integer(d.mp,0,t.mp):
 		return null

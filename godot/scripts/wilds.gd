@@ -114,20 +114,7 @@ func apply_daylight(minutes:int)->void:
 	if minute==clock_last or not is_instance_valid(daylight):
 		return
 	clock_last=minute
-	var hour:=float(minute)/60.0
-	var sun:=maxf(0.0,sin((hour-6.0)*PI/12.0))
-	daylight.rotation_degrees=Vector3(-maxf(8.0,65.0*sun),-36+(hour-12.0)*10.0,0)
-	daylight.light_energy=0.09+1.12*sun
-	daylight.light_color=Color("#9ab6de").lerp(Color("#ffe3c3"),sun)
-	if field_env!=null:
-		field_env.ambient_light_color=Color("#7f9bbb").lerp(Color("#c1cbd2"),sun)
-		field_env.ambient_light_energy=0.33+0.22*sun
-		field_env.fog_light_color=Color("#4a5b82").lerp(Color("#a2adb0"),sun)
-		if field_env.sky and field_env.sky.sky_material is ProceduralSkyMaterial:
-			var sky:=field_env.sky.sky_material as ProceduralSkyMaterial
-			sky.sky_top_color=Color("#131d38").lerp(Color("#456b91"),sun)
-			sky.sky_horizon_color=Color("#40506b").lerp(Color("#d6c6a1"),sun)
-			sky.ground_horizon_color=Color("#35483f").lerp(Color("#a8b48d"),sun)
+	ExpeditionAtmosphere.exterior(field_env,daylight,minute)
 
 func terrain_height(x:float,z:float)->float:
 	# Gentle hills and a wooded ridgeline. A smooth mask protects the
@@ -254,30 +241,67 @@ func tent(c:Vector2i)->void:
 	MeshFactory.cylinder(n,0.08,0.10,3.2,Vector3(0,1.6,0),wood_mat,Vector3(PI/2,0,0))
 
 func grass_clumps()->void:
-	var mm:=MultiMesh.new()
-	mm.transform_format=MultiMesh.TRANSFORM_3D
-	mm.use_colors=true
+	# Several thousand small tufts in spatial chunks, instead of a few sparse
+	# triangular sticks. Frustum/chunk-distance culling bounds phone cost.
+	# Each chunk reuses one mesh/material; walkable paths stay clear.
+	var group:=Node3D.new();group.name="SwayingGrassTufts";add_child(group)
 	var blade:=ExpeditionScenery.grass_mesh()
-	mm.mesh=blade
-	var transforms:Array[Transform3D]=[]
-	for i in range(3600):
-		var p:=Vector3(world_rng.randf_range(4,236),0,world_rng.randf_range(4,164))
-		p.y=ground_height(p)+.02
-		var cell:=world_cell(p)
-		if grid.is_point_solid(cell) or absf(p.z-56)<2.9 or p.x<26:
-			continue
-		var basis:=Basis(Vector3.UP,world_rng.randf_range(0,TAU)).scaled(Vector3(1,world_rng.randf_range(0.55,1.45),1))
-		transforms.append(Transform3D(basis,p))
-	mm.instance_count=transforms.size()
-	for i in range(transforms.size()):
-		mm.set_instance_transform(i,transforms[i])
-		mm.set_instance_color(i,Color("#4c6b36").lerp(Color("#a3ae57"),world_rng.randf()))
-	var holder:=MultiMeshInstance3D.new()
-	holder.multimesh=mm
-	holder.material_override=ExpeditionScenery.grass_material()
-	holder.name="SwayingGrassTufts"
-	holder.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(holder)
+	var mat:=ExpeditionScenery.grass_material()
+	var rng:=RandomNumberGenerator.new();rng.seed=221461
+	var paths:Array=[
+		[Vector2(8,56),Vector2(24,56),Vector2(45,43),Vector2(56,33),Vector2(78,41),Vector2(116,48)],
+		[Vector2(24,56),Vector2(43,66),Vector2(60,78),Vector2(74,81)],
+		[Vector2(116,48),Vector2(148,46),Vector2(168,28),Vector2(205,25)],
+		[Vector2(74,81),Vector2(100,112),Vector2(143,144),Vector2(190,128),Vector2(222,112)]
+	]
+	const SIDE:=20
+	for cz in range(0,164,SIDE):
+		for cx in range(0,236,SIDE):
+			var positions:Array[Transform3D]=[]
+			var colors:Array[Color]=[]
+			for z in range(cz+1,mini(cz+SIDE,164),2):
+				for x in range(cx+1,mini(cx+SIDE,236),2):
+					# Two irregular blades per patch, more varied scale near
+					# the camera rather than uniform dark spikes.
+					for j in range(2):
+						var p:=Vector3(float(x)+rng.randf_range(-.85,.85),0,float(z)+rng.randf_range(-.85,.85))
+						var cell:=world_cell(p)
+						if not grid.is_in_boundsv(cell) or grid.is_point_solid(cell):continue
+						if p.x<5 or p.z<4 or p.x>235 or p.z>163:continue
+						var pt:=Vector2(p.x,p.z)
+						var paved:=false
+						for path_points in paths:
+							for k in range(path_points.size()-1):
+								var nearest:=Geometry2D.get_closest_point_to_segment(pt,path_points[k],path_points[k+1])
+								if nearest.distance_to(pt)<1.9:paved=true;break
+							if paved:break
+						if paved:continue
+						# Less growth on heavily trafficked camp floor, but
+						# still a natural density just outside the settlement.
+						if pt.distance_to(Vector2(22,56))<7 or pt.distance_to(Vector2(150,56))<6:continue
+						var chance:=.72+.24*sin(p.x*.17)*cos(p.z*.13)
+						if rng.randf()>chance:continue
+						p.y=ground_height(p)+.015
+						var size:=rng.randf_range(.60,1.30)
+						var basis:=Basis(Vector3.UP,rng.randf_range(0,TAU)).scaled(Vector3(size,rng.randf_range(.48,1.25),size))
+						positions.append(Transform3D(basis,p))
+						colors.append(Color("#6d8050").lerp(Color("#b5aa71"),rng.randf()*.70))
+			if positions.is_empty():continue
+			var mm:=MultiMesh.new();mm.transform_format=MultiMesh.TRANSFORM_3D;mm.use_colors=true;mm.mesh=blade
+			# Put transforms in chunk-local coordinates so renderer can cull
+			# the whole bounded patch rather than the whole 240m region.
+			mm.instance_count=positions.size()
+			var center:=Vector3(float(cx)+SIDE*.5,0,float(cz)+SIDE*.5)
+			for i in range(positions.size()):
+				var t:=positions[i];t.origin-=center
+				mm.set_instance_transform(i,t);mm.set_instance_color(i,colors[i])
+			var holder:=MultiMeshInstance3D.new();holder.multimesh=mm;holder.material_override=mat
+			holder.name="GrassPatch_%d_%d"%[cx,cz]
+			holder.position=center
+			holder.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			holder.visibility_range_end=54.0
+			holder.visibility_range_end_margin=7.0
+			group.add_child(holder)
 
 func crate(c:Vector2i)->void:
 	grid.set_point_solid(c,true)

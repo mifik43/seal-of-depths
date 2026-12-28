@@ -23,6 +23,7 @@ var grass:StandardMaterial3D
 var roof_mat:StandardMaterial3D
 var foliage:StandardMaterial3D
 var water:StandardMaterial3D
+var house_windows:Array[StandardMaterial3D]=[]
 
 func build()->void:
 	wall_mat=MeshFactory.material(Color("#a9a397"),0.96,0,stone_tex,Vector3(2,2,1))
@@ -85,9 +86,9 @@ func build()->void:
 		tree(c)
 	# Mine: stone entrance and open excavation, visible from the path.
 	for c in [Vector2i(13,2),Vector2i(14,2),Vector2i(15,2),Vector2i(16,2),Vector2i(17,2),Vector2i(13,3),Vector2i(13,4),Vector2i(13,5),Vector2i(17,3),Vector2i(17,4),Vector2i(17,5)]:
-		block(c,3.8,c not in [Vector2i(13,4),Vector2i(14,2),Vector2i(16,2),Vector2i(17,4)])
+		block(c,3.8)
 	for c in [Vector2i(13,4),Vector2i(14,2),Vector2i(16,2),Vector2i(17,4)]:
-		ExpeditionScannedProps.spawn(self,"cliff",cell_position(c),Vector3(3.9,4.15,3.6),float(c.x+c.y)*.27)
+		mine_wall_relief(c)
 	var arch:=MeshFactory.pivot(self,cell_position(Vector2i(15,6)))
 	for x in [-1.6,1.6]:
 		MeshFactory.solid_box(arch,Vector3(0.55,3.3,1),Vector3(x,1.65,0),wall_mat)
@@ -102,7 +103,8 @@ func build()->void:
 	orientation.rotation.y=PI/2
 	var barrier:=MeshFactory.solid_box(orientation,Vector3(3.9,3.4,0.45),Vector3(0,1.7,0),wood_mat)
 	barrier.get_child(0).hide()
-	ExpeditionScannedProps.spawn(barrier,"door",Vector3(0,-1.7,0),Vector3(3.9,3.4,.48))
+	var iron:=MeshFactory.material(Color("#665b53"),.68,.56,steel_tex)
+	gate_leaves=ExpeditionGateArt.build_pair(orientation,3.56,3.4,iron,wood_mat,true)
 	city_barrier=barrier.get_child(1) as CollisionShape3D
 	for x in [-1.8,1.8]:
 		MeshFactory.solid_box(orientation,Vector3(0.34,4.0,0.9),Vector3(x,2,0),wall_mat)
@@ -110,6 +112,18 @@ func build()->void:
 	marker(gate_node,"Железный Дозор",4.3)
 	interactables.append({"id":"city_gate","pos":pos,"title":"Ворота Железного Дозора"})
 	environment_outside()
+
+func mine_wall_relief(c:Vector2i)->void:
+	# Battered sidewall stones remain aligned with the masonry, never rotate
+	# a thin non-uniformly stretched rock across a clear walkable passage.
+	var toward:=Vector3(1,0,0) if c.x==13 else Vector3(-1,0,0) if c.x==17 else Vector3(0,0,1)
+	var tangent:=Vector3(toward.z,0,-toward.x)
+	var root:=MeshFactory.pivot(self,cell_position(c));root.name="MineWallRelief_%d_%d"%[c.x,c.y]
+	for row in range(3):
+		for j in range(3):
+			var pos:=toward*1.80+tangent*((j-1)*1.12)+Vector3(0,.35+row*1.22,0)
+			var chunk:=MeshFactory.rugged_rock(root,.58,pos,wall_mat,Vector3(.42,.92,1.05) if toward.x!=0 else Vector3(1.05,.92,.42),c.x*311+c.y*71+row*3+j)
+			chunk.rotation.y=(j-1)*.07
 
 func block(c:Vector2i,height:float=3.0,show_box:bool=true)->void:
 	grid.set_point_solid(c,true)
@@ -143,42 +157,89 @@ func fortifications()->void:
 func house(c:Vector2i,large:bool)->void:
 	grid.set_point_solid(c,true)
 	var n:=MeshFactory.pivot(self,cell_position(c))
+	n.name="OldTownhouse" if large else "CrofterCottage"
 	ExpeditionScenery.contact(self,self,n.position,2.7,1.0)
-	var h:=3.7 if large else 3.2
+	var h:=4.85 if large else 3.15
+	var rise:=1.40 if large else 1.15
 	MeshFactory.solid_box(n,Vector3(3.7,h,3.65),Vector3(0,h/2,0),wall_mat)
-	# Timber framing, recessed plaster panels, tiled eaves and shutters.
 	var plaster:=ExpeditionScenery.plaster_material()
 	var tile:=ExpeditionScenery.roof_material(large)
+	var timber:=ExpeditionRealMaterials.material("oak",Color("#817260"),Vector3(1.0,1.75,1))
+	var foundation:=ExpeditionRealMaterials.material("wall",Color("#b1aea2"),Vector3(2.0,.38,1))
+	# Glass is deliberately subdued in daylight, warm after sunset.
+	var glass:=MeshFactory.material(Color("#303b40"),.34,.04)
+	glass.emission_enabled=true;glass.emission=Color("#e9ad67");glass.emission_energy_multiplier=.02
+	house_windows.append(glass)
 	for side in [0,1,2,3]:
 		var f:=MeshFactory.pivot(n)
 		f.rotation.y=side*PI/2
-		MeshFactory.box(f,Vector3(3.64,0.55,0.13),Vector3(0,0.275,-1.89),stone_mat)
-		MeshFactory.box(f,Vector3(3.30,h-.83,0.10),Vector3(0,h*.5+.15,-1.91),plaster)
-		for x in [-1.53,1.53]:
-			MeshFactory.box(f,Vector3(.17,h,.20),Vector3(x,h/2,-1.99),wood_mat)
-		for y in [.65,h-.20]:
-			MeshFactory.box(f,Vector3(3.72,.17,.19),Vector3(0,y,-1.99),wood_mat)
-		for x in [-1.18,1.18]:
-			MeshFactory.box(f,Vector3(.74,.88,.12),Vector3(x,1.9,-2.02),wood_mat)
-			MeshFactory.box(f,Vector3(.58,.68,.13),Vector3(x,1.9,-2.10),dark_window())
-			MeshFactory.box(f,Vector3(.07,.77,.13),Vector3(x,1.9,-2.18),wood_mat)
-			MeshFactory.box(f,Vector3(.66,.06,.12),Vector3(x,1.9,-2.18),wood_mat)
-			MeshFactory.box(f,Vector3(.95,.12,.35),Vector3(x,1.45,-2.05),stone_mat)
-			for offset in [-.46,.46]:
-				MeshFactory.box(f,Vector3(.23,.82,.16),Vector3(x+offset,1.9,-2.11),wood_mat)
+		MeshFactory.box(f,Vector3(3.68,.62,.14),Vector3(0,.31,-1.89),foundation)
+		MeshFactory.box(f,Vector3(3.31,h-.88,.10),Vector3(0,h*.5+.15,-1.91),plaster)
+		# Real diagonal half-timber braces meet sill/lintel beams, with
+		# upper storey crossbeams on the taller building.
+		for x in [-1.57,1.57]:
+			MeshFactory.box(f,Vector3(.17,h,.20),Vector3(x,h*.5,-1.995),timber)
+		var rails:Array[float]=[.66,h-.18]
+		if large:rails.append(2.62)
+		for y in rails:
+			MeshFactory.box(f,Vector3(3.70,.17,.19),Vector3(0,y,-1.995),timber)
+		for level in [1.71,3.62] if large else [1.88]:
+			for x in [-1.05,1.05]:
+				house_window(f,Vector3(x,float(level),-2.04),timber,foundation,glass)
+		# Timbers go around the windows; a filled gable avoids the roof void.
+		for direction in [-1,1]:
+			var arm:float=float(direction)
+			MeshFactory.box(f,Vector3(.13,1.05,.17),Vector3(arm*1.35,h-.77,-1.995),timber,Vector3(0,0,-arm*.42))
 		if side==0:
-			ExpeditionScannedProps.spawn(f,"door",Vector3(0,0,-2.16),Vector3(1.10,2.12,.28),PI)
+			ExpeditionScannedProps.spawn(f,"door",Vector3(0,0,-2.16),Vector3(1.12,2.12,.28),PI)
+			MeshFactory.box(f,Vector3(1.28,.13,.36),Vector3(0,.065,-2.06),foundation)
 		else:
-			MeshFactory.box(f,Vector3(.17,h-.7,.15),Vector3(0,h*.5+.18,-2.02),wood_mat)
+			MeshFactory.box(f,Vector3(.16,h-.7,.15),Vector3(0,h*.5+.18,-2.0),timber)
+	var slope:=atan2(rise,1.99)
+	var roof_width:=sqrt(rise*rise+1.99*1.99)+.12
 	for side in [-1,1]:
-		var roof:=MeshFactory.pivot(n,Vector3(side*.94,h+.58,0))
-		roof.rotation.z=-side*.48
-		MeshFactory.box(roof,Vector3(2.36,.20,4.15),Vector3.ZERO,tile)
-		for i in range(7):
-			MeshFactory.box(roof,Vector3(2.40,.065,.09),Vector3(0,.14,-1.97+i*.65),tile)
-		MeshFactory.box(roof,Vector3(2.43,.17,.18),Vector3(0,.05,-2.1),wood_mat)
-	MeshFactory.box(n,Vector3(.45,1.2,.48),Vector3(1.10,h+.68,.80),stone_mat)
-	MeshFactory.box(n,Vector3(.62,.13,.65),Vector3(1.10,h+1.29,.80),wall_mat)
+		var roof:=MeshFactory.pivot(n,Vector3(side*.99,h+rise*.50,0))
+		roof.rotation.z=-side*slope
+		MeshFactory.box(roof,Vector3(roof_width,.14,4.24),Vector3.ZERO,tile).name="WeatheredTileRoof"
+		# Actual roof edges and trim, no evenly spaced huge stripe blocks.
+		for z in [-2.10,2.10]:
+			MeshFactory.box(roof,Vector3(roof_width+.05,.16,.12),Vector3(0,0,z),timber)
+		MeshFactory.box(roof,Vector3(.16,.18,4.22),Vector3(side*(roof_width*.5-.07),-.01,0),timber)
+	# Two closed triangular gables with roof-aligned timber rafters.
+	for z in [-1.85,1.85]:
+		var st:=SurfaceTool.new();st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var normal:=Vector3(0,0,signf(z))
+		ExpeditionScenery.polygon(st,PackedVector3Array([Vector3(-1.85,h,z),Vector3(1.85,h,z),Vector3(0,h+rise,z)]),normal,Color.WHITE,PackedVector2Array([Vector2(0,1),Vector2(1,1),Vector2(.5,0)]))
+		st.generate_tangents()
+		MeshFactory.instance(n,st.commit(),plaster).name="ClosedGable"
+		MeshFactory.box(n,Vector3(.11,rise,.14),Vector3(0,h+rise*.5,z),timber)
+		var roofbeam:=sqrt(1.85*1.85+rise*rise)
+		for side in [-1,1]:
+			MeshFactory.box(n,Vector3(.12,roofbeam,.14),Vector3(side*.925,h+rise*.50,z),timber,Vector3(0,0,side*(PI/2-slope)))
+	MeshFactory.cylinder(n,.10,.10,4.19,Vector3(0,h+rise+.045,0),tile,Vector3(PI/2,0,0))
+	# Thick, weathered masonry chimney and actual cap aperture.
+	var chimney:=MeshFactory.pivot(n,Vector3(1.10,h+rise*.62,.80))
+	MeshFactory.box(chimney,Vector3(.49,1.05,.51),Vector3(0,.46,0),foundation)
+	MeshFactory.box(chimney,Vector3(.62,.14,.64),Vector3(0,1.0,0),foundation)
+	MeshFactory.box(chimney,Vector3(.34,.035,.35),Vector3(0,1.075,0),MeshFactory.material(Color("#242321"),.96))
+
+func house_window(parent:Node3D,p:Vector3,timber:StandardMaterial3D,foundation:StandardMaterial3D,glass:StandardMaterial3D)->void:
+	var frame:=MeshFactory.pivot(parent,p)
+	MeshFactory.box(frame,Vector3(.70,.98,.12),Vector3.ZERO,timber)
+	MeshFactory.box(frame,Vector3(.52,.79,.035),Vector3(0,0,-.074),glass)
+	for x in [-.12,.12]:
+		MeshFactory.box(frame,Vector3(.045,.80,.045),Vector3(x,0,-.103),timber)
+	for y in [-.22,.22]:
+		MeshFactory.box(frame,Vector3(.54,.045,.045),Vector3(0,y,-.103),timber)
+	MeshFactory.box(frame,Vector3(.85,.105,.27),Vector3(0,-.49,-.10),foundation)
+	for side in [-1,1]:
+		var shutter:=MeshFactory.pivot(frame,Vector3(side*.38,0,-.07))
+		shutter.rotation.y=side*.16
+		MeshFactory.box(shutter,Vector3(.24,.86,.06),Vector3(side*.11,0,0),timber)
+		for y in [-.27,.25]:
+			MeshFactory.box(shutter,Vector3(.26,.06,.025),Vector3(side*.11,y,-.04),timber)
+	# A shadowed stone sill/arched top makes the opening read as masonry.
+	MeshFactory.box(frame,Vector3(.82,.14,.18),Vector3(0,.53,-.01),foundation)
 
 func street_lamp(c:Vector2i)->void:
 	var n:=MeshFactory.pivot(self,cell_position(c)+Vector3(1.48,0,1.35))
@@ -355,8 +416,7 @@ func open_city()->void:
 	gate_opened=true
 	grid.set_point_solid(CITY_GATE,false)
 	city_barrier.set_deferred("disabled",true)
-	var b:=city_barrier.get_parent() as StaticBody3D
-	create_tween().tween_property(b,"position:y",5.2,0.85)
+	ExpeditionGateArt.open_pair(gate_leaves)
 
 func sync_world(s:ExpeditionState)->void:
 	sync_resources(s)
@@ -365,14 +425,7 @@ func sync_world(s:ExpeditionState)->void:
 
 func environment_outside()->void:
 	var env:=Environment.new()
-	var sky:=Sky.new()
-	var proc:=ProceduralSkyMaterial.new()
-	proc.sky_top_color=Color("#456b91")
-	proc.sky_horizon_color=Color("#d6c6a1")
-	proc.ground_bottom_color=Color("#546344")
-	proc.ground_horizon_color=Color("#a8b48d")
-	sky.sky_material=proc
-	env.sky=sky
+	env.sky=ExpeditionAtmosphere.photo_sky()
 	env.background_mode=Environment.BG_SKY
 	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color=Color("#c1cbd2")
@@ -380,6 +433,7 @@ func environment_outside()->void:
 	env.fog_enabled=true
 	env.fog_light_color=Color("#a2adb0")
 	env.fog_density=0.0040
+	ExpeditionAtmosphere.grade(env)
 	town_environment=env
 	var we:=WorldEnvironment.new()
 	we.environment=env
@@ -392,7 +446,7 @@ func environment_outside()->void:
 	daylight.directional_shadow_max_distance=72.0
 	daylight.directional_shadow_blend_splits=true
 	daylight.shadow_bias=.06
-	daylight.shadow_normal_bias=.40
+	daylight.shadow_normal_bias=.22
 	add_child(daylight)
 
 func apply_daylight(minutes:int)->void:
@@ -401,17 +455,9 @@ func apply_daylight(minutes:int)->void:
 	town_minute=minute
 	var hour:=float(minute)/60.0
 	var sun:=maxf(0.0,sin((hour-6.0)*PI/12.0))
-	daylight.rotation_degrees=Vector3(-maxf(8.0,65.0*sun),-36+(hour-12.0)*10.0,0)
-	daylight.light_energy=.09+1.12*sun
-	daylight.light_color=Color("#9ab6de").lerp(Color("#ffe3c3"),sun)
-	if town_environment!=null:
-		town_environment.ambient_light_color=Color("#7f9bbb").lerp(Color("#c1cbd2"),sun)
-		town_environment.ambient_light_energy=.33+.22*sun
-		town_environment.fog_light_color=Color("#465875").lerp(Color("#a2adb0"),sun)
-		if town_environment.sky!=null:
-			var sky:=town_environment.sky.sky_material as ProceduralSkyMaterial
-			sky.sky_top_color=Color("#131d38").lerp(Color("#456b91"),sun)
-			sky.sky_horizon_color=Color("#40506b").lerp(Color("#d6c6a1"),sun)
+	ExpeditionAtmosphere.exterior(town_environment,daylight,minute)
+	for window in house_windows:
+		window.emission_energy_multiplier=.035+.49*(1.0-sun)
 	for lamp in town_lamps:
 		lamp.light_energy=.15+1.35*(1.0-sun)
 

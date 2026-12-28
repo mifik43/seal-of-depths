@@ -9,6 +9,7 @@ var look_sensitivity:float=0.0026
 var attack_anim:Tween
 var recoil_anim:Tween
 var visual_school:String="blade"
+var visual_item:String=""
 var tool_active:bool=false
 var touch_index:int=-1
 var stamina:float=100
@@ -43,12 +44,29 @@ func build() -> void:
 	camera.far=185
 	add_child(camera)
 	camera.current=true
-	weapon_pivot=MeshFactory.pivot(camera,Vector3(0.47,-0.43,-0.76))
-	weapon_pivot.rotation=Vector3(-0.29,0,-0.43)
+	weapon_pivot=MeshFactory.pivot(camera,hand_rest_position())
+	weapon_pivot.rotation=hand_rest_rotation()
+	get_viewport().size_changed.connect(refresh_hand_frame)
 	set_visual_weapon("blade")
 
-func set_visual_weapon(school:String)->void:
+func hand_width_factor()->float:
+	var sz:=get_viewport().get_visible_rect().size
+	return clampf((sz.x/maxf(1.0,sz.y))/1.55,.47,1.0)
+
+func hand_rest_position()->Vector3:
+	return Vector3(.45*hand_width_factor(),-.49,-.80)
+
+func hand_rest_rotation()->Vector3:
+	return Vector3(-.26,-.04,-.34*hand_width_factor())
+
+func refresh_hand_frame()->void:
+	if is_instance_valid(weapon_pivot) and not (is_instance_valid(attack_anim) and attack_anim.is_running()):
+		weapon_pivot.position=hand_rest_position()
+		weapon_pivot.rotation=hand_rest_rotation()
+
+func set_visual_weapon(school:String,item_id:String="")->void:
 	visual_school=school
+	visual_item=item_id
 	tool_active=false
 	clear_hand()
 	build_weapon(school)
@@ -64,16 +82,16 @@ func clear_hand()->void:
 func build_weapon(school:String)->void:
 	if school=="bow":
 		build_bow()
+	elif school=="pierce":
+		MeshFactory.sword(weapon_pivot,Vector3.ZERO,false,"dagger")
+	elif school=="light" and visual_item in ["warden_blade","moon_edge"]:
+		MeshFactory.sword(weapon_pivot,Vector3.ZERO,true)
 	elif school=="fire" or school=="light":
-		var wood:=MeshFactory.material(Color("#77604e"))
-		MeshFactory.cylinder(weapon_pivot,0.035,0.045,0.82,Vector3(0,0.26,0),wood)
-		MeshFactory.sphere(weapon_pivot,0.12,Vector3(0,0.77,0),MeshFactory.glow(Color("#f4a35e") if school=="fire" else Color("#f0dfa0"),1.4))
+		MeshFactory.weapon_staff(weapon_pivot,school=="light")
 	elif school=="impact":
-		var mat:=MeshFactory.material(Color("#b4b5b4"),0.4,0.7)
-		MeshFactory.cylinder(weapon_pivot,0.035,0.04,0.72,Vector3(0,0.26,0),MeshFactory.material(Color("#806140")))
-		MeshFactory.box(weapon_pivot,Vector3(0.22,0.18,0.22),Vector3(0,0.68,0),mat)
+		MeshFactory.weapon_mace(weapon_pivot,visual_item in ["forge_hammer","camp_axe"])
 	else:
-		MeshFactory.sword(weapon_pivot,Vector3.ZERO,school=="light")
+		MeshFactory.sword(weapon_pivot)
 
 func bow_link(mesh:MeshInstance3D,a:Vector3,b:Vector3)->void:
 	var direction:=b-a
@@ -112,8 +130,8 @@ func pose_bow(draw:float)->void:
 func build_grip()->void:
 	# Hand and forearm stay attached to the actual held weapon, including
 	# during equipped-item changes. No floating hilt or extra collision.
-	var glove:=MeshFactory.material(Color("#77614d"),.9,0,preload("res://assets/material-leather-v1.webp"))
-	var cuff:=MeshFactory.material(Color("#495655"),.93,0,preload("res://assets/material-cloth-v1.webp"))
+	var glove:=MeshFactory.material(Color("#5e4937"),.91,0,preload("res://assets/material-leather-v1.webp"))
+	var cuff:=MeshFactory.material(Color("#49524d"),.93,0,preload("res://assets/material-cloth-v1.webp"))
 	var seam:=MeshFactory.material(Color("#b19a71"),.85)
 	var grip:=MeshFactory.pivot(weapon_pivot,Vector3(0,.09,.045))
 	grip.name="GlovedGrip"
@@ -123,8 +141,13 @@ func build_grip()->void:
 		MeshFactory.sphere(grip,.031,Vector3(-.035,y,.023),glove,Vector3(1.44,.78,.96))
 		MeshFactory.sphere(grip,.028,Vector3(-.065,y,-.014),glove,Vector3(.9,.76,1.32))
 	MeshFactory.sphere(grip,.034,Vector3(.065,.065,-.006),glove,Vector3(.8,1.48,.9))
-	MeshFactory.cylinder(grip,.087,.103,.31,Vector3(.035,-.20,.045),cuff,Vector3(-.19,0,-.12))
-	MeshFactory.cylinder(grip,.096,.095,.044,Vector3(.035,-.105,.04),glove)
+	var arm:=MeshFactory.pivot(grip,Vector3(.035,-.075,.045))
+	arm.rotation=Vector3(-.19,0,-.12)
+	MeshFactory.character_profile(arm,[[-.38,.104,.085,0,0],[-.28,.106,.091,0,0],[-.18,.096,.087,0,0],[-.11,.086,.075,0,0],[-.035,.069,.061,0,0],[.015,.064,.057,0,0]],cuff,"cloth",24)
+	var bracer:=MeshFactory.material(Color("#574638"),.85,0,preload("res://assets/material-leather-v1.webp"))
+	MeshFactory.character_profile(arm,[[-.20,.102,.091,0,0],[-.18,.103,.092,0,0],[-.09,.087,.077,0,0],[-.055,.080,.069,0,0],[-.035,.075,.066,0,0]],bracer,"",24)
+	for y in [-.165,-.091]:
+		MeshFactory.character_profile(arm,[[y-.012,.096,.086,0,0],[y,.098,.088,0,0],[y+.012,.096,.086,0,0]],glove,"",20)
 	for x in [-.04,-.013,.014,.041]:
 		MeshFactory.sphere(grip,.009,Vector3(x,-.084,.123),seam)
 
@@ -241,16 +264,16 @@ func gather_swing(tool:String)->void:
 		MeshFactory.sphere(weapon_pivot,.085,Vector3(0,.11,0),MeshFactory.material(Color("#bd9270")),Vector3(.8,1.3,1.0))
 	build_grip()
 	animate_hand(false)
-	attack_anim.tween_callback(func():set_visual_weapon(visual_school))
+	attack_anim.tween_callback(func():set_visual_weapon(visual_school,visual_item))
 
 func strike(magic:bool=false)->void:
-	if tool_active:set_visual_weapon(visual_school)
+	if tool_active:set_visual_weapon(visual_school,visual_item)
 	animate_hand(magic)
 
 func animate_hand(magic:bool=false)->void:
 	if attack_anim and attack_anim.is_running():attack_anim.kill()
-	weapon_pivot.rotation=Vector3(-0.29,0,-0.43)
-	weapon_pivot.position=Vector3(.47,-.43,-.76)
+	weapon_pivot.rotation=hand_rest_rotation()
+	weapon_pivot.position=hand_rest_position()
 	attack_anim=create_tween()
 	if not tool_active and visual_school=="bow" and is_instance_valid(bow_arrow):
 		bow_arrow.show()
@@ -260,7 +283,7 @@ func animate_hand(magic:bool=false)->void:
 		attack_anim.tween_callback(func():
 			if is_instance_valid(bow_arrow):bow_arrow.hide())
 		attack_anim.tween_method(pose_bow,1.0,0.0,.065)
-		attack_anim.tween_property(weapon_pivot,"rotation",Vector3(-.29,0,-.43),.22)
+		attack_anim.tween_property(weapon_pivot,"rotation",hand_rest_rotation(),.22)
 		attack_anim.tween_callback(func():
 			if is_instance_valid(bow_arrow):bow_arrow.show())
 		return
@@ -280,18 +303,20 @@ func animate_hand(magic:bool=false)->void:
 		prep=Vector3(-1.28,.05,-.35)
 		swing=Vector3(.55,-.12,.21)
 		thrust=Vector3(.36,-.38,-1.04)
+	windup.x*=hand_width_factor()
+	thrust.x*=hand_width_factor()
 	attack_anim.tween_property(weapon_pivot,"rotation",prep,.14).set_trans(Tween.TRANS_CUBIC)
 	attack_anim.parallel().tween_property(weapon_pivot,"position",windup,.14)
 	attack_anim.tween_property(weapon_pivot,"rotation",swing,.12)
 	attack_anim.parallel().tween_property(weapon_pivot,"position",thrust,.12)
-	attack_anim.tween_property(weapon_pivot,"rotation",Vector3(-.29,0,-.43),.23)
-	attack_anim.parallel().tween_property(weapon_pivot,"position",Vector3(.47,-.43,-.76),.23)
+	attack_anim.tween_property(weapon_pivot,"rotation",hand_rest_rotation(),.23)
+	attack_anim.parallel().tween_property(weapon_pivot,"position",hand_rest_position(),.23)
 
 ## Brief weapon recoil on damage. Camera aim and movement remain unchanged.
 func impact_recoil()->void:
 	if not is_instance_valid(weapon_pivot) or (is_instance_valid(attack_anim) and attack_anim.is_running()):return
 	if is_instance_valid(recoil_anim) and recoil_anim.is_running():recoil_anim.kill()
-	weapon_pivot.position=Vector3(.47,-.43,-.76)
+	weapon_pivot.position=hand_rest_position()
 	recoil_anim=create_tween()
-	recoil_anim.tween_property(weapon_pivot,"position",Vector3(.51,-.47,-.64),.075)
-	recoil_anim.tween_property(weapon_pivot,"position",Vector3(.47,-.43,-.76),.18)
+	recoil_anim.tween_property(weapon_pivot,"position",hand_rest_position()+Vector3(.04,-.04,.12),.075)
+	recoil_anim.tween_property(weapon_pivot,"position",hand_rest_position(),.18)

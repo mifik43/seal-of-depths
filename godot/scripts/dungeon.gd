@@ -38,13 +38,14 @@ var chest_loot:Node3D
 var herbs_model:Node3D
 var gate:StaticBody3D
 var gate_shape:CollisionShape3D
+var gate_leaves:Array[Node3D]=[]
 var gate_opened:bool=false
 var torch_lights:Array[OmniLight3D]=[]
 var torch_mounts:Array[Dictionary]=[]
 var used_torch_faces:Dictionary={}
-var stone_tex:Texture2D=preload("res://assets/material-stone-v1.webp")
-var paving_tex:Texture2D=preload("res://assets/material-paving-v1.webp")
-var timber_tex:Texture2D=preload("res://assets/material-timber-v1.webp")
+var stone_tex:Texture2D=preload("res://assets/real/wall_diff.webp")
+var paving_tex:Texture2D=preload("res://assets/real/cobble_diff.webp")
+var timber_tex:Texture2D=preload("res://assets/real/oak_diff.webp")
 var steel_tex:Texture2D=preload("res://assets/material-steel-v1.webp")
 var wall_mat:StandardMaterial3D
 var stone_mat:StandardMaterial3D
@@ -150,6 +151,7 @@ func add_environment()->void:
 	env.fog_enabled=true
 	env.fog_light_color=Color("#222735")
 	env.fog_density=0.017
+	ExpeditionAtmosphere.grade(env,true)
 	var we:=WorldEnvironment.new()
 	we.environment=env
 	add_child(we)
@@ -358,11 +360,7 @@ func add_gate()->void:
 	gate_shape.shape=shape
 	gate_shape.position=Vector3(0,1.55,0)
 	gate.add_child(gate_shape)
-	for i in range(-4,5):
-		MeshFactory.box(gate,Vector3(0.15,2.86,0.15),Vector3(i*0.42,1.43,0),bronze_mat)
-		MeshFactory.cylinder(gate,0,0.085,0.23,Vector3(i*0.42,2.96,0),bronze_mat)
-	for y in [0.35,1.55,2.55]:
-		MeshFactory.box(gate,Vector3(3.78,0.17,0.18),Vector3(0,y,0),bronze_mat)
+	gate_leaves=ExpeditionGateArt.build_pair(gate,3.8,3.1,bronze_mat,wood_mat,false)
 	interactables.append({"id":"gate","pos":gate.position,"title":"Запечатанные врата"})
 
 func open_gate(animated:bool=true)->void:
@@ -371,11 +369,7 @@ func open_gate(animated:bool=true)->void:
 	gate_opened=true
 	grid.set_point_solid(GATE_CELL,false)
 	gate_shape.set_deferred("disabled",true)
-	if animated:
-		var tween:=create_tween()
-		tween.tween_property(gate,"position:y",3.9,1.0).set_trans(Tween.TRANS_CUBIC)
-	else:
-		gate.position.y=3.9
+	ExpeditionGateArt.open_pair(gate_leaves,animated)
 
 func add_exit()->void:
 	var n:=MeshFactory.pivot(self,cell_position(EXIT_CELL))
