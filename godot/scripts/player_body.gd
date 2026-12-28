@@ -27,7 +27,7 @@ func configure(race_id:String="human",class_id:String="warrior")->void:
 	rig=parts.rig
 	skeleton=parts.skeleton
 	rig.name="HeroArticulatedBody"
-	rig.position=Vector3(0,-.89,.09)
+	rig.position=Vector3(0,-.89,.27)
 	var width:=float(WIDTHS.get(race_id,1.0))
 	rig.scale=Vector3(width,1.0,width)
 	_classify_body()
@@ -69,12 +69,12 @@ func _classify_body()->void:
 				var left:Array[int]=[int(parts.bones.left_leg),int(parts.bones.left_shin)]
 				var right:Array[int]=[int(parts.bones.right_leg),int(parts.bones.right_shin)]
 				node.name="HeroLeftLeg" if _mesh_uses_bones(node,left) else "HeroRightLeg" if _mesh_uses_bones(node,right) else "HeroTorso"
-	# Head/neck, shoulder and hands stay in the shadow pass only. Feet and
-	# torso accessories remain visible when looking down.
+	# Head/neck, shoulder, hands and small upper-torso fittings stay in
+	# shadow pass only. The skinned torso/legs/boots remain visible.
 	for node in skeleton.get_children():
 		if node is BoneAttachment3D:
 			var id:String=str(node.bone_name)
-			if id in ["head","neck","left_arm","right_arm","left_forearm","right_forearm","left_hand","right_hand"]:
+			if id in ["head","neck","torso","left_arm","right_arm","left_forearm","right_forearm","left_hand","right_hand"]:
 				_set_casting(node,SHADOW_ONLY)
 				node.set_meta("hero_shadow_only",true)
 			else:
