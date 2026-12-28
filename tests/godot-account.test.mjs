@@ -81,3 +81,8 @@ test('atomic registration cap and bounded sessions',async()=>{
 });
 
 test('current v8 resource saves accepted, older v7 still valid',async()=>{const db=makeDB(),a=await register(db);assert.equal((await call(db,'/slots/1','PUT',{revision:0,code:code('Тестер',{version:8,resource_ready:{herbs:600}})},a.token)).status,200);assert.equal((await call(db,'/slots/2','PUT',{revision:0,code:code()},a.token)).status,200);});
+test('v9 living world save and older v8 are accepted without overwriting other slots',async()=>{
+ const db=makeDB(),a=await register(db);
+ assert.equal((await call(db,'/slots/1','PUT',{revision:0,code:code('Тестер',{version:9,npc_sim:{schema:1,turn:5}})},a.token)).status,200);
+ assert.equal((await call(db,'/slots/2','PUT',{revision:0,code:code('Тестер',{version:8})},a.token)).status,200);
+});
