@@ -17,7 +17,7 @@ func pure()->void:
 	var s:=ExpeditionState.new()
 	s.new_hero("Тестер","human","warrior")
 	check(not s.field_kill("wolf") and not s.hunt_accept("wolf"),"wild rewards unavailable outside region")
-	check(s.travel("wilds") and s.wild_origin=="dungeon" and not s.can_travel("frontier"),"early training area does not bypass story city gate")
+	check(s.travel("wilds") and s.wild_origin=="dungeon" and s.can_travel("frontier") and not s.city_unlocked(),"starter town reachable, eastern city remains story gated")
 	check(s.hunt_accept("wolf") and not s.hunt_accept("wolf") and not s.hunt_claim("wolf"),"contract accepted once, no premature reward")
 	for i in range(3):
 		check(s.field_kill("wolf"),"hunter kill "+str(i))
@@ -33,7 +33,7 @@ func pure()->void:
 	check(ExpeditionState.load_data(invalid)==null,"invalid hunt counter rejected")
 	invalid=old.duplicate(true)
 	invalid.wild_origin="frontier"
-	check(ExpeditionState.load_data(invalid)==null,"locked origin rejected")
+	check(ExpeditionState.load_data(invalid)!=null,"starter town descent origin accepted")
 	check(s.travel("dungeon") and not s.won,"return to starting dungeon")
 	old=s.save_data()
 	old.version=3

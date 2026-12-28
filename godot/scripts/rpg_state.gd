@@ -2,7 +2,7 @@ class_name ExpeditionState
 extends RefCounted
 ## Pure, testable campaign rules. World and UI may not invent item prices,
 ## damage, experience, or rewards. Separate from the legacy web campaign.
-const VERSION := 8
+const VERSION := 9
 const RACES := {
 	"human": {"name": "Человек", "hp": 6, "mp": 6, "atk": 1, "def": 0},
 	"elf": {"name": "Эльф", "hp": 0, "mp": 14, "atk": 2, "def": 0},
@@ -16,6 +16,16 @@ const CLASSES := {
 	"cleric": {"name": "Хранитель", "hp": 52, "mp": 30, "atk": 7, "def": 4, "skill": "Свет исцеления", "cost": 6, "school": "light", "weapon": "scepter"},
 }
 const ITEMS := {
+	"river_sabre":ExpeditionNpcSimulation.ITEMS["river_sabre"],
+	"riveted_vest":ExpeditionNpcSimulation.ITEMS["riveted_vest"],
+	"tempered_spear":ExpeditionNpcSimulation.ITEMS["tempered_spear"],
+	"river_maul":ExpeditionNpcSimulation.ITEMS["river_maul"],
+	"river_plate":ExpeditionNpcSimulation.ITEMS["river_plate"],
+	"mint_draught":ExpeditionNpcSimulation.ITEMS["mint_draught"],
+	"blue_elixir":ExpeditionNpcSimulation.ITEMS["blue_elixir"],
+	"amber_tonic":ExpeditionNpcSimulation.ITEMS["amber_tonic"],
+	"moon_distillate":ExpeditionNpcSimulation.ITEMS["moon_distillate"],
+
 	"pickaxe":{"name":"Кирка рудокопа","type":"tool","price":14,"sell":4,"desc":"Добыча жил и валунов"},
 	"herbal_knife":{"name":"Нож травника","type":"tool","price":8,"sell":2,"desc":"Срезает серебролист"},
 	"hatchet":{"name":"Походный топор","type":"tool","price":12,"sell":3,"desc":"Рубит древесину"},
@@ -135,6 +145,7 @@ var survey_claimed:bool=false
 var storage:Dictionary={}
 var world_destroyed:Dictionary={}
 var resource_ready:Dictionary={}
+var npc_sim:=ExpeditionNpcSimulation.new()
 var buildings:Dictionary={}
 var companions:Dictionary={"guardian":true,"mystic":true}
 var ally_focus:Dictionary={"guardian":50,"mystic":50}
@@ -225,6 +236,7 @@ func new_hero(hero: String, race: String, school: String) -> bool:
 	storage={}
 	world_destroyed={}
 	resource_ready={}
+	npc_sim=ExpeditionNpcSimulation.new()
 	buildings={}
 	companions={"guardian":true,"mystic":true}
 	ally_focus={"guardian":50,"mystic":50}
@@ -548,17 +560,13 @@ func can_travel(destination:String)->bool:
 		return region=="wilds" and level>=3
 	if region=="highlands":
 		return destination=="wilds"
-	if destination=="wilds":
-		return region in ["dungeon","frontier"]
-	if region=="wilds":
-		return destination==wild_origin
-	if not won:
-		return false
-	if destination=="crypt":
-		return region=="frontier" and city_unlocked() and city_reward
 	if region=="crypt":
 		return destination=="frontier"
-	return destination in ["dungeon","frontier"]
+	if destination=="crypt":
+		return region=="frontier" and city_unlocked() and city_reward
+	# River Harbour is a safe starter town; the eastern city, golem and
+	# crypt remain story-gated. No forest excursion can trap a new hero.
+	return region in ["dungeon","frontier","wilds"] and destination in ["dungeon","frontier","wilds"]
 
 func travel(destination:String)->bool:
 	if not can_travel(destination):
@@ -813,6 +821,7 @@ func ally_action(role:String,action:String)->bool:
 
 func advance_world(minutes:int)->void:
 	world_minutes=mini(1000000000,world_minutes+clampi(minutes,0,1440))
+	npc_sim.advance(clampi(minutes,0,1440))
 
 func is_night()->bool:
 	var hour:=int(world_minutes%1440)/60
@@ -932,7 +941,7 @@ func claim_highland(reward:String)->bool:
 	return true
 
 func save_data() -> Dictionary:
-	return {"version":VERSION,"hero_name":hero_name,"race":race_id,"class":class_id,"level":level,"xp":xp,"points":points,"gold":gold,"hp":hp,"mp":mp,"training":training.duplicate(),"inventory":inventory.duplicate(),"weapon":weapon,"armor":armor,"enemy_hp":enemy_hp.duplicate(),"quest":quest,"chest":chest_opened,"herbs":herbs_collected,"won":won,"region":region,"frontier_ore":frontier_ore,"frontier_herbs":frontier_herbs,"smith_stage":smith_stage,"herb_stage":herb_stage,"city_reward":city_reward,"talents":talents.duplicate(),"deep_quest":deep_quest,"deep_clues":deep_clues.duplicate(),"deep_runes":deep_runes,"deep_attempts":deep_attempts,"deep_trap":deep_trap,"deep_cache":deep_cache,"deep_reward":deep_reward,"wild_origin":wild_origin,"contracts":contracts.duplicate(true),"field_discoveries":field_discoveries.duplicate(),"world_destroyed":world_destroyed.duplicate(),"resource_ready":resource_ready.duplicate(),"buildings":buildings.duplicate(),"companions":companions.duplicate(),"ally_focus":ally_focus.duplicate(),"world_minutes":world_minutes,"camp_stage":camp_stage,"camp_processed":camp_processed,"camp_night_kills":camp_night_kills,"survey_claimed":survey_claimed,"storage":storage.duplicate(true),"highland_quest":highland_quest,"highland_sites":highland_sites.duplicate(),"highland_boss":highland_boss,"highland_reward":highland_reward}
+	return {"version":VERSION,"hero_name":hero_name,"race":race_id,"class":class_id,"level":level,"xp":xp,"points":points,"gold":gold,"hp":hp,"mp":mp,"training":training.duplicate(),"inventory":inventory.duplicate(),"weapon":weapon,"armor":armor,"enemy_hp":enemy_hp.duplicate(),"quest":quest,"chest":chest_opened,"herbs":herbs_collected,"won":won,"region":region,"frontier_ore":frontier_ore,"frontier_herbs":frontier_herbs,"smith_stage":smith_stage,"herb_stage":herb_stage,"city_reward":city_reward,"talents":talents.duplicate(),"deep_quest":deep_quest,"deep_clues":deep_clues.duplicate(),"deep_runes":deep_runes,"deep_attempts":deep_attempts,"deep_trap":deep_trap,"deep_cache":deep_cache,"deep_reward":deep_reward,"wild_origin":wild_origin,"contracts":contracts.duplicate(true),"field_discoveries":field_discoveries.duplicate(),"world_destroyed":world_destroyed.duplicate(),"resource_ready":resource_ready.duplicate(),"npc_sim":npc_sim.save_data(),"buildings":buildings.duplicate(),"companions":companions.duplicate(),"ally_focus":ally_focus.duplicate(),"world_minutes":world_minutes,"camp_stage":camp_stage,"camp_processed":camp_processed,"camp_night_kills":camp_night_kills,"survey_claimed":survey_claimed,"storage":storage.duplicate(true),"highland_quest":highland_quest,"highland_sites":highland_sites.duplicate(),"highland_boss":highland_boss,"highland_reward":highland_reward}
 
 static func integer(value: Variant, lo: int, hi: int) -> bool:
 	return (typeof(value)==TYPE_INT or typeof(value)==TYPE_FLOAT) and is_finite(float(value)) and float(value)==floor(float(value)) and float(value)>=lo and float(value)<=hi
@@ -999,7 +1008,7 @@ static func load_data(raw: Variant) -> ExpeditionState:
 	if s.quantity("warden_blade")>0 and not s.gate_open():
 		return null
 	if int(d.version)>=2:
-		if typeof(d.get("region"))!=TYPE_STRING or not d.region in (["dungeon","frontier"] if int(d.version)==2 else ["dungeon","frontier","crypt"] if int(d.version)==3 else ["dungeon","frontier","crypt","wilds"] if int(d.version)<7 else ["dungeon","frontier","crypt","wilds","highlands"]) or (d.region in ["frontier","crypt"] and not s.won):
+		if typeof(d.get("region"))!=TYPE_STRING or not d.region in (["dungeon","frontier"] if int(d.version)==2 else ["dungeon","frontier","crypt"] if int(d.version)==3 else ["dungeon","frontier","crypt","wilds"] if int(d.version)<7 else ["dungeon","frontier","crypt","wilds","highlands"]) or ((d.region=="crypt" or (int(d.version)<9 and d.region=="frontier")) and not s.won):
 			return null
 		for k in ["frontier_ore","frontier_herbs","city_reward"]:
 			if typeof(d.get(k))!=TYPE_BOOL:
@@ -1013,7 +1022,7 @@ static func load_data(raw: Variant) -> ExpeditionState:
 		s.smith_stage=int(d.smith_stage)
 		s.herb_stage=int(d.herb_stage)
 		s.city_reward=d.city_reward
-		if (s.smith_stage==2 and not s.frontier_ore) or (s.herb_stage==2 and not s.frontier_herbs) or (s.city_reward and not s.city_unlocked()) or (not s.won and (s.frontier_ore or s.frontier_herbs or s.smith_stage>0 or s.herb_stage>0 or s.enemy_hp.golem!=ENEMIES.golem.hp)):
+		if (s.smith_stage==2 and not s.frontier_ore) or (s.herb_stage==2 and not s.frontier_herbs) or (s.city_reward and not s.city_unlocked()) or (not s.won and (s.enemy_hp.golem!=ENEMIES.golem.hp or (int(d.version)<9 and (s.frontier_ore or s.frontier_herbs or s.smith_stage>0 or s.herb_stage>0)))):
 			return null
 		if (s.quantity("forge_hammer")>0 and s.smith_stage!=2) or (s.quantity("silver_brew")>0 and s.herb_stage!=2) or (s.quantity("iron_guard")>0 and not s.city_reward):
 			return null
@@ -1054,7 +1063,7 @@ static func load_data(raw: Variant) -> ExpeditionState:
 	elif s.quantity("deep_mail")>0 or s.quantity("deep_edge")>0:
 		return null
 	if int(d.version)>=4:
-		if typeof(d.get("wild_origin"))!=TYPE_STRING or not d.wild_origin in ["dungeon","frontier"] or (d.wild_origin=="frontier" and not s.won):
+		if typeof(d.get("wild_origin"))!=TYPE_STRING or not d.wild_origin in ["dungeon","frontier"] or (int(d.version)<9 and d.wild_origin=="frontier" and not s.won):
 			return null
 		if typeof(d.get("contracts"))!=TYPE_DICTIONARY or d.contracts.size()!=HUNTS.size() or typeof(d.get("field_discoveries"))!=TYPE_DICTIONARY:
 			return null
@@ -1146,6 +1155,14 @@ static func load_data(raw: Variant) -> ExpeditionState:
 				s.resource_ready[id]=s.world_minutes+ExpeditionResources.duration(id)
 		if s.smith_stage>0 and s.quantity("pickaxe")==0:s.give("pickaxe")
 		if s.herb_stage>0 and s.quantity("herbal_knife")==0:s.give("herbal_knife")
+	if int(d.version)>=9:
+		s.npc_sim=ExpeditionNpcSimulation.from_data(d.get("npc_sim"))
+		if s.npc_sim==null:return null
+		# The offline world clock advances more slowly than active play.
+		# One world minute per ten real seconds; at most 8 hours counted.
+		# Artisan catch-up is handled separately, so never double-step it.
+		var away:=clampi(int(Time.get_unix_time_from_system())-int(d.npc_sim.saved_at),0,ExpeditionNpcSimulation.OFFLINE_CAP_SECONDS)
+		s.world_minutes=mini(1000000000,s.world_minutes+floori(float(away)/10.0))
 	var t:=s.stats()
 	if not integer(d.hp,1,t.hp) or not integer(d.mp,0,t.mp):
 		return null

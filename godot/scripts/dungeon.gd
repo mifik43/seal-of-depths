@@ -120,6 +120,11 @@ func build() -> void:
 	MeshFactory.box(wild_sign,Vector3(1.05,0.46,0.15),Vector3(0,1.55,0),wood_mat)
 	marker(wild_sign,"Путь к охотничьим угодьям",2.0)
 	interactables.append({"id":"enter_wilds","pos":wild_sign.position,"title":"Лесные угодья · выход"})
+	var town_sign:=MeshFactory.pivot(self,cell_position(Vector2i(3,3)))
+	MeshFactory.box(town_sign,Vector3(0.19,1.9,0.19),Vector3(0,.95,0),wood_mat)
+	MeshFactory.box(town_sign,Vector3(1.05,.46,.15),Vector3(0,1.55,0),bronze_mat)
+	marker(town_sign,"Речная Гавань · выход",2.0)
+	interactables.append({"id":"enter_harbour","pos":town_sign.position,"title":"Речная Гавань · дорога"})
 	add_camp()
 	add_chest()
 	add_altar()
@@ -187,7 +192,7 @@ func marker(parent:Node3D,text:String,height:float=2.15)->Label3D:
 
 func add_npc(cell:Vector2i,id:String,tint:Color,label:String)->void:
 	var n:=MeshFactory.pivot(self,cell_position(cell))
-	var model:=MeshFactory.humanoid(n,"npc",tint,steel_tex)
+	var model:=MeshFactory.humanoid(n,"npc:"+id,tint,steel_tex)
 	model.rig.rotation.y=PI/2
 	MeshFactory.solid_box(n,Vector3(0.63,1.65,0.53),Vector3(0,0.82,0),MeshFactory.material(Color(0,0,0,0)))
 	# Collision is real, but the invisible box should not obscure the model.

@@ -129,6 +129,9 @@ static func walk_pose(parts:Dictionary,phase:float,strength:float=0.46)->void:
 static func humanoid(parent: Node3D, style: String, tint: Color, steel_tex:Texture2D=null)->Dictionary:
 	# Rigid armour pieces attach to articulated Skeleton3D bones.
 	# The skeleton is shared by the procedural actors, not painted sprites.
+	var civilian:=style.begins_with("npc")
+	var role:=style.trim_prefix("npc:")
+	if role.begins_with("resident"):role="resident"
 	var rig:=pivot(parent)
 	var skeleton:=Skeleton3D.new()
 	rig.add_child(skeleton)
@@ -143,35 +146,68 @@ static func humanoid(parent: Node3D, style: String, tint: Color, steel_tex:Textu
 	var gold:=material(Color("#ad8950"),0.46,0.54)
 	var cloth:=material(tint,0.96)
 	var boots:=material(Color("#392e2b"),0.91)
-	var skin:=material(Color("#a58a72") if style=="npc" else Color("#d6ccb3"),0.9)
+	var skin:=material(Color("#a58a72") if civilian else Color("#d6ccb3"),0.9)
 	var upper:=attachment(skeleton,"torso")
 	var head:=attachment(skeleton,"head")
-	box(upper,Vector3(0.52,0.61,0.31),Vector3(0,0.26,0),cloth)
-	box(upper,Vector3(0.57,0.42,0.30),Vector3(0,0.29,-0.075),metal)
-	box(upper,Vector3(0.58,0.10,0.35),Vector3(0,-0.03,0),gold)
+	if civilian:
+		# Rounded garment, tapered waist, leather belt and real collar.
+		var garment:=material(tint,0.90,0,preload("res://assets/material-leather-v1.webp"))
+		sphere(upper,.30,Vector3(0,.27,0),garment,Vector3(1,.99,.59))
+		cylinder(upper,.21,.29,.26,Vector3(0,.03,0),garment)
+		for side in [-1,1]:
+			box(upper,Vector3(.09,.26,.055),Vector3(side*.07,.45,-.163),boots,Vector3(0,0,side*.38))
+		box(upper,Vector3(.51,.095,.34),Vector3(0,-.045,0),boots)
+		box(upper,Vector3(.12,.10,.045),Vector3(0,-.045,-.185),gold)
+		for j in range(3):sphere(upper,.025,Vector3(0,.12+j*.11,-.18),gold)
+	else:
+		box(upper,Vector3(0.52,0.61,0.31),Vector3(0,0.26,0),cloth)
+		box(upper,Vector3(0.57,0.42,0.30),Vector3(0,0.29,-0.075),metal)
+		box(upper,Vector3(0.58,0.10,0.35),Vector3(0,-0.03,0),gold)
 	sphere(head,0.23,Vector3(0,0,0),skin,Vector3(0.90,1.10,0.90))
 	box(head,Vector3(0.29,0.105,0.20),Vector3(0,-0.16,-0.06),skin)
-	if style!="npc":
+	if not civilian:
 		cylinder(head,0.16,0.25,0.19,Vector3(0,0.15,0),metal)
 		for x in [-0.09,0.09]:
 			sphere(head,0.036,Vector3(x,0.02,-0.19),glow(Color("#e8a767") if style=="boss" else Color("#d6a5ff") if style=="lich" else Color("#e88e73") if style=="reaver" else Color("#9fc9d3"),1.8))
 	else:
-		cylinder(head,0.22,0.27,0.12,Vector3(0,0.17,0),cloth)
-		for x in [-0.085,0.085]:
-			box(head,Vector3(0.045,0.023,0.02),Vector3(x,0.02,-0.205),boots)
+		var hair_color:=Color("#513a28") if role in ["smith","settler","hunter"] else Color("#675343") if role in ["herbalist","merchant","resident"] else Color("#45423b")
+		var hair:=material(hair_color,.96)
+		var white:=material(Color("#e1d5bc"),.9)
+		var iris:=material(Color("#594c35"),.64)
+		# Temple locks, ears, nose, contrasting iris and eyebrows are geometry,
+		# not sprites. Keep proportions consistent with the body rig.
+		sphere(head,.217,Vector3(0,.082,.041),hair,Vector3(1.0,.88,.92))
+		for x in [-.19,.19]:
+			sphere(head,.069,Vector3(x,-.018,.015),skin,Vector3(.56,1.14,.92))
+			sphere(head,.095,Vector3(x,.08,.026),hair,Vector3(.52,1.27,.91))
+		for x in [-.085,.085]:
+			sphere(head,.046,Vector3(x,.012,-.191),white,Vector3(1,.56,.47))
+			sphere(head,.021,Vector3(x,.013,-.213),iris,Vector3(1,1,.48))
+			box(head,Vector3(.075,.019,.018),Vector3(x,.063,-.2),hair)
+		sphere(head,.060,Vector3(0,-.041,-.204),skin,Vector3(.65,1.15,.88))
+		box(head,Vector3(.10,.017,.024),Vector3(0,-.123,-.193),material(Color("#88584c")))
+		if role in ["smith","hunter","guide","ironwatch"]:
+			sphere(head,.151,Vector3(0,-.129,-.053),hair,Vector3(1,.81,1))
+		if role in ["archivist","mystic","herbalist"]:
+			cylinder(head,.09,.265,.20,Vector3(0,.23,.012),cloth)
+		elif role in ["guide","ironwatch","frontier_captain"]:
+			cylinder(head,.15,.25,.16,Vector3(0,.20,0),metal)
+		elif role in ["merchant","resident"]:
+			cylinder(head,.20,.25,.085,Vector3(0,.189,0),cloth)
+			cylinder(head,.285,.285,.035,Vector3(0,.15,0),cloth)
 	var left_arm:=attachment(skeleton,"left_arm")
 	var right_arm:=attachment(skeleton,"right_arm")
 	for arm in [left_arm,right_arm]:
-		sphere(arm,0.15,Vector3(0,0.015,0),metal,Vector3(1.0,0.82,1.05))
+		sphere(arm,0.15,Vector3(0,0.015,0),cloth if civilian else metal,Vector3(1.0,0.82,1.05))
 		cylinder(arm,0.095,0.085,0.31,Vector3(0,-0.18,0),cloth)
-		cylinder(arm,0.085,0.072,0.29,Vector3(0,-0.46,-0.035),metal)
+		cylinder(arm,0.085,0.072,0.29,Vector3(0,-0.46,-0.035),cloth if civilian else metal)
 		sphere(arm,0.085,Vector3(0,-0.63,-0.04),skin)
 	var left_leg:=attachment(skeleton,"left_leg")
 	var right_leg:=attachment(skeleton,"right_leg")
 	for leg in [left_leg,right_leg]:
 		cylinder(leg,0.12,0.10,0.43,Vector3(0,-0.25,0),cloth)
-		sphere(leg,0.10,Vector3(0,-0.48,0),metal)
-		cylinder(leg,0.085,0.11,0.33,Vector3(0,-0.68,0),metal)
+		sphere(leg,0.10,Vector3(0,-0.48,0),cloth if civilian else metal)
+		cylinder(leg,0.085,0.11,0.33,Vector3(0,-0.68,0),boots if civilian else metal)
 		box(leg,Vector3(0.19,0.15,0.32),Vector3(0,-0.86,-0.065),boots)
 	if style=="lich":
 		var staff:=pivot(right_arm,Vector3(0,-0.62,-0.09))
@@ -188,11 +224,32 @@ static func humanoid(parent: Node3D, style: String, tint: Color, steel_tex:Textu
 		axe.rotation.x=-1.1
 		for x in [-0.37,0.37]:
 			cylinder(upper,0,0.10,0.30,Vector3(x,0.65,0),metal,Vector3(0,0,x*1.1))
-	elif style!="npc":
+	elif not civilian:
 		var blade:=sword(right_arm,Vector3(0,-0.60,-0.05),style=="boss" or style=="shade")
 		blade.rotation.x=-1.42
 		box(left_arm,Vector3(0.33,0.53,0.12),Vector3(-0.02,-0.34,-0.15),metal)
 		box(left_arm,Vector3(0.10,0.43,0.15),Vector3(-0.02,-0.34,-0.18),gold)
+	if civilian:
+		# Personal profession props are attached to arms and move with pose.
+		if role=="smith":
+			var apron:=material(Color("#78513b"),.88,0,preload("res://assets/material-leather-v1.webp"))
+			box(upper,Vector3(.39,.65,.065),Vector3(0,.08,-.191),apron)
+			var hammer:=pivot(right_arm,Vector3(0,-.64,-.03))
+			cylinder(hammer,.036,.047,.36,Vector3(0,.05,0),boots)
+			box(hammer,Vector3(.23,.12,.12),Vector3(0,.245,0),metal)
+		elif role=="herbalist":
+			var vial:=pivot(right_arm,Vector3(0,-.66,-.02))
+			sphere(vial,.071,Vector3.ZERO,glow(Color("#74ba8c"),.45),Vector3(.78,1.05,.78))
+			cylinder(vial,.024,.024,.08,Vector3(0,.079,0),gold)
+			for side in [-1,1]:
+				sphere(upper,.07,Vector3(side*.21,-.10,-.18),glow(Color("#b6a36e") if side<0 else Color("#6685b6"),.3))
+		elif role in ["merchant","resident","settler"]:
+			box(upper,Vector3(.22,.24,.14),Vector3(.25,-.11,.02),boots)
+			box(upper,Vector3(.23,.075,.15),Vector3(.25,-.025,.01),gold)
+		elif role in ["guide","ironwatch","frontier_captain"]:
+			var blade:=sword(right_arm,Vector3(0,-.60,-.04),false)
+			blade.rotation.x=-1.42
+			box(upper,Vector3(.50,.28,.10),Vector3(0,.35,-.18),metal)
 	if style=="shade":
 		cylinder(head,0.05,0.29,0.30,Vector3(0,0.25,0),cloth)
 		box(upper,Vector3(0.69,0.94,0.08),Vector3(0,0.05,0.22),cloth,Vector3(0.12,0,0))

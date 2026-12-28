@@ -16,6 +16,9 @@ var gate_node:Node3D
 var city_barrier:CollisionShape3D
 var daylight:DirectionalLight3D
 var elapsed_world:float=0.0
+var town_lamps:Array[OmniLight3D]=[]
+var town_environment:Environment
+var town_minute:int=-1
 var grass:StandardMaterial3D
 var roof_mat:StandardMaterial3D
 var foliage:StandardMaterial3D
@@ -55,12 +58,20 @@ func build()->void:
 	npc(Vector2i(7,11),"smith","Борин · кузнец",Color("#916a47"),Vector3(1.0,0,0))
 	npc(Vector2i(7,9),"merchant","Мира · торговка",Color("#567c61"),Vector3.ZERO)
 	npc(Vector2i(4,12),"herbalist","Элина · травница",Color("#5e789f"),Vector3(0,0,-0.8))
+	npc(Vector2i(8,10),"resident","Мирон · житель гавани",Color("#72694b"),Vector3(0,0,1.5))
+	npc(Vector2i(5,12),"resident2","Ада · жительница гавани",Color("#82608a"),Vector3(1.4,0,0))
+	npc(Vector2i(20,12),"resident3","Ольвар · житель Дозора",Color("#8c7449"),Vector3(0,0,1.4))
+	workshop(Vector2i(7,11),true)
+	workshop(Vector2i(4,12),false)
 	npc(Vector2i(21,9),"ironwatch","Тарен · комендант",Color("#83768f"),Vector3.ZERO)
 	service(Vector2i(21,11),"enter_crypt","Крипта Забытых · вход")
 	service(Vector2i(2,10),"return_dungeon","Путь к катакомбам")
 	service(Vector2i(2,9),"enter_wilds","Лесные угодья · дорога")
 	service(Vector2i(3,11),"camp","Трактир · отдых")
 	service(Vector2i(7,12),"altar","Кузница · ремесло")
+	for c in [Vector2i(3,9),Vector2i(7,10),Vector2i(11,10),Vector2i(17,10),Vector2i(20,10),Vector2i(21,8)]:
+		street_lamp(c)
+	market_stall(Vector2i(7,9))
 	# Forest with real tree trunks and rock collisions. The main road stays clear.
 	for c in [Vector2i(8,5),Vector2i(9,7),Vector2i(10,6),Vector2i(12,7),Vector2i(8,15),Vector2i(12,15),Vector2i(13,13),Vector2i(16,14),Vector2i(17,7),Vector2i(17,16)]:
 		tree(c)
@@ -134,6 +145,58 @@ func house(c:Vector2i,large:bool)->void:
 	MeshFactory.box(n,Vector3(.45,1.2,.48),Vector3(1.10,h+.68,.80),stone_mat)
 	MeshFactory.box(n,Vector3(.62,.13,.65),Vector3(1.10,h+1.29,.80),wall_mat)
 
+func street_lamp(c:Vector2i)->void:
+	var n:=MeshFactory.pivot(self,cell_position(c)+Vector3(1.48,0,1.35))
+	MeshFactory.cylinder(n,.13,.26,.23,Vector3(0,.115,0),stone_mat)
+	MeshFactory.cylinder(n,.055,.095,2.1,Vector3(0,1.2,0),wood_mat)
+	var iron:=MeshFactory.material(Color("#64616d"),.65,.45,steel_tex)
+	MeshFactory.box(n,Vector3(.32,.08,.32),Vector3(0,2.23,0),iron)
+	for x in [-.12,.12]:
+		for z in [-.12,.12]:
+			MeshFactory.cylinder(n,.019,.019,.38,Vector3(x,2.42,z),iron)
+	MeshFactory.sphere(n,.12,Vector3(0,2.43,0),MeshFactory.glow(Color("#f4ad5f"),1.0),Vector3(.85,1.3,.85))
+	MeshFactory.cylinder(n,0,.26,.19,Vector3(0,2.72,0),iron)
+	var lamp:=OmniLight3D.new()
+	lamp.light_color=Color("#ffbc74")
+	lamp.omni_range=7.5
+	lamp.light_energy=.45
+	lamp.position=Vector3(0,2.43,0)
+	n.add_child(lamp);town_lamps.append(lamp)
+
+func market_stall(c:Vector2i)->void:
+	var n:=MeshFactory.pivot(self,cell_position(c)+Vector3(0,0,1.4))
+	var canvas:=MeshFactory.material(Color("#a65849"),.95)
+	var canvas_light:=MeshFactory.material(Color("#dfc59a"),.95)
+	for x in [-.85,.85]:
+		for z in [-.45,.45]:
+			MeshFactory.cylinder(n,.045,.055,2.35,Vector3(x,1.175,z),wood_mat)
+	MeshFactory.box(n,Vector3(1.8,.14,.95),Vector3(0,.91,0),wood_mat)
+	# Striped fabric canopy, not a blocking wall.
+	for i in range(7):
+		MeshFactory.box(n,Vector3(.265,.055,1.18),Vector3(-.78+i*.26,2.3,0),canvas if i%2==0 else canvas_light,Vector3(.12,0,0))
+	for x in [-.52,0,.52]:
+		MeshFactory.cylinder(n,.14,.10,.15,Vector3(x,1.06,0),stone_mat)
+		MeshFactory.sphere(n,.09,Vector3(x,1.17,0),MeshFactory.material(Color("#b19d58")),Vector3(1,.74,1))
+
+func workshop(c:Vector2i,forge:bool)->void:
+	var n:=MeshFactory.pivot(self,cell_position(c)+Vector3(0,0,1.35))
+	var iron:=MeshFactory.material(Color("#747b82"),.51,.64,steel_tex)
+	for side in [-1,1]:
+		MeshFactory.box(n,Vector3(.17,.85,.67),Vector3(side*.46,.43,0),wood_mat)
+	MeshFactory.box(n,Vector3(1.30,.16,.78),Vector3(0,.92,0),wood_mat)
+	if forge:
+		MeshFactory.box(n,Vector3(.40,.16,.28),Vector3(0,1.08,0),iron)
+		MeshFactory.box(n,Vector3(.78,.12,.30),Vector3(0,1.20,0),iron)
+		MeshFactory.cylinder(n,0,.13,.24,Vector3(.48,1.21,0),iron,Vector3(0,0,-PI/2))
+		MeshFactory.box(n,Vector3(.68,.35,.60),Vector3(.0,.18,.03),stone_mat)
+	else:
+		for i in range(4):
+			var color:Color=[Color("#95b48b"),Color("#c79d62"),Color("#819bbd"),Color("#b28aab")][i]
+			MeshFactory.sphere(n,.10,Vector3(-.44+i*.27,1.10,0),MeshFactory.glow(color,.38),Vector3(.82,1.1,.82))
+			MeshFactory.cylinder(n,.03,.045,.10,Vector3(-.44+i*.27,1.23,0),bronze_mat)
+		MeshFactory.cylinder(n,.18,.13,.14,Vector3(.38,1.07,.23),stone_mat)
+		MeshFactory.cylinder(n,.035,.045,.3,Vector3(.36,1.23,.23),wood_mat,Vector3(.35,0,.3))
+
 func dark_window()->StandardMaterial3D:
 	return MeshFactory.glow(Color("#b39b67"),0.20)
 
@@ -160,7 +223,7 @@ func tree(c:Vector2i)->void:
 
 func npc(c:Vector2i,id:String,caption:String,tint:Color,drift:Vector3)->void:
 	var n:=MeshFactory.pivot(self,cell_position(c))
-	var rig:=MeshFactory.humanoid(n,"npc",tint,steel_tex)
+	var rig:=MeshFactory.humanoid(n,"npc:"+id,tint,steel_tex)
 	var body:=MeshFactory.solid_box(n,Vector3(0.64,1.75,0.60),Vector3(0,0.875,0),wood_mat)
 	(body.get_child(0) as MeshInstance3D).hide()
 	var lbl:=marker(n,caption)
@@ -223,6 +286,7 @@ func environment_outside()->void:
 	env.fog_enabled=true
 	env.fog_light_color=Color("#a2adb0")
 	env.fog_density=0.005
+	town_environment=env
 	var we:=WorldEnvironment.new()
 	we.environment=env
 	add_child(we)
@@ -233,18 +297,25 @@ func environment_outside()->void:
 	daylight.shadow_enabled=true
 	add_child(daylight)
 
+func apply_daylight(minutes:int)->void:
+	var minute:=minutes%1440
+	if minute==town_minute or not is_instance_valid(daylight):return
+	town_minute=minute
+	var hour:=float(minute)/60.0
+	var sun:=maxf(0.0,sin((hour-6.0)*PI/12.0))
+	daylight.rotation_degrees=Vector3(-maxf(8.0,65.0*sun),-36+(hour-12.0)*10.0,0)
+	daylight.light_energy=.09+1.12*sun
+	daylight.light_color=Color("#9ab6de").lerp(Color("#ffe3c3"),sun)
+	if town_environment!=null:
+		town_environment.ambient_light_color=Color("#7f9bbb").lerp(Color("#c1cbd2"),sun)
+		town_environment.ambient_light_energy=.30+.38*sun
+		town_environment.fog_light_color=Color("#465875").lerp(Color("#a2adb0"),sun)
+		if town_environment.sky!=null:
+			var sky:=town_environment.sky.sky_material as ProceduralSkyMaterial
+			sky.sky_top_color=Color("#131d38").lerp(Color("#456b91"),sun)
+			sky.sky_horizon_color=Color("#40506b").lerp(Color("#d6c6a1"),sun)
+	for lamp in town_lamps:
+		lamp.light_energy=.15+1.35*(1.0-sun)
+
 func _process(delta:float)->void:
 	elapsed_world+=delta
-	for v in villagers:
-		if v.get("provoked",false):
-			continue
-		# Short, bounded idle patrols inside the NPC's own square.
-		var n:Node3D=v.node
-		var d:Vector3=v.drift
-		var phase:=elapsed_world*0.72+float(n.get_index())*0.47
-		n.position=v.home+d*sin(phase)
-		v.entry.pos=n.position
-		MeshFactory.walk_pose(v.parts,phase*6,0.24 if d.length()>0.0 else 0.0)
-		MeshFactory.joint(v.parts,"head",sin(phase)*0.14,Vector3.UP)
-		if d.length()>0.0:
-			n.rotation.y=atan2(-d.x,-d.z)+(PI if cos(phase)<0 else 0.0)

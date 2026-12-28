@@ -241,7 +241,7 @@ func start(next:ExpeditionState,from_crypt:bool=false,from_highlands:bool=false)
 	field_guard_time=0.0
 	player.action_pressed.connect(action)
 	player.set_visual_weapon(str(ExpeditionState.ITEMS[state.weapon].school))
-	for id in ([] if state.is_field_region() else ["golem"] if state.region=="frontier" else ExpeditionCrypt.MOB_CELLS.keys() if state.region=="crypt" else ExpeditionDungeon.ENEMY_CELLS.keys()):
+	for id in ([] if state.is_field_region() else (["golem"] if state.won else []) if state.region=="frontier" else ExpeditionCrypt.MOB_CELLS.keys() if state.region=="crypt" else ExpeditionDungeon.ENEMY_CELLS.keys()):
 		if int(state.enemy_hp[id])>0:
 			var enemy:=ExpeditionEnemy.new()
 			dungeon.add_child(enemy)
@@ -257,6 +257,7 @@ func start(next:ExpeditionState,from_crypt:bool=false,from_highlands:bool=false)
 		(dungeon as ExpeditionWilds).apply_daylight(state.world_minutes)
 	elif state.region=="frontier":
 		(dungeon as ExpeditionFrontier).sync_world(state)
+		(dungeon as ExpeditionFrontier).apply_daylight(state.world_minutes)
 	elif state.region=="crypt":
 		(dungeon as ExpeditionCrypt).sync_crypt(state)
 	else:
@@ -271,6 +272,9 @@ func start(next:ExpeditionState,from_crypt:bool=false,from_highlands:bool=false)
 		companion.setup(role,dungeon,player.position+Vector3(-1.3 if role=="guardian" else 1.3,0,1.05))
 		companion.visible=state.companions[role]
 		allies[role]=companion
+	var life:=ExpeditionWorldLife.new()
+	dungeon.add_child(life)
+	life.setup(dungeon,state.region,spawn_cell)
 	started=true
 	background_paused=false
 	autosave_clock=0.0
@@ -278,7 +282,7 @@ func start(next:ExpeditionState,from_crypt:bool=false,from_highlands:bool=false)
 	panel_id=""
 	hud.show_game()
 	player.lock_controls(false)
-	hud.notify("Северный перевал. Исса ждёт у лагеря. Пробел — уклонение от замаха." if state.region=="highlands" else "Лесные угодья. Эрвин выдаёт повторяемые задания; Shift — бег, ЛКМ — удар." if state.region=="wilds" else "Речная Гавань. Поговори с Лиарой, кузнецом и травницей." if state.region=="frontier" else "Крипта Забытых. Поговори с архивариусом, найди надписи." if state.region=="crypt" else "Подойди к капитану и поговори: E. Клик по сцене — захват мыши, Esc — курсор.")
+	hud.notify("Северный перевал. Исса ждёт у лагеря. Пробел — уклонение от замаха." if state.region=="highlands" else "Лесные угодья. Эрвин выдаёт повторяемые задания; Shift — бег, ЛКМ — удар." if state.region=="wilds" else "Речная Гавань. Лиара, кузнец и травница ждут путников. Атлас (M) отмечает выходы." if state.region=="frontier" else "Крипта Забытых. Поговори с архивариусом, найди надписи." if state.region=="crypt" else "Подойди к капитану и поговори: E. Клик по сцене — захват мыши, Esc — курсор.")
 	update_target()
 	hud.refresh(state,near_target)
 
@@ -574,11 +578,50 @@ func companion_turn()->void:
 			ally.animate(decision)
 			hud.notify(ExpeditionCompanion.NAMES[role]+" · "+ally.last_decision)
 
+func npc_routine(id:String,npc:Dictionary,delta:float)->void:
+	var n:Node3D=npc.node
+	var phase:float=float(npc.get("routine_time",0.0))+delta
+	npc.routine_time=phase
+	var daylight:bool=not state.is_night()
+	var work:bool=daylight and id in ["smith","herbalist"]
+	var drift:Vector3=npc.get("drift",Vector3.ZERO)
+	if work:
+		n.rotation.y=PI
+		n.position=n.position.move_toward(npc.home,delta*1.1)
+		MeshFactory.walk_pose(npc.parts,0,0)
+		var cycle:=phase*4.4
+		MeshFactory.joint(npc.parts,"right_arm",-0.6-0.8*maxf(0.0,sin(cycle)) if id=="smith" else -0.75+0.2*sin(cycle))
+		MeshFactory.joint(npc.parts,"left_arm",-0.48+0.09*cos(cycle))
+		MeshFactory.joint(npc.parts,"head",0.07+0.08*sin(cycle),Vector3.RIGHT)
+		npc.label.text=npc.title+" · "+state.npc_sim.activity_caption(id)
+	else:
+		var step:=sin(phase*0.68+float(n.get_index())*.47)
+		var requested:Vector3=npc.home+drift*step if daylight else npc.home
+		requested.y=dungeon.ground_height(requested)
+		# Walking is constrained to passable grid cells and never crosses
+		# the player in close quarters. Idle roles remain at their work/home.
+		var cell:=ExpeditionDungeon.world_cell(requested)
+		if dungeon.grid.region.has_point(cell) and not dungeon.grid.is_point_solid(cell) and player.position.distance_to(requested)>1.05:
+			var old:=n.position
+			n.position=n.position.move_toward(requested,delta*.9)
+			var moved:=n.position-old
+			var flat:=Vector2(moved.x,moved.z)
+			if flat.length()>0.004:
+				n.rotation.y=atan2(-flat.x,-flat.y)
+			MeshFactory.walk_pose(npc.parts,phase*6.4,0.38 if flat.length()>0.004 else 0.0)
+		else:
+			MeshFactory.walk_pose(npc.parts,0,0)
+		MeshFactory.joint(npc.parts,"head",sin(phase*.75)*.14,Vector3.UP)
+		npc.label.text=npc.title+(" · отдыхает" if not daylight and id in ["smith","herbalist"] else "")
+	npc.entry.pos=n.position
+
 func update_npcs(delta:float,paused:bool)->void:
 	if paused:
 		return
-	for npc in dungeon.npcs.values():
+	for id in dungeon.npcs:
+		var npc:Dictionary=dungeon.npcs[id]
 		if not npc.provoked:
+			npc_routine(id,npc,delta)
 			continue
 		npc.timer=maxf(0,float(npc.timer)-delta)
 		npc.cooldown=maxf(0,float(npc.cooldown)-delta)
@@ -701,8 +744,8 @@ func _physics_process(delta:float)->void:
 			world_clock-=0.5
 			state.advance_world(1)
 			update_resources()
-			if state.is_field_region():
-				(dungeon as ExpeditionWilds).apply_daylight(state.world_minutes)
+			if dungeon is ExpeditionFrontier:
+				(dungeon as ExpeditionFrontier).apply_daylight(state.world_minutes)
 			if state.world_minutes%30==0:persist_silent()
 	if state.is_field_region():
 		if build_mode!="" and not paused:
@@ -796,6 +839,7 @@ func combat_action(id:String)->void:
 	hud.refresh(state,near_target)
 
 func outside_use(id:String)->bool:
+	if ExpeditionNpcSimulation.apply_tonic(id,state):return true
 	var t:=state.stats()
 	if id=="potion" and state.hp<t.hp and state.take("potion"):
 		state.hp=mini(t.hp,state.hp+30)
@@ -939,7 +983,7 @@ func action(id:String)->void:
 			else:
 				hud.notify("Печать защищена стражем.")
 		elif target=="city_gate":
-			hud.notify("Путь свободен." if state.city_unlocked() else "Для прохода нужны обучение кузнечному делу и победа над рудным големом.")
+			hud.notify("Путь свободен." if state.city_unlocked() else "Для прохода нужны печать катакомб, обучение у кузнеца и победа над рудным големом.")
 		elif target=="build_plot":
 			open_panel("build")
 		elif target.begins_with("built_camp:"):
@@ -950,7 +994,7 @@ func action(id:String)->void:
 		elif target.begins_with("built_store:"):
 			active_workstation=target.trim_prefix("built_store:")
 			open_panel("storehouse")
-		elif target in ["enter_wilds","exit_wilds","enter_highlands","exit_highlands"]:
+		elif target in ["enter_wilds","exit_wilds","enter_highlands","exit_highlands","enter_harbour"]:
 			open_panel(target)
 		elif target.begins_with("visit_highland:"):
 			if state.visit_highland(target.trim_prefix("visit_highland:")):
@@ -986,8 +1030,8 @@ func action(id:String)->void:
 		state.restore()
 		state.advance_world(120)
 		update_resources()
-		if state.is_field_region():
-			(dungeon as ExpeditionWilds).apply_daylight(state.world_minutes)
+		if dungeon is ExpeditionFrontier:
+			(dungeon as ExpeditionFrontier).apply_daylight(state.world_minutes)
 		if state.region=="crypt":
 			state.deep_attempts=0
 		hud.notify("Костёр восстановил здоровье и ману.")
@@ -998,13 +1042,24 @@ func action(id:String)->void:
 	hud.refresh(state,near_target)
 
 func handle_service(id:String)->void:
-	if (id=="travel:highlands" and panel_id=="enter_highlands") or (id=="travel:wilds" and panel_id in ["enter_wilds","exit_highlands"]) or (id=="travel:"+state.wild_origin and panel_id=="exit_wilds") or (id=="travel:frontier" and panel_id in ["finish","return_frontier"]) or (id=="travel:dungeon" and panel_id=="return_dungeon") or (id=="travel:crypt" and panel_id=="enter_crypt"):
+	if id.begins_with("travel:"):
+		var destination:=id.trim_prefix("travel:")
+		var destinations:Dictionary={
+			"enter_highlands":["highlands"],"exit_highlands":["wilds"],
+			"enter_wilds":["wilds"],"exit_wilds":["dungeon","frontier"],
+			"enter_harbour":["frontier"],"finish":["frontier"],"return_frontier":["frontier"],
+			"return_dungeon":["dungeon"],"enter_crypt":["crypt"]
+		}
+		if destination not in destinations.get(panel_id,[]):
+			return
 		var from_crypt:=state.region=="crypt"
 		var from_highlands:=state.region=="highlands"
-		if state.travel(id.trim_prefix("travel:")):
+		if state.travel(destination):
 			hud.close_service()
 			start(state,from_crypt,from_highlands)
 			persist_silent()
+		else:
+			hud.notify("Путь пока закрыт. Проверь условия перехода в атласе.")
 		return
 	var ok:=false
 	if id.begins_with("gather:") and panel_id=="party":
@@ -1104,6 +1159,8 @@ func handle_service(id:String)->void:
 		ok=state.claim_deep(id.trim_prefix("deep_reward:"))
 		if ok:
 			(dungeon as ExpeditionCrypt).sync_crypt(state)
+	elif id.begins_with("artisan_buy:") and panel_id in ["smith","herbalist"]:
+		ok=state.npc_sim.purchase(panel_id,id.trim_prefix("artisan_buy:"),state)
 	elif (panel_id=="smith" and id in ["smith_accept","smith_craft"]) or (panel_id=="herbalist" and id in ["herb_accept","herb_craft"]):
 		ok=state.profession(id)
 		if ok:
@@ -1116,6 +1173,15 @@ func handle_service(id:String)->void:
 		persist_silent()
 	hud.notify("Действие выполнено." if ok else "Недостаточно ресурсов или действие недоступно.")
 	open_panel(panel_id)
+
+func artisan_catalog(role:String)->void:
+	hud.add_text("Мастерская · развитие и товары",20)
+	for line in state.npc_sim.status_lines(role):
+		hud.add_text(line)
+	for id_item in state.npc_sim.available(role):
+		var item:Dictionary=ExpeditionState.ITEMS[id_item]
+		var stock:int=state.npc_sim.stock_count(role,id_item)
+		hud.add_row(item.name,item.desc+" · осталось "+str(stock),"Купить "+str(item.price)+" ◉","artisan_buy:"+id_item,not state.npc_sim.can_purchase(role,id_item,state))
 
 func open_panel(id:String)->void:
 	panel_id=id
@@ -1280,7 +1346,13 @@ func open_panel(id:String)->void:
 			hud.add_action("Отправиться в угодья","travel:wilds")
 		"exit_wilds":
 			hud.clear_service("Дорога назад")
-			hud.add_action("Вернуться к прежнему лагерю","travel:"+state.wild_origin)
+			hud.add_text("У развилки два пути: в катакомбы и безопасную Речную Гавань. Дорога в Железный Дозор откроется по сюжету.")
+			hud.add_action("Речная Гавань · город","travel:frontier",not state.can_travel("frontier"))
+			hud.add_action("Катакомбы · лагерь","travel:dungeon",not state.can_travel("dungeon"))
+		"enter_harbour":
+			hud.clear_service("Дорога в Речную Гавань")
+			hud.add_text("Безопасный город открыт с первого уровня. К печати и другим подземельям можно вернуться позже.")
+			hud.add_action("Выйти в город","travel:frontier",not state.can_travel("frontier"))
 		"hunter":
 			hud.clear_service("Эрвин · охотничьи задания")
 			hud.add_text("Монстры возвращаются после отдыха поляны. Контракты можно повторять; награда только за подтверждённые победы.")
@@ -1295,7 +1367,7 @@ func open_panel(id:String)->void:
 			hud.add_action("Открыть рюкзак","inventory")
 		"return_dungeon":
 			hud.clear_service("Путь в катакомбы")
-			hud.add_text("Вернуться к лагерю в уже исследованных катакомбах? Добыча и задания сохраняются.")
+			hud.add_text("Вернуться к лагерю в катакомбах? Добыча и задания сохраняются.")
 			hud.add_action("Вернуться","travel:dungeon")
 		"map":
 			hud.clear_service("Атлас и журнал")
@@ -1304,12 +1376,12 @@ func open_panel(id:String)->void:
 			if state.region=="highlands":
 				hud.add_text("Северный перевал · мост (22,16). Орлиная площадка (10,7), каскад (18,9), Круг Великана (34,24).")
 			elif state.region=="wilds":
-				hud.add_text("Лесные угодья · 244 × 172 м. Эрвин (5,14). Кряж (43,7), карьер (52,6), долина (36,36). Участки строительства x38–53/y13–27 и x8–25/y29–38.")
+				hud.add_text("Лесные угодья · 244 × 172 м. Развилка домой/в Гавань (3,14), перевал (58,19; уровень 3). Эрвин (5,14). Кряж (43,7), карьер (52,6), долина (36,36). Участки строительства x38–53/y13–27 и x8–25/y29–38.")
 				for kind in ExpeditionState.HUNTS:
 					var task:Dictionary=state.contracts[kind]
 					hud.add_text(ExpeditionState.HUNTS[kind].title+" · "+str(task.count)+"/"+str(ExpeditionState.HUNTS[kind].need)+" · завершено "+str(task.completed))
 			elif state.region=="frontier":
-				hud.add_text("Речная Гавань (3,10) — дорога на восток — Железный Дозор (21,10).")
+				hud.add_text("Речная Гавань (3,10) — дорога на восток — Железный Дозор (21,10). Выходы: катакомбы (2,10), лес (2,9).")
 				hud.add_text("Север: шахта (15,4), серая руда (16,3), голем (15,5).
 Юг: серебролист (10,14).")
 				hud.add_text("Профессии: кузнец "+str(state.smith_stage)+"/2, травница "+str(state.herb_stage)+"/2.
@@ -1318,11 +1390,15 @@ func open_panel(id:String)->void:
 				hud.add_text("Крипта: надписи "+str(state.deep_clues.size())+"/3 · руны "+str(state.deep_runes)+"/3 · стражи "+str(int(state.enemy_hp.shade==0)+int(state.enemy_hp.reaver==0))+"/2 · Сердце "+("очищено" if state.deep_reward!="" else "не очищено"))
 				hud.add_text("Врата в центре (8,8). Архивариус у лагеря.")
 			else:
-				hud.add_text("Катакомбы. Найди старинный сундук и победи стража печати. Северные врата — выход к городам.")
-			hud.add_map(dungeon.grid,cell)
+				hud.add_text("Катакомбы. Найди старинный сундук и победи стража печати. У лагеря: выход в Гавань (3,3), выход в лес (2,3). Северные врата — печать сюжета.")
+			var waypoints:Dictionary={}
+			for entry in dungeon.interactables:
+				if entry.id in ["enter_wilds","exit_wilds","enter_highlands","exit_highlands","enter_harbour","return_dungeon","return_frontier","enter_crypt","exit","city_gate"]:
+					waypoints[ExpeditionDungeon.world_cell(entry.pos)]=str(entry.title)
+			hud.add_map(dungeon.grid,cell,waypoints)
 		"frontier_captain":
 			hud.clear_service("Лиара · Речная Гавань")
-			hud.add_text("«По старой дороге можно дойти до Железного Дозора. В шахте пробудился рудный голем. Научись работать у Борина и победи голема, чтобы город открыл врата. Элина научит травничеству».")
+			hud.add_text("«По старой дороге можно дойти до Железного Дозора. В шахте пробудился рудный голем. Разрушь печать катакомб, научись работать у Борина и победи голема, чтобы восточный город открыл врата. Элина научит травничеству».")
 			hud.add_text("Кузнечное дело: "+str(state.smith_stage)+"/2 · Голем: "+("побеждён" if state.enemy_hp.golem==0 else "жив"))
 		"smith":
 			hud.clear_service("Борин · обучение кузнечному делу")
@@ -1333,6 +1409,7 @@ func open_panel(id:String)->void:
 				hud.add_row("Молот ученика","Серая руда "+str(state.quantity("gray_ore"))+"/3 · +8 атака","Выковать","smith_craft",state.quantity("gray_ore")<3)
 			else:
 				hud.add_text("✓ Обучение завершено. Молот находится в рюкзаке.")
+			artisan_catalog("smith")
 		"herbalist":
 			hud.clear_service("Элина · обучение травничеству")
 			hud.add_text("«Я выдам нож травника. На юге от дороги растёт серебролист. Собери три стебля; я научу тебя готовить настой».")
@@ -1342,6 +1419,7 @@ func open_panel(id:String)->void:
 				hud.add_row("Настой серебролиста","Серебролист "+str(state.quantity("silverleaf"))+"/3 · два лечебных зелья","Приготовить","herb_craft",state.quantity("silverleaf")<3)
 			else:
 				hud.add_text("✓ Обучение завершено.")
+			artisan_catalog("herbalist")
 		"enter_crypt":
 			hud.clear_service("Крипта Забытых")
 			hud.add_text("За городом лежит закрытая усыпальница: надписи, ловушки и Владыка Забытых. До входа нужно получить награду коменданта.")
@@ -1379,6 +1457,10 @@ func open_panel(id:String)->void:
 				hud.add_row(ExpeditionState.ITEMS[k].name,ExpeditionState.ITEMS[k].desc,"Выбрать","deep_reward:"+k,state.deep_reward!="" or state.enemy_hp.lich!=0)
 			if state.deep_reward!="":
 				hud.add_text("Получено: "+ExpeditionState.ITEMS[state.deep_reward].name)
+		"resident","resident2","resident3":
+			hud.clear_service(str(dungeon.npcs[id].title))
+			hud.add_text("«В Гавани свои заботы. Кузнец изобретает новое железо, травница экспериментирует с настоями. Заглядывай к торговцам, когда проходит время»." if id!="resident3" else "«За городом лежит крипта. Не каждому путнику дозволено туда войти».")
+			hud.add_text("Мир живёт своим временем: "+state.clock_label())
 		"ironwatch":
 			hud.clear_service("Тарен · Железный Дозор")
 			hud.add_text("«Ты открыл дорогу между нашими городами. Прими доспех Дозора и награду за очищение шахты».")

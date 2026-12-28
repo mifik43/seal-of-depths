@@ -88,7 +88,7 @@ func build()->void:
 	tent(Vector2i(6,12))
 	npc(Vector2i(5,14),"hunter","Эрвин · охотничьи задания",Color("#56734b"),Vector3(0.5,0,0))
 	npc(Vector2i(6,15),"merchant","Мира · караван",Color("#836b51"),Vector3.ZERO)
-	service(Vector2i(3,14),"exit_wilds","Обратно к дороге")
+	service(Vector2i(3,14),"exit_wilds","Развилка · Гавань / Катакомбы")
 	service(Vector2i(4,13),"camp","Костёр · отдых")
 	service(Vector2i(6,13),"altar","Полевое ремесло")
 	for id in DISCOVERY_CELLS:

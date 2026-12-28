@@ -76,7 +76,7 @@ func run()->void:
 	game.new_game("Тест сцены","human","warrior")
 	await physics_frame
 	check(game.started and game.player is CharacterBody3D and game.player.camera is Camera3D,"live 3D scene/player")
-	check(game.dungeon.interactables.size()==9 and game.enemies.size()==3,"all real scene points and mobs")
+	check(game.dungeon.interactables.size()==10 and game.enemies.size()==3,"all real scene points and mobs")
 	var rig_parts:Dictionary=game.enemies.skeleton.parts
 	var sk:Skeleton3D=rig_parts.skeleton
 	check(sk is Skeleton3D and sk.get_bone_count()==6,"real six-bone actor skeleton")
@@ -141,7 +141,7 @@ func run()->void:
 	check(migrated!=null and migrated.won and migrated.region=="dungeon" and migrated.enemy_hp.golem==105,"version one save migrates with frontier locked until seal")
 	var fresh:=ExpeditionState.new()
 	fresh.new_hero("Мера","elf","mage")
-	check(not fresh.travel("frontier") and not fresh.begin_fight("golem"),"frontier cannot be jumped before seal")
+	check(fresh.travel("frontier") and not fresh.begin_fight("golem") and not fresh.city_unlocked(),"starter town open, first seal still gates golem and east city")
 	check(not fresh.learn_talent("precision") and not fresh.learn_talent("bogus"),"level and talent identifiers validated")
 	check(migrated.travel("frontier") and not migrated.travel("frontier"),"valid region transition only once")
 	check(migrated.profession("smith_accept") and not migrated.profession("smith_accept"),"smith apprentice one time")
@@ -188,7 +188,7 @@ func run()->void:
 	check(frontier.grid.get_id_path(ExpeditionFrontier.ARRIVAL,ExpeditionFrontier.ORE_CELL).size()>0,"walkable mine from harbour")
 	check(frontier.grid.get_id_path(ExpeditionFrontier.ARRIVAL,ExpeditionFrontier.HERBS_CELL).size()>0,"walkable forest from harbour")
 	check(frontier.grid.get_id_path(ExpeditionFrontier.ARRIVAL,ExpeditionFrontier.CITY_CENTER).is_empty(),"physically partitioned city")
-	check(frontier.villagers.size()==5 and frontier.villagers[0].parts.skeleton is Skeleton3D,"five articulated NPCs")
+	check(frontier.villagers.size()==8 and frontier.villagers[0].parts.skeleton is Skeleton3D,"eight articulated NPCs")
 	game.action("map")
 	check(game.panel_id=="map" and game.hud.service_open,"live atlas opens")
 	game.hud.close_service()

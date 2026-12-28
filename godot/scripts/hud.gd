@@ -63,7 +63,7 @@ func build_theme()->Theme:
 	var t:=Theme.new()
 	t.default_font_size=18
 	t.set_color("font_color","Label",Color("#e9e9dc"))
-	t.set_stylebox("panel","PanelContainer",style(Color(0.055,0.085,0.12,0.92),Color("#776847"),12))
+	t.set_stylebox("panel","PanelContainer",style(Color(0.055,0.085,0.13,0.92),Color("#776847"),12))
 	t.set_stylebox("normal","Button",style(Color("#293c42"),Color("#7e7763"),7))
 	t.set_stylebox("hover","Button",style(Color("#3a5153"),Color("#d5bb78"),7))
 	t.set_stylebox("pressed","Button",style(Color("#4b4935"),Color("#dec892"),7))
@@ -261,7 +261,7 @@ func make_creation()->void:
 	var title:=text_label("ПЕЧАТЬ ГЛУБИН",36,Color("#f0d7a2"))
 	title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	c.add_child(title)
-	var subtitle:=text_label("GODOT 4.8  /  ВЕРСИЯ 0.12 · WEB + ANDROID",16,Color("#bccecb"))
+	var subtitle:=text_label("GODOT 4.8  /  ВЕРСИЯ 0.13 · WEB + ANDROID",16,Color("#bccecb"))
 	subtitle.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	c.add_child(subtitle)
 	c.add_child(text_label("Создай героя. Можно начать с катакомб или охотничьих угодий, тренироваться, развиваться и вернуться к сюжетным заданиям. Сохранения браузерной RPG не заменяются.",17))
@@ -492,7 +492,7 @@ func add_row(label:String,description:String,action_text:String,id:String,disabl
 	info.add_child(text_label(description,15,Color("#c3d0ca")))
 	row.add_child(button(action_text,func():action_requested.emit(id),disabled))
 
-func add_map(map_grid:AStarGrid2D,hero:Vector2i)->void:
+func add_map(map_grid:AStarGrid2D,hero:Vector2i,waypoints:Dictionary={})->void:
 	var region:=map_grid.region
 	var box:=GridContainer.new()
 	box.columns=region.size.x
@@ -504,10 +504,12 @@ func add_map(map_grid:AStarGrid2D,hero:Vector2i)->void:
 			var tile:=ColorRect.new()
 			tile.custom_minimum_size=Vector2(11 if region.size.x>50 else 15 if region.size.x>30 else 18,8 if region.size.y>40 else 10 if region.size.y>24 else 13)
 			tile.mouse_filter=Control.MOUSE_FILTER_IGNORE
-			tile.color=Color("#e2af59") if cell==hero else Color("#323a43") if map_grid.is_point_solid(cell) else Color("#859787")
+			tile.color=Color("#e2af59") if cell==hero else Color("#5dc8db") if waypoints.has(cell) else Color("#323a43") if map_grid.is_point_solid(cell) else Color("#859787")
 			box.add_child(tile)
 	dialog_body.add_child(box)
-	add_text("Золото — герой · тёмное — стены/закрытые ворота · зелёное — проходы",14)
+	add_text("Золото — герой · голубое — выходы и ворота · тёмное — препятствия · зелёное — проходы",14)
+	for c in waypoints:
+		add_text("◆ "+str(c.x)+", "+str(c.y)+" · "+str(waypoints[c]),14)
 
 func close_service()->void:
 	service_open=false

@@ -51,6 +51,15 @@ jobs:
           timeout 90s Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://tests/resource_suite.gd --fixed-fps 60 2>&1 | tee /tmp/resource-tests.log
           if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:' /tmp/resource-tests.log; then exit 1; fi
           grep -E 'RESOURCE TESTS: [0-9]+/[0-9]+ passed' /tmp/resource-tests.log
+          timeout 90s Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://tests/travel_suite.gd --fixed-fps 60 2>&1 | tee /tmp/travel_suite.log
+          if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:' /tmp/travel_suite.log; then exit 1; fi
+          grep -E 'TRAVEL TESTS: [0-9]+/[0-9]+ passed' /tmp/travel_suite.log
+          timeout 90s Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://tests/npc_simulation_suite.gd --fixed-fps 60 2>&1 | tee /tmp/npc_simulation_suite.log
+          if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:' /tmp/npc_simulation_suite.log; then exit 1; fi
+          grep -E 'NPC SIMULATION TESTS: [0-9]+/[0-9]+ passed' /tmp/npc_simulation_suite.log
+          timeout 90s Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://tests/life_suite.gd --fixed-fps 60 2>&1 | tee /tmp/life_suite.log
+          if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:' /tmp/life_suite.log; then exit 1; fi
+          grep -E 'LIFE TESTS: [0-9]+/[0-9]+ PASS' /tmp/life_suite.log
 
 
 
@@ -146,3 +155,12 @@ jobs:
 
           & $engine --headless --path godot --script res://tests/resource_suite.gd --fixed-fps 60 2>&1 | Tee-Object -FilePath resource.log
           if ($LASTEXITCODE -ne 0 -or (Select-String -Path resource.log -Pattern "SCRIPT ERROR|Parse Error|^ERROR:")) { exit 1 }
+
+          & $engine --headless --path godot --script res://tests/life_suite.gd --fixed-fps 60 2>&1 | Tee-Object -FilePath life_suite.log
+          if ($LASTEXITCODE -ne 0 -or (Select-String -Path life_suite.log -Pattern "SCRIPT ERROR|Parse Error|^ERROR:")) { exit 1 }
+
+          & $engine --headless --path godot --script res://tests/npc_simulation_suite.gd --fixed-fps 60 2>&1 | Tee-Object -FilePath npc_simulation_suite.log
+          if ($LASTEXITCODE -ne 0 -or (Select-String -Path npc_simulation_suite.log -Pattern "SCRIPT ERROR|Parse Error|^ERROR:")) { exit 1 }
+
+          & $engine --headless --path godot --script res://tests/travel_suite.gd --fixed-fps 60 2>&1 | Tee-Object -FilePath travel_suite.log
+          if ($LASTEXITCODE -ne 0 -or (Select-String -Path travel_suite.log -Pattern "SCRIPT ERROR|Parse Error|^ERROR:")) { exit 1 }
