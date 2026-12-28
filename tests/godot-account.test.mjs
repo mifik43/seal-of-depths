@@ -96,14 +96,14 @@ test('v11 companion roster saves accepted; prior v10 and future invalid version'
  const db=makeDB(),a=await register(db);
  assert.equal((await call(db,'/slots/1','PUT',{revision:0,code:code('Тестер',{version:11,ally_roster:{schema:1}})},a.token)).status,200);
  assert.equal((await call(db,'/slots/2','PUT',{revision:0,code:code('Тестер',{version:10})},a.token)).status,200);
- assert.notEqual((await call(db,'/slots/3','PUT',{revision:0,code:code('Тестер',{version:19})},a.token)).status,200);
+ assert.notEqual((await call(db,'/slots/3','PUT',{revision:0,code:code('Тестер',{version:20})},a.token)).status,200);
 });
 
 test('v12 guild quests accepted while v11 remains readable',async()=>{
  const db=makeDB(),a=await register(db);
  assert.equal((await call(db,'/slots/1','PUT',{revision:0,code:code('Тестер',{version:12,guilds:{}})},a.token)).status,200);
  assert.equal((await call(db,'/slots/2','PUT',{revision:0,code:code('Тестер',{version:11})},a.token)).status,200);
- assert.notEqual((await call(db,'/slots/3','PUT',{revision:0,code:code('Тестер',{version:19})},a.token)).status,200);
+ assert.notEqual((await call(db,'/slots/3','PUT',{revision:0,code:code('Тестер',{version:20})},a.token)).status,200);
 });
 test('v12 cloud slots recognize new Moonwood and Obsidian regions',async()=>{
  const db=makeDB(),a=await register(db);
@@ -118,7 +118,7 @@ test('v13 waystone save roundtrips exactly while v12 remains readable and v16 re
  assert.equal((await call(db,'/slots/1','PUT',{revision:0,code:v13},a.token)).status,200);
  assert.equal((await call(db,'/slots/1','GET',undefined,a.token)).code,v13);
  assert.equal((await call(db,'/slots/2','PUT',{revision:0,code:code('Тестер',{version:12})},a.token)).status,200);
- assert.notEqual((await call(db,'/slots/3','PUT',{revision:0,code:code('Тестер',{version:19})},a.token)).status,200);
+ assert.notEqual((await call(db,'/slots/3','PUT',{revision:0,code:code('Тестер',{version:20})},a.token)).status,200);
 });
 
 test('v14 school and weapon enchantments roundtrip byte-for-byte; future version rejected',async()=>{
@@ -127,16 +127,16 @@ test('v14 school and weapon enchantments roundtrip byte-for-byte; future version
  assert.equal((await call(db,'/slots/1','PUT',{revision:0,code:v14},a.token)).status,200);
  assert.equal((await call(db,'/slots/1','GET',undefined,a.token)).code,v14);
  assert.equal((await call(db,'/slots/2','PUT',{revision:0,code:code('Тестер',{version:13})},a.token)).status,200);
- assert.notEqual((await call(db,'/slots/3','PUT',{revision:0,code:code('Тестер',{version:19})},a.token)).status,200);
+ assert.notEqual((await call(db,'/slots/3','PUT',{revision:0,code:code('Тестер',{version:20})},a.token)).status,200);
 });
 
-test('v15 travel stories roundtrip byte-for-byte; v14 retained and v19 rejected',async()=>{
+test('v15 travel stories roundtrip byte-for-byte; v14 retained and v20 rejected',async()=>{
  const db=makeDB(),a=await register(db);
  const v15=code('Путник',{version:15,region:'wilds',class:'ranger',travel_stories:{broken_caravan:{choice:'repair',roll:0,bonus:0,success:true}},magic_studies:{ember:true},weapon_enchant:{weapon:'shortbow',school:'ember'}});
  assert.equal((await call(db,'/slots/1','PUT',{revision:0,code:v15},a.token)).status,200);
  assert.equal((await call(db,'/slots/1','GET',undefined,a.token)).code,v15);
  assert.equal((await call(db,'/slots/2','PUT',{revision:0,code:code('Тестер',{version:14})},a.token)).status,200);
- assert.notEqual((await call(db,'/slots/3','PUT',{revision:0,code:code('Тестер',{version:19})},a.token)).status,200);
+ assert.notEqual((await call(db,'/slots/3','PUT',{revision:0,code:code('Тестер',{version:20})},a.token)).status,200);
 });
 
 test('v16 realm save backs up byte-for-byte, legacy cannot claim new realm',async()=>{
@@ -149,7 +149,7 @@ test('v16 realm save backs up byte-for-byte, legacy cannot claim new realm',asyn
  assert.equal((await call(db,'/slots/2','PUT',{revision:0,code:sea},a.token)).status,200);
  assert.equal((await call(db,'/slots/2','GET',undefined,a.token)).code,sea);
  assert.notEqual((await call(db,'/slots/3','PUT',{revision:0,code:code('Тестер',{version:15,region:'skyrealm'})},a.token)).status,200);
- assert.notEqual((await call(db,'/slots/3','PUT',{revision:0,code:code('Тестер',{version:19,region:'undersea'})},a.token)).status,200);
+ assert.notEqual((await call(db,'/slots/3','PUT',{revision:0,code:code('Тестер',{version:20,region:'undersea'})},a.token)).status,200);
 });
 
 test('v17 faction and underworld saves roundtrip; earlier versions cannot claim underworld',async()=>{
@@ -158,7 +158,7 @@ test('v17 faction and underworld saves roundtrip; earlier versions cannot claim 
  assert.equal((await call(db,'/slots/1','PUT',{revision:0,code:v17},a.token)).status,200);
  assert.equal((await call(db,'/slots/1','GET',undefined,a.token)).code,v17);
  assert.notEqual((await call(db,'/slots/2','PUT',{revision:0,code:code('Тестер',{version:16,region:'underworld'})},a.token)).status,200);
- assert.notEqual((await call(db,'/slots/3','PUT',{revision:0,code:code('Тестер',{version:19,region:'underworld'})},a.token)).status,200);
+ assert.notEqual((await call(db,'/slots/3','PUT',{revision:0,code:code('Тестер',{version:20,region:'underworld'})},a.token)).status,200);
 });
 
 test('v18 adventure journal backed up and restored byte-for-byte',async()=>{
@@ -166,5 +166,17 @@ test('v18 adventure journal backed up and restored byte-for-byte',async()=>{
  const v18=code('Путник',{version:18,region:'underworld',kingdom_id:'underworld',adventures:{version:1,cycle:1,active:{},claimed:[],totals:{combat:0,gather:0,craft:0,explore:0,support:0,variety:0},history:[]}});
  assert.equal((await call(db,'/slots/1','PUT',{revision:0,code:v18},a.token)).status,200);
  assert.equal((await call(db,'/slots/1','GET',undefined,a.token)).code,v18);
- assert.notEqual((await call(db,'/slots/2','PUT',{revision:0,code:code('Тестер',{version:19})},a.token)).status,200);
+ assert.notEqual((await call(db,'/slots/2','PUT',{revision:0,code:code('Тестер',{version:20})},a.token)).status,200);
+});
+
+test('v19 raid regions and state backed up byte-for-byte, legacy cannot enter',async()=>{
+ const db=makeDB(),a=await register(db);
+ const temple=code('Путник',{version:19,region:'seal_temple',temple_record:{version:1,progress:2,mistakes:1,guard:true,boss:false,claimed:false}});
+ const fort=code('Путник',{version:19,region:'legion_fort',legion_run:{schema:1,wave:2,phase:'active',defeated:{},platforms:{shield:true},ward:2,boss_turn:0,pending:{},reward:''}});
+ for(const [slot,save] of [[1,temple],[2,fort]]){
+   assert.equal((await call(db,'/slots/'+slot,'PUT',{revision:0,code:save},a.token)).status,200);
+   assert.equal((await call(db,'/slots/'+slot,'GET',undefined,a.token)).code,save);
+ }
+ assert.notEqual((await call(db,'/slots/3','PUT',{revision:0,code:code('Тестер',{version:18,region:'legion_fort'})},a.token)).status,200);
+ assert.notEqual((await call(db,'/slots/4','PUT',{revision:0,code:code('Тестер',{version:20,region:'seal_temple'})},a.token)).status,200);
 });
