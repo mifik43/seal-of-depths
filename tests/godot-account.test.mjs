@@ -96,18 +96,27 @@ test('v11 companion roster saves accepted; prior v10 and future invalid version'
  const db=makeDB(),a=await register(db);
  assert.equal((await call(db,'/slots/1','PUT',{revision:0,code:code('Тестер',{version:11,ally_roster:{schema:1}})},a.token)).status,200);
  assert.equal((await call(db,'/slots/2','PUT',{revision:0,code:code('Тестер',{version:10})},a.token)).status,200);
- assert.notEqual((await call(db,'/slots/3','PUT',{revision:0,code:code('Тестер',{version:13})},a.token)).status,200);
+ assert.notEqual((await call(db,'/slots/3','PUT',{revision:0,code:code('Тестер',{version:14})},a.token)).status,200);
 });
 
 test('v12 guild quests accepted while v11 remains readable',async()=>{
  const db=makeDB(),a=await register(db);
  assert.equal((await call(db,'/slots/1','PUT',{revision:0,code:code('Тестер',{version:12,guilds:{}})},a.token)).status,200);
  assert.equal((await call(db,'/slots/2','PUT',{revision:0,code:code('Тестер',{version:11})},a.token)).status,200);
- assert.notEqual((await call(db,'/slots/3','PUT',{revision:0,code:code('Тестер',{version:13})},a.token)).status,200);
+ assert.notEqual((await call(db,'/slots/3','PUT',{revision:0,code:code('Тестер',{version:14})},a.token)).status,200);
 });
 test('v12 cloud slots recognize new Moonwood and Obsidian regions',async()=>{
  const db=makeDB(),a=await register(db);
  assert.equal((await call(db,'/slots/1','PUT',{revision:0,code:code('Тестер',{version:12,region:'moonwood'})},a.token)).status,200);
  assert.equal((await call(db,'/slots/2','PUT',{revision:0,code:code('Тестер',{version:12,region:'obsidian'})},a.token)).status,200);
  assert.notEqual((await call(db,'/slots/3','PUT',{revision:0,code:code('Тестер',{version:12,region:'unknown'})},a.token)).status,200);
+});
+
+test('v13 waystone save roundtrips exactly while v12 remains readable and v14 rejected',async()=>{
+ const db=makeDB(),a=await register(db);
+ const v13=code('Путник',{version:13,region:'moonwood',class:'ranger',waystones:{harbour:true,moonwood:true},crafting:{schema:2}});
+ assert.equal((await call(db,'/slots/1','PUT',{revision:0,code:v13},a.token)).status,200);
+ assert.equal((await call(db,'/slots/1','GET',undefined,a.token)).code,v13);
+ assert.equal((await call(db,'/slots/2','PUT',{revision:0,code:code('Тестер',{version:12})},a.token)).status,200);
+ assert.notEqual((await call(db,'/slots/3','PUT',{revision:0,code:code('Тестер',{version:14})},a.token)).status,200);
 });
