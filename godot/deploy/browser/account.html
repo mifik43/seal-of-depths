@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#111a24"><title>Личный кабинет · Печать глубин 3D</title><link rel="icon" href="index.icon.png"><link rel="stylesheet" href="account.css"></head>
+<body>
+<header><a href="./" class="brand"><img src="index.icon.png" width="48" height="48" alt=""><span>Печать глубин 3D</span></a><a href="./" class="nav">В игру</a></header>
+<main>
+<section class="hero"><span class="eyebrow">ЛИЧНЫЙ КАБИНЕТ 3D</span><h1>Твой поход. На любом устройстве.</h1><p>Создай отдельный игровой аккаунт, переноси одиночные сохранения между браузером и Android. Для регистрации не нужны почта или ChatGPT.</p><p id="status" role="status" aria-live="polite"></p></section>
+<section id="auth" class="auth-grid">
+<article class="card"><h2>Первый поход</h2><p>Создаём аккаунт и выдаём секретный ключ вместо пароля. Сохрани ключ в надёжном месте.</p><form id="register"><label for="name">Имя путника</label><input id="name" name="name" maxlength="32" required placeholder="Арден" autocomplete="nickname"><button type="submit">Создать личный кабинет</button></form></article>
+<article class="card"><h2>Уже есть аккаунт?</h2><p>Введи полный ключ, полученный при регистрации. Он не связан с аккаунтом старой игры.</p><form id="login"><label for="key">Ключ входа</label><input id="key" name="key" maxlength="71" required type="password" placeholder="SEAL3D-…" autocomplete="off" spellcheck="false"><button type="submit">Войти</button></form></article>
+</section>
+<section id="issued" class="card warning" hidden><h2>Сохрани ключ входа</h2><p>Показываем его только при создании. Кто знает ключ, тот имеет доступ к аккаунту. Без него восстановление пока невозможно.</p><label for="issued-key">Персональный ключ</label><textarea id="issued-key" readonly rows="3" spellcheck="false"></textarea><div class="actions"><button id="copy-key">Копировать</button><button id="hide-key" class="secondary">Я сохранил ключ</button></div></section>
+<section id="cabinet" hidden>
+<article class="card account-row"><div><p class="eyebrow">ПРОФИЛЬ</p><h2 id="display-name"></h2><p>Четыре независимых слота. Новая версия никогда не заменяет старую без твоего подтверждения.</p></div><div class="actions"><a href="./" class="button">Начать поход</a><button id="refresh" class="secondary">Обновить</button><button id="logout" class="secondary">Выйти</button></div></article>
+<div id="slots" class="slot-grid"></div>
+<article id="upload" class="card" hidden><h2>Записать облачный слот <span id="slot-number"></span></h2><label for="save-code">Код из меню «Перенос сохранения» в игре</label><textarea id="save-code" rows="6" spellcheck="false" placeholder="SEAL-GODOT-1:…"></textarea><div class="actions"><button id="save-confirm">Записать после проверки</button><button id="cancel-upload" class="secondary">Отмена</button></div></article>
+<article id="download" class="card" hidden><h2>Облачный код</h2><textarea id="download-code" rows="6" readonly spellcheck="false"></textarea><div class="actions"><button id="copy-code">Копировать код</button><button id="download-code-file">Скачать файл</button></div><p>В игре выбери перенос, вставь код и подтверди загрузку.</p></article>
+<details class="card danger"><summary>Удаление аккаунта и данных</summary><p>Удаляются все облачные слоты, ключ и сеансы. Локальные сохранения на устройстве остаются. Введи ключ для подтверждения.</p><label for="delete-key">Ключ входа</label><input id="delete-key" type="password" maxlength="71" autocomplete="off" spellcheck="false"><button id="delete">Удалить аккаунт</button></details>
+</section>
+<footer>Одиночные сохранения не участвуют в рейтинге, сетевом прогрессе или покупках. На сервере сохраняются имя, хеш ключа, сеансы и четыре резервные копии. <a href="./">Вернуться в игру</a></footer>
+</main><script src="account.js"></script></body></html>

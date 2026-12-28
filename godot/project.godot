@@ -3,8 +3,8 @@ config_version=5
 
 [application]
 config/name="Печать глубин — Godot"
-config/description="Godot 3D 0.10: перенос сохранений, браузер и Android."
-config/version="0.10.0"
+config/description="Godot 3D 0.11: личный кабинет и облачные сохранения."
+config/version="0.11.0"
 run/main_scene="res://scenes/expedition.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 config/icon="res://assets/icon.svg"

@@ -9,6 +9,9 @@ var transfer_input:TextEdit
 var transfer_result:Label
 var transfer_confirm:Button
 var transfer_export:TextEdit
+var cloud_name:LineEdit
+var cloud_key:LineEdit
+var cloud_status:Label
 
 var root:Control
 var ui_theme:Theme
@@ -194,7 +197,7 @@ func build(is_mobile:bool,mode:String="auto")->void:
 	(second_row if mobile else action_row).add_child(sound_button)
 	var utility:=horizontal(v,6)
 	utility.alignment=BoxContainer.ALIGNMENT_CENTER
-	for pair in [["skills","K · Навыки"],["build","B · Строить"],["cancel_build","X · Отмена"],["party","P · Спутники"],["map","M · Карта"],["dodge","Пробел · Уворот"],["transfer","⇄ · Перенос"]]:
+	for pair in [["skills","K · Навыки"],["build","B · Строить"],["cancel_build","X · Отмена"],["party","P · Спутники"],["map","M · Карта"],["dodge","Пробел · Уворот"],["cloud","⇄ · ЛК / перенос"]]:
 		var id:String=pair[0]
 		var b:=button(str(pair[1]).get_slice("·",1).strip_edges() if mobile else pair[1],func():action_requested.emit(id))
 		if mobile:
@@ -258,7 +261,7 @@ func make_creation()->void:
 	var title:=text_label("ПЕЧАТЬ ГЛУБИН",36,Color("#f0d7a2"))
 	title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	c.add_child(title)
-	var subtitle:=text_label("GODOT 4.8  /  ВЕРСИЯ 0.10 · WEB + ANDROID",16,Color("#bccecb"))
+	var subtitle:=text_label("GODOT 4.8  /  ВЕРСИЯ 0.11 · WEB + ANDROID",16,Color("#bccecb"))
 	subtitle.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	c.add_child(subtitle)
 	c.add_child(text_label("Создай героя. Можно начать с катакомб или охотничьих угодий, тренироваться, развиваться и вернуться к сюжетным заданиям. Сохранения браузерной RPG не заменяются.",17))
@@ -316,6 +319,7 @@ func make_creation()->void:
 		else:
 			new_requested.emit(name_field.text,str(race_select.get_selected_metadata()),str(class_select.get_selected_metadata()))))
 	c.add_child(button("Продолжить сохранение Godot",func():resume_requested.emit(),not ExpeditionSave.exists()))
+	c.add_child(button("Личный кабинет · облачные сохранения",func():action_requested.emit("cloud")))
 	c.add_child(button("Перенос сохранения между устройствами",func():action_requested.emit("transfer")))
 	c.add_child(button("Совместный поход · отдельный сервер",func():get_tree().change_scene_to_file("res://scenes/network_lab.tscn")))
 	if OS.has_feature("web") or OS.has_feature("mobile"):
@@ -556,3 +560,78 @@ func transfer_feedback(message:String,valid:bool)->void:
 		transfer_result.text=message
 	if is_instance_valid(transfer_confirm):
 		transfer_confirm.disabled=not valid
+
+
+func cloud_feedback(message:String)->void:
+	if is_instance_valid(cloud_status):
+		cloud_status.text=message
+
+func show_cloud(account:Dictionary,slots:Array,issued_key:String,has_session:bool,busy:bool,message:String)->void:
+	clear_service("Личный кабинет · Печать глубин 3D")
+	cloud_status=text_label(message,16,Color("#e7c98f"))
+	dialog_body.add_child(cloud_status)
+	add_text("Одиночный поход · четыре облачных слота. Это отдельный аккаунт 3D-игры, не старый веб-аккаунт и не комната совместного похода.",16)
+	if not has_session:
+		add_text("Новый аккаунт",20)
+		cloud_name=LineEdit.new()
+		cloud_name.placeholder_text="Имя путника"
+		cloud_name.max_length=32
+		cloud_name.custom_minimum_size=Vector2(0,44)
+		dialog_body.add_child(cloud_name)
+		add_action("Создать личный кабинет","cloud_register",busy)
+		add_text("Вход в существующий аккаунт",20)
+		cloud_key=LineEdit.new()
+		cloud_key.placeholder_text="SEAL3D-…"
+		cloud_key.secret=true
+		cloud_key.max_length=71
+		cloud_key.custom_minimum_size=Vector2(0,44)
+		dialog_body.add_child(cloud_key)
+		dialog_body.add_child(button("Вставить ключ",func():cloud_key.text=DisplayServer.clipboard_get().strip_edges().left(71)))
+		add_action("Войти по ключу","cloud_login",busy)
+		add_text("Ключ выдаётся один раз. Он заменяет пароль. Почта и ChatGPT не нужны. При потере ключа восстановить вход пока невозможно.",15)
+	else:
+		add_text("Путник: "+str(account.get("displayName","Проверяю…")),22)
+		if issued_key!="":
+			add_text("СОХРАНИ КЛЮЧ ВХОДА. Он показывается один раз.",19,Color("#f1cb83"))
+			var key:=TextEdit.new()
+			key.text=issued_key
+			key.editable=false
+			key.custom_minimum_size=Vector2(0,102)
+			key.wrap_mode=TextEdit.LINE_WRAPPING_BOUNDARY
+			dialog_body.add_child(key)
+			dialog_body.add_child(button("Копировать ключ",func():DisplayServer.clipboard_set(issued_key)))
+			add_action("Ключ сохранён","cloud_key_saved",busy)
+		add_action("Обновить список","cloud_refresh",busy)
+		for entry in slots:
+			if typeof(entry)!=TYPE_DICTIONARY:continue
+			var n:=int(entry.get("slot",0))
+			var hero:Variant=entry.get("hero")
+			var caption:="Слот "+str(n)+" · "+("Пусто" if hero==null else str(hero.get("name","Герой"))+" · ур. "+str(hero.get("level",1)))
+			add_text(caption,19)
+			var row:=horizontal(dialog_body)
+			row.add_child(button("Записать поход",func():action_requested.emit("cloud_save:"+str(n)),busy))
+			row.add_child(button("Восстановить",func():action_requested.emit("cloud_get:"+str(n)),busy or hero==null))
+		add_action("Выйти и отозвать сеанс","cloud_logout",busy)
+		add_action("Удалить аккаунт…","cloud_delete",busy)
+		add_action("Забыть сеанс на этом устройстве","cloud_forget",busy)
+	add_action("Перенос кодом без интернета","transfer",busy)
+
+func cloud_confirmation(text:String,confirm_id:String)->void:
+	clear_service("Подтверждение облачного сохранения")
+	cloud_status=text_label(text,18,Color("#e7c98f"))
+	dialog_body.add_child(cloud_status)
+	add_action("Подтвердить",confirm_id)
+	add_action("Отмена","cloud_cancel")
+
+func cloud_delete_form()->void:
+	clear_service("Удалить аккаунт")
+	cloud_status=text_label("Будут безвозвратно удалены аккаунт, все облачные слоты и сеансы. Локальное сохранение останется. Для подтверждения введи личный ключ.",18,Color("#e6a18b"))
+	dialog_body.add_child(cloud_status)
+	cloud_key=LineEdit.new()
+	cloud_key.secret=true
+	cloud_key.max_length=71
+	cloud_key.placeholder_text="SEAL3D-…"
+	cloud_key.custom_minimum_size=Vector2(0,44)
+	dialog_body.add_child(cloud_key)
+	add_action("Безвозвратно удалить","cloud_confirm_delete")
+	add_action("Отмена","cloud_cancel")

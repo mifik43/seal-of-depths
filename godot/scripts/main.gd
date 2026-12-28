@@ -32,6 +32,10 @@ var detected_touch:bool=false
 var background_paused:bool=false
 var autosave_clock:float=0.0
 var pending_import_code:String=""
+var cloud:ExpeditionCloudAccount
+var cloud_pending_code:String=""
+var cloud_pending_slot:int=0
+var cloud_pending_revision:int=0
 
 func key_action(id:String,keys:Array)->void:
 	if not InputMap.has_action(id):
@@ -89,6 +93,9 @@ func _ready()->void:
 			var media:Variant=window.matchMedia("(pointer: coarse)")
 			detected_touch=media!=null and media.matches==true
 	mobile=ExpeditionSave.resolve_mobile(control_mode,OS.has_feature("mobile"),detected_touch)
+	cloud=ExpeditionCloudAccount.new()
+	add_child(cloud)
+	cloud.completed.connect(cloud_completed)
 	make_hud()
 	sfx=ExpeditionSFX.new()
 	add_child(sfx)
@@ -143,9 +150,9 @@ func open_transfer()->void:
 		hud.notify("Перенос сохранения доступен после боя.")
 		return
 	pending_import_code=""
+	panel_id="transfer"
 	if started:
 		player.lock_controls(true)
-		panel_id="transfer"
 	var source:=state if started else ExpeditionSave.load_saved()
 	hud.show_transfer(ExpeditionSave.portable_code(source))
 
@@ -783,6 +790,12 @@ func outside_use(id:String)->bool:
 func action(id:String)->void:
 	if background_paused:
 		return
+	if id=="cloud":
+		open_cloud()
+		return
+	if id.begins_with("cloud_"):
+		cloud_action(id)
+		return
 	if id=="transfer":
 		open_transfer()
 		return
@@ -793,6 +806,7 @@ func action(id:String)->void:
 		transfer_apply()
 		return
 	if not started:
+		if id=="close":panel_id=""
 		return
 	if id=="cancel_build":
 		cancel_build()
@@ -1336,3 +1350,126 @@ func open_panel(id:String)->void:
 			hud.add_action("Получить доспех, 40 золота и 55 опыта","claim_city",not state.city_unlocked() or state.city_reward)
 		_:
 			hud.close_service()
+
+
+func open_cloud()->void:
+	if started and not state.active_enemy.is_empty():
+		hud.notify("Личный кабинет доступен после боя.")
+		return
+	panel_id="cloud"
+	cloud_pending_code=""
+	cloud_pending_slot=0
+	if started:player.lock_controls(true)
+	draw_cloud()
+	if cloud.token!="" and not cloud.busy:
+		cloud_request_status("Проверяю сеанс и облачные слоты…")
+		cloud.refresh()
+
+func cloud_request_status(text:String)->void:
+	if hud.service_open and panel_id=="cloud":
+		hud.cloud_feedback(text)
+
+func draw_cloud(message:String="")->void:
+	if panel_id!="cloud":
+		return
+	hud.show_cloud(cloud.account,cloud.slots,cloud.issued_key,cloud.token!="",cloud.busy,message)
+
+func cloud_action(id:String)->void:
+	if not hud.service_open or panel_id!="cloud" or cloud.busy:return
+	if id=="cloud_register":
+		if is_instance_valid(hud.cloud_name):
+			if not cloud.register(hud.cloud_name.text):
+				cloud_request_status("Введи имя от 1 до 32 символов.")
+			else:cloud_request_status("Создаю аккаунт…")
+	elif id=="cloud_login":
+		if is_instance_valid(hud.cloud_key):
+			if not cloud.login(hud.cloud_key.text):
+				cloud_request_status("Вставь полный ключ SEAL3D-…")
+			else:cloud_request_status("Проверяю ключ…")
+	elif id=="cloud_refresh":
+		if cloud.refresh():cloud_request_status("Обновляю слоты…")
+	elif id=="cloud_key_saved":
+		cloud.issued_key=""
+		draw_cloud("Ключ убран с экрана. Храни его в надёжном месте.")
+	elif id=="cloud_logout":
+		if cloud.logout():cloud_request_status("Завершаю сеанс…")
+	elif id=="cloud_forget":
+		cloud.set_session("")
+		draw_cloud("Сеанс удалён на этом устройстве.")
+	elif id.begins_with("cloud_save:"):
+		var slot:=int(id.get_slice(":",1))
+		if slot<1 or slot>4:return
+		var source:=state if started else ExpeditionSave.load_saved()
+		var code:=ExpeditionSave.portable_code(source)
+		if code.is_empty():
+			cloud_request_status("Нет доступного одиночного сохранения.")
+			return
+		var row:Dictionary={}
+		for entry in cloud.slots:
+			if typeof(entry)==TYPE_DICTIONARY and int(entry.get("slot",0))==slot:row=entry
+		if row.is_empty():return
+		cloud_pending_slot=slot
+		cloud_pending_revision=int(row.get("revision",0))
+		cloud_pending_code=code
+		hud.cloud_confirmation("Записать локальный поход в облачный слот "+str(slot)+"? "+("Прежняя версия слота будет заменена." if cloud_pending_revision>0 else "Слот пока пуст."),"cloud_confirm_save")
+	elif id=="cloud_confirm_save":
+		if cloud_pending_slot>0 and cloud_pending_code!="":
+			if cloud.upload(cloud_pending_slot,cloud_pending_revision,cloud_pending_code):
+				cloud_pending_code=""
+				cloud_request_status("Сохраняю облачный резерв…")
+	elif id.begins_with("cloud_get:"):
+		var slot:=int(id.get_slice(":",1))
+		if cloud.download(slot):cloud_request_status("Загружаю резерв…")
+	elif id=="cloud_confirm_load":
+		if cloud_pending_code=="" or not save_enabled:return
+		var next:=ExpeditionSave.from_portable(cloud_pending_code)
+		if next==null or not ExpeditionSave.save(next):
+			cloud_request_status("Сохранение не записано. Локальный поход не заменён.")
+			return
+		cloud_pending_code=""
+		hud.close_service()
+		start(next)
+		hud.notify("Поход восстановлен из облака у безопасного лагеря.")
+	elif id=="cloud_delete":
+		hud.cloud_delete_form()
+	elif id=="cloud_confirm_delete":
+		if is_instance_valid(hud.cloud_key):
+			if cloud.delete_account(hud.cloud_key.text):
+				cloud_request_status("Удаляю аккаунт и облачные слоты…")
+			else:cloud_request_status("Для удаления нужен полный ключ.")
+	elif id=="cloud_cancel":
+		cloud_pending_code=""
+		cloud_pending_slot=0
+		draw_cloud()
+
+func cloud_completed(op:String,status:int,data:Dictionary)->void:
+	if not hud.service_open or panel_id!="cloud":
+		return
+	if not data.get("ok",false):
+		draw_cloud(ExpeditionCloudAccount.error_text(str(data.get("error","server_error"))))
+		if str(data.get("error",""))=="stale_save" and cloud.token!="":
+			cloud.refresh()
+		return
+	if op in ["register","login"]:
+		draw_cloud("Аккаунт создан. Сохрани ключ!" if op=="register" else "Вход выполнен.")
+		cloud.refresh()
+	elif op=="me":
+		draw_cloud("Облачные слоты готовы.")
+	elif op=="logout":
+		draw_cloud("Сеанс отозван.")
+	elif op=="delete":
+		draw_cloud("Аккаунт и облачные слоты удалены. Локальный поход сохранён.")
+	elif op.begins_with("put:"):
+		draw_cloud("Облачное сохранение записано.")
+		cloud.refresh()
+	elif op.begins_with("get:"):
+		var code:Variant=data.get("code")
+		if typeof(code)!=TYPE_STRING:
+			draw_cloud("Слот пуст.")
+			return
+		var next:=ExpeditionSave.from_portable(str(code))
+		if next==null:
+			draw_cloud("Этот резерв повреждён или несовместим. Локальный поход не изменён.")
+			return
+		cloud_pending_code=str(code)
+		hud.cloud_confirmation("В облаке: %s, уровень %d. Заменить локальный поход и начать у безопасного лагеря?"%[next.hero_name,next.level],"cloud_confirm_load")

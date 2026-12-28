@@ -10,3 +10,5 @@ button{font:inherit;cursor:pointer;border:1px solid #b6a46c;border-radius:10px;p
 [hidden]{display:none!important}@media(max-height:520px){.card{padding:16px}.brand img{width:42px;height:42px}.brand{font-size:.75rem}h1{font-size:2rem;margin:10px 0}.lead,.control,.note{margin:8px 0}.pills{margin:10px 0}.screen{padding:12px;place-items:start center}.primary{min-height:44px}}
 
 a{color:#dfc487;text-underline-offset:3px}a:focus-visible{outline:2px solid #76bdc4}
+
+.account-link{display:block;text-align:center;padding:11px 10px;margin-top:8px;border:1px solid #687c71;border-radius:10px;background:#243c3b;color:#e8d095;font-weight:650;text-decoration:none}.account-link:hover{background:#32504d}
