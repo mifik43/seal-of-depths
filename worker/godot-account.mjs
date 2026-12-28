@@ -71,9 +71,9 @@ export async function inspectCode(code){
   const bytes=Uint8Array.from(binary,c=>c.charCodeAt(0));
   if(await digest(bytes)!==m[2])return null;
   const s=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));
-  if(!object(s)||!number(s.version,1,16)||typeof s.hero_name!=='string'||s.hero_name.trim()!==s.hero_name||s.hero_name.length<1||s.hero_name.length>24||!NAME.test(s.hero_name)||!number(s.level,1,20)||!['human','elf','dwarf','orc'].includes(s.race)||!['warrior','mage','ranger','cleric'].includes(s.class))return null;
+  if(!object(s)||!number(s.version,1,17)||typeof s.hero_name!=='string'||s.hero_name.trim()!==s.hero_name||s.hero_name.length<1||s.hero_name.length>24||!NAME.test(s.hero_name)||!number(s.level,1,20)||!['human','elf','dwarf','orc'].includes(s.race)||!['warrior','mage','ranger','cleric'].includes(s.class))return null;
   const region=s.region??'dungeon';
-  if(!(s.version>=16?['dungeon','frontier','crypt','wilds','highlands','moonwood','obsidian','undersea','skyrealm']:['dungeon','frontier','crypt','wilds','highlands','moonwood','obsidian']).includes(region)||!object(s.inventory)||!object(s.training)||!object(s.enemy_hp)||!number(s.hp,1,500)||!number(s.mp,0,300))return null;
+  if(!(s.version>=17?['dungeon','frontier','crypt','wilds','highlands','moonwood','obsidian','undersea','skyrealm','underworld']:s.version>=16?['dungeon','frontier','crypt','wilds','highlands','moonwood','obsidian','undersea','skyrealm']:['dungeon','frontier','crypt','wilds','highlands','moonwood','obsidian']).includes(region)||!object(s.inventory)||!object(s.training)||!object(s.enemy_hp)||!number(s.hp,1,500)||!number(s.mp,0,300))return null;
   // This is a private backup, not authoritative gameplay or premium currency.
   // Native ExpeditionState.load_data performs full semantic validation before import.
   return {code:code.trim(),name:s.hero_name,level:s.level,region};
