@@ -108,6 +108,9 @@ func run()->void:
 	root.add_child(app)
 	await process_frame
 	app.save_enabled=false
+	# The dedicated audio suite covers actual playback. Avoid asynchronous
+	# Ogg mixer teardown racing this gameplay-only headless check.
+	app.sfx.enabled=false
 	var live:=hero_for("broken_caravan")
 	app.start(live)
 	await physics_frame
