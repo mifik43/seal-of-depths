@@ -445,7 +445,7 @@ func make_creation()->void:
 	var title:=text_label("ПЕЧАТЬ ГЛУБИН",36,Color("#f0d7a2"))
 	title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	c.add_child(title)
-	var subtitle:=text_label("GODOT 4.8  /  ВЕРСИЯ 0.21 · WEB + ANDROID",16,Color("#bccecb"))
+	var subtitle:=text_label("GODOT 4.8  /  ВЕРСИЯ 0.22 · WEB + ANDROID",16,Color("#bccecb"))
 	subtitle.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	c.add_child(subtitle)
 	c.add_child(text_label("Создай героя. Можно начать с катакомб или охотничьих угодий, тренироваться, развиваться и вернуться к сюжетным заданиям. Сохранения браузерной RPG не заменяются.",17))
@@ -659,7 +659,10 @@ func refresh(s:ExpeditionState,target:Dictionary)->void:
 	xp_bar.value=s.xp
 	xp_bar.tooltip_text="%d/%d XP · очки %d"%[s.xp,s.xp_need(),s.points]
 	quest_label.text="Поговори с капитаном Раданом." if s.quest==0 else "Сундук: %s  ·  Страж: %s\n%s"%["✓" if s.chest_opened else "—","✓" if s.gate_open() else "—","Вернись к Раданy." if s.quest_ready() else "Открой печать." if s.quest==1 else "✓ Поручение завершено!"]
-	if s.region=="moonwood":
+	if ExpeditionRealms.REALMS.has(s.region):
+		var progress:Dictionary=s.realm_progress[s.region]
+		quest_label.text=ExpeditionRealms.REALMS[s.region].name+" · стражи %d/3"%progress.kills
+	elif s.region=="moonwood":
 		quest_label.text="Лунолесье · "+s.clock_label()+"\nМеста "+str(s.moon_sites.size())+"/3 · староста (8,14)"
 	elif s.region=="obsidian":
 		quest_label.text="Обсидиановый храм · дракон "+("повержен" if s.enemy_hp.obsidian_dragon==0 else "жив")+"\nВрата "+("открыты" if s.obsidian_gate_open() else "закрыты")
@@ -847,6 +850,7 @@ func open_group(group:String,s:ExpeditionState,sound:bool,building:bool)->void:
 			add_text(quest_label.text,18)
 			add_action("Карта и журнал заданий (M)","map")
 			add_action("Гильдии · репутация и поручения","guild_journal")
+			add_action("Небесное и подводное царства","realm_journal")
 			add_action("Путевые истории · "+str(s.travel_stories.size())+"/"+str(ExpeditionStories.STORIES.size()),"story_journal")
 			add_action("Строительство (B)","build",s.region!="wilds")
 			add_action("Поселение · жители и производство","settlement",s.region!="wilds")
@@ -960,6 +964,8 @@ func _inventory_icon(id:String,kind:String)->Texture2D:
 		"tool":mode=id
 		"accessory":
 			if id in ["copper_band","ward_ring"]:mode="ring"
+			elif id=="sky_wings":mode="wings"
+			elif id=="breath_pearl":mode="pearl"
 	var key:=mode+":"+str(quality)
 	if inventory_icons.has(key):return inventory_icons[key]
 	var accent:Color=BAG_COLORS[quality]
@@ -973,6 +979,8 @@ func _inventory_icon(id:String,kind:String)->Texture2D:
 		"fire","light":
 			shape="<path d='M15 39 L29 17 L33 19 L19 43Z' fill='#ad8350'/><path d='M30 7 L37 12 L36 21 L27 23 L22 16Z' fill='"+("#df8750" if mode=="fire" else "#f1d987")+"'/><path d='M25 14 L31 10 L34 15 L30 19Z' fill='#fff0bc' stroke='none'/>"
 		"armor":shape="<path d='M8 14 L18 7 L24 14 L30 7 L40 14 L35 27 L33 23 L33 41 L15 41 L15 23 L13 27Z' fill='#789991'/><path d='M24 16 L24 39 M16 31 L32 31 M16 36 L32 36' fill='none'/><path d='M11 15 L18 10 L22 16 L16 22Z M37 15 L30 10 L26 16 L32 22Z' fill='#c0b182'/>"
+		"wings":shape="<path d='M23 32 Q9 34 4 9 Q17 11 23 25 L24 34 Q32 11 44 9 Q39 34 25 32Z' fill='#d7e5ef'/><path d='M9 15 L20 29 M10 22 L20 31 M39 15 L28 29 M38 22 L28 31' fill='none' stroke='#7c9fba'/><path d='M21 25 L24 21 L27 25 L24 37Z' fill='#dfbe7c'/>"
+		"pearl":shape="<path d='M5 32 Q4 15 24 11 Q44 15 43 32 Q30 43 24 40 Q18 43 5 32Z' fill='#6e9a9c'/><circle cx='24' cy='26' r='11' fill='#e9e9dc'/><circle cx='20' cy='22' r='4' fill='#fffdf1' stroke='none'/>"
 		"ring":shape="<circle cx='24' cy='28' r='12' fill='none' stroke='#d1b579' stroke-width='6'/><path d='M17 16 L20 7 L28 7 L31 16 L24 22Z' fill='#69abc0'/><path d='M20 7 L24 22 L28 7' fill='none'/>"
 		"accessory":shape="<path d='M12 9 Q14 27 24 30 Q34 27 36 9' fill='none' stroke='#d1b579' stroke-width='3'/><path d='M24 22 L34 29 L24 41 L14 29Z' fill='#a1b892'/><path d='M24 24 L28 30 L24 36 L20 30Z' fill='#e9cd78'/>"
 		"mana","healing","supply":

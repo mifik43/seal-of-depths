@@ -237,6 +237,8 @@ func resume_game()->void:
 	hud.notify("Сохранение загружено. Ты вернулся к безопасному лагерю своей области.")
 
 func arrival_cell()->Vector2i:
+	if state.region=="skyrealm":return ExpeditionSkyrealm.ARRIVAL_SKY
+	if state.region=="undersea":return ExpeditionUndersea.ARRIVAL_SEA
 	if state.region=="moonwood":return Vector2i(3,14)
 	if state.region=="obsidian":return Vector2i(2,2)
 	if state.region=="highlands":
@@ -274,11 +276,12 @@ func start(next:ExpeditionState,from_crypt:bool=false,from_highlands:bool=false,
 	build_mode=""
 	companion_notice=0
 	assist_turn=0
-	dungeon=ExpeditionMoonwood.new() if state.region=="moonwood" else ExpeditionObsidian.new() if state.region=="obsidian" else ExpeditionHighlands.new() if state.region=="highlands" else ExpeditionWilds.new() if state.region=="wilds" else ExpeditionFrontier.new() if state.region=="frontier" else ExpeditionCrypt.new() if state.region=="crypt" else ExpeditionDungeon.new()
+	dungeon=ExpeditionSkyrealm.new() if state.region=="skyrealm" else ExpeditionUndersea.new() if state.region=="undersea" else ExpeditionMoonwood.new() if state.region=="moonwood" else ExpeditionObsidian.new() if state.region=="obsidian" else ExpeditionHighlands.new() if state.region=="highlands" else ExpeditionWilds.new() if state.region=="wilds" else ExpeditionFrontier.new() if state.region=="frontier" else ExpeditionCrypt.new() if state.region=="crypt" else ExpeditionDungeon.new()
 	add_child(dungeon)
 	dungeon.show_markers=full_hints
 	dungeon.build()
 	story_models=ExpeditionStories.spawn(dungeon,state)
+	spawn_realm_gate()
 	if is_instance_valid(graphics_budget):graphics_budget.bind_world(dungeon)
 	player=ExpeditionPlayer.new()
 	add_child(player)
@@ -297,13 +300,21 @@ func start(next:ExpeditionState,from_crypt:bool=false,from_highlands:bool=false,
 	field_guard_time=0.0
 	player.action_pressed.connect(action)
 	player.set_visual_weapon(state.weapon_visual(),state.weapon,ExpeditionMagic.active(state))
+	player.set_realm_wings(state.accessory=="sky_wings")
 	for id in ([] if state.is_field_region() else (["golem"] if state.won else []) if state.region=="frontier" else ExpeditionCrypt.MOB_CELLS.keys() if state.region=="crypt" else ExpeditionObsidian.MOB_CELLS.keys() if state.region=="obsidian" else ExpeditionDungeon.ENEMY_CELLS.keys()):
 		if int(state.enemy_hp[id])>0:
 			var enemy:=ExpeditionEnemy.new()
 			dungeon.add_child(enemy)
 			enemy.setup(id,dungeon,ExpeditionFrontier.BOSS_CELL if id=="golem" else ExpeditionCrypt.MOB_CELLS[id] if state.region=="crypt" else ExpeditionObsidian.MOB_CELLS[id] if state.region=="obsidian" else Vector2i(-1,-1))
 			enemies[id]=enemy
-	if state.region=="highlands":
+	if ExpeditionRealms.REALMS.has(state.region):
+		var area:=dungeon as ExpeditionWilds
+		for mob in area.field_mobs.duplicate():
+			if not state.valid_field_kind(mob.kind):
+				area.field_mobs.erase(mob)
+				area.remove_child(mob);mob.queue_free()
+		area.apply_daylight(state.world_minutes)
+	elif state.region=="highlands":
 		(dungeon as ExpeditionHighlands).sync_highlands(state)
 		(dungeon as ExpeditionHighlands).sync_resources(state)
 		(dungeon as ExpeditionHighlands).apply_daylight(state.world_minutes)
@@ -336,9 +347,10 @@ func start(next:ExpeditionState,from_crypt:bool=false,from_highlands:bool=false,
 		companion.visible=state.companions[role]
 		allies[role]=companion
 	sync_pet()
-	var life:=ExpeditionWorldLife.new()
-	dungeon.add_child(life)
-	life.setup(dungeon,state.region,spawn_cell)
+	if not ExpeditionRealms.REALMS.has(state.region):
+		var life:=ExpeditionWorldLife.new()
+		dungeon.add_child(life)
+		life.setup(dungeon,state.region,spawn_cell)
 	started=true
 	background_paused=false
 	if is_instance_valid(sfx):
@@ -349,7 +361,7 @@ func start(next:ExpeditionState,from_crypt:bool=false,from_highlands:bool=false,
 	panel_id=""
 	hud.show_game()
 	player.lock_controls(false)
-	hud.notify("Лунолесье. Староста ждёт в посёлке; опасные звери за его стенами." if state.region=="moonwood" else "Обсидиановый храм. Победи стражей, открой врата и найди реликвию." if state.region=="obsidian" else "Северный перевал. Исса ждёт у лагеря. Пробел — уклонение от замаха." if state.region=="highlands" else "Лесные угодья. Эрвин выдаёт повторяемые задания; Shift — бег, ЛКМ — удар." if state.region=="wilds" else "Речная Гавань. Лиара, кузнец и травница ждут путников. Атлас (M) отмечает выходы." if state.region=="frontier" else "Крипта Забытых. Поговори с архивариусом, найди надписи." if state.region=="crypt" else "Подойди к капитану и поговори: E. Клик по сцене — захват мыши, Esc — курсор.")
+	hud.notify("Жемчужное царство. Жемчужина позволяет дышать под водой. Нерей ждёт у дворца." if state.region=="undersea" else "Небесное царство. Аэлис ждёт за воздушным порталом. Крылья экипированы." if state.region=="skyrealm" else "Лунолесье. Староста ждёт в посёлке; опасные звери за его стенами." if state.region=="moonwood" else "Обсидиановый храм. Победи стражей, открой врата и найди реликвию." if state.region=="obsidian" else "Северный перевал. Исса ждёт у лагеря. Пробел — уклонение от замаха." if state.region=="highlands" else "Лесные угодья. Эрвин выдаёт повторяемые задания; Shift — бег, ЛКМ — удар." if state.region=="wilds" else "Речная Гавань. Лиара, кузнец и травница ждут путников. Атлас (M) отмечает выходы." if state.region=="frontier" else "Крипта Забытых. Поговори с архивариусом, найди надписи." if state.region=="crypt" else "Подойди к капитану и поговори: E. Клик по сцене — захват мыши, Esc — курсор.")
 	update_target()
 	hud.refresh(state,near_target)
 
@@ -1077,7 +1089,7 @@ func update_field(delta:float,paused:bool)->void:
 				if mob.position.distance_to(player.position)<7:
 					mob.live=false;mob.night_hidden=true;mob.respawn=0;mob.hide();mob.collision_layer=0;mob.collision_mask=0
 				area.field_mobs.append(mob)
-	var sites:Dictionary=ExpeditionMoonwood.MOON_SITES if state.region=="moonwood" else ExpeditionHighlands.HIGH_SITES if state.region=="highlands" else ExpeditionWilds.DISCOVERY_CELLS
+	var sites:Dictionary={} if ExpeditionRealms.REALMS.has(state.region) else ExpeditionMoonwood.MOON_SITES if state.region=="moonwood" else ExpeditionHighlands.HIGH_SITES if state.region=="highlands" else ExpeditionWilds.DISCOVERY_CELLS
 	for id in sites:
 		var p:=ExpeditionDungeon.cell_position(sites[id])
 		p.y=dungeon.ground_height(p)
@@ -1321,7 +1333,8 @@ func ambience_area()->String:
 	match state.region:
 		"frontier","moonwood":return "town"
 		"wilds":return "forest"
-		"highlands":return "road"
+		"highlands","skyrealm":return "road"
+		"undersea":return "cave"
 		"crypt","obsidian":return "cave"
 		_:return "dungeon"
 
@@ -1344,7 +1357,7 @@ func show_graphics_settings()->void:
 	hud.add_text("Авто повышает качество только после нескольких стабильных измерений. Если телефон нагревается или разряжается, выбери экономный режим и 30 FPS.",14)
 
 func _physics_process(delta:float)->void:
-	if not started or background_paused or (is_instance_valid(travel_overlay) and travel_overlay.active):
+	if not started or realm_travel_busy or background_paused or (is_instance_valid(travel_overlay) and travel_overlay.active):
 		return
 	pet_clock=maxf(0,pet_clock-delta)
 	if not hud.service_open:
@@ -1558,8 +1571,10 @@ func outside_use(id:String)->bool:
 		return true
 	return false
 
+var realm_travel_busy:=false
+
 func action(id:String)->void:
-	if background_paused or (is_instance_valid(travel_overlay) and travel_overlay.active):
+	if realm_travel_busy or background_paused or (is_instance_valid(travel_overlay) and travel_overlay.active):
 		return
 	if id=="android_update":
 		if OS.get_name()=="Android" and not OS.has_feature("web") and (not started or state.active_enemy.is_empty()):
@@ -1634,8 +1649,8 @@ func action(id:String)->void:
 	if id in ["field_ability_1","field_ability_2"]:
 		field_cast(0 if id=="field_ability_1" else 1)
 		return
-	if id=="story_journal":
-		open_panel("story_journal")
+	if id in ["story_journal","realm_journal"]:
+		open_panel(id)
 		return
 	if id=="guild_journal":
 		open_panel("guild_journal")
@@ -1752,6 +1767,12 @@ func action(id:String)->void:
 			open_panel("storehouse")
 		elif target in ["enter_wilds","exit_wilds","enter_highlands","exit_highlands","enter_harbour"]:
 			open_panel(target)
+		elif target.begins_with("visit_undersea:") or target.begins_with("visit_skyrealm:"):
+			if ExpeditionRealms.visit(state,state.region,target.get_slice(":",1)):
+				hud.notify("Открыто святилище · +25 XP")
+				sfx.play("rune")
+				persist_silent()
+			else:hud.notify("Это место уже исследовано.")
 		elif target.begins_with("visit_moonwood:"):
 			if state.visit_moon(target.trim_prefix("visit_moonwood:")):
 				hud.notify("Место Лунолесья открыто · +45 XP")
@@ -1809,6 +1830,9 @@ func action(id:String)->void:
 	hud.refresh(state,near_target)
 
 func handle_service(id:String)->void:
+	if id.begins_with("realm_"):
+		handle_realm(id)
+		return
 	if id.begins_with("story_choice:"):
 		var parts:=id.split(":")
 		if parts.size()!=3 or panel_id!="story:"+parts[1] or not at_story(parts[1]):return
@@ -1852,20 +1876,21 @@ func handle_service(id:String)->void:
 	if id.begins_with("travel:"):
 		var destination:=id.trim_prefix("travel:")
 		var destinations:Dictionary={
+			"exit_skyrealm":["highlands"],"exit_undersea":["moonwood"],
 			"enter_highlands":["highlands"],"exit_highlands":["wilds"],
 			"enter_wilds":["wilds"],"exit_wilds":["dungeon","frontier"],
 			"enter_harbour":["frontier"],"finish":["frontier"],"return_frontier":["frontier"],
 			"return_dungeon":["dungeon"],"enter_crypt":["crypt"],
 			"enter_moonwood":["moonwood"],"exit_moonwood":["highlands"],"enter_obsidian":["obsidian"],"exit_obsidian":["moonwood"]
 		}
-		if destination not in destinations.get(panel_id,[]):
+		if destination not in destinations.get(panel_id,[]) or (panel_id in ["exit_skyrealm","exit_undersea"] and not at_realm_object(panel_id)):
 			return
 		var from_crypt:=state.region=="crypt"
 		var from_highlands:=state.region=="highlands"
 		var origin:=state.region
-		var arrival_override:=Vector2i(41,16) if origin=="moonwood" and destination=="highlands" else Vector2i(30,14) if origin=="obsidian" and destination=="moonwood" else Vector2i(-1,-1)
+		var arrival_override:Vector2i=ExpeditionRealms.REALMS[origin].cell if ExpeditionRealms.REALMS.has(origin) else Vector2i(41,16) if origin=="moonwood" and destination=="highlands" else Vector2i(30,14) if origin=="obsidian" and destination=="moonwood" else Vector2i(-1,-1)
 		if state.can_travel(destination):
-			var titles:Dictionary={"dungeon":"Катакомбы","frontier":"Речная Гавань","wilds":"Лесные угодья","highlands":"Северный перевал","crypt":"Крипта Забытых","moonwood":"Лунолесье","obsidian":"Обсидиановый храм"}
+			var titles:Dictionary={"undersea":"Жемчужное царство","skyrealm":"Небесное царство","dungeon":"Катакомбы","frontier":"Речная Гавань","wilds":"Лесные угодья","highlands":"Северный перевал","crypt":"Крипта Забытых","moonwood":"Лунолесье","obsidian":"Обсидиановый храм"}
 			var animate:bool=DisplayServer.get_name()!="headless" and is_instance_valid(travel_overlay)
 			if animate:
 				sfx.play("transition")
@@ -2043,6 +2068,7 @@ func handle_service(id:String)->void:
 		ok=state.equip(id.trim_prefix("equip:"))
 		if ok:
 			player.set_visual_weapon(state.weapon_visual(),state.weapon,ExpeditionMagic.active(state))
+			player.set_realm_wings(state.accessory=="sky_wings")
 	elif id.begins_with("train:") and panel_id in ["inventory","skills"]:
 		ok=state.train(id.trim_prefix("train:"))
 	elif id.begins_with("use:") and panel_id=="inventory":
@@ -2128,6 +2154,25 @@ func artisan_catalog(role:String)->void:
 func open_panel(id:String)->void:
 	panel_id=id
 	player.lock_controls(true)
+	if id=="realm_journal":
+		draw_realm_journal()
+		return
+	if id.begins_with("realm_gate:"):
+		draw_realm_gate(id.get_slice(":",1))
+		return
+	if id=="realm_guide" and ExpeditionRealms.REALMS.has(state.region):
+		draw_realm_guide()
+		return
+	if id in ["exit_undersea","exit_skyrealm"]:
+		hud.clear_service("Возвращение")
+		var realm:=id.trim_prefix("exit_")
+		if state.region==realm and at_realm_object(id):
+			hud.add_action("Вернуться на поверхность" if realm=="undersea" else "Спуститься на землю","travel:"+str(ExpeditionRealms.REALMS[realm].origin))
+		return
+	if id=="sea_resident":
+		hud.clear_service("Талия · жительница царства")
+		hud.add_text("Течение несёт вести из затонувшего дворца. Не снимай жемчужину, пока находишься на морском дне.")
+		return
 	if id=="story_journal":
 		draw_story_journal()
 		return
@@ -2496,7 +2541,14 @@ func open_panel(id:String)->void:
 			hud.clear_service("Атлас и журнал")
 			var cell:=ExpeditionDungeon.world_cell(player.position)
 			hud.add_text("Твоя позиция: "+str(cell.x)+", "+str(cell.y)+" · север на верхней стороне карты.")
-			if state.region=="moonwood":
+			if ExpeditionRealms.REALMS.has(state.region):
+				var realm:Dictionary=ExpeditionRealms.REALMS[state.region]
+				hud.add_text(realm.name+" · "+realm.story)
+				for site in realm.sites:
+					var known:bool=state.realm_progress[state.region].sites.has(site)
+					var captions:Dictionary=ExpeditionUndersea.SEA_LABELS if state.region=="undersea" else ExpeditionSkyrealm.SKY_LABELS
+					hud.add_text(str(captions[site])+" · "+("исследовано" if known else "не исследовано"),16)
+			elif state.region=="moonwood":
 				hud.add_text("Лунолесье · староста (8,14), храм (31,14), обратная дорога (2,14). Места %d/3."%state.moon_sites.size())
 			elif state.region=="obsidian":
 				hud.add_text("Обсидиановый храм · привратники %d/2, дракон %s."%[int(state.enemy_hp.obsidian_guard==0)+int(state.enemy_hp.obsidian_mage==0),"повержен" if state.enemy_hp.obsidian_dragon==0 else "жив"])
@@ -2523,9 +2575,10 @@ func open_panel(id:String)->void:
 				hud.add_text("Катакомбы. Найди старинный сундук и победи стража печати. У лагеря: выход в Гавань (3,3), выход в лес (2,3). Северные врата — печать сюжета.")
 			var waypoints:Dictionary={}
 			for entry in dungeon.interactables:
-				if entry.id in ["enter_wilds","exit_wilds","enter_highlands","exit_highlands","enter_harbour","return_dungeon","return_frontier","enter_crypt","exit","city_gate","guild_board","magic_altar","enter_moonwood","exit_moonwood","enter_obsidian","exit_obsidian","obsidian_relic","moon_guide"] or entry.id in ExpeditionCrafting.ROLES or entry.id.begins_with("waystone:"):
+				if entry.id in ["enter_wilds","exit_wilds","enter_highlands","exit_highlands","enter_harbour","return_dungeon","return_frontier","enter_crypt","exit","city_gate","guild_board","magic_altar","enter_moonwood","exit_moonwood","enter_obsidian","exit_obsidian","obsidian_relic","moon_guide"] or entry.id in ExpeditionCrafting.ROLES or entry.id.begins_with("waystone:") or entry.id.begins_with("realm_gate:") or entry.id in ["realm_guide","exit_undersea","exit_skyrealm"] or entry.id.begins_with("visit_undersea:") or entry.id.begins_with("visit_skyrealm:"):
 					waypoints[ExpeditionDungeon.world_cell(entry.pos)]=str(entry.title)
 			hud.add_map(dungeon.grid,cell,waypoints)
+			hud.add_action("Журнал небес и глубин","realm_journal")
 			hud.add_text("Сеть путевых камней · %d/%d настроено"%[state.waystones.size(),ExpeditionWaystones.STONES.size()],18)
 			for stone_id in ExpeditionWaystones.STONES:
 				var stone:Dictionary=ExpeditionWaystones.STONES[stone_id]
@@ -2740,3 +2793,119 @@ func cloud_completed(op:String,status:int,data:Dictionary)->void:
 			return
 		cloud_pending_code=str(code)
 		hud.cloud_confirmation("В облаке: %s, уровень %d. Заменить локальный поход и начать у безопасного лагеря?"%[next.hero_name,next.level],"cloud_confirm_load")
+
+func spawn_realm_gate()->void:
+	for id in ExpeditionRealms.REALMS:
+		var q:Dictionary=ExpeditionRealms.REALMS[id]
+		if q.origin!=state.region:continue
+		var cell:Vector2i=q.cell
+		if not dungeon.grid.is_in_boundsv(cell) or dungeon.grid.is_point_solid(cell):continue
+		var pos:=ExpeditionDungeon.cell_position(cell);pos.y=dungeon.ground_height(pos)
+		var root:=MeshFactory.pivot(dungeon,pos)
+		root.name="RealmGate_"+id
+		var stone:=MeshFactory.material(Color("#71818a") if id=="undersea" else Color("#b2ad90"),.85)
+		var gleam:=MeshFactory.glow(Color("#59bbd1") if id=="undersea" else Color("#ded7a5"),.8)
+		MeshFactory.cylinder(root,1.3,1.4,.15,Vector3(0,.075,0),stone)
+		for i in range(13):
+			var angle:=PI*float(i)/12.
+			var loc:=Vector3(cos(angle)*1.46,sin(angle)*2.65+.15,0)
+			MeshFactory.box(root,Vector3(.51,.46,.60),loc,stone,Vector3(0,0,angle-PI/2))
+			MeshFactory.sphere(root,.065,loc+Vector3(0,0,-.34),gleam)
+		MeshFactory.sphere(root,.16,Vector3(0,2.82,-.38),gleam)
+		dungeon.marker(root,"Врата приливов" if id=="undersea" else "Алтарь Крыльев",3.1)
+		dungeon.interactables.append({"id":"realm_gate:"+id,"pos":pos,"title":"Врата приливов" if id=="undersea" else "Алтарь Крыльев"})
+
+func at_realm_object(id:String)->bool:
+	if not started:return false
+	for entry in dungeon.interactables:
+		if entry.id!=id:continue
+		var pos:Vector3=entry.pos
+		return Vector2(player.position.x-pos.x,player.position.z-pos.z).length()<=2.35 and absf(player.position.y-pos.y)<2.1 and visible_between(pos)
+	return false
+
+func draw_realm_journal()->void:
+	hud.clear_service("Небесное и подводное царства")
+	for id in ExpeditionRealms.REALMS:
+		var q:Dictionary=ExpeditionRealms.REALMS[id]
+		var p:Dictionary=state.realm_progress[id]
+		hud.add_text(q.name+" · "+q.quest,22)
+		hud.add_text("Вход: "+("Лунолесье" if id=="undersea" else "Северный перевал")+" (%d,%d) · уровень %d"%[q.cell.x,q.cell.y,q.min])
+		hud.add_text("Квест: "+("не начат" if p.stage==0 else "собери материалы" if p.stage==1 else "доступ получен; надень "+ExpeditionState.ITEMS[q.item].name))
+		if p.stage==2:hud.add_text("Стражи %d/3 · святилища %d/%d · босс %s · %s"%[p.kills,p.sites.size(),q.sites.size(),"побеждён" if p.boss else "жив","награда получена" if p.hunt==2 else "награда ещё не получена"])
+
+func draw_realm_gate(id:String)->void:
+	if not ExpeditionRealms.REALMS.has(id):return
+	var q:Dictionary=ExpeditionRealms.REALMS[id]
+	var p:Dictionary=state.realm_progress[id]
+	hud.clear_service(q.quest+" · "+q.name)
+	if not at_realm_object("realm_gate:"+id) or not waystone_safe():
+		hud.add_text("Подойди к вратам вне боя.");return
+	if not ExpeditionRealms.prereq(state,id):
+		hud.add_text("Требуется уровень %d и открытый регион."%q.min);return
+	hud.add_text("Древние мастера создали жемчужину, с которой можно дышать под водой." if id=="undersea" else "Ветры признают только носителя зачарованных крыльев. Собери материалы, получи их и надень в рюкзаке.")
+	if p.stage==0:
+		hud.add_action("Принять поручение","realm_accept:"+id)
+	elif p.stage==1:
+		for ingredient in q.need:hud.add_text(ExpeditionState.ITEMS[ingredient].name+" · %d/%d"%[state.quantity(ingredient),q.need[ingredient]])
+		hud.add_text("Лунные духи оставляют кристаллы. Травы и серебролист растут в Лесных угодьях." if id=="undersea" else "Морозные духи и жилы дают осколки, бараны — рога. Древесину можно купить в Гавани или собрать в Лесных угодьях.",15)
+		hud.add_action("Завершить ритуал","realm_unlock:"+id,not ExpeditionRealms.ready(state,id))
+	else:
+		hud.add_text(ExpeditionState.ITEMS[q.item].name+" · "+("надето" if state.accessory==q.item else "в рюкзаке, но не надето"))
+		if state.accessory!=q.item:hud.add_action("Надеть "+ExpeditionState.ITEMS[q.item].name,"realm_equip:"+id)
+		hud.add_action("Погрузиться под воду" if id=="undersea" else "Расправить крылья и взлететь","realm_enter:"+id,not state.can_travel(id))
+
+func draw_realm_guide()->void:
+	var id:=state.region
+	var q:Dictionary=ExpeditionRealms.REALMS[id]
+	var p:Dictionary=state.realm_progress[id]
+	hud.clear_service("Нерей · Хранитель глубин" if id=="undersea" else "Аэлис · Хранительница небес")
+	hud.add_text(q.story)
+	hud.add_text("Стражи %d/3 · места %d/%d · босс %s"%[p.kills,p.sites.size(),q.sites.size(),"побеждён" if p.boss else "жив"])
+	if p.hunt==0:hud.add_action("Принять поручение","realm_hunt:"+id)
+	elif p.hunt==1:hud.add_action("Получить "+ExpeditionState.ITEMS[q.reward].name+" · 80 золота · 180 XP","realm_claim:"+id,not ExpeditionRealms.hunt_ready(state,id))
+	else:hud.add_text("Царство благодарит тебя. Награда получена.")
+
+func handle_realm(action_id:String)->void:
+	var id:=action_id.get_slice(":",1)
+	if not ExpeditionRealms.REALMS.has(id) or not waystone_safe():return
+	var q:Dictionary=ExpeditionRealms.REALMS[id]
+	var op:=action_id.get_slice(":",0)
+	if op in ["realm_hunt","realm_claim"]:
+		if panel_id!="realm_guide" or state.region!=id or not at_realm_object("realm_guide"):return
+		var done:=ExpeditionRealms.hunt_accept(state,id) if op=="realm_hunt" else ExpeditionRealms.claim(state,id)
+		if done:persist_silent();sfx.play("loot")
+		draw_realm_guide()
+		return
+	if panel_id!="realm_gate:"+id or state.region!=q.origin or not at_realm_object(panel_id):return
+	if op=="realm_enter":
+		if not state.can_travel(id):return
+		var animate:=DisplayServer.get_name()!="headless" and is_instance_valid(travel_overlay)
+		realm_travel_busy=true
+		if animate:
+			player.lock_controls(true)
+			player.wing_ascent=id=="skyrealm"
+			sfx.play("transition")
+			if id=="skyrealm":
+				hud.close_service()
+				var rise:=create_tween()
+				rise.tween_property(player,"position:y",player.position.y+2.7,.58).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+				await rise.finished
+			if not await travel_overlay.begin(q.name,"Погружение" if id=="undersea" else "Полёт на крыльях"):
+				realm_travel_busy=false;player.wing_ascent=false;player.lock_controls(false)
+				return
+		if state.travel(id):
+			hud.close_service();start(state);persist_silent()
+		if animate:
+			player.lock_controls(true)
+			await travel_overlay.finish()
+			player.lock_controls(background_paused or hud.service_open)
+		realm_travel_busy=false
+		return
+	var done:=false
+	if op=="realm_accept":done=ExpeditionRealms.accept(state,id)
+	elif op=="realm_unlock":done=ExpeditionRealms.unlock(state,id)
+	elif op=="realm_equip":
+		done=state.equip(q.item)
+		if done:player.set_realm_wings(state.accessory=="sky_wings")
+	if done:persist_silent();sfx.play("rune")
+	draw_realm_gate(id)

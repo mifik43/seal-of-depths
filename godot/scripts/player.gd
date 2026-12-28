@@ -2,6 +2,9 @@ class_name ExpeditionPlayer
 extends CharacterBody3D
 signal action_pressed(id: String)
 var camera:Camera3D
+var realm_wings:Node3D
+var wing_clock:=0.0
+var wing_ascent:=false
 var weapon_pivot:Node3D
 var mobile:bool=false
 var controls_locked:bool=true
@@ -247,7 +250,13 @@ func apply_smoothed_touch_look(delta:float)->void:
 	rotate_y(-movement.x)
 	camera.rotation.x=clampf(camera.rotation.x-movement.y,-1.2,1.2)
 
+func set_realm_wings(equipped:bool)->void:
+	if equipped and not is_instance_valid(realm_wings):realm_wings=ExpeditionRealmWings.build(self)
+	if is_instance_valid(realm_wings):realm_wings.visible=equipped
+
 func _process(delta:float)->void:
+	wing_clock+=delta
+	ExpeditionRealmWings.pose(realm_wings,wing_clock,wing_ascent)
 	if mobile:apply_smoothed_touch_look(delta)
 
 ## Only the initial world press comes through unhandled input. Once a finger

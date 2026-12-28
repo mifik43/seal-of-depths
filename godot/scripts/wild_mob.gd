@@ -3,6 +3,7 @@ extends CharacterBody3D
 var kind:String
 var visual_kind:String
 var night_rig:Dictionary={}
+var realm_rig:Dictionary={}
 var night_hidden:bool=false
 var nocturnal:bool=false
 var home:Vector2i
@@ -49,6 +50,9 @@ func setup(id:String,cell:Vector2i,area:ExpeditionDungeon)->void:
 	var shape:=CapsuleShape3D.new()
 	shape.radius=0.68 if visual_kind=="troll" else 0.44
 	shape.height=2.65 if visual_kind=="troll" else 1.5 if visual_kind in ["bandit","wisp"] else 1.2 if visual_kind=="ram" else 0.96
+	if id in ["reef_guard","abyssal_leviathan","cloud_guard","storm_eagle"]:
+		shape.radius=.75 if id=="abyssal_leviathan" else .62 if id=="storm_eagle" else .45
+		shape.height=2.4 if id=="abyssal_leviathan" else 1.8 if id=="cloud_guard" else 1.55
 	if nocturnal:
 		shape.radius=.62
 		shape.height=2.65 if id=="moss_warden" else 1.55
@@ -59,7 +63,11 @@ func setup(id:String,cell:Vector2i,area:ExpeditionDungeon)->void:
 	var home_pos:=ExpeditionDungeon.cell_position(home)
 	position=home_pos+Vector3(0,world.ground_height(home_pos)+spawn_height,0)
 	model=MeshFactory.pivot(self,Vector3(0,-shape.height*0.5,0))
-	if nocturnal:
+	if id in ["reef_guard","abyssal_leviathan"]:
+		realm_rig=ExpeditionUnderseaArt.build_enemy(model,id)
+	elif id in ["cloud_guard","storm_eagle"]:
+		realm_rig=ExpeditionSkyrealmArt.build(model,id)
+	elif nocturnal:
 		night_rig=ExpeditionNightCreatureArt.build(model,id)
 	elif visual_kind=="wolf":
 		build_wolf()
@@ -83,7 +91,7 @@ func setup(id:String,cell:Vector2i,area:ExpeditionDungeon)->void:
 		model.scale*=Vector3(1.09,1.08,1.09)
 	model_base_position=model.position
 	model_base_rotation=model.rotation
-	label=world.marker(model,"",2.3 if visual_kind=="troll" else 1.77 if visual_kind in ["bandit","wisp"] else 1.38 if visual_kind=="ram" else 1.22)
+	label=world.marker(model,"",2.8 if id=="abyssal_leviathan" else 2.2 if id in ["cloud_guard","storm_eagle"] else 1.7 if id=="reef_guard" else 2.3 if visual_kind=="troll" else 1.77 if visual_kind in ["bandit","wisp"] else 1.38 if visual_kind=="ram" else 1.22)
 	telegraph=MeshFactory.pivot(model,Vector3(0,0.06,0))
 	var ring:=MeshFactory.glow(Color("#f09a61"),0.6)
 	for i in range(18):
@@ -102,6 +110,12 @@ func build_ram()->void:
 	for leg_data in creature_rig.legs:wolf_legs.append(leg_data.upper)
 
 func animate_creature(delta:float,motion:float,bite:float=0.0)->void:
+	if not realm_rig.is_empty():
+		creature_strength=move_toward(creature_strength,motion,delta*4.8)
+		creature_gait+=delta*lerpf(4.,11.,creature_strength)
+		if kind in ["reef_guard","abyssal_leviathan"]:ExpeditionUnderseaArt.pose_enemy(realm_rig,phase,creature_strength,maxf(attack_pose,bite))
+		else:ExpeditionSkyrealmArt.pose(realm_rig,phase,creature_strength,hot,maxf(attack_pose,bite),creature_gait)
+		return
 	if not night_rig.is_empty():
 		creature_strength=move_toward(creature_strength,motion,delta*4.8)
 		creature_gait+=delta*lerpf(4.0,11.0,creature_strength)
@@ -133,7 +147,7 @@ func hit(amount:int)->bool:
 	if health>0:
 		return false
 	live=false
-	respawn=-1.0 if visual_kind=="troll" else 45.0 if nocturnal else 24.0 if visual_kind=="bandit" else 18.0
+	respawn=-1.0 if visual_kind=="troll" or ExpeditionRealms.is_boss(kind) else 45.0 if nocturnal else 24.0 if visual_kind=="bandit" else 18.0
 	windup=-1
 	telegraph.hide()
 	collision_layer=0
@@ -152,7 +166,7 @@ func animate_attack()->void:
 	if attack_tween and attack_tween.is_running():
 		attack_tween.kill()
 	attack_tween=create_tween()
-	if not creature_rig.is_empty() or not night_rig.is_empty():
+	if not creature_rig.is_empty() or not night_rig.is_empty() or not realm_rig.is_empty():
 		# Anticipation and snap are in the articulated rig; the collision
 		# body and damage timing stay exactly as before.
 		attack_tween.tween_property(self,"attack_pose",1.0,.09)
@@ -210,7 +224,11 @@ func update_motion(delta:float,player:ExpeditionPlayer,paused:bool,night:bool=fa
 	timer=maxf(0,timer-delta)
 	slow_timer=maxf(0,slow_timer-delta)
 	var data:Dictionary=ExpeditionState.FIELD_MOBS[kind]
-	var sees:=distance<(14.0 if night and visual_kind!="bog" else 11.0) and can_see(player.global_position)
+	var realm:=ExpeditionRealms.record_for_mob(kind)
+	var in_safe:=not realm.is_empty() and ExpeditionRealms.safe_cell(realm,ExpeditionDungeon.world_cell(player.position))
+	if in_safe:
+		hot=false;hero_engaged=false;timer=0;windup=-1;telegraph.hide()
+	var sees:=not in_safe and distance<(14.0 if night and visual_kind!="bog" else 11.0) and can_see(player.global_position)
 	var leash:=Vector2(position.x-home_pos.x,position.z-home_pos.z).length()
 	if sees and (data.temper=="aggressive" or (data.temper=="territorial" and distance<(8.5 if night else 5.5))) and leash<(22 if night else 18):
 		hot=true

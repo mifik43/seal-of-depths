@@ -2,7 +2,7 @@ class_name ExpeditionState
 extends RefCounted
 ## Pure, testable campaign rules. World and UI may not invent item prices,
 ## damage, experience, or rewards. Separate from the legacy web campaign.
-const VERSION := 15
+const VERSION := 16
 const RACES := {
 	"human": {"name": "Человек", "hp": 6, "mp": 6, "atk": 1, "def": 0},
 	"elf": {"name": "Эльф", "hp": 0, "mp": 14, "atk": 2, "def": 0},
@@ -16,6 +16,15 @@ const CLASSES := {
 	"cleric": {"name": "Хранитель", "hp": 52, "mp": 30, "atk": 7, "def": 4, "skill": "Свет исцеления", "cost": 6, "school": "light", "weapon": "scepter"},
 }
 const ITEMS := {
+	"sky_wings":{"name":"Крылья Ветров","type":"accessory","price":0,"sell":0,"def":2,"desc":"Квестовый предмет · надень, чтобы вознестись в Небесное царство"},
+	"breath_pearl":{"name":"Жемчужина дыхания","type":"accessory","price":0,"sell":0,"def":2,"desc":"Квестовый предмет · позволяет дышать под водой"},
+	"reef_scale":{"name":"Рифовая чешуя","type":"material","price":0,"sell":8,"desc":"Добыча из морских глубин"},
+	"abyss_shell":{"name":"Сердце левиафана","type":"material","price":0,"sell":0,"desc":"Древняя морская реликвия"},
+	"cloud_silk":{"name":"Облачный шёлк","type":"material","price":0,"sell":8,"desc":"Реликвия небесных стражей"},
+	"storm_feather":{"name":"Перо грозового орла","type":"material","price":0,"sell":0,"desc":"Перо небесного повелителя"},
+	"tide_sabre":{"name":"Сабля Приливов","type":"weapon","atk":20,"school":"blade","price":0,"sell":0,"desc":"+20 атака · награда Жемчужного царства"},
+	"storm_bow":{"name":"Грозовой лук","type":"weapon","atk":19,"school":"pierce","bow_range":13.0,"price":0,"sell":0,"desc":"+19 атака · награда Небесного царства"},
+
 	"steel_blank":ExpeditionCrafting.ITEMS["steel_blank"],
 	"herb_extract":ExpeditionCrafting.ITEMS["herb_extract"],
 	"silver_resin":ExpeditionCrafting.ITEMS["silver_resin"],
@@ -231,6 +240,7 @@ var wild_origin:String="dungeon"
 var contracts:Dictionary={}
 var field_discoveries:Dictionary={}
 var travel_stories:Dictionary={}
+var realm_progress:Dictionary=ExpeditionRealms.fresh()
 var waystones:Dictionary={}
 const HUNTS:={
 	"wolf":{"title":"Стая у рощи","need":3,"xp":55,"gold":20},
@@ -238,6 +248,11 @@ const HUNTS:={
 	"bandit":{"title":"Засада разбойников","need":2,"xp":75,"gold":28}
 }
 const FIELD_MOBS:={
+	"reef_guard":{"name":"Рифовый страж","hp":112,"atk":20,"def":5,"xp":50,"gold":9,"loot":"reef_scale","temper":"territorial","speed":2.5,"reach":2.4,"windup":.8},
+	"abyssal_leviathan":{"name":"Левиафан Бездны","hp":310,"atk":32,"def":9,"xp":220,"gold":55,"loot":"abyss_shell","temper":"aggressive","speed":2.0,"reach":3.4,"windup":1.2},
+	"cloud_guard":{"name":"Страж облаков","hp":100,"atk":19,"def":5,"xp":46,"gold":9,"loot":"cloud_silk","temper":"territorial","speed":2.6,"reach":2.5,"windup":.75},
+	"storm_eagle":{"name":"Грозовой орёл","hp":285,"atk":29,"def":8,"xp":200,"gold":48,"loot":"storm_feather","temper":"aggressive","speed":3.0,"reach":3.2,"windup":1.0},
+
 	"wolf":{"name":"Лесной волк","hp":34,"atk":9,"def":1,"xp":18,"gold":3,"loot":"wolf_pelt","temper":"aggressive","speed":3.0},
 	"bog":{"name":"Болотная слизь","hp":25,"atk":7,"def":2,"xp":14,"gold":2,"loot":"bog_essence","temper":"calm","speed":1.65},
 	"bandit":{"name":"Лесной разбойник","hp":52,"atk":13,"def":4,"xp":28,"gold":6,"loot":"bandit_badge","temper":"territorial","speed":2.5},
@@ -343,6 +358,7 @@ func new_hero(hero: String, race: String, school: String) -> bool:
 	companion_guard=false
 	field_discoveries={}
 	travel_stories={}
+	realm_progress=ExpeditionRealms.fresh()
 	waystones={}
 	contracts={}
 	for k in HUNTS:
@@ -395,7 +411,7 @@ func give(id: String, count: int=1) -> bool:
 	return true
 
 func take(id: String, count: int=1) -> bool:
-	if count <= 0 or quantity(id)<count:
+	if ExpeditionRealms.relic(id) or count <= 0 or quantity(id)<count:
 		return false
 	var left := quantity(id)-count
 	if left==0:
@@ -439,6 +455,7 @@ func equip(id: String) -> bool:
 	elif kind=="armor":
 		armor = id
 	elif kind=="accessory":
+		if ExpeditionRealms.REALMS.has(region) and id!=ExpeditionRealms.REALMS[region].item:return false
 		accessory=id
 	else:
 		return false
@@ -783,6 +800,8 @@ func turn(action: String, attack_roll: int, enemy_roll: int, pet_support:bool=fa
 func can_travel(destination:String)->bool:
 	if not active_enemy.is_empty() or region==destination:
 		return false
+	if ExpeditionRealms.REALMS.has(region):return destination==ExpeditionRealms.REALMS[region].origin
+	if ExpeditionRealms.REALMS.has(destination):return region==ExpeditionRealms.REALMS[destination].origin and ExpeditionRealms.permitted(self,destination)
 	if region=="moonwood":return destination=="highlands" or (destination=="obsidian" and moon_quest>=1 and moon_sites.size()==3)
 	if region=="obsidian":return destination=="moonwood"
 	if destination=="moonwood":return region=="highlands" and highland_quest==2
@@ -952,10 +971,12 @@ func hunt_claim(kind:String)->bool:
 	return true
 
 func is_field_region()->bool:
-	return region in ["wilds","highlands","moonwood"]
+	return region in ["wilds","highlands","moonwood","skyrealm","undersea"]
 
 func valid_field_kind(kind:String)->bool:
 	if not FIELD_MOBS.has(kind):return false
+	var realm:=ExpeditionRealms.record_for_mob(kind)
+	if not realm.is_empty():return region==realm and ExpeditionRealms.permitted(self,realm) and (not ExpeditionRealms.is_boss(kind) or not realm_progress[realm].boss)
 	if bool(FIELD_MOBS[kind].get("night_only",false)) and not is_night():return false
 	return (region=="highlands" and kind in HIGHLAND_MOBS) or (region=="moonwood" and (MOON_HUNTS.has(kind) or kind=="midnight_beast")) or (region=="wilds" and not kind in HIGHLAND_MOBS and not MOON_HUNTS.has(kind) and kind!="midnight_beast")
 
@@ -963,6 +984,7 @@ func field_kill(kind:String)->bool:
 	if not valid_field_kind(kind) or (kind=="troll" and highland_boss):
 		return false
 	var mob:Dictionary=FIELD_MOBS[kind]
+	ExpeditionRealms.record_kill(self,kind)
 	guilds.record(kind)
 	gold=mini(100000,gold+int(mob.gold))
 	give(mob.loot)
@@ -1277,7 +1299,7 @@ func process_resource(cell:String,recipe_id:String)->bool:
 	return true
 
 func storage_transfer(cell:String,item:String,amount:int,deposit:bool)->bool:
-	if region!="wilds" or buildings.get(cell)!="storehouse" or not storage.has(cell) or not ITEMS.has(item) or amount<1 or amount>99:
+	if ExpeditionRealms.relic(item) or region!="wilds" or buildings.get(cell)!="storehouse" or not storage.has(cell) or not ITEMS.has(item) or amount<1 or amount>99:
 		return false
 	var box:Dictionary=storage[cell]
 	var current:int=int(box.get(item,0))
@@ -1404,7 +1426,7 @@ func claim_moon_hunt(kind:String)->bool:
 	return true
 
 func save_data() -> Dictionary:
-	return {"version":VERSION,"hero_name":hero_name,"race":race_id,"class":class_id,"level":level,"xp":xp,"points":points,"gold":gold,"hp":hp,"mp":mp,"training":training.duplicate(),"inventory":inventory.duplicate(),"weapon":weapon,"armor":armor,"accessory":accessory,"enemy_hp":enemy_hp.duplicate(),"quest":quest,"chest":chest_opened,"herbs":herbs_collected,"won":won,"region":region,"frontier_ore":frontier_ore,"frontier_herbs":frontier_herbs,"smith_stage":smith_stage,"herb_stage":herb_stage,"city_reward":city_reward,"talents":talents.duplicate(),"deep_quest":deep_quest,"deep_clues":deep_clues.duplicate(),"deep_runes":deep_runes,"deep_attempts":deep_attempts,"deep_trap":deep_trap,"deep_cache":deep_cache,"deep_reward":deep_reward,"wild_origin":wild_origin,"contracts":contracts.duplicate(true),"field_discoveries":field_discoveries.duplicate(),"travel_stories":travel_stories.duplicate(true),"waystones":waystones.duplicate(),"world_destroyed":world_destroyed.duplicate(),"resource_ready":resource_ready.duplicate(),"npc_sim":npc_sim.save_data(),"crafting":crafting.save_data(),"guilds":guilds.save_data(),"settlement":settlement.save_data(),"pets":pets.duplicate(true),"field_spell_slots":field_spell_slots.duplicate(),"magic_studies":magic_studies.duplicate(),"weapon_enchant":weapon_enchant.duplicate(),"buildings":buildings.duplicate(),"companions":companions.duplicate(),"ally_roster":ally_roster.duplicate(true),"ally_focus":ally_focus.duplicate(),"world_minutes":world_minutes,"camp_stage":camp_stage,"camp_processed":camp_processed,"camp_night_kills":camp_night_kills,"survey_claimed":survey_claimed,"storage":storage.duplicate(true),"highland_quest":highland_quest,"highland_sites":highland_sites.duplicate(),"highland_boss":highland_boss,"highland_reward":highland_reward,"moon_quest":moon_quest,"moon_sites":moon_sites.duplicate(),"moon_reward":moon_reward,"moon_hunts":moon_hunts.duplicate(true)}
+	return {"version":VERSION,"realm_progress":realm_progress.duplicate(true),"hero_name":hero_name,"race":race_id,"class":class_id,"level":level,"xp":xp,"points":points,"gold":gold,"hp":hp,"mp":mp,"training":training.duplicate(),"inventory":inventory.duplicate(),"weapon":weapon,"armor":armor,"accessory":accessory,"enemy_hp":enemy_hp.duplicate(),"quest":quest,"chest":chest_opened,"herbs":herbs_collected,"won":won,"region":region,"frontier_ore":frontier_ore,"frontier_herbs":frontier_herbs,"smith_stage":smith_stage,"herb_stage":herb_stage,"city_reward":city_reward,"talents":talents.duplicate(),"deep_quest":deep_quest,"deep_clues":deep_clues.duplicate(),"deep_runes":deep_runes,"deep_attempts":deep_attempts,"deep_trap":deep_trap,"deep_cache":deep_cache,"deep_reward":deep_reward,"wild_origin":wild_origin,"contracts":contracts.duplicate(true),"field_discoveries":field_discoveries.duplicate(),"travel_stories":travel_stories.duplicate(true),"waystones":waystones.duplicate(),"world_destroyed":world_destroyed.duplicate(),"resource_ready":resource_ready.duplicate(),"npc_sim":npc_sim.save_data(),"crafting":crafting.save_data(),"guilds":guilds.save_data(),"settlement":settlement.save_data(),"pets":pets.duplicate(true),"field_spell_slots":field_spell_slots.duplicate(),"magic_studies":magic_studies.duplicate(),"weapon_enchant":weapon_enchant.duplicate(),"buildings":buildings.duplicate(),"companions":companions.duplicate(),"ally_roster":ally_roster.duplicate(true),"ally_focus":ally_focus.duplicate(),"world_minutes":world_minutes,"camp_stage":camp_stage,"camp_processed":camp_processed,"camp_night_kills":camp_night_kills,"survey_claimed":survey_claimed,"storage":storage.duplicate(true),"highland_quest":highland_quest,"highland_sites":highland_sites.duplicate(),"highland_boss":highland_boss,"highland_reward":highland_reward,"moon_quest":moon_quest,"moon_sites":moon_sites.duplicate(),"moon_reward":moon_reward,"moon_hunts":moon_hunts.duplicate(true)}
 
 static func integer(value: Variant, lo: int, hi: int) -> bool:
 	return (typeof(value)==TYPE_INT or typeof(value)==TYPE_FLOAT) and is_finite(float(value)) and float(value)==floor(float(value)) and float(value)>=lo and float(value)<=hi
@@ -1477,7 +1499,7 @@ static func load_data(raw: Variant) -> ExpeditionState:
 	if s.quantity("warden_blade")>0 and not s.gate_open():
 		return null
 	if int(d.version)>=2:
-		if typeof(d.get("region"))!=TYPE_STRING or not d.region in (["dungeon","frontier"] if int(d.version)==2 else ["dungeon","frontier","crypt"] if int(d.version)==3 else ["dungeon","frontier","crypt","wilds"] if int(d.version)<7 else ["dungeon","frontier","crypt","wilds","highlands"] if int(d.version)<12 else ["dungeon","frontier","crypt","wilds","highlands","moonwood","obsidian"]) or ((d.region=="crypt" or (int(d.version)<9 and d.region=="frontier")) and not s.won):
+		if typeof(d.get("region"))!=TYPE_STRING or not d.region in (["dungeon","frontier"] if int(d.version)==2 else ["dungeon","frontier","crypt"] if int(d.version)==3 else ["dungeon","frontier","crypt","wilds"] if int(d.version)<7 else ["dungeon","frontier","crypt","wilds","highlands"] if int(d.version)<12 else ["dungeon","frontier","crypt","wilds","highlands","moonwood","obsidian"] if int(d.version)<16 else ["dungeon","frontier","crypt","wilds","highlands","moonwood","obsidian","undersea","skyrealm"]) or ((d.region=="crypt" or (int(d.version)<9 and d.region=="frontier")) and not s.won):
 			return null
 		for k in ["frontier_ore","frontier_herbs","city_reward"]:
 			if typeof(d.get(k))!=TYPE_BOOL:
@@ -1702,6 +1724,9 @@ static func load_data(raw: Variant) -> ExpeditionState:
 	if int(d.version)>=15:
 		if not ExpeditionStories.valid(d.get("travel_stories"),s):return null
 		s.travel_stories=d.travel_stories.duplicate(true)
+	var realms:Variant=d.get("realm_progress") if int(d.version)>=16 else ExpeditionRealms.fresh()
+	if not ExpeditionRealms.valid(realms,s,int(d.version)):return null
+	s.realm_progress=realms.duplicate(true)
 	var t:=s.stats()
 	if not integer(d.hp,1,t.hp) or not integer(d.mp,0,t.mp):
 		return null
