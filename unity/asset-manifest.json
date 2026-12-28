@@ -1,0 +1,302 @@
+{
+  "source": "Existing authorized Godot RPG (Poly Haven CC0 and original foliage)",
+  "count": 59,
+  "total_bytes": 37069860,
+  "files": [
+    {
+      "path": "Assets/Resources/Models/gothic_statue.fbx",
+      "bytes": 478828,
+      "sha256": "fa7edca4f00b63381172484bf3eabc1c636c98ecc7b65c85d56d5896cb1c89dc"
+    },
+    {
+      "path": "Assets/Resources/Models/rock_07.fbx",
+      "bytes": 209964,
+      "sha256": "73f62379f43e562b6aca8514d7daa17e4f2d1dc45905fb0455e2bade40cfbcc6"
+    },
+    {
+      "path": "Assets/Resources/Models/wine_barrel_01.fbx",
+      "bytes": 292764,
+      "sha256": "fa5481efecfadd4643e7aaeeac340784ffad2a79c8900dd3576deacd8c895b29"
+    },
+    {
+      "path": "Assets/Resources/Models/wooden_crate_01.fbx",
+      "bytes": 239916,
+      "sha256": "8c5f62a8cdbea5165e02d100958d91167a5edf4c9d28e87513478580a08d76d0"
+    },
+    {
+      "path": "Assets/Resources/Textures/bark_albedo.png",
+      "bytes": 1257708,
+      "sha256": "02dd1c1f23c6c32ac7393466132ecec7ca57c6022cea4bcee3807098030267b4"
+    },
+    {
+      "path": "Assets/Resources/Textures/bark_ao.png",
+      "bytes": 240216,
+      "sha256": "e09815590661d92127bbd1d1aaa0099394cc5c706902220985ef8522c93b71ce"
+    },
+    {
+      "path": "Assets/Resources/Textures/bark_metal.png",
+      "bytes": 340951,
+      "sha256": "4240ddeb12d41f48924cb9c79be1701d639614aa075c5efde3023e2038e9be89"
+    },
+    {
+      "path": "Assets/Resources/Textures/bark_normal.png",
+      "bytes": 1245820,
+      "sha256": "d476c8e884fce1f8abc9755f9bcf49020f77a51af21f55adf05ff7b0dd45c5b2"
+    },
+    {
+      "path": "Assets/Resources/Textures/cobble_albedo.png",
+      "bytes": 1223003,
+      "sha256": "d55df9bcfd9a729a92176ed1880f4e418cd96a932cc75a9f97a8dca17038bf7e"
+    },
+    {
+      "path": "Assets/Resources/Textures/cobble_ao.png",
+      "bytes": 157993,
+      "sha256": "c344a0d3754847182db88ac651fb0c28ca9cdd859df5f391adce81164b6a98e1"
+    },
+    {
+      "path": "Assets/Resources/Textures/cobble_metal.png",
+      "bytes": 218708,
+      "sha256": "ad6976110a3b2e38448e3dd2a84a773af5c3be15950d2c6fc804df06fdc995a0"
+    },
+    {
+      "path": "Assets/Resources/Textures/cobble_normal.png",
+      "bytes": 963284,
+      "sha256": "a400b8acea9be501a057e2fcced045883407738dcc1f039dd30625770a0b585e"
+    },
+    {
+      "path": "Assets/Resources/Textures/foliage-broadleaf.png",
+      "bytes": 123343,
+      "sha256": "4f52aecc3dd409a3a7618d81e3bcad656bcda54e032ef5fd0bf83167f18678bb"
+    },
+    {
+      "path": "Assets/Resources/Textures/foliage-pine.png",
+      "bytes": 98108,
+      "sha256": "4150e3f8408e3b2175ca4410d471ef5178c26d573546f2a4d2563acf772eaea8"
+    },
+    {
+      "path": "Assets/Resources/Textures/forest_albedo.png",
+      "bytes": 1397079,
+      "sha256": "b946c8c21f134e0f116ef08f043cf677149632a5a36fe76a6e42d3f81617c40d"
+    },
+    {
+      "path": "Assets/Resources/Textures/forest_ao.png",
+      "bytes": 209775,
+      "sha256": "d830036aa3f6ce2f25f08bf55715545a379cde132e97acb118f2709f80802731"
+    },
+    {
+      "path": "Assets/Resources/Textures/forest_metal.png",
+      "bytes": 344648,
+      "sha256": "fd82e8c1805acbf4bf06f07929190e56feafee385aa00dbde674d40e0fbb8ad7"
+    },
+    {
+      "path": "Assets/Resources/Textures/forest_normal.png",
+      "bytes": 1328448,
+      "sha256": "d5d6fcc85629f1cce3a9ee3888908abaf79d0c363fc5776ccc42f65ac7b757e3"
+    },
+    {
+      "path": "Assets/Resources/Textures/gothic_statue_albedo.png",
+      "bytes": 1266359,
+      "sha256": "12294cc7432c17cf29461247a41e1daff85526ad1870d44a26702db4f2ae0d07"
+    },
+    {
+      "path": "Assets/Resources/Textures/gothic_statue_ao.png",
+      "bytes": 593414,
+      "sha256": "858537c1157e0718f156fe4548dd7d01e8ed161197417c173d241a8da672963e"
+    },
+    {
+      "path": "Assets/Resources/Textures/gothic_statue_metal.png",
+      "bytes": 926593,
+      "sha256": "5ed827d91104d56094396951ec3a95baffaf6eaa0c6cf14ad1696e3f1d793899"
+    },
+    {
+      "path": "Assets/Resources/Textures/gothic_statue_normal.png",
+      "bytes": 1225039,
+      "sha256": "09b661c42944004915794185cef6655efb4e46be03324c3c2a4fbe40b6d3dfd1"
+    },
+    {
+      "path": "Assets/Resources/Textures/oak_albedo.png",
+      "bytes": 1158847,
+      "sha256": "58653bfc96c7646ef5723ce05f90c1f3fbe3528d0d1b175eafcef4e25f81e3b3"
+    },
+    {
+      "path": "Assets/Resources/Textures/oak_ao.png",
+      "bytes": 149957,
+      "sha256": "c5b7c58fe49a37d5f88c6e1346b8ffd7d28baf15c241f410a485ed2e37907c6a"
+    },
+    {
+      "path": "Assets/Resources/Textures/oak_metal.png",
+      "bytes": 231084,
+      "sha256": "5944c1d679a1bf38e024c1f58e7db3e89e6f058ad714fc71c287489e128a7a62"
+    },
+    {
+      "path": "Assets/Resources/Textures/oak_normal.png",
+      "bytes": 936458,
+      "sha256": "8fb5a344ca50980f31801b54e7a431b8cd660ddaf10235ee4815f9e181cdef6e"
+    },
+    {
+      "path": "Assets/Resources/Textures/plaster_albedo.png",
+      "bytes": 1147689,
+      "sha256": "dece847069a564a919909bfb4c4a2eb966ddb7056fe6ac2b30eebc0b723db4ba"
+    },
+    {
+      "path": "Assets/Resources/Textures/plaster_ao.png",
+      "bytes": 141288,
+      "sha256": "9b937d1ce551e736b69841707ae3b350ae89e2969daa808afe86020c4fd058a8"
+    },
+    {
+      "path": "Assets/Resources/Textures/plaster_metal.png",
+      "bytes": 236106,
+      "sha256": "1732a6118c9376bba8cea115284054ee6701864d3cb928744e5778d611803c8c"
+    },
+    {
+      "path": "Assets/Resources/Textures/plaster_normal.png",
+      "bytes": 885805,
+      "sha256": "77d33b4117f31ce46e7b4b24dda5c8a46b77b52cae211764ade84620a1ebafd8"
+    },
+    {
+      "path": "Assets/Resources/Textures/rock_07_albedo.png",
+      "bytes": 792239,
+      "sha256": "dc69cfd208aa4274324cba10d0002b21baf3ce78e6da79b2bf2e4ba6f7ba1f96"
+    },
+    {
+      "path": "Assets/Resources/Textures/rock_07_ao.png",
+      "bytes": 285714,
+      "sha256": "591221a90452b545ead1aa80993bfd7dd384052ae75a6ad3b7a824eeafc2e3a3"
+    },
+    {
+      "path": "Assets/Resources/Textures/rock_07_metal.png",
+      "bytes": 345523,
+      "sha256": "e57abb32163961eeefebd80e1ca6dfb3fd85f11e76ccdafbfedd6f14315a3187"
+    },
+    {
+      "path": "Assets/Resources/Textures/rock_07_normal.png",
+      "bytes": 905551,
+      "sha256": "c445a0e08ed6d4b02a719e9dc5e30ebd1d0bec5f72a7aa57b3019d8571515393"
+    },
+    {
+      "path": "Assets/Resources/Textures/sky_day.png",
+      "bytes": 614058,
+      "sha256": "9ed1fdf0ee5b5fd71a88ff67dd371d97d9fc026edcc6d909547fe85a88aa333e"
+    },
+    {
+      "path": "Assets/Resources/Textures/slate_albedo.png",
+      "bytes": 720612,
+      "sha256": "ae9d518bee3fdf833190c3081ed3e431da4345ce0844a613251e1acf78a8ba79"
+    },
+    {
+      "path": "Assets/Resources/Textures/slate_ao.png",
+      "bytes": 194759,
+      "sha256": "1fb71ce1826d196023033b756c69464927af91b321cb708f1dae1f3671f12696"
+    },
+    {
+      "path": "Assets/Resources/Textures/slate_metal.png",
+      "bytes": 323710,
+      "sha256": "686c376a54b2c7b0cdcbaa9cbc12334f374ad6284b46fd4cc0d0945e285b8558"
+    },
+    {
+      "path": "Assets/Resources/Textures/slate_normal.png",
+      "bytes": 732543,
+      "sha256": "df09ae27aace4a63124f1c8affba617d732427c86739a53988f1d2acad7e77b7"
+    },
+    {
+      "path": "Assets/Resources/Textures/tile_albedo.png",
+      "bytes": 1089442,
+      "sha256": "824666efa426421c511d671a2647b9f621dbf55d13cded671dc6e237ae2941a2"
+    },
+    {
+      "path": "Assets/Resources/Textures/tile_ao.png",
+      "bytes": 152389,
+      "sha256": "b722dd67350f1cdc7f38a90a38f171fcd09613aaa8f6676fd15f52c4cde91fb5"
+    },
+    {
+      "path": "Assets/Resources/Textures/tile_metal.png",
+      "bytes": 207579,
+      "sha256": "7d5cc3770afffcd889b1e4f715f05528e67233881a4bd46ee9f0026c8f25221f"
+    },
+    {
+      "path": "Assets/Resources/Textures/tile_normal.png",
+      "bytes": 950837,
+      "sha256": "cce8274963feab61abedba8e30422366be9de975b1ce9ac9cf894c591f8a6411"
+    },
+    {
+      "path": "Assets/Resources/Textures/trail_albedo.png",
+      "bytes": 759838,
+      "sha256": "1ad28d1c73c1ab597ef4616ca600e7ce2f11a9e552d899f81372a56b3512fbd3"
+    },
+    {
+      "path": "Assets/Resources/Textures/trail_ao.png",
+      "bytes": 231044,
+      "sha256": "d2debcbebc08993b5da2e753c1e66bd84b6e2ca8fcd54ae09b970135d124a390"
+    },
+    {
+      "path": "Assets/Resources/Textures/trail_metal.png",
+      "bytes": 380144,
+      "sha256": "81fd6e4535ed309683f7209720870df475d89596c0c9c26378105770ed79d7d0"
+    },
+    {
+      "path": "Assets/Resources/Textures/trail_normal.png",
+      "bytes": 1270953,
+      "sha256": "05bae37c7b1c5b4f623a16ae85506e6dfb8df6d710884530e4a8578c16f1bc6d"
+    },
+    {
+      "path": "Assets/Resources/Textures/wall_albedo.png",
+      "bytes": 1182391,
+      "sha256": "39472a4b8196a0b8fcc43dc5ba47f11de8a8da88817547cb18bf343e1045f8a8"
+    },
+    {
+      "path": "Assets/Resources/Textures/wall_ao.png",
+      "bytes": 234939,
+      "sha256": "820e56d38b6538f4a14a2d0f94634701adb358a8dfdd7568cb1b3e2dad9c3f6d"
+    },
+    {
+      "path": "Assets/Resources/Textures/wall_metal.png",
+      "bytes": 339409,
+      "sha256": "bdcc017cabb7256af048527a47d36e14b019793b71b35d5e8b0c7b84c154fe1d"
+    },
+    {
+      "path": "Assets/Resources/Textures/wall_normal.png",
+      "bytes": 1259278,
+      "sha256": "c1c425ce02ff54c40332b0760f29abf47cd6606eb4785f8c8489736629fdb642"
+    },
+    {
+      "path": "Assets/Resources/Textures/wine_barrel_01_albedo.png",
+      "bytes": 746250,
+      "sha256": "8541d9bee4cfabafc1992a4a79f407d334ec0eca07515eab55c7c6b631e45bb1"
+    },
+    {
+      "path": "Assets/Resources/Textures/wine_barrel_01_ao.png",
+      "bytes": 347768,
+      "sha256": "50a623d22ea15acee9198896d9585936daf99ac056d6f9c95ba378998f33e2ba"
+    },
+    {
+      "path": "Assets/Resources/Textures/wine_barrel_01_metal.png",
+      "bytes": 580397,
+      "sha256": "1700444d68ececf98aa227b19b47e9177a2718801fb6eb18cbe28ceaf5f2720e"
+    },
+    {
+      "path": "Assets/Resources/Textures/wine_barrel_01_normal.png",
+      "bytes": 612961,
+      "sha256": "5a04575e393a91ecf154ece533953a8bdfe51957b31f1128f5dbb9435db381dc"
+    },
+    {
+      "path": "Assets/Resources/Textures/wooden_crate_01_albedo.png",
+      "bytes": 774129,
+      "sha256": "b544b2c791e63816e2f0cffadccefc7e6bf38130915ac8cc5208cb3e5ed63f50"
+    },
+    {
+      "path": "Assets/Resources/Textures/wooden_crate_01_ao.png",
+      "bytes": 404565,
+      "sha256": "085f9fa71cb603bd773ae178c80e610ebc7f73f8cf392113ac95a9935519050b"
+    },
+    {
+      "path": "Assets/Resources/Textures/wooden_crate_01_metal.png",
+      "bytes": 811698,
+      "sha256": "e0eece8df870ffb59d9f21d8246fa5ff7dc64650f9f591449db2f5473a2aa2b1"
+    },
+    {
+      "path": "Assets/Resources/Textures/wooden_crate_01_normal.png",
+      "bytes": 549945,
+      "sha256": "9fd4ada94cc0b3df15e7744d8fe4850d9b5a7328bbc1b24b668730523bb76444"
+    }
+  ]
+}
