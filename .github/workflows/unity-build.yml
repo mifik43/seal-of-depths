@@ -1,0 +1,122 @@
+name: Unity demo — Android and WebGL
+on:
+  push:
+    branches: ['engine/unity']
+    paths:
+      - 'unity/**'
+      - 'godot/assets/**'
+      - '.github/workflows/unity-build.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A Personal license may have only one available seat; never activate two
+# editors at once, and do not cancel the active editor mid-return.
+concurrency:
+  group: unity-demo-license
+  cancel-in-progress: false
+
+jobs:
+  license-preflight:
+    if: github.ref == 'refs/heads/engine/unity'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Confirm CI license credentials are configured
+        shell: bash
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          missing=0
+          for name in UNITY_LICENSE UNITY_EMAIL UNITY_PASSWORD; do
+            if [[ -z "${!name:-}" ]]; then
+              echo "::error::Missing Actions secret: $name"
+              missing=1
+            fi
+          done
+          if [[ "$missing" != 0 ]]; then
+            echo "Configure the license through the GitHub Settings UI and rerun all jobs."
+            exit 1
+          fi
+          echo "Required secret names are configured. Activation will be checked by Unity."
+
+  build:
+    needs: license-preflight
+    if: github.ref == 'refs/heads/engine/unity'
+    name: Build ${{ matrix.target }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    strategy:
+      max-parallel: 1
+      fail-fast: false
+      matrix:
+        include:
+          - target: Android
+            image: 'unityci/editor:ubuntu-6000.3.31f1-android-4.0.0@sha256:4b3b326db52e6dd414cc81f065df9b68b2b4fe04e36d4da1e4670692456c940f'
+            artifact-path: unity/Builds/SealOfDepths-Unity-demo.apk
+          - target: WebGL
+            image: 'unityci/editor:ubuntu-6000.3.31f1-webgl-4.0.0@sha256:83c0b0887751fdc77d0b17fb6fd8806ce2828622e589ba4b020c653fca81da0c'
+            artifact-path: unity/Builds/Web
+
+    steps:
+      - name: Checkout trusted branch
+        uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
+        with:
+          persist-credentials: false
+
+      - name: Recreate CC0 material and mesh assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Each large editor container includes its own platform toolchain.
+          # Reclaim only unused preinstalled SDKs on this ephemeral runner.
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/local/lib/android /opt/hostedtoolcache/CodeQL
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends blender python3-pil apksigner
+          /usr/bin/python3 unity/Tools/prepare_textures.py godot/assets
+          blender -b --python-exit-code 1 --python unity/Tools/convert_models.py -- godot/assets
+          /usr/bin/python3 unity/Tools/validate_project.py
+          df -h .
+
+      - name: Licensed Unity player compilation
+        uses: game-ci/unity-builder@0f5bb589bc44895b88a5ce023182e4271420cf54 # v6.0.1
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          cliVersion: v0.1.78
+          unityVersion: auto
+          projectPath: unity
+          targetPlatform: ${{ matrix.target }}
+          customImage: ${{ matrix.image }}
+          buildMethod: SealUnity.Editor.DemoCiBuilder.Build
+          buildName: SealOfDepths-Unity-demo
+          buildsPath: unity/Builds
+          androidExportType: androidPackage
+          versioning: None
+          allowDirtyBuild: false
+
+      - name: Verify native artifact
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          set -euo pipefail
+          /usr/bin/python3 unity/Tools/verify_player_build.py "$TARGET"
+          if [[ "$TARGET" == Android ]]; then
+            apksigner verify --verbose unity/Builds/SealOfDepths-Unity-demo.apk
+          fi
+
+      - name: Upload verified player
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: SealOfDepths-Unity-${{ matrix.target }}-${{ github.run_number }}
+          path: ${{ matrix.artifact-path }}
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
