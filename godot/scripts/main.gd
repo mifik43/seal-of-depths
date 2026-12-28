@@ -20,6 +20,10 @@ var swing_wait:float=0.0
 var field_guard_time:float=0.0
 var inventory_category:String="all"
 var last_level:int=1
+var build_mode:String=""
+var allies:Dictionary={}
+var companion_notice:float=0
+var assist_turn:int=0
 
 func key_action(id:String,keys:Array)->void:
 	if not InputMap.has_action(id):
@@ -47,6 +51,9 @@ func configure_input()->void:
 	key_action("retreat",[KEY_5])
 	key_action("inventory",[KEY_I])
 	key_action("skills",[KEY_K])
+	key_action("build",[KEY_B])
+	key_action("party",[KEY_P])
+	key_action("cancel_build",[KEY_X])
 	key_action("map",[KEY_M])
 	key_action("save",[KEY_F5])
 	key_action("rest",[KEY_R])
@@ -106,6 +113,10 @@ func start(next:ExpeditionState,from_crypt:bool=false)->void:
 		dungeon.queue_free()
 	state=next
 	enemies={}
+	allies={}
+	build_mode=""
+	companion_notice=0
+	assist_turn=0
 	dungeon=ExpeditionWilds.new() if state.region=="wilds" else ExpeditionFrontier.new() if state.region=="frontier" else ExpeditionCrypt.new() if state.region=="crypt" else ExpeditionDungeon.new()
 	add_child(dungeon)
 	dungeon.build()
@@ -130,7 +141,7 @@ func start(next:ExpeditionState,from_crypt:bool=false)->void:
 			enemy.setup(id,dungeon,ExpeditionFrontier.BOSS_CELL if id=="golem" else ExpeditionCrypt.MOB_CELLS[id] if state.region=="crypt" else Vector2i(-1,-1))
 			enemies[id]=enemy
 	if state.region=="wilds":
-		pass
+		(dungeon as ExpeditionWilds).sync_construction(state)
 	elif state.region=="frontier":
 		(dungeon as ExpeditionFrontier).sync_world(state)
 	elif state.region=="crypt":
@@ -141,6 +152,12 @@ func start(next:ExpeditionState,from_crypt:bool=false)->void:
 		dungeon.herbs_model.visible=not state.herbs_collected
 		if state.gate_open():
 			dungeon.open_gate(false)
+	for role in ["guardian","mystic"]:
+		var companion:=ExpeditionCompanion.new()
+		dungeon.add_child(companion)
+		companion.setup(role,dungeon,player.position+Vector3(-1.3 if role=="guardian" else 1.3,0,1.05))
+		companion.visible=state.companions[role]
+		allies[role]=companion
 	started=true
 	fight_delay=1.5
 	panel_id=""
@@ -201,6 +218,9 @@ func aimed(pos:Vector3,reach:float)->bool:
 func free_swing(skill:bool=false)->void:
 	if hud.service_open or swing_wait>0 or not started:
 		return
+	if build_mode!="" and not skill:
+		place_blueprint()
+		return
 	if skill and (state.region!="wilds" or state.mp<int(ExpeditionState.CLASSES[state.class_id].cost)):
 		return
 	swing_wait=0.48 if not skill else 0.76
@@ -211,7 +231,16 @@ func free_swing(skill:bool=false)->void:
 	var target:Variant=null
 	var target_type:String=""
 	if state.region=="wilds":
-		for mob in (dungeon as ExpeditionWilds).field_mobs:
+		var area:=dungeon as ExpeditionWilds
+		for key in area.structures:
+			var rec:Dictionary=area.structures[key]
+			var p:Vector3=rec.node.position
+			var distance:=Vector2(p.x-player.position.x,p.z-player.position.z).length()
+			if distance<closest+1.0 and structure_aimed(rec,reach):
+				closest=distance
+				target=key
+				target_type="structure"
+		for mob in area.field_mobs:
 			var p:=mob.position-Vector3(0,0.4,0)
 			var dist:=player.position.distance_to(mob.position)
 			if mob.live and dist<closest and aimed(p,reach):
@@ -237,6 +266,7 @@ func free_swing(skill:bool=false)->void:
 		"wild":
 			var mob:ExpeditionWildMob=target
 			var damage:=state.field_damage(mob.kind,skill,rng.randi_range(1,20))
+			mob.hero_engaged=true
 			var killed:=mob.hit(damage)
 			sfx.play("hit")
 			if killed and state.field_kill(mob.kind):
@@ -244,6 +274,11 @@ func free_swing(skill:bool=false)->void:
 				persist_silent()
 			else:
 				hud.notify("%s · %d урона"%[ExpeditionState.FIELD_MOBS[mob.kind].name,damage])
+		"structure":
+			var text:=(dungeon as ExpeditionWilds).strike_structure(str(target),int(state.stats().atk),state)
+			hud.notify(text)
+			sfx.play("hit")
+			persist_silent()
 		"classic":
 			begin_fight(str(target))
 			if not state.active_enemy.is_empty():
@@ -261,6 +296,101 @@ func free_swing(skill:bool=false)->void:
 		_:
 			if skill:
 				state.mp=maxi(0,state.mp-int(ExpeditionState.CLASSES[state.class_id].cost))
+
+func structure_aimed(rec:Dictionary,reach:float)->bool:
+	var n:Node3D=rec.node
+	var origin:=player.camera.global_position
+	var target:=n.global_position+Vector3(0,0.65,0)
+	var direction:=target-origin
+	var horizontal:=Vector2(direction.x,direction.z)
+	var front:Vector3=-player.camera.global_transform.basis.z
+	var facing:=Vector2(front.x,front.z)
+	if horizontal.length()>reach+0.9 or horizontal.length()<0.05 or facing.length()<0.01 or horizontal.normalized().dot(facing.normalized())<0.58:
+		return false
+	var hit:Dictionary=player.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(origin,target,1,[player.get_rid()]))
+	if hit.is_empty():
+		return true
+	var collider:Node=hit.collider
+	return collider==n or n.is_ancestor_of(collider)
+
+func build_cursor()->Vector2i:
+	var direction:Vector3=-player.global_transform.basis.z
+	return ExpeditionDungeon.world_cell(player.position+direction*4.5)
+
+func place_blueprint()->void:
+	if state.region!="wilds" or build_mode=="":
+		return
+	var area:=dungeon as ExpeditionWilds
+	var c:=build_cursor()
+	if not area.legal_location(c,state,build_mode,player.position) or not state.construct(build_mode,c):
+		hud.notify("Нельзя построить здесь: нужен свободный участок, ресурсы и безопасная дистанция.")
+		return
+	area.spawn_building(build_mode,c)
+	hud.notify("Построено: "+str(ExpeditionBuildRules.BLUEPRINTS[build_mode].name))
+	persist_silent()
+	sfx.play("loot")
+
+func cancel_build()->void:
+	build_mode=""
+	if dungeon is ExpeditionWilds:
+		(dungeon as ExpeditionWilds).hide_preview()
+	hud.notify("Строительство завершено.")
+
+func update_companions(delta:float,paused:bool)->void:
+	var target:ExpeditionWildMob=null
+	var best:float=10.0
+	if state.region=="wilds":
+		for mob in (dungeon as ExpeditionWilds).field_mobs:
+			var distance:=player.position.distance_to(mob.position)
+			if mob.live and mob.hero_engaged and mob.hot and distance<best:
+				best=distance
+				target=mob
+	companion_notice=maxf(0,companion_notice-delta)
+	for role in allies:
+		var ally:ExpeditionCompanion=allies[role]
+		ally.update_motion(delta,player,state.companions[role],paused,target)
+		if paused or target==null or not state.companions[role] or ally.action_clock>0 or ally.position.distance_to(player.position)>9:
+			continue
+		var distance:=ally.position.distance_to(target.position)
+		var hp_ratio:=float(state.hp)/float(state.stats().hp)
+		var decision:=ExpeditionCompanion.infer(role,[hp_ratio,float(target.health)/float(ExpeditionState.FIELD_MOBS[target.kind].hp),distance/8.0,float(state.ally_focus[role])/50.0,1.0,1.0 if target.hot else 0.0,1.0])
+		# The model suggests; world constraints decide whether to execute.
+		if decision=="attack" and distance<3.1 and ally.sees(target.global_position) and state.ally_action(role,"attack"):
+			ally.action_clock=1.6
+			ally.animate("attack")
+			if target.hit(7 if role=="guardian" else 5) and state.field_kill(target.kind):
+				hud.notify(ExpeditionCompanion.NAMES[role]+" завершил бой · добыча в рюкзаке")
+				persist_silent()
+		elif decision=="heal" and hp_ratio<0.8 and ally.sees(player.position) and state.ally_action(role,"heal"):
+			ally.action_clock=3.0
+			ally.animate("heal")
+			hud.notify("Эйра исцеляет · +10 HP")
+			persist_silent()
+		elif decision=="guard" and state.ally_action(role,"guard"):
+			ally.action_clock=3.0
+			ally.animate("guard")
+			field_guard_time=maxf(field_guard_time,1.4)
+			hud.notify("Рунар прикрывает тебя")
+		else:
+			ally.action_clock=0.6
+	hud.update_party(state)
+
+func companion_turn()->void:
+	if state.active_enemy=="":
+		return
+	assist_turn+=1
+	if assist_turn%2!=0:
+		return
+	for role in allies:
+		var ally:ExpeditionCompanion=allies[role]
+		if not state.companions[role] or ally.position.distance_to(player.position)>6:
+			continue
+		var e:Dictionary=ExpeditionState.ENEMIES[state.active_enemy]
+		var hp_ratio:=float(state.hp)/float(state.stats().hp)
+		var decision:=ExpeditionCompanion.infer(role,[hp_ratio,float(state.enemy_hp[state.active_enemy])/float(e.hp),0.15,float(state.ally_focus[role])/50.0,1.0,1.0 if (state.round_number+1)%3==0 else 0.25,1.0])
+		if decision in ["attack","guard","heal"] and state.ally_action(role,decision):
+			ally.animate(decision)
+			hud.notify(ExpeditionCompanion.NAMES[role]+" · "+ally.last_decision)
 
 func update_npcs(delta:float,paused:bool)->void:
 	if paused:
@@ -321,6 +451,9 @@ func update_field(delta:float,paused:bool)->void:
 			var damage:=maxi(1,int(ExpeditionState.FIELD_MOBS[mob.kind].atk)-int(state.stats().def))
 			if field_guard_time>0:
 				damage=maxi(1,ceili(damage*0.33))
+			if state.companion_guard:
+				damage=ceili(damage*0.65)
+				state.companion_guard=false
 			state.hp=maxi(0,state.hp-damage)
 			hud.notify("%s атакует · −%d HP"%[ExpeditionState.FIELD_MOBS[mob.kind].name,damage])
 			sfx.play("hit")
@@ -337,7 +470,12 @@ func _physics_process(delta:float)->void:
 	field_guard_time=maxf(0,field_guard_time-delta)
 	var paused:=hud.service_open or not state.active_enemy.is_empty()
 	update_npcs(delta,paused)
+	update_companions(delta,paused)
 	if state.region=="wilds":
+		if build_mode!="" and not paused:
+			var area:=dungeon as ExpeditionWilds
+			var c:=build_cursor()
+			area.show_preview(c,area.legal_location(c,state,build_mode,player.position))
 		update_field(delta,paused)
 	if state.level>last_level:
 		last_level=state.level
@@ -367,6 +505,7 @@ func _physics_process(delta:float)->void:
 
 func begin_fight(id:String)->void:
 	if state.begin_fight(id):
+		assist_turn=0
 		player.lock_controls(true)
 		near_target={}
 		var e:ExpeditionEnemy=enemies[id]
@@ -418,6 +557,8 @@ func combat_action(id:String)->void:
 		player.lock_controls(false)
 		fight_delay=2.2
 		persist_silent()
+	if not state.active_enemy.is_empty():
+		companion_turn()
 	hud.refresh(state,near_target)
 
 func outside_use(id:String)->bool:
@@ -441,6 +582,9 @@ func outside_use(id:String)->bool:
 func action(id:String)->void:
 	if not started:
 		return
+	if id=="cancel_build":
+		cancel_build()
+		return
 	if id=="run_toggle":
 		player.mobile_run=not player.mobile_run
 		return
@@ -462,6 +606,15 @@ func action(id:String)->void:
 		field_guard_time=2.6 if state.talents.has("field_guard") else 1.4
 		hud.notify("Боевая стойка · входящий урон снижен")
 		sfx.play("guard")
+		return
+	if id=="party":
+		open_panel("party")
+		return
+	if id=="build":
+		if state.region=="wilds":
+			open_panel("build")
+		else:
+			hud.notify("Строительство доступно в двух участках Лесных угодий.")
 		return
 	if id=="skills":
 		open_panel("skills")
@@ -485,6 +638,9 @@ func action(id:String)->void:
 		hud.refresh(state,near_target)
 		return
 	if id=="interact" and not hud.service_open:
+		if build_mode!="":
+			place_blueprint()
+			return
 		update_target()
 		if near_target.is_empty():
 			hud.notify("Подойди ближе к месту взаимодействия.")
@@ -519,6 +675,10 @@ func action(id:String)->void:
 				persist_silent()
 		elif target=="city_gate":
 			hud.notify("Путь свободен." if state.city_unlocked() else "Для прохода нужны обучение кузнечному делу и победа над рудным големом.")
+		elif target=="build_plot":
+			open_panel("build")
+		elif target.begins_with("built_camp:"):
+			open_panel("camp")
 		elif target=="enter_wilds" or target=="exit_wilds":
 			open_panel(target)
 		elif target.begins_with("discover:"):
@@ -567,6 +727,20 @@ func handle_service(id:String)->void:
 			persist_silent()
 		return
 	var ok:=false
+	if id.begins_with("blueprint:") and panel_id=="build":
+		var kind:=id.trim_prefix("blueprint:")
+		if ExpeditionBuildRules.BLUEPRINTS.has(kind):
+			build_mode=kind
+			hud.close_service()
+			hud.notify("Режим строительства · "+str(ExpeditionBuildRules.BLUEPRINTS[kind].name)+" · ЛКМ/E поставить · X отменить")
+		return
+	if id.begins_with("ally:") and panel_id=="party":
+		var role:=id.trim_prefix("ally:")
+		if state.companions.has(role):
+			state.companions[role]=not state.companions[role]
+			persist_silent()
+			open_panel("party")
+		return
 	if id.begins_with("filter:") and panel_id=="inventory":
 		inventory_category=id.trim_prefix("filter:")
 		open_panel("inventory")
@@ -672,6 +846,24 @@ func open_panel(id:String)->void:
 			hud.add_text("Тепло костра восстанавливает силы. Здесь безопасно.")
 			hud.add_action("Отдохнуть и сохраниться","rest")
 			hud.add_action("Сохранить поход","save")
+		"build":
+			hud.clear_service("Строительство · B")
+			hud.add_text("Два больших участка в долине. Разрушай деревья, валуны и ящики ударами; материалы расходуются при постройке. Наведи зелёный контур, ЛКМ/E поставить, X отменить. Постройки можно разобрать ударами без возврата ресурсов.")
+			hud.add_text("Древесина %d · Камень %d · Шкуры %d · Построек %d/%d"%[state.quantity("timber"),state.quantity("stone_chunk"),state.quantity("wolf_pelt"),state.buildings.size(),ExpeditionBuildRules.MAX_BUILDINGS])
+			for kind in ExpeditionBuildRules.BLUEPRINTS:
+				var entry:Dictionary=ExpeditionBuildRules.BLUEPRINTS[kind]
+				var req:PackedStringArray=[]
+				var available:=true
+				for key in entry.need:
+					req.append(ExpeditionState.ITEMS[key].name+" "+str(state.quantity(key))+"/"+str(entry.need[key]))
+					if state.quantity(key)<int(entry.need[key]):
+						available=false
+				hud.add_row(entry.name," · ".join(req),"Выбрать","blueprint:"+kind,not available)
+		"party":
+			hud.clear_service("Спутники · P")
+			hud.add_text("Две обученные локальные нейросети выбирают действия без интернета. Спутники помогают в боях, но не убивают сюжетных боссов вместо героя. Концентрация восстанавливается у костра.")
+			for role in ["guardian","mystic"]:
+				hud.add_row(ExpeditionCompanion.NAMES[role],"Концентрация %d/50 · %s"%[state.ally_focus[role], "прикрывает и атакует" if role=="guardian" else "лечит и атакует"],"Отпустить" if state.companions[role] else "Позвать","ally:"+role)
 		"inventory":
 			hud.clear_service("Рюкзак · снаряжение и припасы")
 			hud.add_text("%d золота · %d видов предметов · уровень %d"%[state.gold,state.inventory.size(),state.level],17)
@@ -720,7 +912,7 @@ func open_panel(id:String)->void:
 			var cell:=ExpeditionDungeon.world_cell(player.position)
 			hud.add_text("Твоя позиция: "+str(cell.x)+", "+str(cell.y)+" · север на верхней стороне карты.")
 			if state.region=="wilds":
-				hud.add_text("Лесные угодья · 148 × 116 м · Эрвин (5,14). Роща (13,8), топи (18,20), башня (29,12).")
+				hud.add_text("Лесные угодья · 244 × 172 м. Эрвин (5,14). Кряж (43,7), карьер (52,6), долина (36,36). Участки строительства x38–53/y13–27 и x8–25/y29–38.")
 				for kind in ExpeditionState.HUNTS:
 					var task:Dictionary=state.contracts[kind]
 					hud.add_text(ExpeditionState.HUNTS[kind].title+" · "+str(task.count)+"/"+str(ExpeditionState.HUNTS[kind].need)+" · завершено "+str(task.completed))

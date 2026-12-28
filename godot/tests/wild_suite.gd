@@ -87,7 +87,7 @@ func run()->void:
 		quit(1)
 		return
 	var area:ExpeditionWilds=game.dungeon
-	check(area.grid.region.size==Vector2i(37,29) and area.field_mobs.size()==11,"large world, three types and 11 actors")
+	check(area.grid.region.size==Vector2i(61,43) and area.field_mobs.size()==20,"large world, three types and 20 actors")
 	for id in ExpeditionWilds.DISCOVERY_CELLS:
 		check(area.grid.get_id_path(ExpeditionWilds.WILD_ARRIVAL,ExpeditionWilds.DISCOVERY_CELLS[id]).size()>0,"walkable discovery "+id)
 	for kind in ExpeditionWilds.SPAWNS:
@@ -153,7 +153,11 @@ func run()->void:
 	mob.update_motion(0.1,game.player,false)
 	check(mob.live and mob.health==ExpeditionState.FIELD_MOBS.wolf.hp,"safe timed respawn")
 	# Calm wildlife stays neutral until attacked.
-	var bog:ExpeditionWildMob=area.field_mobs[4]
+	var bog:ExpeditionWildMob=null
+	for candidate in area.field_mobs:
+		if candidate.kind=="bog":
+			bog=candidate
+			break
 	game.player.position=bog.position+Vector3(-1.50,0.42,0)
 	bog.update_motion(0.01,game.player,false)
 	check(not bog.hot,"calm monster does not aggro")

@@ -2,7 +2,7 @@ class_name ExpeditionState
 extends RefCounted
 ## Pure, testable campaign rules. World and UI may not invent item prices,
 ## damage, experience, or rewards. Separate from the legacy web campaign.
-const VERSION := 4
+const VERSION := 5
 const RACES := {
 	"human": {"name": "Человек", "hp": 6, "mp": 6, "atk": 1, "def": 0},
 	"elf": {"name": "Эльф", "hp": 0, "mp": 14, "atk": 2, "def": 0},
@@ -41,6 +41,8 @@ const ITEMS := {
 	"hunter_bow":{"name":"Клинок охотника","type":"weapon","atk":5,"school":"blade","price":0,"sell":12,"desc":"+5 АТК"},
 	"scout_coat":{"name":"Куртка разведчика","type":"armor","def":4,"price":0,"sell":9,"desc":"+4 защиты"},
 	"field_tonic":{"name":"Полевой настой","type":"supply","price":0,"sell":3,"desc":"До +22 HP и +8 MP"},
+	"timber":{"name":"Древесина","type":"material","price":0,"sell":2,"desc":"Строительный материал"},
+	"stone_chunk":{"name":"Строительный камень","type":"material","price":0,"sell":2,"desc":"Каменная кладка"},
 }
 const SHOP := ["potion", "ether", "herb", "ore", "mace", "staff", "dagger", "scepter", "armor"]
 const RECIPES := {
@@ -97,6 +99,11 @@ var deep_attempts:int=0
 var deep_trap:int=0
 var deep_cache:bool=false
 var deep_reward:String=""
+var world_destroyed:Dictionary={}
+var buildings:Dictionary={}
+var companions:Dictionary={"guardian":true,"mystic":true}
+var ally_focus:Dictionary={"guardian":50,"mystic":50}
+var companion_guard:bool=false
 var wild_origin:String="dungeon"
 var contracts:Dictionary={}
 var field_discoveries:Dictionary={}
@@ -110,7 +117,7 @@ const FIELD_MOBS:={
 	"bog":{"name":"Болотная слизь","hp":25,"atk":7,"def":2,"xp":14,"gold":2,"loot":"bog_essence","temper":"calm","speed":1.65},
 	"bandit":{"name":"Лесной разбойник","hp":52,"atk":13,"def":4,"xp":28,"gold":6,"loot":"bandit_badge","temper":"territorial","speed":2.5}
 }
-const LOCATIONS:={"grove":"Волчья роща","marsh":"Серебряные топи","ruins":"Сторожевая башня"}
+const LOCATIONS:={"grove":"Волчья роща","marsh":"Серебряные топи","ruins":"Сторожевая башня","ridge":"Северный кряж","quarry":"Заброшенный карьер","south":"Южная долина"}
 const RUNE_ORDER:=["dawn","river","stone"]
 const DEEP_ENEMIES:=["shade","reaver","lich"]
 const TALENTS := {
@@ -167,6 +174,11 @@ func new_hero(hero: String, race: String, school: String) -> bool:
 	deep_cache=false
 	deep_reward=""
 	wild_origin="dungeon"
+	world_destroyed={}
+	buildings={}
+	companions={"guardian":true,"mystic":true}
+	ally_focus={"guardian":50,"mystic":50}
+	companion_guard=false
 	field_discoveries={}
 	contracts={}
 	for k in HUNTS:
@@ -207,6 +219,8 @@ func restore() -> void:
 	var t := stats()
 	hp = t.hp
 	mp = t.mp
+	ally_focus={"guardian":50,"mystic":50}
+	companion_guard=false
 
 func xp_need() -> int:
 	return 45+level*15
@@ -426,6 +440,9 @@ func turn(action: String, attack_roll: int, enemy_roll: int) -> Dictionary:
 			var drain:=mini(mp,6)
 			mp-=drain
 			lines.append("Проклятие · −"+str(drain)+" MP")
+	if companion_guard:
+		enemy_damage=ceili(enemy_damage*0.65)
+		companion_guard=false
 	hp=maxi(0,hp-enemy_damage)
 	result.enemy_hit=enemy_damage
 	lines.append(e.name+": −"+str(enemy_damage)+" HP · D20 "+str(enemy_roll))
@@ -630,8 +647,64 @@ func field_damage(kind:String,skill:bool,roll:int)->int:
 		power*=1.2
 	return maxi(1,roundi(power*(1.6 if roll==20 else 1.0)))
 
+func can_build(kind:String,c:Vector2i)->bool:
+	var key:=ExpeditionBuildRules.cell_key(c)
+	if region!="wilds" or not ExpeditionBuildRules.BLUEPRINTS.has(kind) or not ExpeditionBuildRules.allowed_plot(c) or buildings.has(key) or buildings.size()>=ExpeditionBuildRules.MAX_BUILDINGS:
+		return false
+	var natural:=ExpeditionBuildRules.natural_kind(c)
+	if natural!="" and not world_destroyed.has(key):
+		return false
+	for item in ExpeditionBuildRules.BLUEPRINTS[kind].need:
+		if quantity(item)<int(ExpeditionBuildRules.BLUEPRINTS[kind].need[item]):
+			return false
+	return true
+
+func construct(kind:String,c:Vector2i)->bool:
+	if not can_build(kind,c):
+		return false
+	for item in ExpeditionBuildRules.BLUEPRINTS[kind].need:
+		take(item,ExpeditionBuildRules.BLUEPRINTS[kind].need[item])
+	buildings[ExpeditionBuildRules.cell_key(c)]=kind
+	return true
+
+func break_natural(c:Vector2i)->bool:
+	var key:=ExpeditionBuildRules.cell_key(c)
+	var kind:=ExpeditionBuildRules.natural_kind(c)
+	if region!="wilds" or kind=="" or world_destroyed.has(key) or buildings.has(key):
+		return false
+	var data:Dictionary=ExpeditionBuildRules.NATURAL[kind]
+	# No destruction reward twice, including after reload. At capacity refuse.
+	if not give(data.loot,data.count):
+		return false
+	world_destroyed[key]=true
+	return true
+
+func demolish(c:Vector2i)->bool:
+	var key:=ExpeditionBuildRules.cell_key(c)
+	if region!="wilds" or not buildings.has(key):
+		return false
+	buildings.erase(key)
+	return true
+
+func ally_action(role:String,action:String)->bool:
+	if not companions.has(role) or not companions[role] or not action in ["attack","guard","heal"]:
+		return false
+	var cost:int=8 if action=="heal" else 4 if action=="guard" else 3
+	if int(ally_focus[role])<cost or (action=="heal" and (role!="mystic" or hp>=stats().hp)) or (action=="guard" and role!="guardian"):
+		return false
+	ally_focus[role]-=cost
+	if action=="heal":
+		hp=mini(stats().hp,hp+10)
+	elif action=="guard":
+		companion_guard=true
+	elif active_enemy!="":
+		# A companion assists, but cannot take the final blow or bypass
+		# normal boss-reward and gate logic.
+		enemy_hp[active_enemy]=maxi(1,int(enemy_hp[active_enemy])-(6 if role=="guardian" else 4))
+	return true
+
 func save_data() -> Dictionary:
-	return {"version":VERSION,"hero_name":hero_name,"race":race_id,"class":class_id,"level":level,"xp":xp,"points":points,"gold":gold,"hp":hp,"mp":mp,"training":training.duplicate(),"inventory":inventory.duplicate(),"weapon":weapon,"armor":armor,"enemy_hp":enemy_hp.duplicate(),"quest":quest,"chest":chest_opened,"herbs":herbs_collected,"won":won,"region":region,"frontier_ore":frontier_ore,"frontier_herbs":frontier_herbs,"smith_stage":smith_stage,"herb_stage":herb_stage,"city_reward":city_reward,"talents":talents.duplicate(),"deep_quest":deep_quest,"deep_clues":deep_clues.duplicate(),"deep_runes":deep_runes,"deep_attempts":deep_attempts,"deep_trap":deep_trap,"deep_cache":deep_cache,"deep_reward":deep_reward,"wild_origin":wild_origin,"contracts":contracts.duplicate(true),"field_discoveries":field_discoveries.duplicate()}
+	return {"version":VERSION,"hero_name":hero_name,"race":race_id,"class":class_id,"level":level,"xp":xp,"points":points,"gold":gold,"hp":hp,"mp":mp,"training":training.duplicate(),"inventory":inventory.duplicate(),"weapon":weapon,"armor":armor,"enemy_hp":enemy_hp.duplicate(),"quest":quest,"chest":chest_opened,"herbs":herbs_collected,"won":won,"region":region,"frontier_ore":frontier_ore,"frontier_herbs":frontier_herbs,"smith_stage":smith_stage,"herb_stage":herb_stage,"city_reward":city_reward,"talents":talents.duplicate(),"deep_quest":deep_quest,"deep_clues":deep_clues.duplicate(),"deep_runes":deep_runes,"deep_attempts":deep_attempts,"deep_trap":deep_trap,"deep_cache":deep_cache,"deep_reward":deep_reward,"wild_origin":wild_origin,"contracts":contracts.duplicate(true),"field_discoveries":field_discoveries.duplicate(),"world_destroyed":world_destroyed.duplicate(),"buildings":buildings.duplicate(),"companions":companions.duplicate(),"ally_focus":ally_focus.duplicate()}
 
 static func integer(value: Variant, lo: int, hi: int) -> bool:
 	return (typeof(value)==TYPE_INT or typeof(value)==TYPE_FLOAT) and is_finite(float(value)) and float(value)==floor(float(value)) and float(value)>=lo and float(value)<=hi
@@ -767,6 +840,24 @@ static func load_data(raw: Variant) -> ExpeditionState:
 			if not LOCATIONS.has(k) or d.field_discoveries[k]!=true:
 				return null
 			s.field_discoveries[k]=true
+	if int(d.version)>=5:
+		if typeof(d.get("world_destroyed"))!=TYPE_DICTIONARY or typeof(d.get("buildings"))!=TYPE_DICTIONARY or d.buildings.size()>ExpeditionBuildRules.MAX_BUILDINGS or typeof(d.get("companions"))!=TYPE_DICTIONARY or typeof(d.get("ally_focus"))!=TYPE_DICTIONARY:
+			return null
+		for key in d.world_destroyed:
+			var c:=ExpeditionBuildRules.parse_cell(key)
+			if c.x<0 or ExpeditionBuildRules.natural_kind(c)=="" or d.world_destroyed[key]!=true:
+				return null
+			s.world_destroyed[key]=true
+		for key in d.buildings:
+			var c:=ExpeditionBuildRules.parse_cell(key)
+			if not ExpeditionBuildRules.allowed_plot(c) or not ExpeditionBuildRules.BLUEPRINTS.has(d.buildings[key]) or (ExpeditionBuildRules.natural_kind(c)!="" and not s.world_destroyed.has(key)):
+				return null
+			s.buildings[key]=d.buildings[key]
+		for role in ["guardian","mystic"]:
+			if typeof(d.companions.get(role))!=TYPE_BOOL or not integer(d.ally_focus.get(role),0,50):
+				return null
+			s.companions[role]=d.companions[role]
+			s.ally_focus[role]=int(d.ally_focus[role])
 	var t:=s.stats()
 	if not integer(d.hp,1,t.hp) or not integer(d.mp,0,t.mp):
 		return null

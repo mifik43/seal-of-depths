@@ -20,6 +20,9 @@ var mana_bar:ProgressBar
 var xp_bar:ProgressBar
 var stamina_bar:ProgressBar
 var stamina_text:Label
+var party_text:Label
+var mobile_stick:ExpeditionMobileStick
+var mobile_dpad:HBoxContainer
 var service_scroll:ScrollContainer
 var combat_label:Label
 var buttons:Dictionary={}
@@ -130,6 +133,8 @@ func build(is_mobile:bool)->void:
 	stamina_bar=bar(tl,Color("#82b68d"),"Выносливость · Shift")
 	stamina_text=text_label("",14,Color("#c9d6c3"))
 	tl.add_child(stamina_text)
+	party_text=text_label("",14,Color("#9fd5c9"))
+	tl.add_child(party_text)
 	top_right=panel_at(Control.PRESET_TOP_RIGHT,Vector4(-339,14,-14,150))
 	var tr:=vertical(top_right,5)
 	tr.add_child(text_label("ЗАДАНИЕ · ПЕРВАЯ ПЕЧАТЬ",17,Color("#d9c18d")))
@@ -146,7 +151,7 @@ func build(is_mobile:bool)->void:
 	crosshair.offset_top=-20
 	crosshair.offset_bottom=20
 
-	bottom=panel_at(Control.PRESET_CENTER_BOTTOM,Vector4(-530,-184,530,-14))
+	bottom=panel_at(Control.PRESET_BOTTOM_RIGHT,Vector4(-890,-308,-12,-12)) if mobile else panel_at(Control.PRESET_CENTER_BOTTOM,Vector4(-583,-235,583,-14))
 	var v:=vertical(bottom,5)
 	target_label=text_label("Подойди к Раданy. E — взаимодействие",19,Color("#f1d89e"))
 	target_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -160,24 +165,53 @@ func build(is_mobile:bool)->void:
 	var action_row:=horizontal(v,6)
 	action_row.alignment=BoxContainer.ALIGNMENT_CENTER
 	var specs:=[["interact","E · Действие"],["attack","1 · Атака"],["skill","2 · Навык"],["guard","3 · Защита"],["potion","4 · Зелье"],["ether","6 · Мана"],["retreat","5 · Отступить"],["inventory","I · Рюкзак"],["save","F5 · Сохранить"]]
+	var index:int=0
+	var second_row:HBoxContainer
 	for pair in specs:
 		var id:=str(pair[0])
-		var b:=button(pair[1],func():action_requested.emit(id))
-		action_row.add_child(b)
+		var label:String=pair[1]
+		if mobile:
+			label=label.get_slice("·",1).strip_edges()
+		var b:=button(label,func():action_requested.emit(id))
+		if mobile:
+			b.custom_minimum_size=Vector2(122,64)
+			if index==5:
+				second_row=horizontal(v,6)
+				second_row.alignment=BoxContainer.ALIGNMENT_CENTER
+			(second_row if index>=5 else action_row).add_child(b)
+		else:
+			action_row.add_child(b)
+		index+=1
 		buttons[id]=b
 	sound_button=button("Звук",func():action_requested.emit("sound"))
-	action_row.add_child(sound_button)
+	(second_row if mobile else action_row).add_child(sound_button)
+	var utility:=horizontal(v,6)
+	utility.alignment=BoxContainer.ALIGNMENT_CENTER
+	for pair in [["skills","K · Навыки"],["build","B · Строить"],["cancel_build","X · Отмена"],["party","P · Спутники"],["map","M · Карта"]]:
+		var id:String=pair[0]
+		var b:=button(str(pair[1]).get_slice("·",1).strip_edges() if mobile else pair[1],func():action_requested.emit(id))
+		if mobile:
+			b.custom_minimum_size=Vector2(112,60)
+		utility.add_child(b)
 
-	touch_controls=panel_at(Control.PRESET_BOTTOM_LEFT,Vector4(12,-315,228,-190))
+	touch_controls=panel_at(Control.PRESET_BOTTOM_LEFT,Vector4(12,-340,282,-12))
 	var t:=vertical(touch_controls,4)
 	t.add_child(text_label("Движение / свайп обзор",14))
 	t.add_child(button("Бег / шаг",func():action_requested.emit("run_toggle")))
-	var row:=horizontal(t)
+	mobile_stick=ExpeditionMobileStick.new()
+	t.add_child(mobile_stick)
+	mobile_dpad=horizontal(t)
+	mobile_dpad.hide()
+	t.add_child(button("Джойстик / кнопки",func():
+		mobile_stick.release()
+		mobile_stick.visible=not mobile_stick.visible
+		mobile_dpad.visible=not mobile_stick.visible))
+	var row:=mobile_dpad
 	for dir in [["move_left","A"],["move_forward","W"],["move_back","S"],["move_right","D"]]:
 		var move_id:=str(dir[0])
 		var b:=Button.new()
 		b.text=dir[1]
-		b.custom_minimum_size=Vector2(44,44)
+		b.custom_minimum_size=Vector2(56,56)
 		b.focus_mode=Control.FOCUS_NONE
 		b.button_down.connect(func():Input.action_press(move_id))
 		b.button_up.connect(func():Input.action_release(move_id))
@@ -290,7 +324,7 @@ func refresh(s:ExpeditionState,target:Dictionary)->void:
 	xp_bar.tooltip_text="%d/%d XP · очки %d"%[s.xp,s.xp_need(),s.points]
 	quest_label.text="Поговори с капитаном Раданом." if s.quest==0 else "Сундук: %s  ·  Страж: %s\n%s"%["✓" if s.chest_opened else "—","✓" if s.gate_open() else "—","Вернись к Раданy." if s.quest_ready() else "Открой печать." if s.quest==1 else "✓ Поручение завершено!"]
 	if s.region=="wilds":
-		var lines:PackedStringArray=["Лесные угодья · "+str(s.field_discoveries.size())+"/3 мест"]
+		var lines:PackedStringArray=["Лесные угодья · "+str(s.field_discoveries.size())+"/"+str(ExpeditionState.LOCATIONS.size())+" мест"]
 		for kind in ExpeditionState.HUNTS:
 			if s.contracts[kind].active:
 				lines.append(ExpeditionState.HUNTS[kind].title+" "+str(s.contracts[kind].count)+"/"+str(ExpeditionState.HUNTS[kind].need))
@@ -316,7 +350,7 @@ func refresh(s:ExpeditionState,target:Dictionary)->void:
 		target_label.text=str(target.get("title","Исследуй дорогу и поселения · E" if s.region=="frontier" else "Исследуй катакомбы · E у объекта"))
 	buttons.interact.disabled=fighting or target.is_empty()
 	buttons.attack.disabled=false
-	buttons.attack.text="1 · Атака" if fighting else "1 · Замах"
+	buttons.attack.text=("Атака" if fighting else "Замах") if mobile else ("1 · Атака" if fighting else "1 · Замах")
 	buttons.skill.disabled=(not fighting and s.region!="wilds") or s.mp<int(ExpeditionState.CLASSES[s.class_id].cost)
 	buttons.guard.disabled=false
 	buttons.retreat.disabled=not fighting
@@ -324,10 +358,12 @@ func refresh(s:ExpeditionState,target:Dictionary)->void:
 	buttons.ether.disabled=s.quantity("ether")==0 or s.mp>=t.mp
 	buttons.inventory.disabled=fighting
 	buttons.save.disabled=fighting
-	buttons.potion.text="4 · Зелье ×"+str(s.quantity("potion"))
-	buttons.ether.text="6 · Мана ×"+str(s.quantity("ether"))
+	buttons.potion.text=("Зелье ×" if mobile else "4 · Зелье ×")+str(s.quantity("potion"))
+	buttons.ether.text=("Мана ×" if mobile else "6 · Мана ×")+str(s.quantity("ether"))
 
 func clear_service(title:String)->void:
+	if is_instance_valid(mobile_stick):
+		mobile_stick.release()
 	service_open=true
 	dialog_title.text=title
 	for child in dialog_body.get_children():
@@ -335,6 +371,13 @@ func clear_service(title:String)->void:
 		child.queue_free()
 	dialog.show()
 	service_scroll.set_deferred("scroll_vertical",0)
+
+func update_party(s:ExpeditionState)->void:
+	var info:PackedStringArray=[]
+	for role in ["guardian","mystic"]:
+		if s.companions[role]:
+			info.append(("Рунар" if role=="guardian" else "Эйра")+" "+str(s.ally_focus[role])+"/50")
+	party_text.text=" · ".join(info) if not info.is_empty() else "Без спутников · P"
 
 func update_stamina(value:float,maximum:float,running:bool)->void:
 	stamina_bar.max_value=maximum
@@ -411,7 +454,7 @@ func add_map(map_grid:AStarGrid2D,hero:Vector2i)->void:
 		for x in range(region.position.x,region.end.x):
 			var cell:=Vector2i(x,y)
 			var tile:=ColorRect.new()
-			tile.custom_minimum_size=Vector2(15 if region.size.x>30 else 18,10 if region.size.y>24 else 13)
+			tile.custom_minimum_size=Vector2(11 if region.size.x>50 else 15 if region.size.x>30 else 18,8 if region.size.y>40 else 10 if region.size.y>24 else 13)
 			tile.mouse_filter=Control.MOUSE_FILTER_IGNORE
 			tile.color=Color("#e2af59") if cell==hero else Color("#323a43") if map_grid.is_point_solid(cell) else Color("#859787")
 			box.add_child(tile)

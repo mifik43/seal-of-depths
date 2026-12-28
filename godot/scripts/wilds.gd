@@ -2,17 +2,19 @@ class_name ExpeditionWilds
 extends ExpeditionFrontier
 ## Wide open, three-biome training region. Fixed grid matches all substantive
 ## obstacles; decorative perimeter hills and vegetation remain out of paths.
-const WILD_SIZE:=Vector2i(37,29)
+const WILD_SIZE:=ExpeditionBuildRules.WORLD_SIZE
 const WILD_ARRIVAL:=Vector2i(4,14)
 const SPAWNS:={
-	"wolf":[Vector2i(12,7),Vector2i(15,9),Vector2i(12,10),Vector2i(17,6)],
-	"bog":[Vector2i(15,21),Vector2i(18,23),Vector2i(22,21),Vector2i(21,25)],
-	"bandit":[Vector2i(28,9),Vector2i(31,11),Vector2i(29,15)]
+	"wolf":[Vector2i(12,7),Vector2i(15,9),Vector2i(12,10),Vector2i(17,6),Vector2i(38,7),Vector2i(42,8),Vector2i(46,6)],
+	"bog":[Vector2i(15,21),Vector2i(18,23),Vector2i(22,21),Vector2i(21,25),Vector2i(30,37),Vector2i(34,38),Vector2i(32,32)],
+	"bandit":[Vector2i(28,9),Vector2i(31,11),Vector2i(29,15),Vector2i(55,23),Vector2i(57,25),Vector2i(56,28)]
 }
-const DISCOVERY_CELLS:={"grove":Vector2i(13,8),"marsh":Vector2i(18,20),"ruins":Vector2i(29,12)}
+const DISCOVERY_CELLS:={"grove":Vector2i(13,8),"marsh":Vector2i(18,20),"ruins":Vector2i(29,12),"ridge":Vector2i(43,7),"quarry":Vector2i(52,6),"south":Vector2i(36,36)}
 var field_mobs:Array[ExpeditionWildMob]=[]
 var world_rng:=RandomNumberGenerator.new()
 var soil:StandardMaterial3D
+var structures:Dictionary={}
+var preview:MeshInstance3D
 
 func build()->void:
 	world_rng.seed=47363
@@ -42,28 +44,32 @@ func build()->void:
 	"""
 	var field_mat:=ShaderMaterial.new()
 	field_mat.shader=shader
-	var land:=MeshFactory.solid_box(self,Vector3(148,0.5,116),Vector3(72,-0.25,56),MeshFactory.material(Color("#64734a")))
+	var land:=MeshFactory.solid_box(self,Vector3(244,0.5,172),Vector3(120,-0.25,84),MeshFactory.material(Color("#64734a")))
 	(land.get_child(0) as MeshInstance3D).material_override=field_mat
 	# Boundaries are physical low rock ridges with scenic terrain beyond.
 	for y in range(WILD_SIZE.y):
 		for x in range(WILD_SIZE.x):
-			if x==0 or x==36 or y==0 or y==28:
+			if x==0 or x==60 or y==0 or y==42:
 				grid.set_point_solid(Vector2i(x,y),true)
-	for entry in [[Vector3(0,1.6,56),Vector3(1.5,3.2,116)],[Vector3(144,1.6,56),Vector3(1.5,3.2,116)],[Vector3(72,1.6,0),Vector3(148,3.2,1.5)],[Vector3(72,1.6,112),Vector3(148,3.2,1.5)]]:
+	for entry in [[Vector3(0,1.6,84),Vector3(1.5,3.2,172)],[Vector3(240,1.6,84),Vector3(1.5,3.2,172)],[Vector3(120,1.6,0),Vector3(244,3.2,1.5)],[Vector3(120,1.6,168),Vector3(244,3.2,1.5)]]:
 		var barrier:=MeshFactory.solid_box(self,entry[1],entry[0],stone_mat)
 		(barrier.get_child(0) as MeshInstance3D).hide()
-	for i in range(22):
-		var angle:=float(i)*TAU/22.0
+	for i in range(32):
+		var angle:=float(i)*TAU/32.0
 		var radius:=world_rng.randf_range(12,25)
-		var pos:=Vector3(72+cos(angle)*91,-3.0,56+sin(angle)*72)
+		var pos:=Vector3(120+cos(angle)*143,-3.0,84+sin(angle)*105)
 		MeshFactory.sphere(self,radius,pos,MeshFactory.material(Color("#64795c").lerp(Color("#8d9073"),world_rng.randf())),Vector3(1.5,0.7,1.0))
 	# Curving paths through a camp and three distinct destinations.
 	path([Vector3(8,0.02,56),Vector3(24,0.02,56),Vector3(45,0.02,43),Vector3(56,0.02,33),Vector3(78,0.02,41),Vector3(116,0.02,48)],2.9)
 	path([Vector3(24,0.025,56),Vector3(43,0.025,66),Vector3(60,0.025,78),Vector3(74,0.025,81)],2.5)
-	for c in [Vector2i(8,5),Vector2i(9,8),Vector2i(10,12),Vector2i(12,4),Vector2i(14,5),Vector2i(18,5),Vector2i(19,8),Vector2i(21,11),Vector2i(23,7),Vector2i(8,20),Vector2i(11,18),Vector2i(12,24),Vector2i(15,26),Vector2i(20,18),Vector2i(24,24),Vector2i(26,22),Vector2i(31,23),Vector2i(33,19),Vector2i(34,8),Vector2i(28,4),Vector2i(22,3),Vector2i(6,23),Vector2i(5,5),Vector2i(25,4)]:
+	path([Vector3(116,0.026,48),Vector3(148,0.026,46),Vector3(168,0.026,28),Vector3(205,0.026,25)],2.8)
+	path([Vector3(74,0.027,81),Vector3(100,0.027,112),Vector3(143,0.027,144),Vector3(190,0.027,128),Vector3(222,0.027,112)],2.8)
+	for c in ExpeditionBuildRules.TREES:
 		broadleaf(c)
-	for c in [Vector2i(9,6),Vector2i(19,13),Vector2i(23,17),Vector2i(26,9),Vector2i(30,18),Vector2i(32,16),Vector2i(11,25),Vector2i(24,5)]:
+	for c in ExpeditionBuildRules.ROCKS:
 		boulder(c)
+	for c in ExpeditionBuildRules.CRATES:
+		crate(c)
 	# Shallow lake: no invisible shortcut; a low shoreline matches its grid.
 	for y in range(22,25):
 		for x in range(15,18):
@@ -94,8 +100,9 @@ func build()->void:
 	for j in range(8):
 		var rad:=float(j)*TAU/8
 		MeshFactory.box(tower,Vector3(0.65,0.65,0.6),Vector3(cos(rad)*1.6,5.23,sin(rad)*1.6),wall_mat,Vector3(0,-rad,0))
-	for loc in [Vector2i(27,11),Vector2i(31,14),Vector2i(28,15)]:
-		boulder(loc)
+	service(Vector2i(38,14),"build_plot","Северный участок · строительство")
+	service(Vector2i(8,29),"build_plot","Южный участок · строительство")
+	service(Vector2i(35,35),"camp","Южный костёр")
 	grass_clumps()
 	environment_outside()
 	for kind in SPAWNS:
@@ -137,6 +144,7 @@ func broadleaf(c:Vector2i)->void:
 		var color:=Color("#426b39").lerp(Color("#779850"),world_rng.randf())
 		MeshFactory.sphere(n,world_rng.randf_range(1.45,2.0),Vector3(cos(dir)*1.3,h-0.1,sin(dir)*1.3),MeshFactory.material(color,0.96),Vector3(1.1,0.85,1.05))
 	MeshFactory.sphere(n,1.6,Vector3(0,h+0.75,0),foliage,Vector3(1.2,0.9,1.0))
+	register_structure(c,"tree",n,true)
 
 func boulder(c:Vector2i)->void:
 	grid.set_point_solid(c,true)
@@ -146,6 +154,7 @@ func boulder(c:Vector2i)->void:
 	for i in range(3):
 		var mesh:=MeshFactory.sphere(n,world_rng.randf_range(0.85,1.28),Vector3((i-1)*0.62,0.63+0.13*i,0.24*i),stone_mat,Vector3(1.15,0.83,0.95))
 		mesh.rotation=Vector3(0.4*i,0.7*i,0.16*i)
+	register_structure(c,"rock",n,true)
 
 func tent(c:Vector2i)->void:
 	grid.set_point_solid(c,true)
@@ -172,8 +181,8 @@ func grass_clumps()->void:
 	blade.material=mat
 	mm.mesh=blade
 	var transforms:Array[Transform3D]=[]
-	for i in range(2200):
-		var p:=Vector3(world_rng.randf_range(4,140),0.17,world_rng.randf_range(4,108))
+	for i in range(4200):
+		var p:=Vector3(world_rng.randf_range(4,236),0.17,world_rng.randf_range(4,164))
 		var cell:=world_cell(p)
 		if grid.is_point_solid(cell) or absf(p.z-56)<2.9 or p.x<26:
 			continue
@@ -187,3 +196,122 @@ func grass_clumps()->void:
 	holder.multimesh=mm
 	holder.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(holder)
+
+func crate(c:Vector2i)->void:
+	grid.set_point_solid(c,true)
+	var n:=MeshFactory.pivot(self,cell_position(c))
+	MeshFactory.solid_box(n,Vector3(1.0,0.9,1.0),Vector3(0,0.45,0),wood_mat)
+	for x in [-0.38,0.38]:
+		MeshFactory.box(n,Vector3(0.12,0.98,1.05),Vector3(x,0.45,0),bronze_mat)
+	register_structure(c,"crate",n,true)
+
+func register_structure(c:Vector2i,kind:String,n:Node3D,natural:bool)->void:
+	var def:Dictionary=ExpeditionBuildRules.NATURAL[kind] if natural else ExpeditionBuildRules.BLUEPRINTS[kind]
+	structures[ExpeditionBuildRules.cell_key(c)]={"kind":kind,"cell":c,"node":n,"hp":def.hp,"natural":natural}
+
+func remove_structure(key:String)->void:
+	if not structures.has(key):
+		return
+	var rec:Dictionary=structures[key]
+	structures.erase(key)
+	grid.set_point_solid(rec.cell,false)
+	var node:Node3D=rec.node
+	# Disable collisions immediately, remove visual after impact.
+	for body in node.find_children("*","StaticBody3D",true,false):
+		body.collision_layer=0
+	var tween:=node.create_tween()
+	tween.tween_property(node,"scale",Vector3(0.15,0.12,0.15),0.20)
+	tween.tween_callback(node.queue_free)
+
+func sync_construction(s:ExpeditionState)->void:
+	for key in s.world_destroyed:
+		if structures.has(key):
+			var rec:Dictionary=structures[key]
+			grid.set_point_solid(rec.cell,false)
+			rec.node.free()
+			structures.erase(key)
+	for key in s.buildings:
+		if not structures.has(key):
+			spawn_building(s.buildings[key],ExpeditionBuildRules.parse_cell(key))
+
+func spawn_building(kind:String,c:Vector2i)->void:
+	var n:=MeshFactory.pivot(self,cell_position(c))
+	var def:Dictionary=ExpeditionBuildRules.BLUEPRINTS[kind]
+	grid.set_point_solid(c,def.solid)
+	match kind:
+		"floor":
+			MeshFactory.box(n,Vector3(3.75,0.12,3.75),Vector3(0,0.06,0),wood_mat)
+			for i in range(7):
+				MeshFactory.box(n,Vector3(0.025,0.025,3.8),Vector3(-1.5+i*0.5,0.135,0),bronze_mat)
+		"wall":
+			MeshFactory.solid_box(n,Vector3(3.8,2.4,0.65),Vector3(0,1.2,0),wall_mat)
+			for y in [0.2,1.2,2.2]:
+				MeshFactory.box(n,Vector3(3.85,0.16,0.70),Vector3(0,y,0),stone_mat)
+		"fence":
+			var body:=MeshFactory.solid_box(n,Vector3(3.8,1.52,0.34),Vector3(0,0.76,0),wood_mat)
+			(body.get_child(0) as MeshInstance3D).hide()
+			for i in range(7):
+				MeshFactory.cylinder(n,0.04,0.16,1.55,Vector3(-1.5+i*0.5,0.775,0),wood_mat)
+			MeshFactory.box(n,Vector3(3.85,0.14,0.23),Vector3(0,0.6,0),wood_mat)
+		"campfire":
+			for i in range(8):
+				var a:=float(i)*TAU/8
+				MeshFactory.sphere(n,0.17,Vector3(cos(a)*0.45,0.16,sin(a)*0.45),stone_mat)
+			MeshFactory.cylinder(n,0.04,0.25,0.6,Vector3(0,0.43,0),MeshFactory.glow(Color("#ff9a4f"),2.0))
+			var light:=OmniLight3D.new()
+			light.light_color=Color("#ffb96a")
+			light.light_energy=1.3
+			light.omni_range=6
+			n.add_child(light)
+			interactables.append({"id":"built_camp:"+ExpeditionBuildRules.cell_key(c),"pos":n.position,"title":"Построенный костёр · отдых"})
+		"tent":
+			var fabric:=MeshFactory.material(Color("#9c8862"),0.94)
+			MeshFactory.solid_box(n,Vector3(2.6,1.55,2.5),Vector3(0,0.77,0),wood_mat).get_child(0).hide()
+			for side in [-1,1]:
+				MeshFactory.box(n,Vector3(2.12,0.12,3.2),Vector3(side*0.9,1.35,0),fabric,Vector3(0,0,-side*0.7))
+	register_structure(c,kind,n,false)
+
+func strike_structure(key:String,damage:int,s:ExpeditionState)->String:
+	if not structures.has(key):
+		return ""
+	var rec:Dictionary=structures[key]
+	rec.hp=maxi(0,int(rec.hp)-maxi(1,damage))
+	var def:Dictionary=ExpeditionBuildRules.NATURAL[rec.kind] if rec.natural else ExpeditionBuildRules.BLUEPRINTS[rec.kind]
+	if rec.hp>0:
+		return "%s · прочность %d/%d"%[def.name,rec.hp,def.hp]
+	var success:bool=s.break_natural(rec.cell) if rec.natural else s.demolish(rec.cell)
+	if not success:
+		rec.hp=1
+		return "Нет места для добычи или объект уже разобран."
+	for i in range(interactables.size()-1,-1,-1):
+		if interactables[i].id=="built_camp:"+key:
+			interactables.remove_at(i)
+	remove_structure(key)
+	return def.name+" разрушен"+(" · материал в рюкзаке" if rec.natural else " · участок свободен")
+
+func legal_location(c:Vector2i,s:ExpeditionState,kind:String,player_pos:Vector3)->bool:
+	if not grid.is_in_boundsv(c) or grid.is_point_solid(c) or not s.can_build(kind,c):
+		return false
+	var p:=cell_position(c)
+	if Vector2(p.x-player_pos.x,p.z-player_pos.z).length()<2.4 or p.distance_to(player_pos)>7:
+		return false
+	for mob in field_mobs:
+		if mob.live and mob.position.distance_to(p)<2.5:
+			return false
+	for item in interactables:
+		if item.pos.distance_to(p)<2.5:
+			return false
+	return true
+
+func show_preview(c:Vector2i,valid:bool)->void:
+	if not is_instance_valid(preview):
+		preview=MeshFactory.box(self,Vector3(3.7,0.12,3.7),Vector3.ZERO,MeshFactory.material(Color("#a6e3aa")))
+	preview.show()
+	preview.position=cell_position(c)+Vector3(0,0.08,0)
+	var mat:=preview.material_override as StandardMaterial3D
+	mat.albedo_color=Color(0.2,0.95,0.4,0.45) if valid else Color(0.95,0.2,0.2,0.45)
+	mat.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+
+func hide_preview()->void:
+	if is_instance_valid(preview):
+		preview.hide()

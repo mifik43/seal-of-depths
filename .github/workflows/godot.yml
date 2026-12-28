@@ -33,6 +33,10 @@ jobs:
           timeout 90s Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://tests/wild_suite.gd --fixed-fps 60 2>&1 | tee /tmp/wild-tests.log
           if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:' /tmp/wild-tests.log; then exit 1; fi
           grep -E 'WILD TESTS: [0-9]+/[0-9]+ passed' /tmp/wild-tests.log
+          timeout 90s Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://tests/build_companion_suite.gd --fixed-fps 60 2>&1 | tee /tmp/world-tests.log
+          if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:' /tmp/world-tests.log; then exit 1; fi
+          grep -E 'WORLD TESTS: [0-9]+/[0-9]+ passed' /tmp/world-tests.log
+
 
       - name: Run dedicated local server and real Godot clients, then restart accounts
         run: |
@@ -72,3 +76,25 @@ jobs:
           timeout 210s Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://tests/chapter_suite.gd 2>&1 | tee /tmp/chapter-tests.log
           grep -E 'CHAPTER TESTS: [0-9]+/[0-9]+ passed' /tmp/chapter-tests.log
           if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:' /tmp/chapter-tests.log; then exit 1; fi
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Native Windows Godot smoke and solo regression
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $archive = Join-Path $env:RUNNER_TEMP 'godot.zip'
+          $dir = Join-Path $env:RUNNER_TEMP 'godot-engine'
+          curl.exe --fail --location --retry 3 'https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_win64.exe.zip' -o $archive
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Expand-Archive -LiteralPath $archive -DestinationPath $dir
+          $engine = Join-Path $dir 'Godot_v4.8-stable_win64_console.exe'
+          & $engine --headless --path godot --editor --import --quit 2>&1 | Tee-Object -FilePath import.log
+          if ($LASTEXITCODE -ne 0 -or (Select-String -Path import.log -Pattern 'SCRIPT ERROR|Parse Error|Failed to load script')) { exit 1 }
+          & $engine --headless --path godot --script res://tests/test_suite.gd --fixed-fps 60 2>&1 | Tee-Object -FilePath tests.log
+          if ($LASTEXITCODE -ne 0 -or (Select-String -Path tests.log -Pattern 'SCRIPT ERROR|Parse Error|^ERROR:')) { exit 1 }
+          & $engine --headless --path godot --script res://tests/build_companion_suite.gd --fixed-fps 60 2>&1 | Tee-Object -FilePath world.log
+          if ($LASTEXITCODE -ne 0 -or (Select-String -Path world.log -Pattern 'SCRIPT ERROR|Parse Error|^ERROR:')) { exit 1 }

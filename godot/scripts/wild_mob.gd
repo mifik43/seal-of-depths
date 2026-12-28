@@ -5,6 +5,7 @@ var home:Vector2i
 var world:ExpeditionDungeon
 var health:int
 var hot:bool=false
+var hero_engaged:bool=false
 var timer:float=0
 var attack_cooldown:float=0
 var patrol_clock:float=0
@@ -118,6 +119,7 @@ func update_motion(delta:float,player:ExpeditionPlayer,paused:bool)->bool:
 			position=home_pos+Vector3(0,0.75 if kind=="bandit" else 0.48,0)
 			live=true
 			hot=false
+			hero_engaged=false
 			goal=home
 			collision_layer=4
 			collision_mask=1|2|4
