@@ -9,6 +9,8 @@ export {STANCES,stanceId,stanceOf,gearSetStatus};
 import {MONSTER_PROFILES,monsterProfile,encounterIntent,CONDITIONS,validConditions,activeConditions,conditionOutgoing,conditionIncoming,conditionTickAmount,conditionDamage} from './encounters.mjs';
 import {DAMAGE_TYPES,WEAPON_TYPES,weaponType,affinityFor,attackSchool,ENEMY_EFFECTS,activeEnemyEffects,validEnemyEffects,enemyDamageTaken,enemyDamageDealt,enemyEffectTick} from './elements.mjs';
 export {DAMAGE_TYPES,WEAPON_TYPES,weaponType,affinityFor,attackSchool,ENEMY_EFFECTS,activeEnemyEffects};
+import {RUNE_TRIALS,RUNE_REWARDS,trialDefinition,runeStatus,answerValid,answerCorrect,validRuneTrials} from './rune-trials.mjs';
+export {RUNE_TRIALS,RUNE_REWARDS};
 import {CITY_CHRONICLES,CHRONICLE_ROUTES,chronicleProfile,validChronicles} from './city-chronicles.mjs';
 export {CITY_CHRONICLES,CHRONICLE_ROUTES};
 import {STORY_SCENES,STORY_PATHS,storyReputation,storyEffects,validStoryPath} from './story-paths.mjs';
@@ -199,8 +201,33 @@ export function resolveSecret(s,id,choice,r=Math.random){
  const type=SECRET_TYPES[id],records=s.secrets??(s.secrets={});let success=true;clearRolls(s);
  if(choice==='risk'){if(isD20(s))success=recordCheck(s,'Тайна: '+type.name,rollCheck(r,mod(abilities(s)[type.ability])+mastery(s),secretDC(s))).success;else success=r()<.65}
  records[s.depth+':'+id]={choice,success};
+ log(s,'Записан фрагмент рунического испытания: '+trialDefinition(s.seed,s.depth).clues[id]);
  if(success){if(choice==='risk'){give(s,type.reward);if(s.depth>=4&&id==='reliquary')give(s,'sunsteel');s.gold+=10+s.depth*3;award(s,15+s.depth*4)}else{give(s,'herb');s.gold+=3+s.depth;award(s,5+s.depth)}log(s,'Тайна раскрыта: '+type.name+(choice==='risk'?' — найден редкий дар.':' — сохранена малая находка.'))}
  else {if(id==='echo'){const loss=Math.min(s.mp,6+s.depth);s.mp-=loss;log(s,'Эхо поглотило '+loss+' MP. Тайна угасла.')}else {trapDamage(s);log(s,'Опасная печать рассыпалась. Повторить попытку нельзя.')}}return true;
+}
+// Clues come from the three existing mysteries regardless of their outcome.
+export function runeTrialStatus(s,depth=s.depth){
+ const v=runeStatus(s,depth);if(!v)return null;
+ const here=depth===s.depth&&!s.combat&&!s.won&&at(s)?.kind==='altar';
+ const canClaim=Object.fromEntries(RUNE_REWARDS.map(id=>{
+  const r=v.rewards[id];return [id,here&&v.record.solved&&!v.record.reward&&s.gold+r.gold<=1000000&&Object.entries(r.items).every(([key,count])=>itemAccess(s,key).ok&&quantity(s,key)+count<=999)]
+ }));
+ return {...v,here,canSolve:here&&v.count===3&&!v.locked&&!v.record.solved,canClaim};
+}
+export function submitRuneTrial(s,sequence){
+ const v=runeTrialStatus(s);if(!v?.canSolve||!answerValid(s,sequence))return false;
+ s.runeTrials??={};
+ if(answerCorrect(s,sequence)){s.runeTrials[s.depth]={mistakes:0,solved:true,reward:null};log(s,'Испытание «'+v.title+'» решено. Скрытый отсек алтаря открыт!');return true}
+ const mistakes=v.record.mistakes+1,loss=Math.min(s.mp,3+s.depth);
+ s.mp-=loss;s.runeTrials[s.depth]={mistakes,solved:false,reward:null};
+ log(s,'Руны погасли: неверный порядок. −'+loss+' MP.'+(mistakes===3?' Алтарь замкнулся до отдыха у костра.':' Попыток осталось '+(3-mistakes)+'.'));
+ return true;
+}
+export function claimRuneTrial(s,id){
+ const v=runeTrialStatus(s);if(!v||typeof id!=='string'||!RUNE_REWARDS.includes(id)||!v.canClaim[id])return false;
+ const r=v.rewards[id];s.runeTrials[s.depth].reward=id;
+ s.gold+=r.gold;for(const [key,count] of Object.entries(r.items))give(s,key,count);award(s,r.xp);
+ log(s,'Дар скрытого отсека: '+r.name+'. '+r.gold+' золота и '+r.xp+' опыта.');return true;
 }
 export function secretJournal(s){let out=[];for(let d=1;d<=6;d++)for(const [id,t] of Object.entries(SECRET_TYPES)){const record=s.secrets?.[d+':'+id];out.push({depth:d,id,name:t.name,record:record||null,lore:record?SECRET_LORE[d-1][t.variant]:null})}return out}
 export const PERKS={
@@ -396,7 +423,7 @@ export function attemptCache(s,k,r=Math.random){const o=at(s);if(!isD20(s)||s.co
 export function haggle(s,r=Math.random){if(!isD20(s)||s.combat||s.won||at(s)?.kind!=='shop'||s.d20.haggle!=='unused')return false;clearRolls(s);s.d20.haggle=recordCheck(s,'Торг',rollCheck(r,mod(abilities(s).cha)+mastery(s),12+Math.floor(s.depth/2))).success?'won':'lost';return true}
 export const buyPrice=(s,id)=>Math.ceil(ITEMS[id].price*(isD20(s)&&s.d20.haggle==='won'?.85:1));
 
-export function createHero({name,race,classId,talent,rules="classic",background="wanderer",seed=Date.now()>>>0}){if(!Object.hasOwn(RACES,race)||!Object.hasOwn(CLASSES,classId)||!Object.hasOwn(TALENTS,talent)||!Object.hasOwn(BACKGROUNDS,background))throw Error('Неверный выбор героя');const s={version:4,heading:0,stance:'balanced',conditions:{},enemyEffects:{},storyPath:{},cityChronicles:{},contracts:{},enhancements:{},maxUpgrade:0,specialCooldown:0,perks:[],questClaimed:false,name:String(name||'Безымянный').trim().slice(0,24)||'Безымянный',race,classId,talent,background,atlas:[],secrets:{},town:{guild:null,stage:0},professions:initialProfessions(),cityProgress:{last:'harbor',stages:{iron:0,glade:0}},worldTravel:defaultWorldState(),seed:seed>>>0,level:1,xp:0,points:0,training:{hp:0,mp:0,atk:0,def:0},hp:1,mp:1,stamina:100,gold:38,depth:1,x:1,y:1,inventory:{potion:3,ether:2,herb:2,ore:1},equip:{weapon:null,armor:null,charm:null},floor:makeFloor(seed,1),combat:null,log:[],kills:0,chests:0,deaths:0,won:false};if(rules==='d20'){s.version=5;s.d20=d20state()}const bg=BACKGROUNDS[background];s.gold+=bg.gold||0;for(let [id,n] of Object.entries(bg.items||{}))give(s,id,n);let t=stats(s);s.hp=t.hp;s.mp=t.mp;s.heading=initialHeading(s);reveal(s);log(s,'Ты спустился в катакомбы. Найди торговца, алтарь и победи стража печати.');if(background!=='wanderer')log(s,bg.story);return s}
+export function createHero({name,race,classId,talent,rules="classic",background="wanderer",seed=Date.now()>>>0}){if(!Object.hasOwn(RACES,race)||!Object.hasOwn(CLASSES,classId)||!Object.hasOwn(TALENTS,talent)||!Object.hasOwn(BACKGROUNDS,background))throw Error('Неверный выбор героя');const s={version:4,heading:0,stance:'balanced',conditions:{},enemyEffects:{},storyPath:{},cityChronicles:{},runeTrials:{},contracts:{},enhancements:{},maxUpgrade:0,specialCooldown:0,perks:[],questClaimed:false,name:String(name||'Безымянный').trim().slice(0,24)||'Безымянный',race,classId,talent,background,atlas:[],secrets:{},town:{guild:null,stage:0},professions:initialProfessions(),cityProgress:{last:'harbor',stages:{iron:0,glade:0}},worldTravel:defaultWorldState(),seed:seed>>>0,level:1,xp:0,points:0,training:{hp:0,mp:0,atk:0,def:0},hp:1,mp:1,stamina:100,gold:38,depth:1,x:1,y:1,inventory:{potion:3,ether:2,herb:2,ore:1},equip:{weapon:null,armor:null,charm:null},floor:makeFloor(seed,1),combat:null,log:[],kills:0,chests:0,deaths:0,won:false};if(rules==='d20'){s.version=5;s.d20=d20state()}const bg=BACKGROUNDS[background];s.gold+=bg.gold||0;for(let [id,n] of Object.entries(bg.items||{}))give(s,id,n);let t=stats(s);s.hp=t.hp;s.mp=t.mp;s.heading=initialHeading(s);reveal(s);log(s,'Ты спустился в катакомбы. Найди торговца, алтарь и победи стража печати.');if(background!=='wanderer')log(s,bg.story);return s}
 export function log(s,msg){s.log.unshift(String(msg));s.log=s.log.slice(0,35);}
 export function reveal(s){const seen=new Set(s.floor.seen);for(let y=s.y-3;y<=s.y+3;y++)for(let x=s.x-3;x<=s.x+3;x++)if(x>=0&&y>=0&&x<s.floor.w&&y<s.floor.h&&Math.abs(x-s.x)+Math.abs(y-s.y)<=4)seen.add(key(x,y));s.floor.seen=[...seen];detectNearbyTraps(s)}
 export const quantity=(s,id)=>s.inventory[id]||0;
@@ -466,7 +493,7 @@ export function interact(s,kind){let o=at(s);if(s.combat||s.won||!o||o.kind!==ki
 function openCache(s,o){o.opened=true;s.chests++;give(s,'crystal',2);give(s,'greater',1);s.gold+=30+s.depth*10;if(s.depth>=4)give(s,'sunsteel',2);log(s,'Тайник открыт: осколки печати, большое зелье и золото'+(s.depth>=4?', солнечная сталь.':'.'));}
 export function questProgress(s){return {kills:s.floor.objects.filter(o=>['enemy','boss'].includes(o.kind)&&o.dead).length,chests:s.floor.objects.filter(o=>['chest','cache'].includes(o.kind)&&o.opened).length,claimed:s.questClaimed}}
 export function claimQuest(s){const q=questProgress(s);if(s.combat||s.questClaimed||q.kills<5||q.chests<3)return false;s.questClaimed=true;s.gold+=35+s.depth*15;give(s,'crystal');if(s.depth===1)give(s,'moonring');else give(s,'greater',2);if(s.depth>=4)give(s,'sunsteel');award(s,25+s.depth*10);log(s,'Задание исследователя выполнено. Получена награда!');return true}
-export function rest(s){if(s.combat||s.x!==1||s.y!==1||s.won)return false;const t=stats(s);s.hp=t.hp;s.mp=t.mp;s.stamina=100;s.specialCooldown=0;log(s,'У костра здоровье, мана и выносливость восстановлены.');return true}
+export function rest(s){if(s.combat||s.x!==1||s.y!==1||s.won)return false;const trial=s.runeTrials?.[s.depth];if(trial&&!trial.solved)trial.mistakes=0;const t=stats(s);s.hp=t.hp;s.mp=t.mp;s.stamina=100;s.specialCooldown=0;log(s,'У костра здоровье, мана и выносливость восстановлены.');return true}
 export function enemyIntent(o){return encounterIntent(o)}
 export function bestiary(depth){
  if(!Number.isInteger(depth)||depth<1||depth>FLOORS.length)return [];
@@ -672,6 +699,7 @@ export function decodeSave(raw){try{if(!raw||raw.length>200000)return null;let s
  if(s.enemyEffects===undefined)s.enemyEffects={};
  if(s.storyPath===undefined)s.storyPath={};if(!validStoryPath(s.storyPath,s.depth))return null;
  if(s.cityChronicles===undefined)s.cityChronicles={};
+ if(s.runeTrials===undefined)s.runeTrials={};
  if(s.stamina===undefined)s.stamina=100;if(!integer(s.stamina,0,100))return null;if(s.secrets===undefined)s.secrets={};if(!s.secrets||typeof s.secrets!=='object'||Array.isArray(s.secrets)||Object.keys(s.secrets).length>18)return null;for(const [k,v] of Object.entries(s.secrets)){const m=/^([1-6]):(inscription|reliquary|echo)$/.exec(k);if(!m||Number(m[1])>s.depth||!v||typeof v!=='object'||Array.isArray(v)||Object.keys(v).length!==2||!['safe','risk'].includes(v.choice)||typeof v.success!=='boolean'||v.choice==='safe'&&!v.success)return null}
  if(s.town===undefined)s.town={guild:null,stage:0};if(!s.town||typeof s.town!=='object'||Array.isArray(s.town)||Object.keys(s.town).length!==2||!integer(s.town.stage,0,3)||s.town.guild===null&&s.town.stage!==0||s.town.guild!==null&&(typeof s.town.guild!=='string'||!Object.hasOwn(GUILDS,s.town.guild)))return null;
  if(s.cityProgress===undefined)s.cityProgress={last:'harbor',stages:{iron:0,glade:0}};const cp=s.cityProgress;if(!cp||typeof cp!=='object'||Array.isArray(cp)||Object.keys(cp).length!==2||!cityUnlocked(s,cp.last)||!cp.stages||typeof cp.stages!=='object'||Array.isArray(cp.stages)||Object.keys(cp.stages).length!==2||!['iron','glade'].every(id=>Object.hasOwn(cp.stages,id)&&integer(cp.stages[id],0,CITIES[id].missions.length)&&(cityUnlocked(s,id)||cp.stages[id]===0)))return null;
@@ -697,6 +725,7 @@ export function decodeSave(raw){try{if(!raw||raw.length>200000)return null;let s
  if(oldView){s.heading=initialHeading(s);s.contracts={};s.version=4}
  if(!integer(s.heading,0,3)||!s.contracts||Array.isArray(s.contracts)||typeof s.contracts!=='object'||Object.keys(s.contracts).length>6)return null;
  for(let [d,q] of Object.entries(s.contracts)){if(!/^[1-6]$/.test(d)||Number(d)>s.depth||!q||typeof q!=='object'||!Object.hasOwn(CONTRACTS,q.id)||typeof q.claimed!=='boolean'||(q.claimed?!['gold','supplies','craft'].includes(q.reward):q.reward!==null))return null;if(q.claimed&&Number(d)===s.depth&&!contractProgress(s,q.id)?.ready)return null}if(s.combat!==null&&(!currentEnemy(s)||!['enemy','boss'].includes(currentEnemy(s).kind))||s.won&&s.floor.objects.some(o=>o.kind==='boss'&&!o.dead)||s.storyPath[s.depth]&&s.floor.objects.some(o=>o.kind==='boss'&&!o.dead))return null;if(!Array.isArray(s.log)||s.log.length>35||s.log.some(x=>typeof x!=='string'||x.length>300))return null;
+ if(!validRuneTrials(s))return null;
  if(!validChronicles(s.cityChronicles,id=>cityUnlocked(s,id),k=>chronicleGoal(s,k)))return null;
  if(s.version===5){const d=s.d20,keys=Object.keys(ABILITIES);if(!d||!d.abilityTraining||Object.keys(d.abilityTraining).length!==6||!keys.every(k=>integer(d.abilityTraining[k],0,12))||typeof d.focus!=='boolean'||d.focus&&!s.combat||typeof d.cacheTried!=='boolean'||!['unused','won','lost'].includes(d.haggle))return null;const increments=d.abilityTraining;s.d20=d20state();const base=abilities(s);if(keys.some(k=>base[k]+increments[k]>20)||Object.values(increments).reduce((a,b)=>a+b,0)>s.level-1)return null;const records=d.story===undefined?{}:d.story;if(!records||typeof records!=='object'||Array.isArray(records)||Object.keys(records).length>6)return null;for(let [depth,rec] of Object.entries(records)){if(!/^[1-6]$/.test(depth)||Number(depth)>s.depth||!rec||typeof rec!=='object'||!Object.hasOwn(GUIDE_DIALOGUES,rec.id)||typeof rec.success!=='boolean'||rec.id==='aid'&&!rec.success)return null} s.d20={abilityTraining:Object.fromEntries(keys.map(k=>[k,increments[k]])),focus:d.focus,cacheTried:d.cacheTried,haggle:d.haggle,story:Object.fromEntries(Object.entries(records).map(([k,v])=>[k,{id:v.id,success:v.success}])),rolls:[]}}
  else delete s.d20;return s

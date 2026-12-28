@@ -1,3 +1,4 @@
+import {altarRuneSignal} from './rune-trials.mjs';
 /* Original hand-drawn Canvas artwork. No remote images or dependencies. */
 import {activeSecrets,trapVisible} from './engine.mjs';
 import {characterImage} from './materials.mjs';
@@ -68,7 +69,7 @@ export function drawMap(canvas,s,offsetX,offsetY,cols,rows){const c=canvas.getCo
  const distance=Math.abs(x-s.x)+Math.abs(y-s.y);if(distance>5)fill(c,px,py,64,64,'#060b1238');
  }
  if(seen.has('1,1')&&offsetX<=1&&offsetY<=1&&1<offsetX+cols&&1<offsetY+rows){c.save();c.translate((1-offsetX)*size+32,(1-offsetY)*size+32);camp(c);c.restore()}
- for(let o of [...s.floor.objects,...activeSecrets(s)]){if(o.dead||o.opened||o.kind==='trap'&&!trapVisible(s,o)||!seen.has(o.x+','+o.y)||o.x<offsetX||o.x>=offsetX+cols||o.y<offsetY||o.y>=offsetY+rows)continue;drawEntity(c,o,s,(o.x-offsetX)*size,(o.y-offsetY)*size)}
+ for(let o of [...s.floor.objects,...activeSecrets(s)]){if(o.dead||o.opened||o.kind==='trap'&&!trapVisible(s,o)||!seen.has(o.x+','+o.y)||o.x<offsetX||o.x>=offsetX+cols||o.y<offsetY||o.y>=offsetY+rows)continue;drawEntity(c,o,s,(o.x-offsetX)*size,(o.y-offsetY)*size);if(o.kind==='altar'){const signal=altarRuneSignal(s);if(signal){c.strokeStyle=signal==='open'?'#9ee3a8':'#f1d48b';c.lineWidth=2;c.strokeRect((o.x-offsetX)*size+4,(o.y-offsetY)*size+4,size-8,size-8)}}}
  const px=(s.x-offsetX)*size+32,py=(s.y-offsetY)*size+32;fill(c,px-110,py-110,220,220,radial(c,px,py,110,'#f9d48724','#f9d48700'));c.strokeStyle='#f6d18b';c.lineWidth=2;c.strokeRect(px-30,py-30,60,60);ellipse(c,px,py+20,24,8,'#e4bb6640','#f5d894');c.save();c.translate(px,py);hero(c,s);c.restore();const hd=[[1,0],[0,1],[-1,0],[0,-1]][s.heading];if(hd){let [dx,dy]=hd;path(c,[[px+dx*31,py+dy*31],[px+dx*21-dy*7,py+dy*21+dx*7],[px+dx*21+dy*7,py+dy*21-dx*7]],'#ffd895','#40332b',1.2)}
 }
 export function portrait(canvas,o,s){const c=canvas.getContext('2d'),t=THEMES[s.depth-1];canvas.width=320;canvas.height=122;fill(c,0,0,320,122,'#10181f');fill(c,0,0,320,122,radial(c,160,52,145,t.glow+'42','#10181f00'));for(let i=0;i<5;i++){let x=i*80-5;path(c,[[x,0],[x+18,0],[x+18,93],[x+28,110],[x-10,110],[x,93]],t.dark,t.wall)}for(let i=0;i<4;i++){line(c,[[i*84,109],[i*82+35,86],[320-i*20,86]],'#758a7e22',1)}const realistic=dungeonImage(o,s.depth);if(realistic){c.drawImage(realistic,92,-6,136,136)}else{c.save();c.translate(160,63);c.scale(1.7,1.7);monster(c,o,s.depth);c.restore();}const vignette=c.createLinearGradient(0,80,0,122);vignette.addColorStop(0,'#10181f00');vignette.addColorStop(1,'#10181fd9');fill(c,0,80,320,42,vignette)}

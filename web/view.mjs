@@ -1,3 +1,4 @@
+import {altarRuneSignal} from './rune-trials.mjs';
 import {temperament} from './patrol.mjs';
 import {HEADINGS,activeSecrets,trapVisible} from './engine.mjs';
 import {worldSprite} from './art.mjs';
@@ -234,7 +235,7 @@ export function renderView(canvas,s,pose=null){
  // clipped and shaded individually. This remains true in reduced-motion mode.
  for(const f of visibleTorches.slice().reverse())drawTorch(c,f,camera,zbuf,f.seed,phase,fx);
 
- const battle=pose?.battle;
+ const battle=pose?.battle,runeSignal=altarRuneSignal(s);
  const objects=[...s.floor.objects,...activeSecrets(s)].filter(o=>o.kind!=='exit'&&!o.dead&&(!o.opened||o.kind==='chest'||o.kind==='cache')&&(o.kind!=='trap'||trapVisible(s,o))); // opened chests remain as empty scenery, never as interactable loot
  // Keep a defeated enemy present only for the brief collapse animation.
  if(battle?.defeat&&battle.target&&!objects.some(o=>o.id===battle.target.id))objects.push(battle.target);
@@ -256,12 +257,16 @@ export function renderView(canvas,s,pose=null){
    for(let x=start;x<=end;x++){const visible=x<end&&baseZ<zbuf[x]-.025;if(visible&&!open){first=x;open=true}if(!visible&&open){c.rect(first,0,x-first,h);open=false}}
    c.clip();const sr=Math.max(3,sw*(isMonster?.28:.34)),sy=Math.max(2,size*.065);
    c.save();c.translate(cx,bottom-1);c.scale(sr,sy);const shadow=c.createRadialGradient(0,0,0,0,0,1);shadow.addColorStop(0,'rgba(0,0,0,.70)');shadow.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=shadow;c.fillRect(-1,-1,2,2);c.restore();
-   if(fx&&['altar','shrine','secret','camp'].includes(o.kind)){const rgb=o.kind==='shrine'?'108,229,157':o.kind==='camp'?'255,156,61':o.kind==='secret'?'134,220,239':'197,139,255',gy=top+sh*.35,r=Math.min(h*.7,size*.41),g=c.createRadialGradient(cx,gy,0,cx,gy,r);g.addColorStop(0,'rgba('+rgb+','+(.20+.06*Math.sin(phase*3+o.wx))+')');g.addColorStop(1,'rgba('+rgb+',0)');c.globalCompositeOperation='screen';c.fillStyle=g;c.fillRect(cx-r,gy-r,2*r,2*r);c.globalCompositeOperation='source-over'}
+   if(fx&&['altar','shrine','secret','camp'].includes(o.kind)){const rgb=o.kind==='shrine'?'108,229,157':o.kind==='camp'?'255,156,61':o.kind==='secret'?'134,220,239':o.kind==='altar'&&runeSignal==='open'?'139,226,161':o.kind==='altar'&&runeSignal==='ready'?'241,204,117':'197,139,255',gy=top+sh*.35,r=Math.min(h*.7,size*.41),g=c.createRadialGradient(cx,gy,0,cx,gy,r);g.addColorStop(0,'rgba('+rgb+','+(.20+.06*Math.sin(phase*3+o.wx))+')');g.addColorStop(1,'rgba('+rgb+',0)');c.globalCompositeOperation='screen';c.fillStyle=g;c.fillRect(cx-r,gy-r,2*r,2*r);c.globalCompositeOperation='source-over'}
    c.globalAlpha=Math.max(.33,1/(1+baseZ*.095))*(1-Math.max(0,(fall-.35)/.65)*.96);
    if(fall>.02){c.save();c.translate(cx-size*.12*fall,bottom+size*.06*fall);c.rotate(-fall*1.26);c.drawImage(source,-sw/2,-sh,sw,sh);c.restore()}
    else if(isMonster&&(Math.abs(walk)>.001||windup>.001||strike>.001||hit>.001)){c.save();c.translate(cx,bottom);c.transform(1,0,walk*.075+windup*.10-strike*.12-hit*.07,1,0,0);if(keyframe&&blend<1){const a=c.globalAlpha;c.globalAlpha=a*(1-blend);c.drawImage(idle,-sw/2,-sh,sw,sh);c.globalAlpha=a*blend}c.drawImage(source,-sw/2,-sh,sw,sh);c.restore()}
    else for(let x=start;x<end;x++){if(baseZ>=zbuf[x]-.025)continue;const u=Math.floor((x-left)/sw*source.width);if(u<0||u>=source.width)continue;c.drawImage(source,u,0,1,source.height,x,top,1,sh)}
    c.globalAlpha=1;
+   if(o.kind==='altar'&&runeSignal&&baseZ<zbuf[Math.max(0,Math.min(w-1,Math.round(cx)))]-.025){
+     const glow=Math.max(9,Math.min(28,size*.16)),py=top+sh*.32;
+     c.strokeStyle=runeSignal==='open'?'#9ee3a8':'#f1d48b';c.lineWidth=2;c.beginPath();c.ellipse(cx,py,glow,glow*.42,0,0,Math.PI*2);c.stroke();
+   }
    if(o.kind==='trap'&&baseZ<zbuf[Math.max(0,Math.min(w-1,Math.round(cx)))]-.025){
      const glow=Math.max(9,Math.min(35,size*.25));c.strokeStyle='#ffcb70';c.lineWidth=2;c.beginPath();c.ellipse(cx,bottom-3,glow,glow*.21,0,0,Math.PI*2);c.stroke();
    }

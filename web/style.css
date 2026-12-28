@@ -246,3 +246,34 @@ body{background:radial-gradient(ellipse at 42% 0,#22312b 0,transparent 58%),line
 @media(max-width:540px){.chronicle-branches{grid-template-columns:1fr}.chronicle-branch button{min-height:44px}.chronicle-panel{padding:8px}}
 
 .chronicle-panel .chronicle-branches{grid-template-columns:1fr}
+
+/* The rune lock is a physical puzzle panel with visible slots and large
+   touch targets. Names supplement glyphs for accessibility. */
+#rune-dialog{width:min(720px,94vw);max-height:90dvh;overflow-y:auto;padding:16px}
+.rune-depth-label{display:flex;align-items:center;gap:8px;margin:6px 0 12px;color:#c5d5cd}
+.rune-depth-label select{min-width:0;max-width:100%;height:44px}
+#rune-content h3{font:700 1.4rem Georgia,serif;color:#e5ca95;margin:7px 0}
+.rune-status{color:#d8b8ec!important;font-weight:650}
+.rune-clues{display:grid;gap:6px;margin:10px 0}
+.rune-clue{padding:8px 10px;border:1px dashed #51615e;border-radius:8px;background:#1a2930}
+.rune-clue.found{border:1px solid #568c75;background:#233a33}.rune-clue strong{color:#b4d7c6}
+.rune-clue p{font-size:.875rem;line-height:1.4;margin:4px 0}
+.rune-clue-text{color:#bbd7cb!important;border-left:2px solid #6f9c82;padding-left:8px}
+.rune-board,.rune-altar{border:1px solid #796499;border-radius:12px;background:radial-gradient(ellipse at 50% 25%,#3d3155,#1b2631 65%);padding:11px;margin:8px 0}
+.rune-board h4,.rune-altar h3{color:#e6d0f9;margin:4px 0 8px}
+.rune-slots,.rune-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:8px 0}
+.rune-choices{grid-template-columns:repeat(4,minmax(0,1fr))}
+.rune-slot,.rune-choice{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:3px;border:2px solid #5b556d;border-radius:10px;background:linear-gradient(145deg,#353c46,#192029);min-height:72px;padding:5px;text-align:center;min-width:0;box-shadow:inset 0 0 12px #070d18}
+.rune-slot{border-style:dashed;color:#aab8bf}.rune-slot.filled{border-style:solid;border-color:#a88fc1;background:radial-gradient(circle,#534268,#242d3e)}
+.rune-choice:enabled{border-color:#a98c65;cursor:pointer}.rune-choice:disabled{opacity:.42}
+.rune-glyph{font-size:clamp(1.65rem,6vw,2.4rem);line-height:1.05;font-family:Georgia,serif;text-shadow:0 0 13px currentColor}
+.rune-name{font-size:.875rem;line-height:1.15;overflow-wrap:anywhere;color:#f0e2d0}
+.rune-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.rune-actions button{min-height:44px}.rune-actions .primary{grid-column:1/-1}
+.rune-feedback{font-weight:650;color:#f2c99a!important;min-height:1.15em}
+.rune-rewards{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+.rune-reward{border:1px solid #a68e60;background:#24332f;padding:9px;border-radius:8px;display:grid;gap:4px}.rune-reward h4{color:#ead09d;margin:0}
+.rune-reward p{font-size:.875rem;line-height:1.4;margin:3px 0}.rune-reward button{min-height:44px}
+.rune-complete{border:1px solid #6b9b7a;background:#263f33;padding:8px;border-radius:7px;color:#b1e3ba!important}
+.rune-altar button{width:100%;min-height:44px}
+@media(max-width:480px){#rune-dialog{max-height:calc(100dvh - 16px);padding:9px}.rune-choices{grid-template-columns:repeat(2,minmax(0,1fr))}.rune-rewards{grid-template-columns:1fr}.rune-slot,.rune-choice{min-height:62px}}

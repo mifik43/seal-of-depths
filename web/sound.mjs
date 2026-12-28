@@ -103,6 +103,8 @@ export class Soundscape {
    case 'status-burn':this.burst({duration:.44,freq:2200,q:.7,level:.19,high:true});break;
    case 'status-chill':this.burst({duration:.36,freq:2800,q:2.4,level:.14,high:true});break;
    case 'status-shaken':this.thud(90,.32,.20);this.burst({duration:.26,freq:280,level:.12});break;
+   case 'rune-solved':this.burst({duration:.48,freq:2300,q:2.7,level:.15,high:true});this.tone(470,810,.35,.08,{type:'sine'});this.thud(130,.19,.12,.19);break;
+   case 'rune-miss':this.burst({duration:.28,freq:430,q:1.8,level:.16});this.thud(64,.18,.12);break;
    case 'enemy-exposed':this.burst({duration:.22,freq:2300,q:2.1,level:.16,high:true});this.thud(145,.14,.12,.07);break;
    case 'enemy-weakened':this.burst({duration:.27,freq:900,q:2.0,level:.13,high:true});this.tone(210,105,.26,.06,{type:'triangle'});break;
    case 'enemy-burn':this.burst({duration:.35,freq:1750,q:1.0,level:.14,high:true});break;
