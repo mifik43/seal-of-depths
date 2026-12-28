@@ -255,12 +255,7 @@ func add_altar()->void:
 
 func add_herbs()->void:
 	herbs_model=MeshFactory.pivot(self,cell_position(HERB_CELL))
-	var green:=MeshFactory.material(Color("#789c70"),0.96)
-	var bloom:=MeshFactory.glow(Color("#b8cdb2"),0.3)
-	for i in range(6):
-		var a:=TAU*float(i)/6.0
-		MeshFactory.cylinder(herbs_model,0.018,0.026,0.5,Vector3(cos(a)*0.15,0.26,sin(a)*0.15),green,Vector3(sin(a)*0.3,0,cos(a)*0.3))
-		MeshFactory.sphere(herbs_model,0.08,Vector3(cos(a)*0.19,0.54,sin(a)*0.19),bloom,Vector3(1.3,0.7,1.3))
+	MeshFactory.resource_model(herbs_model,"flower",stone_mat,wood_mat)
 	marker(herbs_model,"Лунная трава",0.9)
 	interactables.append({"id":"herbs","pos":herbs_model.position,"title":"Лунная трава"})
 

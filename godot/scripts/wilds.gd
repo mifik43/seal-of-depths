@@ -107,6 +107,8 @@ func build()->void:
 	service(Vector2i(58,19),"enter_highlands","Северный перевал · путь в горы")
 	service(Vector2i(8,29),"build_plot","Южный участок · строительство")
 	service(Vector2i(35,35),"camp","Южный костёр")
+	for id in ExpeditionResources.WILD_NODES:
+		add_resource(id,cell_position(ExpeditionResources.WILD_NODES[id][1]))
 	grass_clumps()
 	environment_outside()
 	for child in get_children():
@@ -180,7 +182,7 @@ func boulder(c:Vector2i)->void:
 	var b:=MeshFactory.solid_box(n,Vector3(2.7,1.7,2.45),Vector3(0,0.85,0),stone_mat)
 	(b.get_child(0) as MeshInstance3D).hide()
 	for i in range(3):
-		var mesh:=MeshFactory.sphere(n,world_rng.randf_range(0.85,1.28),Vector3((i-1)*0.62,0.63+0.13*i,0.24*i),stone_mat,Vector3(1.15,0.83,0.95))
+		var mesh:=MeshFactory.rugged_rock(n,world_rng.randf_range(0.85,1.28),Vector3((i-1)*0.62,0.63+0.13*i,0.24*i),stone_mat,Vector3(1.15,0.83,0.95),c.x+c.y+i)
 		mesh.rotation=Vector3(0.4*i,0.7*i,0.16*i)
 	register_structure(c,"rock",n,true)
 
@@ -327,6 +329,9 @@ func strike_structure(key:String,damage:int,s:ExpeditionState)->String:
 	if not structures.has(key):
 		return ""
 	var rec:Dictionary=structures[key]
+	if rec.natural:
+		var tool:=ExpeditionResources.natural_tool(rec.kind)
+		if tool!="" and s.quantity(tool)==0:return "Нужен инструмент: "+ExpeditionResources.TOOLS[tool]
 	rec.hp=maxi(0,int(rec.hp)-maxi(1,damage))
 	var def:Dictionary=ExpeditionBuildRules.NATURAL[rec.kind] if rec.natural else ExpeditionBuildRules.BLUEPRINTS[rec.kind]
 	if rec.hp>0:

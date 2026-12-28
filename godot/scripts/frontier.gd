@@ -27,7 +27,9 @@ func build()->void:
 	wood_mat=MeshFactory.material(Color("#a38a6a"),0.90,0,timber_tex)
 	bronze_mat=MeshFactory.material(Color("#99754a"),0.50,0.5)
 	magic_mat=MeshFactory.glow(Color("#b8e3d3"),0.85)
-	grass=MeshFactory.material(Color("#727e48"),0.97,0,paving_tex,Vector3(23,19,1))
+	grass=MeshFactory.material(Color("#746c42"),0.97,0)
+	grass.albedo_texture=preload("res://assets/terrain-grass.webp")
+	grass.uv1_scale=Vector3(23,19,1)
 	roof_mat=MeshFactory.material(Color("#584641"),0.94,0,timber_tex)
 	foliage=MeshFactory.material(Color("#517248"),0.93)
 	water=MeshFactory.material(Color("#588e99"),0.20,0.08)
@@ -95,16 +97,43 @@ func house(c:Vector2i,large:bool)->void:
 	var n:=MeshFactory.pivot(self,cell_position(c))
 	var h:=3.7 if large else 3.2
 	MeshFactory.solid_box(n,Vector3(3.7,h,3.65),Vector3(0,h/2,0),wall_mat)
-	for x in [-1.42,1.42]:
-		MeshFactory.box(n,Vector3(0.18,h,0.16),Vector3(x,h/2,-1.89),wood_mat)
-	MeshFactory.box(n,Vector3(3.8,0.17,0.18),Vector3(0,h-0.18,-1.9),wood_mat)
-	MeshFactory.box(n,Vector3(0.95,2.1,0.11),Vector3(0,1.05,-1.88),wood_mat)
-	for x in [-1.12,1.12]:
-		MeshFactory.box(n,Vector3(0.68,0.82,0.09),Vector3(x,1.9,-1.89),dark_window())
-		MeshFactory.box(n,Vector3(0.08,0.83,0.13),Vector3(x,1.9,-1.95),wood_mat)
+	# Timber framing, recessed plaster panels, tiled eaves and shutters.
+	var plaster:=MeshFactory.material(Color("#c6b79b"),0.97,0,stone_tex)
+	var tile:=MeshFactory.material(Color("#795247") if large else Color("#646967"),0.94,0,timber_tex)
+	for side in [0,1,2,3]:
+		var f:=MeshFactory.pivot(n)
+		f.rotation.y=side*PI/2
+		MeshFactory.box(f,Vector3(3.64,0.55,0.13),Vector3(0,0.275,-1.89),stone_mat)
+		MeshFactory.box(f,Vector3(3.30,h-.83,0.10),Vector3(0,h*.5+.15,-1.91),plaster)
+		for x in [-1.53,1.53]:
+			MeshFactory.box(f,Vector3(.17,h,.20),Vector3(x,h/2,-1.99),wood_mat)
+		for y in [.65,h-.20]:
+			MeshFactory.box(f,Vector3(3.72,.17,.19),Vector3(0,y,-1.99),wood_mat)
+		for x in [-1.18,1.18]:
+			MeshFactory.box(f,Vector3(.74,.88,.12),Vector3(x,1.9,-2.02),wood_mat)
+			MeshFactory.box(f,Vector3(.58,.68,.13),Vector3(x,1.9,-2.10),dark_window())
+			MeshFactory.box(f,Vector3(.07,.77,.13),Vector3(x,1.9,-2.18),wood_mat)
+			MeshFactory.box(f,Vector3(.66,.06,.12),Vector3(x,1.9,-2.18),wood_mat)
+			MeshFactory.box(f,Vector3(.95,.12,.35),Vector3(x,1.45,-2.05),stone_mat)
+			for offset in [-.46,.46]:
+				MeshFactory.box(f,Vector3(.23,.82,.16),Vector3(x+offset,1.9,-2.11),wood_mat)
+		if side==0:
+			MeshFactory.box(f,Vector3(1.02,2.1,.20),Vector3(0,1.05,-2.02),wood_mat)
+			MeshFactory.box(f,Vector3(.86,1.9,.12),Vector3(0,1.02,-2.15),roof_mat)
+			for x in [-.28,0,.28]:MeshFactory.box(f,Vector3(.035,1.88,.085),Vector3(x,1.02,-2.23),wood_mat)
+			MeshFactory.sphere(f,.055,Vector3(.28,1.02,-2.25),bronze_mat)
+		else:
+			MeshFactory.box(f,Vector3(.17,h-.7,.15),Vector3(0,h*.5+.18,-2.02),wood_mat)
 	for side in [-1,1]:
-		MeshFactory.box(n,Vector3(2.36,0.20,4.05),Vector3(side*0.94,h+0.58,0),roof_mat,Vector3(0,0,-side*0.48))
-	MeshFactory.box(n,Vector3(0.4,1.2,0.45),Vector3(1.10,h+0.68,0.80),wall_mat)
+		var roof:=MeshFactory.pivot(n,Vector3(side*.94,h+.58,0))
+		roof.rotation.z=-side*.48
+		MeshFactory.box(roof,Vector3(2.36,.20,4.15),Vector3.ZERO,tile)
+		for i in range(7):
+			MeshFactory.box(roof,Vector3(2.40,.065,.09),Vector3(0,.14,-1.97+i*.65),tile)
+		MeshFactory.box(roof,Vector3(2.43,.17,.18),Vector3(0,.05,-2.1),wood_mat)
+	MeshFactory.box(n,Vector3(.45,1.2,.48),Vector3(1.10,h+.68,.80),stone_mat)
+	MeshFactory.box(n,Vector3(.62,.13,.65),Vector3(1.10,h+1.29,.80),wall_mat)
+
 func dark_window()->StandardMaterial3D:
 	return MeshFactory.glow(Color("#b39b67"),0.20)
 
@@ -120,9 +149,14 @@ func fountain(c:Vector2i)->void:
 func tree(c:Vector2i)->void:
 	grid.set_point_solid(c,true)
 	var n:=MeshFactory.pivot(self,cell_position(c))
-	MeshFactory.solid_box(n,Vector3(0.7,3.3,0.7),Vector3(0,1.65,0),wood_mat)
-	for k in range(3):
-		MeshFactory.cylinder(n,0.1,1.8-k*0.35,2.6-k*0.2,Vector3(0,2.8+k*0.85,0),foliage)
+	MeshFactory.solid_box(n,Vector3(0.7,3.3,0.7),Vector3(0,1.65,0),wood_mat).get_child(0).hide()
+	MeshFactory.cylinder(n,.13,.34,4.1,Vector3(0,2.05,0),wood_mat)
+	for k in range(5):
+		var a:=float(k)*TAU/5.0
+		MeshFactory.cylinder(n,.06,.12,1.65,Vector3(cos(a)*.47,3.2,sin(a)*.47),wood_mat,Vector3(sin(a)*.65,0,-cos(a)*.65))
+		var green:=MeshFactory.material(Color("#3c6038").lerp(Color("#74964a"),float(k)/5.0))
+		MeshFactory.rugged_rock(n,1.36,Vector3(cos(a)*.9,3.75+sin(a)*.23,sin(a)*.9),green,Vector3(1.1,.9,1.0),k+c.x+c.y)
+	MeshFactory.rugged_rock(n,1.5,Vector3(0,4.6,0),foliage,Vector3(1.0,.78,1.0),c.x+c.y)
 
 func npc(c:Vector2i,id:String,caption:String,tint:Color,drift:Vector3)->void:
 	var n:=MeshFactory.pivot(self,cell_position(c))
@@ -143,20 +177,20 @@ func service(c:Vector2i,id:String,label:String)->void:
 	marker(n,label,2.2)
 	interactables.append({"id":id,"pos":n.position,"title":label})
 
-func gather(c:Vector2i,id:String,is_herb:bool)->void:
-	var n:=MeshFactory.pivot(self,cell_position(c))
-	gather_models[id]=n
-	for i in range(5):
-		var a:=float(i)*TAU/5.0
-		if is_herb:
-			MeshFactory.cylinder(n,0.025,0.04,0.78,Vector3(cos(a)*0.46,0.39,sin(a)*0.46),foliage)
-			MeshFactory.sphere(n,0.18,Vector3(cos(a)*0.46,0.78,sin(a)*0.46),magic_mat,Vector3(1.0,0.6,1.0))
-		else:
-			MeshFactory.sphere(n,0.40,Vector3(cos(a)*0.53,0.32,sin(a)*0.53),stone_mat,Vector3(1.1,0.82,0.85))
-			MeshFactory.cylinder(n,0,0.17,0.72,Vector3(cos(a)*0.53,0.58,sin(a)*0.53),magic_mat,Vector3(a*0.1,0,a*0.04))
-	var caption:="Серебролист · собрать" if is_herb else "Серая руда · добыть"
-	marker(n,caption,1.4)
+func gather(c:Vector2i,id:String,_is_herb:bool)->void:
+	add_resource(id,cell_position(c))
+
+func add_resource(id:String,pos:Vector3)->void:
+	var kind:=ExpeditionResources.kind(id)
+	var n:=MeshFactory.pivot(self,pos)
+	gather_models[id]=MeshFactory.resource_model(n,kind,stone_mat,wood_mat)
+	var caption:String=ExpeditionResources.KINDS[kind].name
+	marker(n,caption,1.1)
 	interactables.append({"id":id,"pos":n.position,"title":caption})
+
+func sync_resources(s:ExpeditionState)->void:
+	for id in gather_models:
+		gather_models[id].visible=s.resource_remaining(id)==0
 
 func open_city()->void:
 	if gate_opened:
@@ -168,8 +202,7 @@ func open_city()->void:
 	create_tween().tween_property(b,"position:y",5.2,0.85)
 
 func sync_world(s:ExpeditionState)->void:
-	gather_models.frontier_ore.visible=not s.frontier_ore
-	gather_models.frontier_herbs.visible=not s.frontier_herbs
+	sync_resources(s)
 	if s.city_unlocked():
 		open_city()
 

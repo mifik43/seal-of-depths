@@ -19,6 +19,8 @@ func pure()->void:
 	var tree:=ExpeditionBuildRules.TREES[0]
 	check(not s.break_natural(tree),"resources cannot be harvested outside wilderness")
 	s.travel("wilds")
+	s.give("hatchet")
+	s.give("pickaxe")
 	check(s.break_natural(tree) and not s.break_natural(tree) and s.quantity("timber")==3,"natural object loot exactly once")
 	var c:=Vector2i(40,17)
 	check(not s.construct("wall",c),"cannot build without stone")
@@ -94,6 +96,7 @@ func run()->void:
 	await physics_frame
 	var area:ExpeditionWilds=game.dungeon
 	check(area.grid.region.size==Vector2i(61,43) and area.structures.size()>60,"expanded terrain with more than 60 destructible objects")
+	game.state.give("hatchet")
 	var tree:Vector2i=ExpeditionBuildRules.TREES[0]
 	var key:=ExpeditionBuildRules.cell_key(tree)
 	var pos:=ExpeditionDungeon.cell_position(tree)

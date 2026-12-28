@@ -1,6 +1,14 @@
 class_name MeshFactory
 extends RefCounted
 ## Model components are real 3D meshes, no billboard/sprite monsters.
+const NORMALS:={
+	"material-stone-v1.webp":preload("res://assets/normal-stone.webp"),
+	"material-paving-v1.webp":preload("res://assets/normal-paving.webp"),
+	"material-timber-v1.webp":preload("res://assets/normal-timber.webp"),
+	"material-leather-v1.webp":preload("res://assets/normal-leather.webp"),
+	"material-steel-v1.webp":preload("res://assets/normal-steel.webp")
+}
+
 static func material(color: Color, roughness: float=0.85, metallic: float=0.0, texture: Texture2D=null, tiling: Vector3=Vector3.ONE) -> StandardMaterial3D:
 	var m:=StandardMaterial3D.new()
 	m.albedo_color=color
@@ -8,6 +16,10 @@ static func material(color: Color, roughness: float=0.85, metallic: float=0.0, t
 	m.metallic=metallic
 	m.albedo_texture=texture
 	m.uv1_scale=tiling
+	if texture!=null and NORMALS.has(texture.resource_path.get_file()):
+		m.normal_enabled=true
+		m.normal_texture=NORMALS[texture.resource_path.get_file()]
+		m.normal_scale=0.82
 	return m
 
 static func glow(color: Color, strength: float=1.0) -> StandardMaterial3D:
@@ -191,3 +203,122 @@ static func humanoid(parent: Node3D, style: String, tint: Color, steel_tex:Textu
 			for x in [-0.18,0.0,0.18]:
 				cylinder(upper,0,0.06,0.18,Vector3(x,1.10,0),gold)
 	return {"rig":rig,"skeleton":skeleton,"bones":bones,"left_arm":left_arm,"right_arm":right_arm,"left_leg":left_leg,"right_leg":right_leg}
+
+## Irregular, indexed rock surface. Deterministic deformation gives distinct
+## strata without shipping heavy models; continuous UVs retain stone texture.
+static func rugged_rock(parent:Node3D, radius:float, pos:Vector3, mat:Material, shape:Vector3, seed_id:int)->MeshInstance3D:
+	var base:=SphereMesh.new()
+	base.radius=radius
+	base.height=radius*2.0
+	base.radial_segments=12
+	base.rings=6
+	var arr:=base.get_mesh_arrays()
+	var verts:PackedVector3Array=arr[Mesh.ARRAY_VERTEX]
+	var norms:PackedVector3Array=arr[Mesh.ARRAY_NORMAL]
+	for i in range(verts.size()):
+		var p:=verts[i]/radius
+		var variation:=1.0+0.12*sin(p.x*7.0+p.z*4.0+seed_id)+0.10*cos(p.y*8.0-p.z*6.0+seed_id)
+		verts[i]=Vector3(p.x*shape.x,p.y*shape.y,p.z*shape.z)*radius*variation
+		norms[i]=Vector3(p.x/shape.x,p.y/shape.y,p.z/shape.z).normalized()
+	arr[Mesh.ARRAY_VERTEX]=verts
+	arr[Mesh.ARRAY_NORMAL]=norms
+	var mesh:=ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arr)
+	return instance(parent,mesh,mat,pos)
+
+static func leaf(parent:Node3D,origin:Vector3,heading:float,length:float,width:float,mat:Material)->void:
+	var direction:=Vector3(cos(heading),0,sin(heading))
+	var side:=Vector3(-sin(heading),0,cos(heading))
+	var base:=origin
+	var center:=origin+direction*length*0.52+Vector3.UP*length*0.20
+	var tip:=origin+direction*length+Vector3.UP*length*0.10
+	var left:=center+side*width
+	var right:=center-side*width
+	var ridge:=center+Vector3.UP*width*0.22
+	var st:=SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for v in [base,left,ridge,left,tip,ridge,base,ridge,right,ridge,tip,right]:
+		st.add_vertex(v)
+	st.generate_normals()
+	instance(parent,st.commit(),mat)
+
+static func resource_model(parent:Node3D,kind:String,stone:Material,wood:Material)->Node3D:
+	var n:=pivot(parent)
+	var rng:=RandomNumberGenerator.new()
+	rng.seed=515+kind.hash()
+	if kind in ["flower","silverleaf"]:
+		var green:=material(Color("#557b3e"))
+		green.cull_mode=BaseMaterial3D.CULL_DISABLED
+		var pale:=material(Color("#8da972"))
+		pale.cull_mode=BaseMaterial3D.CULL_DISABLED
+		var petal:=material(Color("#ded8ad") if kind=="flower" else Color("#a5c8bb"),0.78)
+		var heart:=material(Color("#e1b45d"),0.64)
+		for i in range(7):
+			var a:=float(i)*TAU/7.0
+			var foot:=Vector3(cos(a)*0.28,0,sin(a)*0.28)
+			var h:=rng.randf_range(0.42,0.82)
+			cylinder(n,0.012,0.023,h,foot+Vector3.UP*h/2.0,green)
+			for j in range(3):
+				leaf(n,foot+Vector3.UP*(0.1+j*h*.23),a+j*2.1,0.32-j*0.06,0.075,green if j%2==0 else pale)
+			if kind=="flower":
+				for k in range(5):
+					var rad:=float(k)*TAU/5.0
+					var p:=foot+Vector3(cos(rad)*0.07,h,sin(rad)*0.07)
+					var bloom:=sphere(n,0.073,p,petal,Vector3(1.15,0.34,0.65))
+					bloom.rotation.y=-rad
+				sphere(n,0.042,foot+Vector3.UP*(h+0.021),heart,Vector3(1,0.55,1))
+			else:
+				for k in range(3):
+					leaf(n,foot+Vector3.UP*(h-k*.08),a+k*2.3,.19,.055,pale)
+	elif kind=="branch":
+		for i in range(5):
+			var a:=rng.randf_range(0,TAU)
+			cylinder(n,.025,.048,rng.randf_range(.35,.8),Vector3(rng.randf_range(-.42,.42),.07,rng.randf_range(-.42,.42)),wood,Vector3(PI/2,a,0))
+	elif kind=="stone":
+		for i in range(5):
+			var radius:=rng.randf_range(.10,.24)
+			rugged_rock(n,radius,Vector3(rng.randf_range(-.46,.46),radius*.46,rng.randf_range(-.46,.46)),stone,Vector3(1.3,.65,.95),i)
+	else:
+		var vein:=material(Color("#ac8060") if kind=="ore" else Color("#6a9490") if kind=="gray_ore" else Color("#81bacf"),0.42,0.45)
+		for i in range(5):
+			var a:=float(i)*TAU/5.0
+			rugged_rock(n,.45,Vector3(cos(a)*.35,.27,sin(a)*.35),stone,Vector3(1.35,.85,1.05),i+2)
+			for j in range(2):
+				rugged_rock(n,.18,Vector3(cos(a)*.45+j*.09,.53-j*.10,sin(a)*.45),vein,Vector3(.80,1.3,.55),j+i*3)
+	merge_visuals(n)
+	return n
+
+
+static func merge_visuals(parent:Node3D)->void:
+	var groups:Dictionary={}
+	for child in parent.get_children():
+		if not child is MeshInstance3D or child.mesh==null or child.mesh.get_surface_count()!=1:
+			continue
+		var m:=child as MeshInstance3D
+		var mat:Material=m.material_override
+		if mat==null:continue
+		if not groups.has(mat):groups[mat]=[]
+		groups[mat].append(m)
+	for mat in groups:
+		var pieces:Array=groups[mat]
+		if pieces.size()<2:continue
+		var st:=SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		# Plant leaves and primitives may differ in vertex attributes; fill
+		# common UV/normal attributes explicitly before appending.
+		for piece in pieces:
+			var surface:Array=piece.mesh.surface_get_arrays(0)
+			var vertices:PackedVector3Array=surface[Mesh.ARRAY_VERTEX]
+			var normals:PackedVector3Array=surface[Mesh.ARRAY_NORMAL]
+			var uv:Variant=surface[Mesh.ARRAY_TEX_UV]
+			var indices:Variant=surface[Mesh.ARRAY_INDEX]
+			var count:int=indices.size() if indices!=null and indices.size()>0 else vertices.size()
+			for i in range(count):
+				var index:int=indices[i] if indices!=null and indices.size()>0 else i
+				st.set_normal((piece.transform.basis.inverse().transposed()*normals[index]).normalized())
+				st.set_uv(uv[index] if uv!=null and uv.size()>index else Vector2.ZERO)
+				st.add_vertex(piece.transform*vertices[index])
+		if mat is StandardMaterial3D and mat.normal_enabled:st.generate_tangents()
+		st.index()
+		instance(parent,st.commit(),mat)
+		for piece in pieces:piece.free()

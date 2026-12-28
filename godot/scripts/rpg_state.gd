@@ -2,7 +2,7 @@ class_name ExpeditionState
 extends RefCounted
 ## Pure, testable campaign rules. World and UI may not invent item prices,
 ## damage, experience, or rewards. Separate from the legacy web campaign.
-const VERSION := 7
+const VERSION := 8
 const RACES := {
 	"human": {"name": "Человек", "hp": 6, "mp": 6, "atk": 1, "def": 0},
 	"elf": {"name": "Эльф", "hp": 0, "mp": 14, "atk": 2, "def": 0},
@@ -16,6 +16,10 @@ const CLASSES := {
 	"cleric": {"name": "Хранитель", "hp": 52, "mp": 30, "atk": 7, "def": 4, "skill": "Свет исцеления", "cost": 6, "school": "light", "weapon": "scepter"},
 }
 const ITEMS := {
+	"pickaxe":{"name":"Кирка рудокопа","type":"tool","price":14,"sell":4,"desc":"Добыча жил и валунов"},
+	"herbal_knife":{"name":"Нож травника","type":"tool","price":8,"sell":2,"desc":"Срезает серебролист"},
+	"hatchet":{"name":"Походный топор","type":"tool","price":12,"sell":3,"desc":"Рубит древесину"},
+
 	"potion": {"name": "Лечебное зелье", "type": "supply", "price": 12, "sell": 4, "desc": "Лечит 30 HP"},
 	"ether": {"name": "Эликсир маны", "type": "supply", "price": 10, "sell": 3, "desc": "Восстанавливает 18 MP"},
 	"ore": {"name": "Железная руда", "type": "material", "price": 6, "sell": 3, "desc": "Материал для кузницы"},
@@ -57,8 +61,12 @@ const ITEMS := {
 	"ridge_edge":{"name":"Клинок Северного перевала","type":"weapon","atk":13,"school":"blade","price":0,"sell":0,"desc":"+13 АТК · награда экспедиции"},
 	"ridge_mail":{"name":"Панцирь Северного перевала","type":"armor","def":8,"price":0,"sell":0,"desc":"+8 ЗАЩ · награда экспедиции"},
 }
-const SHOP := ["potion", "ether", "herb", "ore", "mace", "staff", "dagger", "scepter", "armor", "timber", "stone_chunk"]
+const SHOP := ["pickaxe", "herbal_knife", "hatchet", "potion", "ether", "herb", "ore", "mace", "staff", "dagger", "scepter", "armor", "timber", "stone_chunk"]
 const RECIPES := {
+	"pickaxe":{"need":{"timber":2,"stone_chunk":3},"count":1},
+	"herbal_knife":{"need":{"timber":1,"ore":1},"count":1},
+	"hatchet":{"need":{"timber":2,"stone_chunk":2},"count":1},
+
 	"potion": {"need": {"herb": 2}, "count": 2},
 	"sword": {"need": {"ore": 4, "crystal": 1}, "count": 1},
 	"armor": {"need": {"ore": 3, "herb": 2}, "count": 1},
@@ -126,6 +134,7 @@ var camp_night_kills:int=0
 var survey_claimed:bool=false
 var storage:Dictionary={}
 var world_destroyed:Dictionary={}
+var resource_ready:Dictionary={}
 var buildings:Dictionary={}
 var companions:Dictionary={"guardian":true,"mystic":true}
 var ally_focus:Dictionary={"guardian":50,"mystic":50}
@@ -215,6 +224,7 @@ func new_hero(hero: String, race: String, school: String) -> bool:
 	survey_claimed=false
 	storage={}
 	world_destroyed={}
+	resource_ready={}
 	buildings={}
 	companions={"guardian":true,"mystic":true}
 	ally_focus={"guardian":50,"mystic":50}
@@ -330,11 +340,44 @@ func open_chest() -> bool:
 	return true
 
 func harvest() -> bool:
-	if herbs_collected or not active_enemy.is_empty() or quantity("herb")>96:
+	return gather_resource("herbs")
+
+func resource_remaining(id:String)->int:
+	return maxi(0,int(resource_ready.get(id,0))-world_minutes)
+
+func resource_hint(id:String)->String:
+	var kind:=ExpeditionResources.kind(id)
+	if kind.is_empty():return ""
+	var def:Dictionary=ExpeditionResources.KINDS[kind]
+	var remaining:=resource_remaining(id)
+	if remaining>0:return "%s · восстановление %d сек."%[def.name,ceili(remaining*0.5)]
+	if def.tool!="" and quantity(def.tool)==0:return "%s · нужен %s"%[def.name,ExpeditionResources.TOOLS[def.tool]]
+	return str(def.name)+" · "+("руками" if def.tool=="" else ExpeditionResources.TOOLS[def.tool])+" · E"
+
+func gather_resource(id:String)->bool:
+	var kind:=ExpeditionResources.kind(id)
+	if kind.is_empty() or region!=ExpeditionResources.region(id) or not active_enemy.is_empty() or resource_remaining(id)>0:
 		return false
-	herbs_collected=true
-	give("herb",3)
+	var def:Dictionary=ExpeditionResources.KINDS[kind]
+	if def.tool!="" and quantity(def.tool)==0:
+		return false
+	if not give(def.item,def.count):
+		return false
+	resource_ready[id]=world_minutes+int(def.minutes)
+	match id:
+		"herbs":herbs_collected=true
+		"frontier_ore":frontier_ore=true
+		"frontier_herbs":frontier_herbs=true
 	return true
+
+func resource_failure(id:String)->String:
+	var kind:=ExpeditionResources.kind(id)
+	if kind.is_empty():return "Неизвестный ресурс."
+	if resource_remaining(id)>0:return resource_hint(id)
+	var tool:String=ExpeditionResources.KINDS[kind].tool
+	if tool!="" and quantity(tool)==0:return "Нужен инструмент: "+ExpeditionResources.TOOLS[tool]+". У торговца или наставника."
+	return "Добыча недоступна: проверь место в рюкзаке."
+
 
 func accept_quest() -> bool:
 	if quest!=0 or not active_enemy.is_empty():
@@ -526,24 +569,18 @@ func travel(destination:String)->bool:
 	return true
 
 func gather_frontier(id:String)->bool:
-	if region!="frontier" or not active_enemy.is_empty():
-		return false
-	if id=="frontier_ore" and not frontier_ore and give("gray_ore",3):
-		frontier_ore=true
-		return true
-	if id=="frontier_herbs" and not frontier_herbs and give("silverleaf",3):
-		frontier_herbs=true
-		return true
-	return false
+	return id in ["frontier_ore","frontier_herbs"] and gather_resource(id)
 
 func profession(id:String)->bool:
 	if region!="frontier" or not active_enemy.is_empty():
 		return false
 	if id=="smith_accept" and smith_stage==0:
 		smith_stage=1
+		if quantity("pickaxe")==0:give("pickaxe")
 		return true
 	if id=="herb_accept" and herb_stage==0:
 		herb_stage=1
+		if quantity("herbal_knife")==0:give("herbal_knife")
 		return true
 	if id=="smith_craft" and smith_stage==1 and frontier_ore and quantity("gray_ore")>=3 and quantity("forge_hammer")==0:
 		take("gray_ore",3)
@@ -725,13 +762,26 @@ func construct(kind:String,c:Vector2i)->bool:
 func break_natural(c:Vector2i)->bool:
 	var key:=ExpeditionBuildRules.cell_key(c)
 	var kind:=ExpeditionBuildRules.natural_kind(c)
-	if region!="wilds" or kind=="" or world_destroyed.has(key) or buildings.has(key):
+	if region!="wilds" or kind=="" or world_destroyed.has(key) or buildings.has(key) or not active_enemy.is_empty():
 		return false
 	var data:Dictionary=ExpeditionBuildRules.NATURAL[kind]
-	# No destruction reward twice, including after reload. At capacity refuse.
+	var tool:=ExpeditionResources.natural_tool(kind)
+	if tool!="" and quantity(tool)==0:return false
+	# No reward twice until regeneration, including after reload.
 	if not give(data.loot,data.count):
 		return false
 	world_destroyed[key]=true
+	var duration:=ExpeditionResources.natural_minutes(kind)
+	if duration>0:resource_ready["natural:"+key]=world_minutes+duration
+	return true
+
+func regrow_natural(c:Vector2i)->bool:
+	var key:=ExpeditionBuildRules.cell_key(c)
+	var id:="natural:"+str(key)
+	if not world_destroyed.has(key) or buildings.has(key) or not resource_ready.has(id) or resource_remaining(id)>0:
+		return false
+	world_destroyed.erase(key)
+	resource_ready.erase(id)
 	return true
 
 func demolish(c:Vector2i)->bool:
@@ -882,7 +932,7 @@ func claim_highland(reward:String)->bool:
 	return true
 
 func save_data() -> Dictionary:
-	return {"version":VERSION,"hero_name":hero_name,"race":race_id,"class":class_id,"level":level,"xp":xp,"points":points,"gold":gold,"hp":hp,"mp":mp,"training":training.duplicate(),"inventory":inventory.duplicate(),"weapon":weapon,"armor":armor,"enemy_hp":enemy_hp.duplicate(),"quest":quest,"chest":chest_opened,"herbs":herbs_collected,"won":won,"region":region,"frontier_ore":frontier_ore,"frontier_herbs":frontier_herbs,"smith_stage":smith_stage,"herb_stage":herb_stage,"city_reward":city_reward,"talents":talents.duplicate(),"deep_quest":deep_quest,"deep_clues":deep_clues.duplicate(),"deep_runes":deep_runes,"deep_attempts":deep_attempts,"deep_trap":deep_trap,"deep_cache":deep_cache,"deep_reward":deep_reward,"wild_origin":wild_origin,"contracts":contracts.duplicate(true),"field_discoveries":field_discoveries.duplicate(),"world_destroyed":world_destroyed.duplicate(),"buildings":buildings.duplicate(),"companions":companions.duplicate(),"ally_focus":ally_focus.duplicate(),"world_minutes":world_minutes,"camp_stage":camp_stage,"camp_processed":camp_processed,"camp_night_kills":camp_night_kills,"survey_claimed":survey_claimed,"storage":storage.duplicate(true),"highland_quest":highland_quest,"highland_sites":highland_sites.duplicate(),"highland_boss":highland_boss,"highland_reward":highland_reward}
+	return {"version":VERSION,"hero_name":hero_name,"race":race_id,"class":class_id,"level":level,"xp":xp,"points":points,"gold":gold,"hp":hp,"mp":mp,"training":training.duplicate(),"inventory":inventory.duplicate(),"weapon":weapon,"armor":armor,"enemy_hp":enemy_hp.duplicate(),"quest":quest,"chest":chest_opened,"herbs":herbs_collected,"won":won,"region":region,"frontier_ore":frontier_ore,"frontier_herbs":frontier_herbs,"smith_stage":smith_stage,"herb_stage":herb_stage,"city_reward":city_reward,"talents":talents.duplicate(),"deep_quest":deep_quest,"deep_clues":deep_clues.duplicate(),"deep_runes":deep_runes,"deep_attempts":deep_attempts,"deep_trap":deep_trap,"deep_cache":deep_cache,"deep_reward":deep_reward,"wild_origin":wild_origin,"contracts":contracts.duplicate(true),"field_discoveries":field_discoveries.duplicate(),"world_destroyed":world_destroyed.duplicate(),"resource_ready":resource_ready.duplicate(),"buildings":buildings.duplicate(),"companions":companions.duplicate(),"ally_focus":ally_focus.duplicate(),"world_minutes":world_minutes,"camp_stage":camp_stage,"camp_processed":camp_processed,"camp_night_kills":camp_night_kills,"survey_claimed":survey_claimed,"storage":storage.duplicate(true),"highland_quest":highland_quest,"highland_sites":highland_sites.duplicate(),"highland_boss":highland_boss,"highland_reward":highland_reward}
 
 static func integer(value: Variant, lo: int, hi: int) -> bool:
 	return (typeof(value)==TYPE_INT or typeof(value)==TYPE_FLOAT) and is_finite(float(value)) and float(value)==floor(float(value)) and float(value)>=lo and float(value)<=hi
@@ -1074,6 +1124,28 @@ static func load_data(raw: Variant) -> ExpeditionState:
 			return null
 	elif s.quantity("ridge_edge")>0 or s.quantity("ridge_mail")>0 or s.quantity("troll_core")>0:
 		return null
+	if int(d.version)>=8:
+		if typeof(d.get("resource_ready"))!=TYPE_DICTIONARY or d.resource_ready.size()>100:
+			return null
+		for id in d.resource_ready:
+			if typeof(id)!=TYPE_STRING or ExpeditionResources.duration(id)==0 or not integer(d.resource_ready[id],0,s.world_minutes+ExpeditionResources.duration(id)):
+				return null
+			if id.begins_with("natural:") and not s.world_destroyed.has(id.trim_prefix("natural:")):
+				return null
+			s.resource_ready[id]=int(d.resource_ready[id])
+		for key in s.world_destroyed:
+			if ExpeditionResources.duration("natural:"+key)>0 and not s.resource_ready.has("natural:"+key):
+				return null
+	else:
+		for id in ["herbs","frontier_ore","frontier_herbs"]:
+			if (id=="herbs" and s.herbs_collected) or (id=="frontier_ore" and s.frontier_ore) or (id=="frontier_herbs" and s.frontier_herbs):
+				s.resource_ready[id]=s.world_minutes+ExpeditionResources.duration(id)
+		for key in s.world_destroyed:
+			var id:="natural:"+str(key)
+			if ExpeditionResources.duration(id)>0:
+				s.resource_ready[id]=s.world_minutes+ExpeditionResources.duration(id)
+		if s.smith_stage>0 and s.quantity("pickaxe")==0:s.give("pickaxe")
+		if s.herb_stage>0 and s.quantity("herbal_knife")==0:s.give("herbal_knife")
 	var t:=s.stats()
 	if not integer(d.hp,1,t.hp) or not integer(d.mp,0,t.mp):
 		return null

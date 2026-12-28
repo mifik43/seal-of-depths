@@ -63,7 +63,7 @@ func build_theme()->Theme:
 	var t:=Theme.new()
 	t.default_font_size=18
 	t.set_color("font_color","Label",Color("#e9e9dc"))
-	t.set_stylebox("panel","PanelContainer",style(Color(0.055,0.085,0.11,0.92),Color("#776847"),12))
+	t.set_stylebox("panel","PanelContainer",style(Color(0.055,0.085,0.12,0.92),Color("#776847"),12))
 	t.set_stylebox("normal","Button",style(Color("#293c42"),Color("#7e7763"),7))
 	t.set_stylebox("hover","Button",style(Color("#3a5153"),Color("#d5bb78"),7))
 	t.set_stylebox("pressed","Button",style(Color("#4b4935"),Color("#dec892"),7))
@@ -261,7 +261,7 @@ func make_creation()->void:
 	var title:=text_label("ПЕЧАТЬ ГЛУБИН",36,Color("#f0d7a2"))
 	title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	c.add_child(title)
-	var subtitle:=text_label("GODOT 4.8  /  ВЕРСИЯ 0.11 · WEB + ANDROID",16,Color("#bccecb"))
+	var subtitle:=text_label("GODOT 4.8  /  ВЕРСИЯ 0.12 · WEB + ANDROID",16,Color("#bccecb"))
 	subtitle.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	c.add_child(subtitle)
 	c.add_child(text_label("Создай героя. Можно начать с катакомб или охотничьих угодий, тренироваться, развиваться и вернуться к сюжетным заданиям. Сохранения браузерной RPG не заменяются.",17))
@@ -456,7 +456,7 @@ func add_inventory(s:ExpeditionState,category:String)->void:
 		grid.add_child(card)
 		var box:=vertical(card,4)
 		var heading:=horizontal(box,5)
-		var badge:=text_label({"weapon":"⚔","armor":"⬟","supply":"✚","material":"◆"}[item.type],25,Color("#ddc68b"))
+		var badge:=text_label({"weapon":"⚔","armor":"⬟","supply":"✚","material":"◆","tool":"⚒"}[item.type],25,Color("#ddc68b"))
 		heading.add_child(badge)
 		var title:=text_label(item.name+" ×"+str(s.quantity(id)),18,Color("#eddaa7"))
 		title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
@@ -471,6 +471,8 @@ func add_inventory(s:ExpeditionState,category:String)->void:
 			box.add_child(button("Надето" if equipped else "Экипировать",func():action_requested.emit("equip:"+id),equipped))
 		elif item.type=="supply":
 			box.add_child(button("Использовать",func():action_requested.emit("use:"+id)))
+		elif item.type=="tool":
+			box.add_child(text_label("Используется автоматически при добыче",14))
 		else:
 			box.add_child(text_label("Материал для ремесла",14))
 	if count==0:

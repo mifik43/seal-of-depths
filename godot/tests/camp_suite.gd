@@ -18,6 +18,8 @@ func pure()->void:
 	s.new_hero("Тестер","human","warrior")
 	check(not s.camp_advance(),"camp quest only available in wilds")
 	s.travel("wilds")
+	s.give("hatchet")
+	s.give("pickaxe")
 	check(s.world_minutes==480 and not s.is_night(),"08:00 initial clock")
 	s.advance_world(600)
 	check(s.is_night() and s.clock_label().contains("18:00"),"deterministic day to night")
@@ -126,6 +128,7 @@ func run()->void:
 	game.action("withdraw:timber:1")
 	check(game.state.storage["42,17"].timber==1,"real withdrawal UI")
 	game.hud.close_service()
+	game.state.give("hatchet")
 	var tree:=ExpeditionBuildRules.TREES[0]
 	var key:=ExpeditionBuildRules.cell_key(tree)
 	var pos:=ExpeditionDungeon.cell_position(tree)

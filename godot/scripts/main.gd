@@ -249,9 +249,11 @@ func start(next:ExpeditionState,from_crypt:bool=false,from_highlands:bool=false)
 			enemies[id]=enemy
 	if state.region=="highlands":
 		(dungeon as ExpeditionHighlands).sync_highlands(state)
+		(dungeon as ExpeditionHighlands).sync_resources(state)
 		(dungeon as ExpeditionHighlands).apply_daylight(state.world_minutes)
 	elif state.region=="wilds":
 		(dungeon as ExpeditionWilds).sync_construction(state)
+		(dungeon as ExpeditionWilds).sync_resources(state)
 		(dungeon as ExpeditionWilds).apply_daylight(state.world_minutes)
 	elif state.region=="frontier":
 		(dungeon as ExpeditionFrontier).sync_world(state)
@@ -260,7 +262,7 @@ func start(next:ExpeditionState,from_crypt:bool=false,from_highlands:bool=false)
 	else:
 		if state.chest_opened:
 			dungeon.animate_chest(false)
-		dungeon.herbs_model.visible=not state.herbs_collected
+		dungeon.herbs_model.visible=state.resource_remaining("herbs")==0
 		if state.gate_open():
 			dungeon.open_gate(false)
 	for role in ["guardian","mystic"]:
@@ -299,7 +301,7 @@ func update_target()->void:
 		return
 	var best:=2.35
 	for entry in dungeon.interactables:
-		if (entry.id=="herbs" and state.herbs_collected) or (entry.id=="chest" and state.chest_opened) or (entry.id=="frontier_ore" and state.frontier_ore) or (entry.id=="frontier_herbs" and state.frontier_herbs):
+		if entry.id=="chest" and state.chest_opened:
 			continue
 		if (entry.id=="deep_trap" and (state.deep_trap!=0 or not state.talents.has("trap_sense"))) or (entry.id=="deep_cache" and state.deep_cache):
 			continue
@@ -308,7 +310,8 @@ func update_target()->void:
 			continue
 		if distance<best and visible_between(entry.pos):
 			best=distance
-			near_target=entry
+			near_target=entry.duplicate()
+			if not ExpeditionResources.kind(entry.id).is_empty():near_target.title=state.resource_hint(entry.id)
 	for id in enemies:
 		if int(state.enemy_hp[id])<=0:
 			continue
@@ -391,7 +394,12 @@ func free_swing(skill:bool=false)->void:
 			else:
 				hud.notify("%s · %d урона"%[ExpeditionState.FIELD_MOBS[mob.kind].name,damage])
 		"structure":
-			var text:=(dungeon as ExpeditionWilds).strike_structure(str(target),int(state.stats().atk),state)
+			var area:=dungeon as ExpeditionWilds
+			if area.structures.has(str(target)):
+				var rec:Dictionary=area.structures[str(target)]
+				var tool:=ExpeditionResources.natural_tool(rec.kind) if rec.natural else ""
+				if tool!="" and state.quantity(tool)>0:player.gather_swing(tool)
+			var text:=area.strike_structure(str(target),int(state.stats().atk),state)
 			hud.notify(text)
 			sfx.play("hit")
 			persist_silent()
@@ -455,6 +463,8 @@ func cancel_build()->void:
 func assign_gather(role:String,kind:String)->bool:
 	if state.region!="wilds" or not state.companions.get(role,false) or int(state.ally_focus.get(role,0))<6 or not kind in ["tree","rock","crate"]:
 		return false
+	var tool:=ExpeditionResources.natural_tool(kind)
+	if tool!="" and state.quantity(tool)==0:return false
 	var area:=dungeon as ExpeditionWilds
 	var best:float=19.0
 	var selected:String=""
@@ -649,6 +659,29 @@ func update_field(delta:float,paused:bool)->void:
 				return
 			persist_silent()
 
+func update_resources()->void:
+	if state.region=="dungeon":
+		dungeon.herbs_model.visible=state.resource_remaining("herbs")==0
+	elif dungeon is ExpeditionFrontier:
+		(dungeon as ExpeditionFrontier).sync_resources(state)
+	if state.region!="wilds":return
+	var area:=dungeon as ExpeditionWilds
+	for key in state.world_destroyed.keys():
+		var id:="natural:"+str(key)
+		if not state.resource_ready.has(id) or state.resource_remaining(id)>0 or state.buildings.has(key):continue
+		var cell:=ExpeditionBuildRules.parse_cell(key)
+		var pos:=area.cell_position(cell)
+		if Vector2(player.position.x-pos.x,player.position.z-pos.z).length()<3.1:continue
+		var occupied:=false
+		for ally in allies.values():
+			if is_instance_valid(ally) and ally.visible and ally.position.distance_to(pos)<3.1:occupied=true
+		for mob in area.field_mobs:
+			if is_instance_valid(mob) and mob.position.distance_to(pos)<3.1:occupied=true
+		if occupied:continue
+		if state.regrow_natural(cell):
+			if ExpeditionBuildRules.natural_kind(cell)=="tree":area.broadleaf(cell)
+			else:area.boulder(cell)
+
 func _physics_process(delta:float)->void:
 	if not started or background_paused:
 		return
@@ -662,15 +695,16 @@ func _physics_process(delta:float)->void:
 	var paused:=hud.service_open or not state.active_enemy.is_empty()
 	update_npcs(delta,paused)
 	update_companions(delta,paused)
-	if state.is_field_region():
-		if not paused:
-			world_clock+=delta
-			if world_clock>=0.5:
-				world_clock-=0.5
-				state.advance_world(1)
+	if not paused:
+		world_clock+=delta
+		if world_clock>=0.5:
+			world_clock-=0.5
+			state.advance_world(1)
+			update_resources()
+			if state.is_field_region():
 				(dungeon as ExpeditionWilds).apply_daylight(state.world_minutes)
-				if state.world_minutes%30==0:
-					persist_silent()
+			if state.world_minutes%30==0:persist_silent()
+	if state.is_field_region():
 		if build_mode!="" and not paused:
 			var area:=dungeon as ExpeditionWilds
 			var c:=build_cursor()
@@ -886,11 +920,16 @@ func action(id:String)->void:
 				hud.notify("Сундук открыт: +20 золота, осколок, 3 руды и зелье.")
 				sfx.play("loot")
 				persist_silent()
-		elif target=="herbs":
-			if state.harvest():
-				dungeon.herbs_model.hide()
-				hud.notify("Собрано три лунные травы.")
+		elif not ExpeditionResources.kind(target).is_empty():
+			if state.gather_resource(target):
+				var resource:Dictionary=ExpeditionResources.KINDS[ExpeditionResources.kind(target)]
+				player.gather_swing(resource.tool)
+				update_resources()
+				hud.notify("Получено: %s ×%d · %s"%[ExpeditionState.ITEMS[resource.item].name,resource.count,state.resource_hint(target)])
+				sfx.play("loot")
 				persist_silent()
+			else:
+				hud.notify(state.resource_failure(target))
 		elif target=="gate":
 			hud.notify("Врата открыты. Иди к печати." if state.gate_open() else "Победи стража печати, прежде чем пройти.")
 		elif target=="exit":
@@ -899,12 +938,6 @@ func action(id:String)->void:
 				open_panel("finish")
 			else:
 				hud.notify("Печать защищена стражем.")
-		elif target in ["frontier_ore","frontier_herbs"]:
-			if state.gather_frontier(target):
-				(dungeon as ExpeditionFrontier).sync_world(state)
-				hud.notify("Добыча получена: три единицы материала.")
-				sfx.play("loot")
-				persist_silent()
 		elif target=="city_gate":
 			hud.notify("Путь свободен." if state.city_unlocked() else "Для прохода нужны обучение кузнечному делу и победа над рудным големом.")
 		elif target=="build_plot":
@@ -951,8 +984,9 @@ func action(id:String)->void:
 		hud.refresh(state,near_target)
 	elif id=="rest" and (panel_id=="camp" or near_target.get("id","")=="camp"):
 		state.restore()
-		if state.region=="wilds":
-			state.advance_world(120)
+		state.advance_world(120)
+		update_resources()
+		if state.is_field_region():
 			(dungeon as ExpeditionWilds).apply_daylight(state.world_minutes)
 		if state.region=="crypt":
 			state.deep_attempts=0
@@ -1023,6 +1057,7 @@ func handle_service(id:String)->void:
 			ok=state.storage_transfer(active_workstation,parts[1],int(parts[2]),false)
 	elif id=="wait_dusk" and panel_id=="camp" and state.region=="wilds":
 		state.advance_world((18*60-state.world_minutes%1440+1440)%1440)
+		update_resources()
 		(dungeon as ExpeditionWilds).apply_daylight(state.world_minutes)
 		ok=true
 	elif id.begins_with("hunt_accept:") and panel_id=="hunter":
@@ -1100,7 +1135,7 @@ func open_panel(id:String)->void:
 				hud.add_text("Сундук: "+("открыт" if state.chest_opened else "не найден")+" · Страж: "+("повержен" if state.gate_open() else "жив"))
 		"merchant":
 			hud.clear_service("Мира · торговая площадь")
-			hud.add_text("Золото: "+str(state.gold)+" ◉")
+			hud.add_text("Золото: "+str(state.gold)+" ◉ · инструменты работают из рюкзака")
 			for id_item in ExpeditionState.SHOP:
 				var item:Dictionary=ExpeditionState.ITEMS[id_item]
 				hud.add_row(item.name,item.desc+" · в сумке "+str(state.quantity(id_item)),"Купить "+str(item.price)+" ◉","buy:"+id_item,state.gold<int(item.price) or state.quantity(id_item)>=99)
@@ -1215,15 +1250,15 @@ func open_panel(id:String)->void:
 			for role in ["guardian","mystic"]:
 				hud.add_row(ExpeditionCompanion.NAMES[role],"Концентрация %d/50 · %s"%[state.ally_focus[role], "прикрывает и атакует" if role=="guardian" else "лечит и атакует"],"Отпустить" if state.companions[role] else "Позвать","ally:"+role)
 				if state.region=="wilds" and state.companions[role]:
-					hud.add_action("Отправить "+ExpeditionCompanion.NAMES[role]+" за деревом","gather:"+role+":tree",state.ally_focus[role]<6)
-					hud.add_action("Отправить за камнем","gather:"+role+":rock",state.ally_focus[role]<6)
+					hud.add_action("Отправить "+ExpeditionCompanion.NAMES[role]+" за деревом","gather:"+role+":tree",state.ally_focus[role]<6 or state.quantity("hatchet")==0)
+					hud.add_action("Отправить за камнем","gather:"+role+":rock",state.ally_focus[role]<6 or state.quantity("pickaxe")==0)
 			if not gather_orders.is_empty():
 				hud.add_action("Отменить заказы","cancel_order")
 		"inventory":
 			hud.clear_service("Рюкзак · снаряжение и припасы")
 			hud.add_text("%d золота · %d видов предметов · уровень %d"%[state.gold,state.inventory.size(),state.level],17)
 			hud.add_text("Оружие: "+ExpeditionState.ITEMS[state.weapon].name+" | Броня: "+(ExpeditionState.ITEMS[state.armor].name if state.armor!="" else "не надета"),18)
-			hud.add_tabs([["Все","all"],["Оружие","weapon"],["Броня","armor"],["Расходники","supply"],["Материалы","material"]],inventory_category)
+			hud.add_tabs([["Все","all"],["Оружие","weapon"],["Броня","armor"],["Расходники","supply"],["Материалы","material"],["Инструменты","tool"]],inventory_category)
 			hud.add_inventory(state,inventory_category)
 			hud.add_action("K · Характеристики и таланты","skills")
 		"skills":
@@ -1291,7 +1326,7 @@ func open_panel(id:String)->void:
 			hud.add_text("Кузнечное дело: "+str(state.smith_stage)+"/2 · Голем: "+("побеждён" if state.enemy_hp.golem==0 else "жив"))
 		"smith":
 			hud.clear_service("Борин · обучение кузнечному делу")
-			hud.add_text("«Добудь три куска серой руды в шахте. Из них выплавим и выкуем молот ученика. Путь к шахте начинается на север от дороги».")
+			hud.add_text("«Я выдам первую кирку. Добудь три куска серой руды в шахте. Из них выплавим и выкуем молот ученика. Путь к шахте начинается на север от дороги».")
 			if state.smith_stage==0:
 				hud.add_action("Стать учеником кузнеца","smith_accept")
 			elif state.smith_stage==1:
@@ -1300,7 +1335,7 @@ func open_panel(id:String)->void:
 				hud.add_text("✓ Обучение завершено. Молот находится в рюкзаке.")
 		"herbalist":
 			hud.clear_service("Элина · обучение травничеству")
-			hud.add_text("«На юге от дороги растёт серебролист. Собери три стебля; я научу тебя готовить настой».")
+			hud.add_text("«Я выдам нож травника. На юге от дороги растёт серебролист. Собери три стебля; я научу тебя готовить настой».")
 			if state.herb_stage==0:
 				hud.add_action("Начать обучение","herb_accept")
 			elif state.herb_stage==1:

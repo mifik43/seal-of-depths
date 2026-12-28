@@ -48,6 +48,9 @@ jobs:
           timeout 90s Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://tests/cloud_suite.gd --fixed-fps 60 2>&1 | tee /tmp/cloud-tests.log
           if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:' /tmp/cloud-tests.log; then exit 1; fi
           grep -E 'CLOUD TESTS: [0-9]+/[0-9]+ passed' /tmp/cloud-tests.log
+          timeout 90s Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://tests/resource_suite.gd --fixed-fps 60 2>&1 | tee /tmp/resource-tests.log
+          if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:' /tmp/resource-tests.log; then exit 1; fi
+          grep -E 'RESOURCE TESTS: [0-9]+/[0-9]+ passed' /tmp/resource-tests.log
 
 
 
@@ -140,3 +143,6 @@ jobs:
 
           & $engine --headless --path godot --script res://tests/cloud_suite.gd --fixed-fps 60 2>&1 | Tee-Object -FilePath cloud.log
           if ($LASTEXITCODE -ne 0 -or (Select-String -Path cloud.log -Pattern 'SCRIPT ERROR|Parse Error|^ERROR:')) { exit 1 }
+
+          & $engine --headless --path godot --script res://tests/resource_suite.gd --fixed-fps 60 2>&1 | Tee-Object -FilePath resource.log
+          if ($LASTEXITCODE -ne 0 -or (Select-String -Path resource.log -Pattern "SCRIPT ERROR|Parse Error|^ERROR:")) { exit 1 }

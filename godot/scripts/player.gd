@@ -7,6 +7,8 @@ var mobile:bool=false
 var controls_locked:bool=true
 var look_sensitivity:float=0.0026
 var attack_anim:Tween
+var visual_school:String="blade"
+var tool_active:bool=false
 var touch_index:int=-1
 var stamina:float=100
 var max_stamina:float=100
@@ -43,9 +45,17 @@ func build() -> void:
 	set_visual_weapon("blade")
 
 func set_visual_weapon(school:String)->void:
+	visual_school=school
+	tool_active=false
+	clear_hand()
+	build_weapon(school)
+
+func clear_hand()->void:
 	for child in weapon_pivot.get_children():
 		weapon_pivot.remove_child(child)
 		child.queue_free()
+
+func build_weapon(school:String)->void:
 	if school=="fire" or school=="light":
 		var wood:=MeshFactory.material(Color("#77604e"))
 		MeshFactory.cylinder(weapon_pivot,0.035,0.045,0.82,Vector3(0,0.26,0),wood)
@@ -150,7 +160,32 @@ func _physics_process(delta:float)->void:
 		rotate_y(-turn*delta*1.65)
 	move_and_slide()
 
+func gather_swing(tool:String)->void:
+	clear_hand()
+	tool_active=true
+	var wood:=MeshFactory.material(Color("#997450"),0.84)
+	var iron:=MeshFactory.material(Color("#aeb6b6"),0.42,0.65)
+	if tool=="pickaxe":
+		MeshFactory.cylinder(weapon_pivot,.033,.044,.76,Vector3(0,.27,0),wood)
+		MeshFactory.box(weapon_pivot,Vector3(.51,.095,.09),Vector3(0,.64,0),iron,Vector3(0,0,.12))
+		for side in [-1,1]:
+			MeshFactory.cylinder(weapon_pivot,0,.07,.17,Vector3(side*.31,.60,0),iron,Vector3(0,0,-side*PI/2))
+	elif tool=="hatchet":
+		MeshFactory.cylinder(weapon_pivot,.032,.043,.65,Vector3(0,.25,0),wood)
+		MeshFactory.box(weapon_pivot,Vector3(.25,.22,.07),Vector3(.11,.55,0),iron)
+	elif tool=="herbal_knife":
+		MeshFactory.cylinder(weapon_pivot,.04,.04,.15,Vector3(0,.08,0),wood)
+		MeshFactory.box(weapon_pivot,Vector3(.085,.28,.035),Vector3(.02,.30,0),iron,Vector3(0,0,-.17))
+	else:
+		MeshFactory.sphere(weapon_pivot,.085,Vector3(0,.11,0),MeshFactory.material(Color("#bd9270")),Vector3(.8,1.3,1.0))
+	animate_hand(false)
+	attack_anim.tween_callback(func():set_visual_weapon(visual_school))
+
 func strike(magic:bool=false)->void:
+	if tool_active:set_visual_weapon(visual_school)
+	animate_hand(magic)
+
+func animate_hand(magic:bool=false)->void:
 	if attack_anim and attack_anim.is_running():
 		attack_anim.kill()
 	weapon_pivot.rotation=Vector3(-0.29,0,-0.43)

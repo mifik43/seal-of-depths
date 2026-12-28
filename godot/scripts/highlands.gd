@@ -75,6 +75,8 @@ func build()->void:
 	high_service(Vector2i(6,16),"altar","Алтарь горного ремесла")
 	for id in HIGH_SITES:
 		high_service(HIGH_SITES[id],"visit_highland:"+id,ExpeditionState.HIGHLAND_LOCATIONS[id])
+	for id in ExpeditionResources.HIGH_NODES:
+		add_resource(id,at(ExpeditionResources.HIGH_NODES[id][1]))
 	build_shrine()
 	build_waterfall()
 	environment_outside()
