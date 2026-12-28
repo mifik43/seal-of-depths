@@ -1,0 +1,28 @@
+using UnityEngine;
+namespace SealUnity
+{
+    public enum DemoInteraction { Guide, Chest, ToRuins, ToTown }
+    public sealed class DemoInteractable : MonoBehaviour
+    {
+        public DemoInteraction action;
+        [SerializeField] public string caption;
+        public Transform lid;
+        public GameObject loot;
+        public bool Opened { get; private set; }
+        float openAngle;
+        public void OpenLid() { if (Opened) return; Opened=true; }
+        void Update()
+        {
+            if (!lid || !Opened) return;
+            openAngle=Mathf.MoveTowards(openAngle, 108f,Time.deltaTime*120f);
+            lid.localRotation=Quaternion.Euler(openAngle,0,0);
+            if(openAngle>70f&&loot)loot.SetActive(false);
+        }
+        public static DemoInteractable Bind(GameObject root,DemoInteraction action,string caption, Vector3 center,Vector3 size)
+        {
+            var i=root.AddComponent<DemoInteractable>();i.action=action;i.caption=caption;
+            var trigger=root.AddComponent<BoxCollider>();trigger.center=center;trigger.size=size;trigger.isTrigger=true;
+            return i;
+        }
+    }
+}

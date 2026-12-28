@@ -1,0 +1,68 @@
+"""Local structural verification, NOT a Unity compile or play test.
+Optional: pip install tree-sitter tree-sitter-c-sharp for a C# syntax parse.
+"""
+import json,re,sys
+from pathlib import Path
+from PIL import Image
+root=Path(__file__).resolve().parents[1]
+checks=0
+def check(ok,label):
+    global checks
+    if not ok: raise AssertionError(label)
+    checks+=1
+version=(root/"ProjectSettings/ProjectVersion.txt").read_text()
+check("6000.3.31f1" in version,"Unity 6.3 LTS version")
+manifest=json.loads((root/"Packages/manifest.json").read_text())["dependencies"]
+check(manifest["com.unity.render-pipelines.universal"]=="17.3.0","URP 17.3 core package")
+check(manifest["com.unity.test-framework"]=="1.6.0","Test Framework package")
+sources=sorted((root/"Assets").rglob("*.cs"))
+check(len(sources)>=11,"native C# sources, Editor and tests")
+try:
+    from tree_sitter import Language,Parser
+    import tree_sitter_c_sharp
+    parser=Parser(Language(tree_sitter_c_sharp.language()))
+except ImportError:
+    parser=None
+for p in sources:
+    text=p.read_text()
+    if parser:
+        tree=parser.parse(p.read_bytes())
+        check(not tree.root_node.has_error,f"C# syntax tree {p.name}")
+    else:
+        # Transparent fallback: no claim of semantic or grammar validation.
+        check(text.count("{")==text.count("}"),f"basic C# braces {p.name}")
+    check("UnityEditor" not in text or "Editor" in p.parts,f"Editor API restricted {p.name}")
+guids=set()
+for p in (root/"Assets").rglob("*.meta"):
+    m=re.search(r"^guid: ([0-9a-f]{32})$",p.read_text(),re.M)
+    check(bool(m),f"valid Unity metadata {p.name}")
+    check(m.group(1) not in guids,f"unique GUID {p.name}")
+    guids.add(m.group(1))
+for p in (root/"Assets").rglob("*.asmdef"):
+    check(bool(json.loads(p.read_text()).get("name")),f"valid assembly manifest {p.name}")
+textures=root/"Assets/Resources/Textures"
+keys=["wall","plaster","oak","cobble","forest","trail","bark","tile","slate","rock_07","wine_barrel_01","wooden_crate_01","gothic_statue"]
+for k in keys:
+    for s in ["albedo","normal","metal","ao"]:
+        p=textures/f"{k}_{s}.png"
+        with Image.open(p) as im:
+            check(im.width>0 and im.height>0 and max(im.size)<=2048,f"valid image {p.name}")
+            if s=="metal":check(im.mode=="RGBA",f"metallic/smoothness alpha {k}")
+            im.verify()
+for n in ["sky_day","foliage-broadleaf","foliage-pine"]:
+    with Image.open(textures/f"{n}.png") as im:
+        check(im.mode=="RGBA" if n.startswith("foliage") else im.mode=="RGB",n)
+        im.verify()
+for k in keys[-4:]:
+    p=root/"Assets/Resources/Models"/f"{k}.fbx"
+    check(p.stat().st_size>10000 and p.read_bytes()[:18]==b"Kaydara FBX Binary",f"native FBX {k}")
+for banned in ["Library","Temp","UserSettings","Builds"]:
+    check(not (root/banned).exists(),f"no generated private directory {banned}")
+builder=(root/"Assets/Editor/DemoProjectBuilder.cs").read_text()
+for symbol in ["UniversalRenderPipelineAsset.Create","EditorSceneManager.SaveScene","BuildTarget.WebGL","BuildTarget.Android","BuildTarget.StandaloneWindows64","BuildTarget.StandaloneLinux64"]:
+    check(symbol in builder,f"native editor/build entry {symbol}")
+boot=(root/"Assets/Scripts/Runtime/DemoBootstrap.cs").read_text()
+for symbol in ["DemoWorld","FirstPersonHero","OpenChest","ToRuins","ToTown"]:
+    check(symbol in boot,f"demo runtime wiring {symbol}")
+print(f"STRUCTURE CHECKS: {checks}/{checks} passed; C# syntax parser={'tree-sitter' if parser else 'basic braces only'}")
+print("Unity semantic compilation, Editor tests, player build and GPU rendering NOT executed.")

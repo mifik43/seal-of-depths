@@ -1,0 +1,29 @@
+[Ll]ibrary/
+[Tt]emp/
+[Oo]bj/
+[Bb]uild/
+[Bb]uilds/
+[Ll]ogs/
+[Uu]ser[Ss]ettings/
+*.csproj
+*.sln
+*.unityproj
+*.userprefs
+*.apk
+*.aab
+*.keystore
+*.jks
+*.ulf
+*.lic
+*.pdb
+.DS_Store
+.vs/
+.idea/
+# Large generated binary derivatives (rebuild from existing authorized Godot assets).
+# Full portable ZIP includes these explicitly; lightweight source branch does not.
+Assets/Resources/Textures/*.png
+Assets/Resources/Models/*.fbx
+# Editor re-generates these from source, keep authored script/meta stable.
+Assets/Resources/Generated/*.asset
+Assets/Resources/Generated/*.mat
+Assets/Scenes/SealOfDepths.unity

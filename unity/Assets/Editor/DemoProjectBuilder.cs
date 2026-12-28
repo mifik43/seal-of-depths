@@ -1,0 +1,239 @@
+using System;
+using System.IO;
+using SealUnity;
+using UnityEditor;
+using UnityEditor.Build.Reporting;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+using UnityEngine.SceneManagement;
+
+namespace SealUnity.Editor
+{
+    /// <summary>Creates native scene and URP assets using supported Unity Editor APIs.</summary>
+    public static class DemoProjectBuilder
+    {
+        public const string ScenePath="Assets/Scenes/SealOfDepths.unity";
+        const string Generated="Assets/Resources/Generated";
+        const string Tex="Assets/Resources/Textures";
+        const string Models="Assets/Resources/Models";
+
+        [MenuItem("Seal of Depths/Create or open Unity demo")]
+        public static void GenerateDemo()
+        {
+            Directory.CreateDirectory(Generated);
+            Directory.CreateDirectory("Assets/Scenes");
+            AssetDatabase.Refresh();
+            ConfigureProject();
+            PrepareTextureImports();
+            CreatePipeline();
+            BuildPalette();
+            BuildVolume();
+            // Idempotent: opening an existing demo never overwrites user scene edits.
+            if(AssetDatabase.LoadAssetAtPath<SceneAsset>(ScenePath)==null)
+            {
+                if(!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())return;
+                var scene=EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);
+                var bootstrap=new GameObject("Seal of Depths | Unity vertical slice");
+                bootstrap.AddComponent<DemoBootstrap>();
+                EditorSceneManager.SaveScene(scene,ScenePath);
+            }
+            else if(SceneManager.GetActiveScene().path!=ScenePath)
+            {
+                if(Application.isBatchMode || EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+                    EditorSceneManager.OpenScene(ScenePath,OpenSceneMode.Single);
+            }
+            EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(ScenePath,true)};
+            AssetDatabase.SaveAssets();AssetDatabase.Refresh();
+            Debug.Log("Seal of Depths Unity demo ready. Open "+ScenePath+" and press Play.");
+        }
+        static void ConfigureProject()
+        {
+            PlayerSettings.productName="Печать глубин — Unity Demo";
+            PlayerSettings.companyName="Seal of Depths";
+            PlayerSettings.colorSpace=ColorSpace.Linear;
+            PlayerSettings.defaultScreenWidth=1280;PlayerSettings.defaultScreenHeight=720;
+            PlayerSettings.runInBackground=false;
+            // Keep the initial legacy desktop + touch input supported. The project
+            // supplies the Mouse X/Y InputManager axes for this small demo.
+            var settings=AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/ProjectSettings.asset");
+            if(settings.Length>0){
+                var so=new SerializedObject(settings[0]);
+                var prop=so.FindProperty("activeInputHandler");
+                if(prop!=null&&prop.intValue==1){prop.intValue=2;so.ApplyModifiedProperties();}
+            }
+        }
+        static void PrepareTextureImports()
+        {
+            foreach(var path in Directory.GetFiles(Tex,"*.png")){
+                var assetPath=path.Replace('\\','/');
+                var importer=AssetImporter.GetAtPath(assetPath) as TextureImporter;
+                if(importer==null)throw new InvalidOperationException("Texture did not import: "+assetPath);
+                bool normal=assetPath.EndsWith("_normal.png");
+                bool data=assetPath.EndsWith("_metal.png")||assetPath.EndsWith("_ao.png");
+                bool changed=false;
+                var type=normal?TextureImporterType.NormalMap:TextureImporterType.Default;
+                if(importer.textureType!=type){importer.textureType=type;changed=true;}
+                if(importer.sRGBTexture== (normal||data)){importer.sRGBTexture=!(normal||data);changed=true;}
+                if(!importer.mipmapEnabled){importer.mipmapEnabled=true;changed=true;}
+                if(importer.wrapMode!=TextureWrapMode.Repeat){importer.wrapMode=TextureWrapMode.Repeat;changed=true;}
+                if(importer.filterMode!=FilterMode.Trilinear){importer.filterMode=FilterMode.Trilinear;changed=true;}
+                if(importer.anisoLevel!=4){importer.anisoLevel=4;changed=true;}
+                int max=assetPath.EndsWith("sky_day.png")?2048:1024;
+                if(importer.maxTextureSize!=max){importer.maxTextureSize=max;changed=true;}
+                if(importer.textureCompression!=TextureImporterCompression.CompressedHQ){importer.textureCompression=TextureImporterCompression.CompressedHQ;changed=true;}
+                if(changed)importer.SaveAndReimport();
+            }
+            foreach(var path in Directory.GetFiles(Models,"*.fbx")){
+                var assetPath=path.Replace('\\','/');
+                var imp=AssetImporter.GetAtPath(assetPath) as ModelImporter;
+                if(imp!=null&&imp.materialImportMode!=ModelImporterMaterialImportMode.None){
+                    imp.materialImportMode=ModelImporterMaterialImportMode.None;imp.SaveAndReimport();
+                }
+            }
+        }
+        static void CreatePipeline()
+        {
+            var rendererPath=Generated+"/SealForwardRenderer.asset";
+            var renderer=AssetDatabase.LoadAssetAtPath<UniversalRendererData>(rendererPath);
+            if(!renderer){
+                renderer=ScriptableObject.CreateInstance<UniversalRendererData>();renderer.name="Seal Forward Renderer";
+                AssetDatabase.CreateAsset(renderer,rendererPath);
+            }
+            var assetPath=Generated+"/SealURP.asset";
+            var pipeline=AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(assetPath);
+            if(!pipeline){
+                // Public API in URP 17.3. See official API reference in README.
+                pipeline=UniversalRenderPipelineAsset.Create(renderer);
+                pipeline.name="Seal URP Forward";
+                AssetDatabase.CreateAsset(pipeline,assetPath);
+            }
+            pipeline.renderScale=.90f;pipeline.msaaSampleCount=2;pipeline.shadowDistance=42f;
+            // Keep Forward, not Forward+ or HDRP. Properties that changed across
+            // URP versions are optional serialized settings, not hard-coded calls.
+            SetBool(pipeline,"m_MainLightShadowsSupported",true);
+            SetBool(pipeline,"m_AdditionalLightShadowsSupported",false);
+            SetBool(pipeline,"m_SoftShadowsSupported",true);
+            SetBool(pipeline,"m_UseSRPBatcher",true);
+            SetInt(pipeline,"m_MainLightShadowmapResolution",2048);
+            SetInt(pipeline,"m_AdditionalLightsPerObjectLimit",4);
+            SetInt(pipeline,"m_ShadowCascadeCount",2);
+            GraphicsSettings.defaultRenderPipeline=pipeline;
+            QualitySettings.renderPipeline=pipeline;
+            EditorUtility.SetDirty(pipeline);
+            AssetDatabase.SaveAssets();
+        }
+        static void SetBool(UnityEngine.Object asset,string field,bool value)
+        {
+            var so=new SerializedObject(asset);var prop=so.FindProperty(field);
+            if(prop!=null && prop.propertyType==SerializedPropertyType.Boolean){prop.boolValue=value;so.ApplyModifiedPropertiesWithoutUndo();}
+        }
+        static void SetInt(UnityEngine.Object asset,string field,int value)
+        {
+            var so=new SerializedObject(asset);var prop=so.FindProperty(field);
+            if(prop!=null && (prop.propertyType==SerializedPropertyType.Integer||prop.propertyType==SerializedPropertyType.Enum)){prop.intValue=value;so.ApplyModifiedPropertiesWithoutUndo();}
+        }
+        static Color C(string hex){if(!ColorUtility.TryParseHtmlString(hex,out var color))throw new ArgumentException(hex);return color;}
+        static Texture2D Texture(string name)
+        {
+            var result=AssetDatabase.LoadAssetAtPath<Texture2D>(Tex+"/"+name+".png");
+            if(!result)throw new InvalidOperationException("Missing texture "+name);
+            return result;
+        }
+        static Material MaterialAsset(string key,string shaderName)
+        {
+            var shader=Shader.Find(shaderName);
+            if(!shader)throw new InvalidOperationException("Shader missing: "+shaderName);
+            var path=Generated+"/"+key+".mat";
+            var m=AssetDatabase.LoadAssetAtPath<Material>(path);
+            if(!m){m=new Material(shader){name=key};AssetDatabase.CreateAsset(m,path);}
+            else m.shader=shader;
+            return m;
+        }
+        static Material Pbr(string key,string tint)
+        {
+            var m=MaterialAsset(key,"Universal Render Pipeline/Lit");
+            m.SetTexture("_BaseMap",Texture(key+"_albedo"));
+            m.SetColor("_BaseColor",C(tint));m.SetTexture("_BumpMap",Texture(key+"_normal"));
+            m.SetFloat("_BumpScale",.8f);m.EnableKeyword("_NORMALMAP");
+            m.SetTexture("_MetallicGlossMap",Texture(key+"_metal"));m.SetFloat("_Metallic",1f);
+            m.SetFloat("_Smoothness",1f);m.EnableKeyword("_METALLICSPECGLOSSMAP");
+            m.SetTexture("_OcclusionMap",Texture(key+"_ao"));m.SetFloat("_OcclusionStrength",.78f);m.EnableKeyword("_OCCLUSIONMAP");
+            m.enableInstancing=true;EditorUtility.SetDirty(m);
+            return m;
+        }
+        static Material Flat(string key,string tint,float metallic=0,float smooth=.2f)
+        {
+            var m=MaterialAsset(key,"Universal Render Pipeline/Lit");
+            m.SetColor("_BaseColor",C(tint));m.SetFloat("_Metallic",metallic);m.SetFloat("_Smoothness",smooth);
+            m.enableInstancing=true;EditorUtility.SetDirty(m);return m;
+        }
+        static Material Foliage(string key,string texture,string tint)
+        {
+            var m=Flat(key,tint,0,.2f);
+            m.SetTexture("_BaseMap",Texture(texture));m.SetFloat("_Cutoff",.42f);
+            m.SetFloat("_AlphaClip",1f);m.SetFloat("_Cull",0f);
+            m.EnableKeyword("_ALPHATEST_ON");m.renderQueue=(int)RenderQueue.AlphaTest;
+            m.SetOverrideTag("RenderType","TransparentCutout");EditorUtility.SetDirty(m);
+            return m;
+        }
+        static GameObject Model(string key)
+        {
+            var g=AssetDatabase.LoadAssetAtPath<GameObject>(Models+"/"+key+".fbx");
+            if(!g)throw new InvalidOperationException("Missing native FBX "+key);
+            return g;
+        }
+        static void BuildPalette()
+        {
+            var path=Generated+"/DemoPalette.asset";
+            var p=AssetDatabase.LoadAssetAtPath<DemoPalette>(path);
+            if(!p){p=ScriptableObject.CreateInstance<DemoPalette>();AssetDatabase.CreateAsset(p,path);}
+            p.wall=Pbr("wall","#c0c6c2");p.plaster=Pbr("plaster","#d3c7ac");p.oak=Pbr("oak","#b9a17f");
+            p.cobble=Pbr("cobble","#c1c0ae");p.forest=Pbr("forest","#bdc9a1");p.trail=Pbr("trail","#a8a38b");
+            p.bark=Pbr("bark","#b3a38b");p.tile=Pbr("tile","#c09a79");p.slate=Pbr("slate","#bcc2c4");
+            p.rockScan=Pbr("rock_07","#ffffff");p.barrelScan=Pbr("wine_barrel_01","#ffffff");
+            p.crateScan=Pbr("wooden_crate_01","#ffffff");p.statueScan=Pbr("gothic_statue","#ffffff");
+            p.rockPrefab=Model("rock_07");p.barrelPrefab=Model("wine_barrel_01");p.cratePrefab=Model("wooden_crate_01");p.statuePrefab=Model("gothic_statue");
+            p.steel=Flat("Steel","#aab8c2",.82f,.62f);p.brass=Flat("Bronze","#ae914f",.67f,.42f);
+            p.leather=Flat("Leather","#5e4d3d",.04f,.22f);p.cloth=Flat("Cloth","#97645a",0,.18f);
+            p.skin=Flat("Skin","#ba9276",0,.28f);p.pine=Foliage("Pine","foliage-pine","#b8c5a5");p.leaf=Foliage("Leaf","foliage-broadleaf","#c0cbaa");
+            p.pale=Flat("Pale ceramic","#cdc1a1",.10f,.42f);p.dark=Flat("Dark iron","#333838",.13f,.24f);
+            p.glow=Flat("Warm glow","#f0bf79",.0f,.35f);
+            p.glow.EnableKeyword("_EMISSION");p.glow.SetColor("_EmissionColor",C("#e9a754")*1.30f);EditorUtility.SetDirty(p.glow);
+            p.sky=MaterialAsset("Day panorama","Skybox/Panoramic");
+            p.sky.SetTexture("_MainTex",Texture("sky_day"));p.sky.SetColor("_Tint",Color.white);
+            p.sky.SetFloat("_Exposure",.88f);p.sky.SetFloat("_Rotation",25);EditorUtility.SetDirty(p.sky);
+            EditorUtility.SetDirty(p);
+        }
+        static void BuildVolume()
+        {
+            var path=Generated+"/DemoVolume.asset";
+            var profile=AssetDatabase.LoadAssetAtPath<VolumeProfile>(path);
+            if(profile)return; // preserve any later artist edits
+            profile=ScriptableObject.CreateInstance<VolumeProfile>();AssetDatabase.CreateAsset(profile,path);
+            var bloom=profile.Add<Bloom>(true);bloom.intensity.Override(.16f);bloom.threshold.Override(1.05f);bloom.scatter.Override(.63f);
+            var tone=profile.Add<Tonemapping>(true);tone.mode.Override(TonemappingMode.ACES);
+            var grade=profile.Add<ColorAdjustments>(true);grade.contrast.Override(7);grade.saturation.Override(-7);grade.postExposure.Override(.15f);
+            var vignette=profile.Add<Vignette>(true);vignette.intensity.Override(.13f);vignette.smoothness.Override(.35f);
+            foreach(var c in profile.components)AssetDatabase.AddObjectToAsset(c,profile);
+            EditorUtility.SetDirty(profile);AssetDatabase.SaveAssets();
+        }
+        [MenuItem("Seal of Depths/Build current platform")]
+        public static void BuildCurrent()
+        {
+            GenerateDemo();
+            var target=EditorUserBuildSettings.activeBuildTarget;
+            string output=target==BuildTarget.WebGL?"Builds/Web":target==BuildTarget.Android?"Builds/SealOfDepths.apk":
+                target==BuildTarget.StandaloneWindows64?"Builds/Windows/SealOfDepths.exe":
+                target==BuildTarget.StandaloneLinux64?"Builds/Linux/SealOfDepths.x86_64":null;
+            if(output==null)throw new InvalidOperationException("Select Web, Android, Windows or Linux platform first.");
+            if(!BuildPipeline.IsBuildTargetSupported(BuildPipeline.GetBuildTargetGroup(target),target))
+                throw new InvalidOperationException("Install Unity Hub build support for "+target);
+            Directory.CreateDirectory(Path.GetDirectoryName(output));
+            var report=BuildPipeline.BuildPlayer(new BuildPlayerOptions{scenes=new[]{ScenePath},locationPathName=output,target=target,options=BuildOptions.None});
+            if(report.summary.result!=BuildResult.Succeeded)throw new InvalidOperationException("Build failed: "+report.summary.result);
+            Debug.Log("Build succeeded: "+output+" ("+report.summary.totalSize+" bytes)");
+        }
+    }
+}

@@ -1,0 +1,18 @@
+using UnityEngine;
+
+namespace SealUnity
+{
+    [CreateAssetMenu(menuName = "Seal of Depths/Demo Palette")]
+    public sealed class DemoPalette : ScriptableObject
+    {
+        public Material wall, plaster, oak, cobble, forest, trail, bark, tile, slate;
+        public Material steel, brass, leather, cloth, skin, pine, leaf, pale, glow, dark;
+        public Material rockScan, barrelScan, crateScan, statueScan, sky;
+        public GameObject rockPrefab, barrelPrefab, cratePrefab, statuePrefab;
+        public Material Require(Material value, string label)
+        {
+            if (value == null) throw new System.InvalidOperationException("Missing demo material " + label + ". Run Seal of Depths > Create demo.");
+            return value;
+        }
+    }
+}

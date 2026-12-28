@@ -1,0 +1,261 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace SealUnity
+{
+    // One playable original village and a small enclosed ruin, not a game port.
+    public sealed class DemoWorld
+    {
+        readonly DemoPalette p;
+        public GameObject Town { get; private set; }
+        public GameObject Ruins { get; private set; }
+        public Light Sun {get;private set;}
+        public static readonly Vector3 TownSpawn = new Vector3(0,0.12f,-12.5f);
+        public static readonly Vector3 RuinSpawn = new Vector3(100,0.12f,-8.5f);
+
+        public DemoWorld(DemoPalette palette) { p=palette; }
+        static Vector3 V(float x,float y,float z)=>new Vector3(x,y,z);
+        public static float Height(float x,float z)
+        {
+            float road=Mathf.SmoothStep(0,1,Mathf.InverseLerp(2.4f,11,Mathf.Abs(x)));
+            float townMask=Mathf.SmoothStep(0,1,Mathf.InverseLerp(7,19,Mathf.Sqrt(x*x+(z+2)*(z+2))));
+            return Mathf.Max(-.12f, .8f + Mathf.Sin(x*.15f+z*.067f)*.65f + Mathf.Cos(z*.13f-x*.035f)*.6f)*road*townMask;
+        }
+        public void Build(Transform parent)
+        {
+            Town=Geometry.Group("River Harbour | 3D village",parent,Vector3.zero);
+            Ruins=Geometry.Group("Moonstone ruin | 3D dungeon",parent,V(100,0,0));
+            BuildTown(Town.transform);
+            BuildRuins(Ruins.transform);
+            Ruins.SetActive(false);
+        }
+        void BuildTown(Transform root)
+        {
+            Geometry.MeshObject("Photographic ground",root,Vector3.zero,Geometry.Terrain(70,62,81,73,Height,.42f),p.forest,true);
+            var road=Geometry.Box("Cobblestone avenue",root,V(0,.035f,-2),V(4.8f,.07f,38),p.cobble);
+            // Floor transition remains on the actual terrain; perimeter collision
+            // prevents falling beyond the authored demo.
+            Boundary(root,V(-35,2.4f,0),V(.7f,4.8f,62));Boundary(root,V(35,2.4f,0),V(.7f,4.8f,62));
+            Boundary(root,V(0,2.4f,-31),V(70,4.8f,.7f));Boundary(root,V(0,2.4f,31),V(70,4.8f,.7f));
+            // Welcoming market and timber/stone silhouettes on both sides.
+            House(root,V(-7,0,-6),false);House(root,V(7,0,-6),true);
+            House(root,V(-11,0,5),true);House(root,V(10,0,7),false);
+            Bridge(root,V(0,0,16));
+            Market(root,V(-5,0,.4f));
+            DistantArch(root,V(0,0,22));
+            var portal=Geometry.Group("Ancient threshold",root,V(0,0,22.0f));
+            Geometry.Ball("Rune light",portal.transform,V(0,2.5f,.05f),V(.45f,.45f,.45f),p.glow);
+            DemoInteractable.Bind(portal,DemoInteraction.ToRuins,"Войти в руины Лунного камня",V(0,1.1f,0),V(2.5f,2.5f,.65f));
+            Guide(root,V(2.7f,0,1.0f));
+            var rng=new System.Random(81423);
+            var trees=new []{V(-18,0,-14),V(-20,0,-5),V(-21,0,12),V(-16,0,19),V(18,0,-15),V(21,0,-8),V(20,0,8),V(18,0,20),V(-13,0,24),V(12,0,25)};
+            foreach(var at in trees){var loc=V(at.x,Height(at.x,at.z),at.z);Tree(root,loc,5.1f+(float)rng.NextDouble()*2f,rng);}
+            for(int i=0;i<13;i++){
+                float angle=i*Mathf.PI*2/13;
+                float x=Mathf.Cos(angle)*29,z=Mathf.Sin(angle)*24;
+                Geometry.Scan("Weathered boulder",p.rockPrefab,root,V(x,Height(x,z),z),1.2f+(float)rng.NextDouble()*1.6f,p.rockScan,true)
+                    .transform.localRotation=Quaternion.Euler(0,(float)rng.NextDouble()*360,0);
+            }
+            // One coherent ridge mesh around the perimeter; smooth, layered hills.
+            for(int i=0;i<7;i++){
+                float theta=i*Mathf.PI*2/7;
+                float seed=(float)rng.NextDouble()*5;
+                var m=Geometry.Terrain(35,24,31,23,(x,z)=>{
+                    float edge=Mathf.Max(0,1-Mathf.Sqrt(x*x/306.25f+z*z/144));
+                    return Mathf.Pow(edge,.7f)*(6.0f+Mathf.Sin(x*.25f+seed)*2.8f+Mathf.Cos(z*.33f+x*.11f)*1.7f);
+                },.15f);
+                var hill=Geometry.MeshObject("Distant hills",root,V(Mathf.Cos(theta)*48,-1.8f,Mathf.Sin(theta)*43),m,p.wall);
+                hill.transform.localRotation=Quaternion.Euler(0,theta*Mathf.Rad2Deg,0);
+            }
+            var sunlight=Geometry.Group("Golden late-afternoon sun",root,Vector3.zero);
+            sunlight.transform.rotation=Quaternion.Euler(48,-28,0);
+            Sun=sunlight.AddComponent<Light>();Sun.type=LightType.Directional;Sun.color=new Color(1,.82f,.62f);Sun.intensity=2.1f;
+            Sun.shadows=LightShadows.Soft;Sun.shadowStrength=.88f;Sun.shadowBias=.045f;Sun.shadowNormalBias=.28f;
+        }
+        void Boundary(Transform root,Vector3 pos,Vector3 size)
+        {
+            var n=Geometry.Group("Boundary collider",root,pos);n.AddComponent<BoxCollider>().size=size;
+        }
+        void House(Transform root,Vector3 at,bool tall)
+        {
+            var n=Geometry.Group("Timber framed house",root,at).transform;
+            float h=tall?4.7f:3.75f;
+            Geometry.Box("Stone base",n,V(0,.56f,0),V(5.2f,1.12f,5.7f),p.wall,true);
+            Geometry.Box("Plaster upper",n,V(0,(h+.9f)*.5f,0),V(4.95f,h-.9f,5.45f),p.plaster,true);
+            foreach(float x in new[]{-2.37f,0,2.37f}){
+                foreach(float z in new[]{-2.77f,2.77f}) Geometry.Box("Oak upright",n,V(x,h*.5f+.25f,z),V(.19f,h-.35f,.18f),p.oak);
+            }
+            foreach(float y in new[]{1.14f,h-0.18f}){
+                foreach(float z in new[]{-2.78f,2.78f}) Geometry.Box("Timber rail",n,V(0,y,z),V(5.10f,.20f,.18f),p.oak);
+                foreach(float x in new[]{-2.5f,2.5f}) Geometry.Box("Timber rail",n,V(x,y,0),V(.18f,.20f,5.5f),p.oak);
+            }
+            foreach(int side in new[]{-1,1}) foreach(float x in new[]{-1.42f,1.42f}){
+                var z=side*2.83f;
+                Geometry.Box("Window recess",n,V(x,2.05f,z),V(.82f,1.08f,.13f),p.dark);
+                Geometry.Box("Warm linen window",n,V(x,2.05f,z+side*.08f),V(.64f,.88f,.09f),p.glow);
+                Geometry.Box("Window jamb",n,V(x,2.05f,z+side*.14f),V(.08f,.90f,.11f),p.oak);
+                Geometry.Box("Window crossbar",n,V(x,2.05f,z+side*.14f),V(.68f,.075f,.11f),p.oak);
+                Geometry.Box("Window sill",n,V(x,1.53f,z+side*.15f),V(.95f,.13f,.24f),p.wall);
+            }
+            var roof=Geometry.MeshObject("Tiled pitched roof",n,V(0,h,0),Geometry.Gable(5.8f,6.1f,1.8f),tall?p.slate:p.tile);
+            // Close the gable ends and give the eaves real thickness.
+            var gv=new List<Vector3>{V(-2.51f,0,-2.74f),V(0,1.72f,-2.74f),V(2.51f,0,-2.74f),V(-2.51f,0,2.74f),V(2.51f,0,2.74f),V(0,1.72f,2.74f)};
+            Geometry.MeshObject("Gable stucco",n,V(0,h,0),Geometry.Make("Gable ends",gv,new List<Vector2>{Vector2.zero,Vector2.up,Vector2.right,Vector2.zero,Vector2.right,Vector2.up},new List<int>{0,1,2,3,4,5}),p.plaster);
+            Geometry.Box("Ridge timber",n,V(0,h+1.79f,0),V(.17f,.17f,6.12f),p.oak);
+            Geometry.Box("Stone chimney",n,V(1.40f,h+1.32f,-1.0f),V(.58f,1.92f,.65f),p.wall);
+            Geometry.Box("Chimney cap",n,V(1.4f,h+2.35f,-1),V(.76f,.19f,.81f),p.wall);
+            Geometry.Box("Carved door",n,V(0,1.13f,-2.82f),V(1.1f,2.25f,.19f),p.oak);
+            for(int i=0;i<4;i++)Geometry.Box("Door metal seam",n,V(-.43f+i*.29f,1.13f,-2.93f),V(.03f,2.1f,.07f),p.brass);
+        }
+        void Tree(Transform root,Vector3 pos,float h,System.Random rng)
+        {
+            var t=Geometry.Group("Branching tree",root,pos).transform;
+            var trunk=Geometry.MeshObject("Bark trunk",t,Vector3.zero,Geometry.Lathe("Trunk",new[]{new Vector2(.42f,0),new Vector2(.29f,.5f),new Vector2(.22f,h*.55f),new Vector2(.12f,h*.87f),new Vector2(.02f,h)},12),p.bark);
+            var col=t.gameObject.AddComponent<CapsuleCollider>();col.radius=.36f;col.height=h*.68f;col.center=V(0,h*.34f,0);
+            // Original alpha-cut botanical atlas on crossed, curved-branch
+            // sprigs; one indexed mesh per tree rather than opaque green balls.
+            var leaves=new List<Vector3>();var uv=new List<Vector2>();var triangles=new List<int>();
+            for(int i=0;i<10;i++){
+                float a=i*2.399f;float y=h*(.60f+.34f*(i%3)/2f);
+                var radial=h*.21f;Vector3 tip=V(Mathf.Cos(a)*radial,y,Mathf.Sin(a)*radial);
+                var branch=Geometry.Cylinder("Bark branch",t,(tip+V(0,h*.47f,0))*.5f,.085f,(tip-V(0,h*.47f,0)).magnitude,p.bark);
+                branch.transform.localRotation=Quaternion.FromToRotation(Vector3.up,tip-V(0,h*.47f,0));
+                for(int card=0;card<11;card++){
+                    float angle=(float)rng.NextDouble()*Mathf.PI*2;
+                    var offset=V((float)(rng.NextDouble()-.5)*h*.38f,(float)(rng.NextDouble()-.5)*h*.25f,(float)(rng.NextDouble()-.5)*h*.38f);
+                    var center=tip+offset;
+                    var dir=V(Mathf.Cos(angle),.10f+(float)rng.NextDouble()*.48f,Mathf.Sin(angle)).normalized;
+                    var side=Vector3.Cross(dir,Vector3.up).normalized;
+                    var len=h*(.25f+(float)rng.NextDouble()*.15f);var width=len*.77f;
+                    Geometry.Quad(leaves,uv,triangles,center-dir*len*.5f-side*width*.5f,center-dir*len*.5f+side*width*.5f,center+dir*len*.5f+side*width*.5f,center+dir*len*.5f-side*width*.5f,Vector2.one);
+                }
+            }
+            Geometry.MeshObject("Detailed leaf sprigs",t,Vector3.zero,Geometry.Make("Original cutout canopy",leaves,uv,triangles),p.leaf);
+        }
+        void Bridge(Transform root,Vector3 center)
+        {
+            // Short dry-gully bridge, all surfaces physical (no water crossing logic).
+            var n=Geometry.Group("Stone bridge",root,center).transform;
+            Geometry.Box("Bridge slab",n,V(0,.19f,0),V(4.7f,.28f,4.8f),p.cobble,true);
+            foreach(int side in new[]{-1,1}){
+                Geometry.Box("Stone parapet",n,V(side*2.14f,.57f,0),V(.29f,.78f,4.9f),p.wall,true);
+                for(int i=0;i<4;i++)Geometry.Box("Parapet pier",n,V(side*2.14f,.73f,-1.9f+i*1.25f),V(.48f,1.08f,.5f),p.wall);
+                Geometry.Box("Coping",n,V(side*2.14f,1.01f,0),V(.44f,.14f,5.0f),p.cobble);
+            }
+        }
+        void Market(Transform root,Vector3 at)
+        {
+            var m=Geometry.Group("Covered market",root,at).transform;
+            Geometry.Box("Counter",m,V(0,.59f,0),V(2.8f,1.18f,.75f),p.oak,true);
+            Geometry.Box("Counter top",m,V(0,1.21f,0),V(3.0f,.12f,.9f),p.oak);
+            foreach(float x in new[]{-1.37f,1.37f}) foreach(float z in new[]{-.47f,.47f})
+                Geometry.Box("Awning post",m,V(x,1.65f,z),V(.12f,3.3f,.12f),p.oak);
+            Geometry.Box("Woven canopy",m,V(0,3.22f,0),V(3.4f,.12f,1.55f),p.cloth,false,V(0,0,6));
+            for(int i=0;i<4;i++){
+                var jar=Geometry.MeshObject("Glazed jar",m,V(-1.0f+i*.64f,1.28f,0),Geometry.Lathe("Jar",new[]{new Vector2(.11f,0),new Vector2(.19f,.10f),new Vector2(.17f,.30f),new Vector2(.08f,.43f),new Vector2(.13f,.47f)},20),i%2==0?p.pale:p.brass);
+            }
+            Geometry.Scan("Wine cask",p.barrelPrefab,m,V(-1.8f,0,0),1.0f,p.barrelScan,true);
+            Geometry.Scan("Wooden crate",p.cratePrefab,m,V(1.8f,0,0),.73f,p.crateScan,true);
+        }
+        void DistantArch(Transform root,Vector3 pos)
+        {
+            var n=Geometry.Group("Ruined stone arch",root,pos).transform;
+            foreach(int side in new[]{-1,1}){
+                Geometry.Box("Arch pillar",n,V(side*1.72f,1.66f,0),V(.63f,3.32f,.92f),p.wall,true);
+                Geometry.Box("Carved base",n,V(side*1.72f,.13f,0),V(.86f,.26f,1.08f),p.wall);
+                Geometry.Box("Capital",n,V(side*1.72f,3.22f,0),V(.83f,.26f,1.04f),p.brass);
+            }
+            for(int i=0;i<13;i++){
+                float a=Mathf.PI*i/12;
+                Geometry.Box("Voussoir",n,V(Mathf.Cos(a)*1.72f,3.18f+Mathf.Sin(a)*1.55f,0),V(.54f,.56f,.90f),p.wall,false,V(0,0,a*Mathf.Rad2Deg-90));
+            }
+            // Real CC0 sculptured stone sentinels.
+            foreach(int side in new[]{-1,1})Geometry.Scan("Carved sentinel",p.statuePrefab,n,V(side*3.0f,0,.4f),2.6f,p.statueScan);
+        }
+        void Guide(Transform root,Vector3 pos)
+        {
+            var n=Geometry.Group("Arina | guide",root,pos);
+            var body=Geometry.Group("Humanoid rig",n.transform,Vector3.zero).transform;
+            // Original human-shaped articulated proportions, cloth and armor.
+            Geometry.MeshObject("Tunic",body,V(0,.87f,0),Geometry.Lathe("Tunic profile",new[]{new Vector2(.22f,0),new Vector2(.25f,.22f),new Vector2(.30f,.56f),new Vector2(.24f,.72f)},24),p.cloth);
+            Geometry.Ball("Shoulder mantle",body,V(0,1.48f,0),V(.68f,.28f,.42f),p.leather);
+            Geometry.Ball("Head",body,V(0,1.76f,0),V(.245f,.34f,.25f),p.skin);
+            Geometry.Ball("Hair",body,V(0,1.84f,.03f),V(.27f,.25f,.28f),p.dark);
+            Geometry.Cylinder("Belt",body,V(0,1.11f,0),.26f,.11f,p.leather);
+            Geometry.Box("Buckle",body,V(0,1.12f,-.265f),V(.14f,.11f,.06f),p.brass);
+            foreach(int side in new[]{-1,1}){
+                var x=side*.16f;
+                Geometry.Cylinder("Leg",body,V(x,.48f,0),.12f,.78f,p.leather);
+                Geometry.Ball("Boot",body,V(x,.12f,-.06f),V(.22f,.24f,.36f),p.dark);
+                Geometry.Cylinder("Arm",body,V(side*.34f,1.14f,.03f),.083f,.58f,p.cloth,V(0,0,-side*9));
+                Geometry.Ball("Hand",body,V(side*.39f,.83f,.04f),V(.15f,.23f,.16f),p.skin);
+                Geometry.Ball("Eye",body,V(side*.045f,1.78f,-.122f),V(.026f,.024f,.012f),p.dark);
+            }
+            var npc=n.AddComponent<GuideIdle>();npc.rig=body;
+            DemoInteractable.Bind(n,DemoInteraction.Guide,"Арина · поговорить",V(0,1,0),V(.80f,2.1f,.70f));
+            var col=n.AddComponent<CapsuleCollider>();col.center=V(0,.88f,0);col.height=1.76f;col.radius=.31f;
+        }
+        void BuildRuins(Transform root)
+        {
+            Geometry.MeshObject("Stone floor",root,Vector3.zero,Geometry.Terrain(16,24,17,25,(x,z)=>0f,.70f),p.cobble,true);
+            Geometry.Box("Roof",root,V(0,4.45f,0),V(16,.40f,24),p.wall,true);
+            foreach(float x in new[]{-8.0f,8.0f}) Geometry.Box("Long masonry wall",root,V(x,2.12f,0),V(.8f,4.25f,24),p.wall,true);
+            foreach(float z in new[]{-12f,12f}) Geometry.Box("End wall",root,V(0,2.12f,z),V(16,4.25f,.8f),p.wall,true);
+            // Three separated arch ribs and reinforced pillars.
+            for(int row=0;row<3;row++){
+                float z=-5.6f+row*5.2f;
+                foreach(int side in new[]{-1,1}){
+                    var n=Geometry.Group("Column",root,V(side*4.8f,0,z)).transform;
+                    Geometry.Box("Plinth",n,V(0,.15f,0),V(.88f,.30f,.88f),p.wall,true);
+                    Geometry.MeshObject("Stone column",n,Vector3.zero,Geometry.Lathe("Column",new[]{new Vector2(.47f,0),new Vector2(.40f,.35f),new Vector2(.29f,.48f),new Vector2(.30f,3.82f),new Vector2(.49f,4.0f),new Vector2(.52f,4.18f)},20),p.wall);
+                    Geometry.Box("Capital",n,V(0,4.05f,0),V(.94f,.19f,.94f),p.brass);
+                }
+                Geometry.Box("Stone ceiling rib",root,V(0,4.10f,z),V(10,.32f,.62f),p.wall);
+            }
+            for(int i=0;i<6;i++){
+                float z=-9.2f+i*3.6f; Lantern(root,V(i%2==0?-7.46f:7.46f,2.14f,z),i%2==0?90:-90);
+            }
+            // Real carved chest with independent back hinge and visible treasure.
+            var chest=Geometry.Group("Moonstone chest",root,V(0,0,8.1f));
+            var chestBody=chest.AddComponent<BoxCollider>();chestBody.center=V(0,.37f,0);chestBody.size=V(1.12f,.74f,.75f);
+            Geometry.Box("Oak chest floor",chest.transform,V(0,.08f,0),V(1.12f,.16f,.74f),p.oak);
+            foreach(float x in new[]{-.51f,.51f})Geometry.Box("Oak side",chest.transform,V(x,.39f,0),V(.11f,.61f,.74f),p.oak);
+            foreach(float z in new[]{-.33f,.33f})Geometry.Box("Oak front/back",chest.transform,V(0,.39f,z),V(1.04f,.61f,.11f),p.oak);
+            Geometry.Box("Velvet lining",chest.transform,V(0,.17f,0),V(.87f,.035f,.52f),p.cloth);
+            foreach(float x in new[]{-.49f,.49f})Geometry.Box("Iron side strap",chest.transform,V(x,.43f,0),V(.12f,.76f,.77f),p.brass);
+            var lid=Geometry.Group("Hinged curved lid",chest.transform,V(0,.72f,.36f));
+            // Curved profile transverse to hinge, approximated with short planks.
+            for(int i=0;i<9;i++){
+                float a=Mathf.PI*i/8f;
+                Geometry.Box("Curved lid plank",lid.transform,V(0,Mathf.Sin(a)*.25f,-.36f+Mathf.Cos(a)*.36f),V(1.14f,.085f,.155f),p.oak,false,V(a*Mathf.Rad2Deg-90,0,0));
+            }
+            Geometry.Box("Lock",chest.transform,V(0,.56f,-.40f),V(.20f,.19f,.06f),p.brass);
+            var loot=Geometry.Ball("Rune seal",chest.transform,V(0,.26f,0),V(.30f,.13f,.30f),p.glow);
+            var interaction=DemoInteractable.Bind(chest,DemoInteraction.Chest,"Реликварий · открыть",V(0,.50f,0),V(1.42f,1.18f,1.04f));
+            interaction.lid=lid.transform;interaction.loot=loot;
+            // Return marker stands in front of an actual stone portal geometry.
+            var exit=Geometry.Group("Return portal",root,V(0,0,-10.65f));
+            for(int i=-1;i<=1;i++)Geometry.Box("Return seal",exit.transform,V(i*.50f,1.60f,-.05f),V(.36f,.42f,.10f),p.glow);
+            DemoInteractable.Bind(exit,DemoInteraction.ToTown,"Вернуться в Речную Гавань",V(0,1.0f,.11f),V(2.5f,2.0f,.55f));
+            var altar=Geometry.Group("Ancient altar",root,V(-4,0,7.8f)).transform;
+            Geometry.MeshObject("Carved pedestal",altar,Vector3.zero,Geometry.Lathe("Altar",new[]{new Vector2(.84f,0),new Vector2(.68f,.18f),new Vector2(.42f,.47f),new Vector2(.45f,.94f),new Vector2(.82f,1.12f)},24),p.wall);
+            Geometry.Ball("Ritual stone",altar,V(0,1.35f,0),V(.64f,.30f,.52f),p.glow);
+            Geometry.Scan("Crypt sculpture",p.statuePrefab,root,V(4.7f,0,9.0f),2.2f,p.statueScan);
+        }
+        void Lantern(Transform root,Vector3 at,float yaw)
+        {
+            var n=Geometry.Group("Wall mounted lamp",root,at).transform;n.localRotation=Quaternion.Euler(0,yaw,0);
+            Geometry.Box("Mounted back plate",n,V(0,0,-.17f),V(.30f,.45f,.09f),p.steel);
+            Geometry.Box("Iron bracket",n,V(0,-.12f,.12f),V(.08f,.09f,.48f),p.steel);
+            Geometry.Cylinder("Lamp base",n,V(0,-.13f,.29f),.15f,.10f,p.brass);
+            Geometry.Cylinder("Glowing lantern",n,V(0,.06f,.29f),.12f,.34f,p.glow);
+            Geometry.Cylinder("Lamp cap",n,V(0,.265f,.29f),.18f,.09f,p.steel);
+            for(int i=0;i<6;i++){float a=i*Mathf.PI*2/6;Geometry.Cylinder("Cage",n,V(Mathf.Cos(a)*.145f,.065f,.29f+Mathf.Sin(a)*.145f),.018f,.41f,p.steel);}
+            var light=Geometry.Group("Lantern light",n,V(0,.05f,.38f)).AddComponent<Light>();
+            light.type=LightType.Point;light.color=new Color(1,.63f,.28f);light.intensity=2.8f;light.range=9.0f;
+            light.shadows=LightShadows.None;light.gameObject.AddComponent<LanternFlicker>();
+        }
+    }
+
+}
