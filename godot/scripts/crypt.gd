@@ -53,6 +53,7 @@ func build()->void:
 				MeshFactory.solid_box(self,Vector3(4,3.8,4),cell_position(c)+Vector3(0,1.9,0),wall_mat)
 	grid.set_point_solid(DEEP_GATE,true)
 	ExpeditionScenery.masonry(self,stone_mat,3.8)
+	ExpeditionScenery.floor_relief(self,floor_mat)
 	for cell in [Vector2i(3,5),Vector2i(3,11),Vector2i(12,5),Vector2i(12,11),DEEP_GATE]:
 		add_arch(cell,cell==DEEP_GATE)
 	for c in [Vector2i(1,2),Vector2i(7,3),Vector2i(1,7),Vector2i(7,9),Vector2i(1,13),Vector2i(7,12),Vector2i(9,8),Vector2i(15,9),Vector2i(10,2),Vector2i(15,12)]:

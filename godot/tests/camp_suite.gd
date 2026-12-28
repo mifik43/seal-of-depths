@@ -69,6 +69,10 @@ func pure()->void:
 	old.buildings={"40,15":"floor"}
 	var migrated:=ExpeditionState.load_data(old)
 	check(migrated!=null and migrated.world_minutes==480 and migrated.camp_stage==0,"v5 saves migrate")
+	s.travel("frontier")
+	s.gold=maxi(100,s.gold)
+	check(s.ally_hire("guardian"),"resource assistant hired in town")
+	s.travel("wilds")
 	var focus:int=s.ally_focus.guardian
 	var c:=ExpeditionBuildRules.TREES[0]
 	check(s.gather_by_ally("guardian",c) and s.ally_focus.guardian==focus-6 and not s.gather_by_ally("guardian",c),"ally gathers finite resource once")
@@ -85,6 +89,8 @@ func run()->void:
 	game.save_enabled=false
 	game.sfx.enabled=false
 	game.new_game("Тест лагеря","human","warrior")
+	game.state.travel("frontier")
+	check(game.state.ally_hire("guardian"),"live gathering companion contract")
 	game.state.travel("wilds")
 	game.start(game.state)
 	await physics_frame

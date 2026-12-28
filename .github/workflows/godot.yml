@@ -75,6 +75,15 @@ jobs:
           timeout 90s Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://tests/crafting_suite.gd --fixed-fps 60 2>&1 | tee /tmp/crafting_suite.log
           if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:' /tmp/crafting_suite.log; then exit 1; fi
           grep -E 'CRAFTING TESTS: [0-9]+/[0-9]+ passed' /tmp/crafting_suite.log
+          timeout 90s Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://tests/hud_layout_suite.gd --fixed-fps 60 2>&1 | tee /tmp/hud_layout_suite.log
+          if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:' /tmp/hud_layout_suite.log; then exit 1; fi
+          grep -E 'Layout checks: [0-9]+ failures: 0' /tmp/hud_layout_suite.log
+          timeout 90s Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://tests/companion_progression_suite.gd --fixed-fps 60 2>&1 | tee /tmp/companion_progression_suite.log
+          if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:' /tmp/companion_progression_suite.log; then exit 1; fi
+          grep -E 'COMPANION PROGRESSION TESTS: [0-9]+/[0-9]+ passed' /tmp/companion_progression_suite.log
+          timeout 90s Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://tests/small_creature_suite.gd --fixed-fps 60 2>&1 | tee /tmp/small_creature_suite.log
+          if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:' /tmp/small_creature_suite.log; then exit 1; fi
+          grep -E 'SMALL CREATURE TESTS: [0-9]+/[0-9]+ PASS' /tmp/small_creature_suite.log
 
 
 
@@ -194,3 +203,12 @@ jobs:
 
           & $engine --headless --path godot --script res://tests/scenery_suite.gd --fixed-fps 60 2>&1 | Tee-Object -FilePath scenery_suite.log
           if ($LASTEXITCODE -ne 0 -or (Select-String -Path scenery_suite.log -Pattern "SCRIPT ERROR|Parse Error|^ERROR:")) { exit 1 }
+
+          & $engine --headless --path godot --script res://tests/hud_layout_suite.gd --fixed-fps 60 2>&1 | Tee-Object -FilePath hud_layout_suite.log
+          if ($LASTEXITCODE -ne 0 -or (Select-String -Path hud_layout_suite.log -Pattern "SCRIPT ERROR|Parse Error|^ERROR:")) { exit 1 }
+
+          & $engine --headless --path godot --script res://tests/companion_progression_suite.gd --fixed-fps 60 2>&1 | Tee-Object -FilePath companion_progression_suite.log
+          if ($LASTEXITCODE -ne 0 -or (Select-String -Path companion_progression_suite.log -Pattern "SCRIPT ERROR|Parse Error|^ERROR:")) { exit 1 }
+
+          & $engine --headless --path godot --script res://tests/small_creature_suite.gd --fixed-fps 60 2>&1 | Tee-Object -FilePath small_creature_suite.log
+          if ($LASTEXITCODE -ne 0 -or (Select-String -Path small_creature_suite.log -Pattern "SCRIPT ERROR|Parse Error|^ERROR:")) { exit 1 }

@@ -62,16 +62,53 @@ func setup(id:String,area:ExpeditionDungeon,pos:Vector3)->void:
 func sees(point:Vector3)->bool:
 	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(global_position,point,1,[get_rid()])).is_empty()
 
-func move_toward_point(delta:float,target:Vector3,speed:float)->void:
+func recover_ground()->void:
+	# Character-body collision recovery can occasionally push an actor below
+	# terrain after steep slopes/scene arrival. Keep the rescue local.
+	if position.y>=world.ground_height(position)+.2:return
 	var current:=ExpeditionDungeon.world_cell(position)
+	for offset in [Vector2i.ZERO,Vector2i.LEFT,Vector2i.RIGHT,Vector2i.UP,Vector2i.DOWN,Vector2i(-1,-1),Vector2i(-1,1),Vector2i(1,-1),Vector2i(1,1)]:
+		var candidate:Vector2i=current+offset
+		if not world.grid.is_in_boundsv(candidate) or world.grid.is_point_solid(candidate):continue
+		var point:=ExpeditionDungeon.cell_position(candidate)
+		point.y=world.ground_height(point)+.86
+		position=point
+		velocity=Vector3.ZERO
+		return
+
+func navigation_cell()->Vector2i:
+	var current:=ExpeditionDungeon.world_cell(position)
+	if world.grid.is_in_boundsv(current) and not world.grid.is_point_solid(current):return current
+	# A broad-phase grid cell represents a whole 4m square, while tree
+	# trunks occupy only part of it. Return to the nearest physically clear
+	# adjacent navigation cell rather than becoming stuck in that square.
+	var best:=INF
+	var found:=Vector2i(-10000,-10000)
+	for offset in [Vector2i.LEFT,Vector2i.RIGHT,Vector2i.UP,Vector2i.DOWN,Vector2i(-1,-1),Vector2i(-1,1),Vector2i(1,-1),Vector2i(1,1)]:
+		var candidate:Vector2i=current+offset
+		if not world.grid.is_in_boundsv(candidate) or world.grid.is_point_solid(candidate):continue
+		var point:=ExpeditionDungeon.cell_position(candidate)
+		point.y=world.ground_height(point)+.86
+		var distance:=position.distance_to(point)
+		if distance<best and sees(point):
+			best=distance
+			found=candidate
+	return found
+
+func move_toward_point(delta:float,target:Vector3,speed:float)->void:
+	recover_ground()
+	var actual:=ExpeditionDungeon.world_cell(position)
+	var current:=navigation_cell()
 	var goal:=ExpeditionDungeon.world_cell(target)
 	if not world.grid.is_in_boundsv(current) or not world.grid.is_in_boundsv(goal):
 		velocity=Vector3.ZERO
 		return
 	var route:=world.grid.get_id_path(current,goal,true)
-	var dest:=ExpeditionDungeon.cell_position(route[1] if route.size()>1 else goal)
-	if current==goal:
-		dest=target
+	if route.is_empty():
+		velocity=Vector3.ZERO
+		return
+	var dest:=ExpeditionDungeon.cell_position(current if actual!=current else route[1] if route.size()>1 else goal)
+	if actual==current and current==goal:dest=target
 	var vector:=Vector3(dest.x-position.x,0,dest.z-position.z)
 	if vector.length()<0.45:
 		velocity=Vector3.ZERO
@@ -83,7 +120,7 @@ func move_toward_point(delta:float,target:Vector3,speed:float)->void:
 	MeshFactory.walk_pose(parts,phase*9.0)
 
 func animate(kind:String)->void:
-	last_decision={"attack":"атакует","guard":"прикрывает","heal":"исцеляет"}.get(kind,"следует")
+	last_decision={"attack":"атакует","guard":"прикрывает","heal":"исцеляет","gather":"добывает"}.get(kind,"следует")
 	label.text=NAMES[role]+" · "+last_decision
 	pose_clock=0.6
 	var angle:float=-1.2 if kind=="attack" else -0.75
@@ -99,7 +136,7 @@ func animate(kind:String)->void:
 		create_tween().tween_property(light,"light_energy",0.0,0.65)
 		create_tween().tween_callback(light.queue_free).set_delay(0.7)
 
-func update_motion(delta:float,player:ExpeditionPlayer,enabled:bool,paused:bool,target:ExpeditionWildMob=null)->void:
+func update_motion(delta:float,player:ExpeditionPlayer,enabled:bool,paused:bool,target:ExpeditionWildMob=null,mode:String="follow")->void:
 	visible=enabled
 	if not enabled or paused:
 		velocity=Vector3.ZERO
@@ -108,7 +145,7 @@ func update_motion(delta:float,player:ExpeditionPlayer,enabled:bool,paused:bool,
 	action_clock=maxf(0,action_clock-delta)
 	pose_clock=maxf(0,pose_clock-delta)
 	if pose_clock==0:
-		label.text=NAMES[role]
+		label.text=NAMES[role]+(" · избегает боя" if mode=="avoid" else " · охраняет" if mode=="guard" else " · готовит лечение" if mode=="heal" else "")
 	var away:=Vector2(player.position.x-position.x,player.position.z-position.z).length()
 	# Recover only on a distant, safe walkable point. Normally follow A*.
 	if away>25:
@@ -118,15 +155,25 @@ func update_motion(delta:float,player:ExpeditionPlayer,enabled:bool,paused:bool,
 			position=p+Vector3(0,world.ground_height(p)+0.86,0)
 			return
 	var wanted:Vector3=player.position+player.global_transform.basis.x*(1.9 if role=="guardian" else -1.9)
-	if target!=null and role=="guardian" and away<10:
-		if position.distance_to(target.position)>1.9:
+	if mode=="avoid":wanted=player.position+player.global_transform.basis.z*2.7
+	var chase:=target!=null and mode in ["attack","follow"] and away<10
+	var reach:=1.9 if role=="guardian" else 4.1
+	if chase:
+		if position.distance_to(target.position)>reach:
 			wanted=target.position
 		else:
 			velocity=Vector3.ZERO
+			if pose_clock==0:MeshFactory.walk_pose(parts,0,0)
 			return
-	if away>2.65 or (target!=null and role=="guardian" and position.distance_to(target.position)>1.9):
+	if away>2.65 or chase:
 		move_toward_point(delta,wanted,4.9 if away>8 else 3.35)
 	else:
 		velocity=Vector3.ZERO
-		if pose_clock==0:
-			MeshFactory.walk_pose(parts,0,0)
+		if pose_clock==0:MeshFactory.walk_pose(parts,0,0)
+
+func wait_at(point:Vector3)->void:
+	if not visible or position.distance_to(point)>.2:position=point
+	visible=true
+	velocity=Vector3.ZERO
+	label.text=NAMES[role]+" · ждёт в городе"
+	MeshFactory.walk_pose(parts,0,0)

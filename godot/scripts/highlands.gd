@@ -200,6 +200,7 @@ func pine(c:Vector2i)->void:
 	var n:=MeshFactory.pivot(self,at(c))
 	var h:=world_rng.randf_range(4.5,7.2)
 	MeshFactory.solid_box(n,Vector3(.48,h,.48),Vector3(0,h*.5,0),wood_mat).get_child(0).hide()
+	ExpeditionScenery.contact(n,self,n.position,1.15,.84)
 	ExpeditionScenery.tree(n,h,wood_mat,c.x*71+c.y*193+92715,true)
 
 func cliff_rock(c:Vector2i)->void:

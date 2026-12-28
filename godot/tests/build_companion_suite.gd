@@ -47,6 +47,11 @@ func pure()->void:
 	check(ExpeditionCompanion.infer("mystic",[0.25,0.5,0.2,0.9,1,1,1])=="heal","trained mystic selects healing")
 	check(ExpeditionCompanion.infer("guardian",[1,0.7,0.1,1,1,0.1,1])=="attack","trained guardian attack in safe situation")
 	check(ExpeditionCompanion.infer("mystic",[1,1,0.7,1,0,0,1])=="follow","trained mystic follows outside combat")
+	# Companions are no longer granted for free. Hire both in the town.
+	s.travel("frontier")
+	s.gold=100
+	check(s.ally_hire("guardian") and s.ally_hire("mystic"),"earned contracts for combat checks")
+	s.travel("wilds")
 	s.hp=10
 	check(s.ally_action("mystic","heal") and s.hp==20 and s.ally_focus.mystic==42,"healing consumes finite focus")
 	check(not s.ally_action("mystic","guard"),"model cannot execute illegal role action")
@@ -69,6 +74,11 @@ func run()->void:
 	game.save_enabled=false
 	game.sfx.enabled=false
 	game.new_game("Тест строителя","human","warrior")
+	game.state.travel("frontier")
+	game.state.gold=100
+	check(game.state.ally_hire("guardian") and game.state.ally_hire("mystic"),"live companions hired through campaign state")
+	game.state.travel("dungeon")
+	game.start(game.state)
 	await physics_frame
 	check(game.allies.size()==2 and game.allies.guardian.visible and game.allies.mystic.visible,"two actual 3D companions in dungeon")
 	game.action("party")

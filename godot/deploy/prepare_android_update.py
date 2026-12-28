@@ -14,7 +14,9 @@ import re
 import shutil
 import subprocess
 import tempfile
+import zipfile
 from pathlib import Path
+from repair_android_provider import repair_manifest
 
 PACKAGE = "org.sealofdepths.game.preview10"
 PREVIEW_CERT_SHA256 = "5413f754662235c0a215b1e38ac5dc007085365bee1abb517431246e5e88e901"
@@ -40,6 +42,19 @@ def verify_metadata(apk: Path, version_code: int, version_name: str, apksigner: 
     matches = re.findall(r"^package: name='([^']+)' versionCode='([^']+)' versionName='([^']+)'",package,re.MULTILINE)
     if matches != [(PACKAGE,str(version_code),version_name)]:
         raise ValueError("APK package/version metadata differs from release manifest")
+    if version_code >= 15:
+        # The in-app installer relies on unique provider authorities and
+        # only REQUEST_INSTALL_PACKAGES, not privileged INSTALL_PACKAGES.
+        with zipfile.ZipFile(apk) as archive:
+            if repair_manifest(archive.read("AndroidManifest.xml"))[1]:
+                raise ValueError("Duplicate provider authorities; repair before signing")
+        permissions = subprocess.run([aapt, "dump", "permissions", str(apk)],check=True,capture_output=True,text=True,timeout=60).stdout
+        granted = set(re.findall(r"^uses-permission: name='([^']+)'",permissions,re.MULTILINE))
+        if not {"android.permission.INTERNET","android.permission.REQUEST_INSTALL_PACKAGES"} <= granted:
+            raise ValueError("APK lacks network or standard installer permission")
+        if granted & {"android.permission.INSTALL_PACKAGES","android.permission.MANAGE_EXTERNAL_STORAGE","android.permission.WRITE_EXTERNAL_STORAGE","android.permission.READ_EXTERNAL_STORAGE"}:
+            raise ValueError("Unnecessary privileged or broad storage permissions")
+
 
 
 def package_update(apk: Path, dest: Path, version_code: int, version_name: str, apksigner: str, aapt: str) -> dict:

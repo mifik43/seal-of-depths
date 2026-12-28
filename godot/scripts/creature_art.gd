@@ -114,6 +114,14 @@ static func coat(mode:String,angle:float,t:float,j:int,k:int)->Color:
 		"horn":
 			var ridge:=sin(t*TAU*17.0)*.12
 			c=Color("#8d7452").lerp(Color("#cbb492"),.2+dorsal*.5+ridge)
+		"rat_coat","mouse_coat","hare_coat":
+			var dorsal_color:Color=Color("#554738") if mode=="rat_coat" else Color("#81776a") if mode=="mouse_coat" else Color("#997044")
+			var flank:Color=Color("#8b7763") if mode=="rat_coat" else Color("#b5a58e") if mode=="mouse_coat" else Color("#ba9566")
+			c=Color("#cfbfaa").lerp(flank,smoothstep(.15,.55,dorsal))
+			c=c.lerp(dorsal_color,smoothstep(.45,.95,dorsal))
+		"roach_shell":
+			c=Color("#2b1910").lerp(Color("#9b5830"),smoothstep(.24,.84,dorsal))
+			c=c.lerp(Color("#392012"),.35+sin(t*TAU*7.0)*.14)
 		"bog":
 			c=Color("#304c39").lerp(Color("#789c57"),dorsal*.83)
 		_:

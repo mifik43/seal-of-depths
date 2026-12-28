@@ -38,6 +38,8 @@ var gate:StaticBody3D
 var gate_shape:CollisionShape3D
 var gate_opened:bool=false
 var torch_lights:Array[OmniLight3D]=[]
+var torch_mounts:Array[Dictionary]=[]
+var used_torch_faces:Dictionary={}
 var stone_tex:Texture2D=preload("res://assets/material-stone-v1.webp")
 var paving_tex:Texture2D=preload("res://assets/material-paving-v1.webp")
 var timber_tex:Texture2D=preload("res://assets/material-timber-v1.webp")
@@ -101,6 +103,7 @@ func build() -> void:
 				MeshFactory.solid_box(self,Vector3(CELL,3.65,CELL),cell_position(cell)+Vector3(0,1.825,0),wall_mat)
 
 	ExpeditionScenery.masonry(self,stone_mat,3.65)
+	ExpeditionScenery.floor_relief(self,floor_mat)
 
 	# Architectural ribs and archways around the real dungeon passages.
 	for cell in [Vector2i(3,4),Vector2i(6,7),Vector2i(9,4),Vector2i(9,8),Vector2i(12,4)]:
@@ -162,21 +165,96 @@ func add_arch(cell:Vector2i,sideways:bool)->void:
 		MeshFactory.box(n,Vector3(0.49,0.48,0.85),Vector3(cos(angle)*1.6,2.35+sin(angle)*1.04,0),stone_mat,Vector3(0,0,angle-PI/2))
 	MeshFactory.box(n,Vector3(0.54,0.38,0.88),Vector3(0,3.43,0),bronze_mat)
 
+func solid_architecture(c:Vector2i)->bool:
+	if not grid.region.has_point(c):return false
+	if self is ExpeditionCrypt:
+		return ExpeditionCrypt.DEEP_MAP[c.y][c.x]=="#"
+	return MAP[c.y][c.x]=="#"
+
+func select_torch_mount(request:Vector2i,preferred:Vector3)->Dictionary:
+	# Select a physically available wall face, not a naïve cell offset.
+	# Crypt calls previously placed every lamp at the middle of its tile.
+	var best:Dictionary={};var score:=INF
+	var pref:=Vector2(preferred.x,preferred.z).normalized()
+	for radius in range(4):
+		for dy in range(-radius,radius+1):
+			for dx in range(-radius,radius+1):
+				if absi(dx)+absi(dy)>radius:continue
+				var c:=request+Vector2i(dx,dy)
+				if not grid.region.has_point(c) or grid.is_point_solid(c):continue
+				# Do not put fixed light supports on story gates.
+				for dir in [Vector2i(1,0),Vector2i(-1,0),Vector2i(0,1),Vector2i(0,-1)]:
+					if not solid_architecture(c+dir):continue
+					var key:=""+str(c)+":"+str(dir)
+					if used_torch_faces.has(key):continue
+					var penalty:float=0.0 if pref.length_squared()<.1 else (1.0-pref.dot(Vector2(dir)))*.32
+					var candidate:float=float(absi(dx)+absi(dy))*2.0+penalty
+					if candidate<score:
+						score=candidate
+						best={"cell":c,"direction":dir,"wall":c+dir,"key":key}
+		if not best.is_empty():break
+	return best
+
 func add_torch(cell:Vector2i,offset:Vector3,shadow:bool=false)->void:
-	var n:=MeshFactory.pivot(self,cell_position(cell)+offset)
-	MeshFactory.box(n,Vector3(0.22,0.42,0.22),Vector3(0,-0.27,0),bronze_mat)
-	MeshFactory.cylinder(n,0.12,0.07,0.33,Vector3(0,-0.03,0),wood_mat)
-	ExpeditionScenery.flame(n,Vector3(0,.085,0),.46,.13)
-	ExpeditionScenery.flame(n,Vector3(0,.091,0),.29,.073)
+	var mount:=select_torch_mount(cell,offset)
+	if mount.is_empty():
+		# Open rooms entirely lacking a nearby wall get a real freestanding
+		# iron brazier rather than a floating source. Existing maps normally
+		# have masonry for every requested fixture.
+		var stand:=MeshFactory.pivot(self,cell_position(cell))
+		stand.name="FreestandingLantern"
+		MeshFactory.cylinder(stand,.18,.28,.19,Vector3(0,.095,0),stone_mat)
+		MeshFactory.cylinder(stand,.045,.080,2.0,Vector3(0,1.08,0),bronze_mat)
+		MeshFactory.cylinder(stand,.18,.08,.23,Vector3(0,2.16,0),bronze_mat)
+		ExpeditionScenery.flame(stand,Vector3(0,2.24,0),.46,.12)
+		var floor_light:=OmniLight3D.new();floor_light.position=Vector3(0,2.42,0)
+		floor_light.light_color=Color("#ffc48a");floor_light.light_energy=2.2
+		floor_light.omni_range=8.0;floor_light.shadow_enabled=shadow
+		stand.add_child(floor_light);torch_lights.append(floor_light)
+		torch_mounts.append({"node":stand,"standing":true})
+		return
+	var c:Vector2i=mount.cell;var d:Vector2i=mount.direction
+	var direction:=Vector3(d.x,0,d.y)
+	var face:=cell_position(c)+direction*2.0
+	# Local +Z points into masonry. Face plate reaches the relief and
+	# penetrates the physical wall surface; support reaches outward.
+	var anchor:=face-direction*.11+Vector3.UP*clampf(offset.y,1.95,2.30)
+	var n:=MeshFactory.pivot(self,anchor)
+	n.name="WallMountedLantern"
+	n.rotation.y=atan2(direction.x,direction.z)
+	used_torch_faces[mount.key]=true
+	var iron:=MeshFactory.material(Color("#514c43"),.64,.72,steel_tex)
+	var plate:=MeshFactory.box(n,Vector3(.34,.48,.13),Vector3(0,-.05,.117),iron)
+	plate.name="WallAnchorPlate"
+	for x in [-.115,.115]:
+		for y in [-.23,.13]:
+			MeshFactory.sphere(n,.032,Vector3(x,y,.046),bronze_mat,Vector3(1,1,.65))
+	# Arm and diagonal scroll: all supports are visibly continuous.
+	var st:=SurfaceTool.new();st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	ExpeditionChestModel.tube(st,PackedVector3Array([Vector3(0,-.07,.075),Vector3(0,-.07,-.12),Vector3(0,.04,-.30),Vector3(0,.15,-.43)]),.034)
+	ExpeditionChestModel.tube(st,PackedVector3Array([Vector3(0,-.26,.075),Vector3(0,-.25,-.11),Vector3(0,-.18,-.27),Vector3(0,.05,-.36)]),.025)
+	var bracket:=MeshFactory.instance(n,st.commit(),iron);bracket.name="IronSupportBracket"
+	var holder:=MeshFactory.pivot(n,Vector3(0,.15,-.43))
+	MeshFactory.cylinder(holder,.145,.07,.17,Vector3(0,-.02,0),bronze_mat)
+	MeshFactory.cylinder(holder,.17,.13,.06,Vector3(0,.09,0),iron)
+	# Caged lantern variant, with metal uprights joined to a real cap.
+	for k in range(4):
+		var angle:=float(k)*TAU/4
+		var p:=Vector3(cos(angle)*.14,.24,sin(angle)*.14)
+		MeshFactory.cylinder(holder,.015,.022,.34,p,iron)
+	MeshFactory.cylinder(holder,.055,.17,.105,Vector3(0,.445,0),iron)
+	MeshFactory.sphere(holder,.045,Vector3(0,.505,0),bronze_mat)
+	ExpeditionScenery.flame(holder,Vector3(0,.11,0),.29,.108)
+	ExpeditionScenery.flame(holder,Vector3(0,.116,0),.19,.062)
 	var light:=OmniLight3D.new()
 	light.light_color=Color("#ffc48a")
-	light.light_energy=2.35
-	light.omni_range=8.0
+	light.light_energy=2.30
+	light.omni_range=8.2
 	light.omni_attenuation=1.3
 	light.shadow_enabled=shadow
-	light.position=Vector3(0,0.20,0)
-	n.add_child(light)
-	torch_lights.append(light)
+	light.position=Vector3(0,.35,-.65)
+	n.add_child(light);torch_lights.append(light)
+	torch_mounts.append({"node":n,"cell":c,"wall":mount.wall,"direction":d,"face":face,"standing":false,"plate":plate,"bracket":bracket})
 
 func marker(parent:Node3D,text:String,height:float=2.15)->Label3D:
 	var l:=Label3D.new()
@@ -227,6 +305,7 @@ func add_camp()->void:
 func add_chest()->void:
 	var n:=MeshFactory.pivot(self,cell_position(CHEST_CELL))
 	n.name="CarvedCoffer"
+	ExpeditionScenery.contact(self,self,n.position,.93,.75)
 	var model:=ExpeditionChestModel.build(n,wood_mat,bronze_mat)
 	chest_lid=model.lid
 	chest_loot=model.loot
@@ -238,6 +317,7 @@ func animate_chest(animated:bool=true)->void:
 
 func add_altar()->void:
 	var n:=MeshFactory.pivot(self,cell_position(ALTAR_CELL))
+	ExpeditionScenery.contact(self,self,n.position,.97,.92)
 	MeshFactory.solid_box(n,Vector3(1.2,0.28,1.2),Vector3(0,0.14,0),stone_mat)
 	MeshFactory.solid_box(n,Vector3(0.75,0.83,0.78),Vector3(0,0.69,0),stone_mat)
 	MeshFactory.box(n,Vector3(1.38,0.20,1.25),Vector3(0,1.16,0),stone_mat)

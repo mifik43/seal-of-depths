@@ -4,8 +4,11 @@ the real apksigner and aapt executable checks in prepare_android_update."""
 import hashlib
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 from unittest.mock import patch, Mock
+
+from test_repair_android_provider import fixture as provider_fixture
 
 from prepare_android_update import (
     PACKAGE, PREVIEW_CERT_SHA256, package_update, verify_metadata,
@@ -49,6 +52,37 @@ class AndroidPackageTests(unittest.TestCase):
         with patch("prepare_android_update.subprocess.run",side_effect=[self.signer(),self.badging(version="13")]):
             with self.assertRaises(ValueError):
                 verify_metadata(self.apk,14,"0.14.0","apksigner","aapt")
+
+    def native_apk(self, suffix=".androidx-startup"):
+        with zipfile.ZipFile(self.apk,"w") as archive:
+            archive.writestr("AndroidManifest.xml",provider_fixture(startup_suffix=suffix))
+
+    def test_native_authorities_and_permissions(self):
+        self.native_apk()
+        permissions=Mock(stdout="uses-permission: name='android.permission.INTERNET'\nuses-permission: name='android.permission.REQUEST_INSTALL_PACKAGES'\n")
+        with patch("prepare_android_update.subprocess.run",side_effect=[self.signer(),self.badging(version="15",version_name="0.15.0"),permissions]):
+            verify_metadata(self.apk,15,"0.15.0","apksigner","aapt")
+
+    def test_native_duplicate_authority_rejected(self):
+        self.native_apk(".fileprovider")
+        with patch("prepare_android_update.subprocess.run",side_effect=[self.signer(),self.badging(version="15",version_name="0.15.0")]):
+            with self.assertRaises(ValueError):
+                verify_metadata(self.apk,15,"0.15.0","apksigner","aapt")
+
+    def test_native_privileged_permissions_rejected(self):
+        self.native_apk()
+        for name in ["INSTALL_PACKAGES","MANAGE_EXTERNAL_STORAGE"]:
+            permissions=Mock(stdout="uses-permission: name='android.permission.INTERNET'\nuses-permission: name='android.permission.REQUEST_INSTALL_PACKAGES'\nuses-permission: name='android.permission."+name+"'\n")
+            with patch("prepare_android_update.subprocess.run",side_effect=[self.signer(),self.badging(version="15",version_name="0.15.0"),permissions]):
+                with self.assertRaises(ValueError):
+                    verify_metadata(self.apk,15,"0.15.0","apksigner","aapt")
+
+    def test_native_missing_permission_rejected(self):
+        self.native_apk()
+        permissions=Mock(stdout="uses-permission: name='android.permission.INTERNET'\n")
+        with patch("prepare_android_update.subprocess.run",side_effect=[self.signer(),self.badging(version="15",version_name="0.15.0"),permissions]):
+            with self.assertRaises(ValueError):
+                verify_metadata(self.apk,15,"0.15.0","apksigner","aapt")
 
     def test_reject_stale_assets(self):
         (self.dest/"update.json").write_text("{}")

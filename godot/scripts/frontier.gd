@@ -112,6 +112,7 @@ func block(c:Vector2i,height:float=3.0)->void:
 func house(c:Vector2i,large:bool)->void:
 	grid.set_point_solid(c,true)
 	var n:=MeshFactory.pivot(self,cell_position(c))
+	ExpeditionScenery.contact(self,self,n.position,2.7,1.0)
 	var h:=3.7 if large else 3.2
 	MeshFactory.solid_box(n,Vector3(3.7,h,3.65),Vector3(0,h/2,0),wall_mat)
 	# Timber framing, recessed plaster panels, tiled eaves and shutters.
@@ -209,12 +210,14 @@ func dark_window()->StandardMaterial3D:
 func fountain(c:Vector2i)->void:
 	grid.set_point_solid(c,true)
 	var n:=MeshFactory.pivot(self,cell_position(c))
+	ExpeditionScenery.contact(self,self,n.position,1.75,1.0)
 	ExpeditionScenery.fountain(n,stone_mat)
 
 func tree(c:Vector2i)->void:
 	grid.set_point_solid(c,true)
 	var n:=MeshFactory.pivot(self,cell_position(c))
 	MeshFactory.solid_box(n,Vector3(.72,4.0,.72),Vector3(0,2.0,0),wood_mat).get_child(0).hide()
+	ExpeditionScenery.contact(self,self,n.position,1.13,.91)
 	ExpeditionScenery.tree(n,4.0+fmod(float(c.x*c.y)*.17,1.2),wood_mat,c.x*139+c.y*47)
 
 func craft_stall(c:Vector2i,kind:String)->void:

@@ -46,6 +46,21 @@ var class_select:OptionButton
 var preview_label:Label
 var sound_button:Button
 var mobile:bool=false
+var menu_bar:PanelContainer
+var category_grid:GridContainer
+var action_grid:GridContainer
+var category_buttons:Dictionary={}
+var game_visible:bool=false
+var dialog_notice:Label
+var settings_sound_enabled:bool=true
+var previous_fighting:bool=false
+var last_target:String=""
+var portrait:bool=false
+var group_back:Button
+var active_group:String=""
+var group_home_title:String=""
+var dialog_search:LineEdit
+var searchable_cards:Array[Control]=[]
 
 func style(bg:Color,border:Color,radius:int=10)->StyleBoxFlat:
 	var b:=StyleBoxFlat.new()
@@ -61,7 +76,7 @@ func style(bg:Color,border:Color,radius:int=10)->StyleBoxFlat:
 
 func build_theme()->Theme:
 	var t:=Theme.new()
-	t.default_font_size=18
+	t.default_font_size=22 if mobile else 17
 	t.set_color("font_color","Label",Color("#e9e9dc"))
 	t.set_stylebox("panel","PanelContainer",style(Color(0.055,0.085,0.14,0.92),Color("#776847"),12))
 	t.set_stylebox("normal","Button",style(Color("#293c42"),Color("#7e7763"),7))
@@ -77,7 +92,7 @@ func build_theme()->Theme:
 func text_label(value:String,size:int=18,color:Color=Color("#e9e9dc"))->Label:
 	var l:=Label.new()
 	l.text=value
-	l.add_theme_font_size_override("font_size",size)
+	l.add_theme_font_size_override("font_size",roundi(size*1.22) if mobile else size)
 	l.add_theme_color_override("font_color",color)
 	l.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	l.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -86,7 +101,10 @@ func text_label(value:String,size:int=18,color:Color=Color("#e9e9dc"))->Label:
 func button(label:String,fn:Callable,disabled:bool=false)->Button:
 	var b:=Button.new()
 	b.text=label
-	b.custom_minimum_size=Vector2(70,43)
+	b.custom_minimum_size=Vector2(70,70 if mobile else 43)
+	b.tooltip_text=label
+	b.clip_text=true
+	b.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	b.disabled=disabled
 	b.focus_mode=Control.FOCUS_NONE
 	b.pressed.connect(fn)
@@ -115,12 +133,16 @@ func horizontal(parent:Control,space:int=5)->HBoxContainer:
 	return h
 
 func bar(parent:Control,color:Color,caption:String)->ProgressBar:
-	parent.add_child(text_label(caption,14,Color("#bdcbd0")))
+	var row:=horizontal(parent,6)
+	var label:=text_label(caption,13,Color("#bdcbd0"))
+	label.custom_minimum_size.x=54
+	row.add_child(label)
 	var b:=ProgressBar.new()
-	b.custom_minimum_size=Vector2(180,17)
+	b.custom_minimum_size=Vector2(70,12)
+	b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	b.show_percentage=false
 	b.add_theme_stylebox_override("fill",style(color,color,4))
-	parent.add_child(b)
+	row.add_child(b)
 	return b
 
 func build(is_mobile:bool,mode:String="auto")->void:
@@ -132,26 +154,43 @@ func build(is_mobile:bool,mode:String="auto")->void:
 	root.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	add_child(root)
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	top_left=panel_at(Control.PRESET_TOP_LEFT,Vector4(14,14,342,235))
-	var tl:=vertical(top_left,4)
-	tl.add_child(text_label("ПЕЧАТЬ ГЛУБИН   /   GODOT 3D",19,Color("#e7cb8f")))
-	status_label=text_label("",16)
+	top_left=panel_at(Control.PRESET_TOP_LEFT,Vector4(10,10,290,168))
+	var tl:=vertical(top_left,3)
+	status_label=text_label("",15,Color("#efdbad"))
+	status_label.max_lines_visible=2
 	tl.add_child(status_label)
-	health_bar=bar(tl,Color("#bc6660"),"Здоровье")
-	mana_bar=bar(tl,Color("#639fc2"),"Мана")
-	xp_bar=bar(tl,Color("#cba269"),"Опыт")
-	stamina_bar=bar(tl,Color("#82b68d"),"Выносливость · Shift")
-	stamina_text=text_label("",14,Color("#c9d6c3"))
+	health_bar=bar(tl,Color("#bc6660"),"HP")
+	mana_bar=bar(tl,Color("#639fc2"),"MP")
+	xp_bar=bar(tl,Color("#cba269"),"XP")
+	stamina_bar=bar(tl,Color("#82b68d"),"Силы")
+	stamina_text=text_label("",13,Color("#c9d6c3"))
 	tl.add_child(stamina_text)
-	party_text=text_label("",14,Color("#9fd5c9"))
+	party_text=text_label("",13,Color("#9fd5c9"))
+	party_text.max_lines_visible=2
 	tl.add_child(party_text)
-	top_right=panel_at(Control.PRESET_TOP_RIGHT,Vector4(-339,14,-14,150))
-	var tr:=vertical(top_right,5)
-	tr.add_child(text_label("ЗАДАНИЕ · ПЕРВАЯ ПЕЧАТЬ",17,Color("#d9c18d")))
-	quest_label=text_label("",16)
+
+	menu_bar=panel_at(Control.PRESET_TOP_RIGHT,Vector4(-540,10,-10,76))
+	category_grid=GridContainer.new()
+	category_grid.columns=4
+	category_grid.add_theme_constant_override("h_separation",5)
+	category_grid.add_theme_constant_override("v_separation",5)
+	menu_bar.add_child(category_grid)
+	for entry in [["hero","♙  Герой"],["party","♟  Отряд"],["world","◆  Мир"],["system","☰  Меню"]]:
+		var key:String=entry[0]
+		var b:=button(entry[1],func():action_requested.emit("menu:"+key))
+		b.custom_minimum_size=Vector2(105,76 if mobile else 44)
+		b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		category_grid.add_child(b)
+		category_buttons[key]=b
+
+	top_right=panel_at(Control.PRESET_TOP_RIGHT,Vector4(-360,85,-10,182))
+	var tr:=vertical(top_right,3)
+	tr.add_child(text_label("ЖУРНАЛ  ·  M",13,Color("#d9c18d")))
+	quest_label=text_label("",14)
+	quest_label.max_lines_visible=3
 	tr.add_child(quest_label)
 
-	crosshair=text_label("+",30,Color("#f1daad"))
+	crosshair=text_label("+",26,Color("#f1daad"))
 	crosshair.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	crosshair.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	root.add_child(crosshair)
@@ -161,60 +200,45 @@ func build(is_mobile:bool,mode:String="auto")->void:
 	crosshair.offset_top=-20
 	crosshair.offset_bottom=20
 
-	bottom=panel_at(Control.PRESET_BOTTOM_RIGHT,Vector4(-890,-308,-12,-12)) if mobile else panel_at(Control.PRESET_CENTER_BOTTOM,Vector4(-583,-235,583,-14))
-	var v:=vertical(bottom,5)
-	target_label=text_label("Подойди к Раданy. E — взаимодействие",19,Color("#f1d89e"))
+	bottom=panel_at(Control.PRESET_BOTTOM_RIGHT,Vector4(-630,-238,-10,-10))
+	var v:=vertical(bottom,4)
+	target_label=text_label("Подойди к Радану. E — взаимодействие",17,Color("#f1d89e"))
 	target_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	target_label.max_lines_visible=2
 	v.add_child(target_label)
-	combat_label=text_label("",16,Color("#f4bca3"))
+	combat_label=text_label("",14,Color("#f4bca3"))
 	combat_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	combat_label.max_lines_visible=2
 	v.add_child(combat_label)
-	message_label=text_label("WASD · Shift — бег · ЛКМ — удар · E · I · K · Esc",16,Color("#bcd0cf"))
+	message_label=text_label("WASD · Shift — бег · ЛКМ — удар · E · I · K · Esc",14,Color("#bcd0cf"))
 	message_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	message_label.max_lines_visible=2
 	v.add_child(message_label)
-	var action_row:=horizontal(v,6)
-	action_row.alignment=BoxContainer.ALIGNMENT_CENTER
-	var specs:=[["interact","E · Действие"],["attack","1 · Атака"],["skill","2 · Навык"],["guard","3 · Защита"],["potion","4 · Зелье"],["ether","6 · Мана"],["retreat","5 · Отступить"],["inventory","I · Рюкзак"],["save","F5 · Сохранить"]]
-	var index:int=0
-	var second_row:HBoxContainer
+	action_grid=GridContainer.new()
+	action_grid.columns=3 if mobile else 4
+	action_grid.add_theme_constant_override("h_separation",5)
+	action_grid.add_theme_constant_override("v_separation",5)
+	v.add_child(action_grid)
+	var specs:=[["interact","E · Действие"],["attack","1 · Удар"],["dodge","Пробел · Уворот"],["skill","2 · Навык"],["guard","3 · Защита"],["potion","4 · Зелье"],["ether","6 · Мана"],["retreat","5 · Отступить"]]
 	for pair in specs:
-		var id:=str(pair[0])
-		var label:String=pair[1]
-		if mobile:
-			label=label.get_slice("·",1).strip_edges()
-		var b:=button(label,func():action_requested.emit(id))
-		if mobile:
-			b.custom_minimum_size=Vector2(122,64)
-			if index==5:
-				second_row=horizontal(v,6)
-				second_row.alignment=BoxContainer.ALIGNMENT_CENTER
-			(second_row if index>=5 else action_row).add_child(b)
-		else:
-			action_row.add_child(b)
-		index+=1
-		buttons[id]=b
-	sound_button=button("Звук",func():action_requested.emit("sound"))
-	(second_row if mobile else action_row).add_child(sound_button)
-	var utility:=horizontal(v,6)
-	utility.alignment=BoxContainer.ALIGNMENT_CENTER
-	for pair in [["skills","K · Навыки"],["build","B · Строить"],["cancel_build","X · Отмена"],["party","P · Спутники"],["map","M · Карта"],["dodge","Пробел · Уворот"],["cloud","⇄ · ЛК / перенос"]]:
 		var id:String=pair[0]
-		var b:=button(str(pair[1]).get_slice("·",1).strip_edges() if mobile else pair[1],func():action_requested.emit(id))
-		if mobile:
-			b.custom_minimum_size=Vector2(112,60)
-		utility.add_child(b)
-		if id=="dodge":
-			buttons[id]=b
-
+		var label:String=pair[1]
+		if mobile:label=label.get_slice("·",1).strip_edges()
+		var b:=button(label,func():action_requested.emit(id))
+		b.custom_minimum_size=Vector2(82,78 if mobile else 42)
+		b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		action_grid.add_child(b)
+		buttons[id]=b
+	# Keep all utility actions reachable through their dedicated sections.
 	touch_controls=panel_at(Control.PRESET_BOTTOM_LEFT,Vector4(12,-340,282,-12))
 	var t:=vertical(touch_controls,4)
-	t.add_child(text_label("Движение / свайп обзор",14))
 	t.add_child(button("Бег / шаг",func():action_requested.emit("run_toggle")))
 	mobile_stick=ExpeditionMobileStick.new()
 	t.add_child(mobile_stick)
+	mobile_stick.custom_minimum_size=Vector2(176,176)
 	mobile_dpad=horizontal(t)
 	mobile_dpad.hide()
-	t.add_child(button("Джойстик / кнопки",func():
+	t.add_child(button("⇄ Движение",func():
 		mobile_stick.release()
 		mobile_stick.visible=not mobile_stick.visible
 		mobile_dpad.visible=not mobile_stick.visible))
@@ -223,7 +247,7 @@ func build(is_mobile:bool,mode:String="auto")->void:
 		var move_id:=str(dir[0])
 		var b:=Button.new()
 		b.text=dir[1]
-		b.custom_minimum_size=Vector2(56,56)
+		b.custom_minimum_size=Vector2(44,74)
 		b.focus_mode=Control.FOCUS_NONE
 		b.button_down.connect(func():Input.action_press(move_id))
 		b.button_up.connect(func():Input.action_release(move_id))
@@ -234,13 +258,23 @@ func build(is_mobile:bool,mode:String="auto")->void:
 	dialog=panel_at(Control.PRESET_CENTER,Vector4(-435,-300,435,300))
 	var outer:=vertical(dialog,7)
 	var header:=horizontal(outer)
+	group_back=button("← Раздел",func():
+		if not active_group.is_empty():action_requested.emit("menu:"+active_group))
+	group_back.hide()
+	header.add_child(group_back)
 	dialog_title=text_label("",24,Color("#e9cc90"))
 	dialog_title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	header.add_child(dialog_title)
-	header.add_child(button("Закрыть",func():close_service()))
+	header.add_child(button("✕",func():close_service()))
+	dialog_search=LineEdit.new()
+	dialog_search.placeholder_text="Поиск по списку…"
+	dialog_search.custom_minimum_size=Vector2(0,55 if mobile else 38)
+	dialog_search.text_changed.connect(_filter_cards)
+	outer.add_child(dialog_search)
+	dialog_search.hide()
 	var scroll:=ScrollContainer.new()
 	service_scroll=scroll
-	scroll.custom_minimum_size=Vector2(0,480)
+	scroll.custom_minimum_size=Vector2(0,0)
 	scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
 	outer.add_child(scroll)
@@ -248,8 +282,66 @@ func build(is_mobile:bool,mode:String="auto")->void:
 	dialog_body.add_theme_constant_override("separation",9)
 	dialog_body.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	scroll.add_child(dialog_body)
+	dialog_notice=text_label("",14,Color("#e7c98f"))
+	dialog_notice.max_lines_visible=3
+	outer.add_child(dialog_notice)
+	dialog_notice.hide()
 	dialog.hide()
+	get_window().set_meta("expedition_scale_owner",get_instance_id())
+	get_window().size_changed.connect(_resize_canvas)
+	root.resized.connect(_layout)
+	bottom.minimum_size_changed.connect(func():_layout.call_deferred())
+	_resize_canvas()
+	_layout()
 	show_creation()
+
+func _resize_canvas()->void:
+	var win:=get_window()
+	if win==null or win.get_meta("expedition_scale_owner",0)!=get_instance_id():return
+	var physical:=win.size
+	var desired:=Vector2i(640,1120) if physical.y>physical.x else Vector2i(1120,640) if mobile else Vector2i(1280,720)
+	if win.content_scale_size!=desired:
+		win.content_scale_size=desired
+	_layout.call_deferred()
+
+func _exit_tree()->void:
+	var win:=get_window()
+	if win!=null and win.get_meta("expedition_scale_owner",0)==get_instance_id():
+		win.remove_meta("expedition_scale_owner")
+
+func _rect(control:Control,rect:Rect2)->void:
+	control.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	control.position=rect.position
+	control.size=rect.size
+
+func _layout()->void:
+	if not is_instance_valid(dialog):return
+	var viewport:=root.size
+	if viewport.x<200 or viewport.y<200:return
+	portrait=viewport.y>viewport.x
+	var margin:=10.0
+	var width:=viewport.x
+	var height:=viewport.y
+	var stats_width:=minf(278.0,width*0.41)
+	_rect(top_left,Rect2(margin,margin,stats_width,172))
+	var menu_width:=minf(550.0,width-stats_width-margin*3)
+	category_grid.columns=2 if portrait or menu_width<450 else 4
+	var menu_height:=177.0 if category_grid.columns==2 and mobile else 112.0 if category_grid.columns==2 else 94.0 if mobile else 62.0
+	_rect(menu_bar,Rect2(width-margin-menu_width,margin,menu_width,menu_height))
+	_rect(top_right,Rect2(width-margin-minf(menu_width,350),menu_height+margin*2,minf(menu_width,350),94))
+	var bottom_width:=minf(620.0,width-(235 if mobile else 20)-margin*2) if mobile else minf(720.0,width*0.70)
+	var action_x:=width-margin-bottom_width if mobile else (width-bottom_width)*0.5
+	action_grid.columns=2 if portrait and mobile else 3 if mobile else 4
+	var minimum_bottom:=bottom.get_combined_minimum_size().y
+	_rect(bottom,Rect2(action_x,height-minimum_bottom-margin,bottom_width,minimum_bottom))
+	var touch_height:=touch_controls.get_combined_minimum_size().y
+	_rect(touch_controls,Rect2(margin,height-touch_height-margin,216,touch_height))
+	var modal_width:=minf(width-2*margin,900)
+	var modal_height:=height-2*margin if portrait else minf(height-2*margin,660)
+	_rect(dialog,Rect2((width-modal_width)*0.5,(height-modal_height)*0.5,modal_width,modal_height))
+	var create_width:=minf(width-2*margin,780)
+	var create_height:=height-2*margin if portrait else minf(height-2*margin,682)
+	_rect(creation,Rect2((width-create_width)*0.5,(height-create_height)*0.5,create_width,create_height))
 
 func make_creation()->void:
 	creation=panel_at(Control.PRESET_CENTER,Vector4(-390,-335,390,335))
@@ -261,7 +353,7 @@ func make_creation()->void:
 	var title:=text_label("ПЕЧАТЬ ГЛУБИН",36,Color("#f0d7a2"))
 	title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	c.add_child(title)
-	var subtitle:=text_label("GODOT 4.8  /  ВЕРСИЯ 0.14 · WEB + ANDROID",16,Color("#bccecb"))
+	var subtitle:=text_label("GODOT 4.8  /  ВЕРСИЯ 0.15 · WEB + ANDROID",16,Color("#bccecb"))
 	subtitle.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	c.add_child(subtitle)
 	c.add_child(text_label("Создай героя. Можно начать с катакомб или охотничьих угодий, тренироваться, развиваться и вернуться к сюжетным заданиям. Сохранения браузерной RPG не заменяются.",17))
@@ -321,7 +413,7 @@ func make_creation()->void:
 	c.add_child(button("Продолжить сохранение Godot",func():resume_requested.emit(),not ExpeditionSave.exists()))
 	c.add_child(button("Личный кабинет · облачные сохранения",func():action_requested.emit("cloud")))
 	if OS.get_name()=="Android" and not OS.has_feature("web"):
-		c.add_child(button("Android · скачать обновление",func():action_requested.emit("android_update")))
+		c.add_child(button("Android · обновление приложения",func():action_requested.emit("android_update")))
 	c.add_child(button("Перенос сохранения между устройствами",func():action_requested.emit("transfer")))
 	c.add_child(button("Совместный поход · отдельный сервер",func():get_tree().change_scene_to_file("res://scenes/network_lab.tscn")))
 	if OS.has_feature("web") or OS.has_feature("mobile"):
@@ -334,29 +426,37 @@ func update_creation_preview()->void:
 	var t:=s.stats()
 	preview_label.text="%d HP  ·  %d MP  ·  АТК %d  ·  ЗАЩ %d\nНавык: %s (%d MP)"%[t.hp,t.mp,t.atk,t.def,ExpeditionState.CLASSES[s.class_id].skill,ExpeditionState.CLASSES[s.class_id].cost]
 
+func set_game_layers(value:bool)->void:
+	top_left.visible=value
+	top_right.visible=value
+	menu_bar.visible=value
+	bottom.visible=value
+	crosshair.visible=value
+	touch_controls.visible=value and mobile
+
 func show_creation()->void:
+	game_visible=false
+	service_open=false
 	creation.show()
-	top_left.hide()
-	top_right.hide()
-	bottom.hide()
-	crosshair.hide()
-	touch_controls.hide()
+	set_game_layers(false)
 	dialog.hide()
 
 func show_game()->void:
+	game_visible=true
+	service_open=false
 	creation.hide()
-	top_left.show()
-	top_right.show()
-	bottom.show()
-	crosshair.show()
-	touch_controls.visible=mobile
+	dialog.hide()
+	set_game_layers(true)
 
 func notify(message:String)->void:
 	message_label.text=message
+	if service_open and is_instance_valid(dialog_notice):
+		dialog_notice.text=message
+		dialog_notice.visible=not message.is_empty()
 
 func refresh(s:ExpeditionState,target:Dictionary)->void:
 	var t:=s.stats()
-	status_label.text="%s · %s %s\nУровень %d · АТК %d · ЗАЩ %d · %d ◉%s"%[s.hero_name,ExpeditionState.RACES[s.race_id].name,ExpeditionState.CLASSES[s.class_id].name,s.level,t.atk,t.def,s.gold,"  ★ "+str(s.points) if s.points>0 else ""]
+	status_label.text="%s · ур. %d\n%d ◉%s"%[s.hero_name,s.level,s.gold,"  ★ "+str(s.points) if s.points>0 else ""]
 	health_bar.max_value=t.hp
 	health_bar.value=s.hp
 	health_bar.tooltip_text="%d/%d HP"%[s.hp,t.hp]
@@ -387,6 +487,16 @@ func refresh(s:ExpeditionState,target:Dictionary)->void:
 		quest_label.text="Печать разрушена. Дорога в Гавань открыта."
 	var fighting:=not s.active_enemy.is_empty()
 	combat_label.visible=fighting
+	for key in category_buttons:category_buttons[key].disabled=fighting
+	category_buttons.hero.text="♙  Герой  ★" if s.points>0 else "♙  Герой"
+	# Exploration has three permanent actions; the battle palette expands in place.
+	buttons.interact.visible=not fighting
+	buttons.dodge.visible=not fighting
+	buttons.retreat.visible=fighting
+	buttons.skill.visible=fighting or s.is_field_region()
+	buttons.guard.visible=fighting or s.is_field_region()
+	buttons.potion.visible=fighting or (s.quantity("potion")>0 and s.hp<t.hp)
+	buttons.ether.visible=fighting or (s.quantity("ether")>0 and s.mp<t.mp)
 	if fighting:
 		var e:Dictionary=ExpeditionState.ENEMIES[s.active_enemy]
 		var p:=s.combat_preview("skill")
@@ -404,49 +514,100 @@ func refresh(s:ExpeditionState,target:Dictionary)->void:
 	buttons.retreat.disabled=not fighting
 	buttons.potion.disabled=s.quantity("potion")==0 or s.hp>=t.hp
 	buttons.ether.disabled=s.quantity("ether")==0 or s.mp>=t.mp
-	buttons.inventory.disabled=fighting
-	buttons.save.disabled=fighting
 	buttons.potion.text=("Зелье ×" if mobile else "4 · Зелье ×")+str(s.quantity("potion"))
 	buttons.ether.text=("Мана ×" if mobile else "6 · Мана ×")+str(s.quantity("ether"))
 
 func clear_service(title:String)->void:
-	if is_instance_valid(mobile_stick):
-		mobile_stick.release()
+	release_inputs()
+	var previous_scroll:=service_scroll.scroll_vertical if service_open and dialog_title.text==title else 0
+	var filter:=dialog_search.text if service_open and dialog_title.text==title else ""
 	service_open=true
+	set_game_layers(false)
+	if not game_visible:creation.hide()
 	dialog_title.text=title
+	group_back.visible=not active_group.is_empty() and title!=group_home_title
+	searchable_cards.clear()
+	dialog_search.hide()
+	dialog_search.text=filter
+	dialog_notice.hide()
+	dialog_notice.text=""
 	for child in dialog_body.get_children():
 		dialog_body.remove_child(child)
 		child.queue_free()
 	dialog.show()
-	service_scroll.set_deferred("scroll_vertical",0)
+	service_scroll.set_deferred("scroll_vertical",previous_scroll)
+
+func set_sound_enabled(enabled:bool)->void:
+	settings_sound_enabled=enabled
+	if is_instance_valid(sound_button):
+		sound_button.text="Звук включён" if enabled else "Звук выключен"
+
+func open_group(group:String,s:ExpeditionState,sound:bool,building:bool)->void:
+	active_group=group
+	group_home_title={"hero":"♙ Герой","party":"♟ Отряд","world":"◆ Мир","system":"☰ Система"}.get(group,"")
+	match group:
+		"hero":
+			clear_service("♙ Герой")
+			var stats:=s.stats()
+			add_text("%s · уровень %d · %d золота"%[s.hero_name,s.level,s.gold],22)
+			add_text("%s · %s | АТК %d · ЗАЩ %d"%[ExpeditionState.RACES[s.race_id].name,ExpeditionState.CLASSES[s.class_id].name,stats.atk,stats.def])
+			add_action("Рюкзак · экипировка и припасы (I)","inventory")
+			add_action("Характеристики и таланты (K) · очки "+str(s.points),"skills")
+			add_text("Ремесленные профессии",19,Color("#d6c498"))
+			for role in ExpeditionCrafting.ROLES:
+				add_text(ExpeditionCrafting.ROLE_NAMES[role]+" · ранг "+str(s.crafting.rank(role))+"/5",15)
+			add_text("Рецепты доступны у мастеров и на ремесленных алтарях.",14)
+		"party":
+			clear_service("♟ Отряд")
+			for role in ["guardian","mystic"]:
+				add_text(ExpeditionCompanion.NAMES[role]+" · "+s.ally_status(role),19)
+			add_action("Спутники · контракты, поручения и навыки (P)","party")
+		"world":
+			clear_service("◆ Мир")
+			add_text(quest_label.text,18)
+			add_action("Карта и журнал заданий (M)","map")
+			add_action("Строительство (B)","build",s.region!="wilds")
+			if building:add_action("Отменить строительство (X)","cancel_build")
+		"system":
+			clear_service("☰ Система")
+			add_action("Сохранить поход (F5)","save")
+			add_action("Личный кабинет и облачные слоты","cloud")
+			add_action("Перенос сохранения между устройствами","transfer")
+			if OS.get_name()=="Android" and not OS.has_feature("web"):
+				add_action("Проверить обновления Android","android_update")
+			sound_button=button("",func():action_requested.emit("sound"))
+			dialog_body.add_child(sound_button)
+			set_sound_enabled(sound)
+			add_text("ПК: WASD, Shift, ЛКМ, E, I, K, P, M. На смартфоне — джойстик и свайп. Меню открываются через четыре значка в верхнем углу.",15)
+		_:close_service()
 
 func update_party(s:ExpeditionState)->void:
 	var info:PackedStringArray=[]
 	for role in ["guardian","mystic"]:
-		if s.companions[role]:
-			info.append(("Рунар" if role=="guardian" else "Эйра")+" "+str(s.ally_focus[role])+"/50")
-	party_text.text=" · ".join(info) if not info.is_empty() else "Без спутников · P"
+		if s.ally_active(role):
+			info.append(ExpeditionCompanion.NAMES[role]+" "+str(s.ally_rank(role))+" ур.")
+	party_text.text=" · ".join(info) if not info.is_empty() else "Отряд пуст · ♟"
 
 func update_stamina(value:float,maximum:float,running:bool)->void:
 	stamina_bar.max_value=maximum
 	stamina_bar.value=value
 	stamina_text.text="%d/%d · %s"%[value,maximum,"Бег" if running else "Шаг"]
 
-func add_tabs(values:Array,selected:String)->void:
+func add_tabs(values:Array,selected:String,prefix:String="filter:")->void:
 	var row:=GridContainer.new()
-	row.columns=4
+	row.columns=2 if portrait else 4
 	row.add_theme_constant_override("h_separation",4)
 	row.add_theme_constant_override("v_separation",4)
 	dialog_body.add_child(row)
 	for pair in values:
 		var id:String=pair[1]
-		var b:=button(pair[0],func():action_requested.emit("filter:"+id),id==selected)
+		var b:=button(pair[0],func():action_requested.emit(prefix+id),id==selected)
 		b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		row.add_child(b)
 
 func add_inventory(s:ExpeditionState,category:String)->void:
 	var grid:=GridContainer.new()
-	grid.columns=2
+	grid.columns=1 if portrait else 2
 	grid.add_theme_constant_override("h_separation",10)
 	grid.add_theme_constant_override("v_separation",10)
 	dialog_body.add_child(grid)
@@ -460,6 +621,7 @@ func add_inventory(s:ExpeditionState,category:String)->void:
 		card.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		card.add_theme_stylebox_override("panel",style(Color("#1a2930"),Color("#53645b"),8))
 		grid.add_child(card)
+		_register_search(card,item.name+" "+item.desc)
 		var box:=vertical(card,4)
 		var heading:=horizontal(box,5)
 		var badge:=text_label({"weapon":"⚔","armor":"⬟","supply":"✚","material":"◆","tool":"⚒","accessory":"◇"}[item.type],25,Color("#ddc68b"))
@@ -497,12 +659,18 @@ func add_action(label:String,action_id:String,disabled:bool=false)->void:
 	dialog_body.add_child(button(label,func():action_requested.emit(action_id),disabled))
 
 func add_row(label:String,description:String,action_text:String,id:String,disabled:bool=false)->void:
-	var row:=horizontal(dialog_body,8)
+	var card:=PanelContainer.new()
+	card.add_theme_stylebox_override("panel",style(Color("#1a2930"),Color("#53645b"),8))
+	dialog_body.add_child(card)
+	_register_search(card,label+" "+description)
+	var row:BoxContainer=vertical(card,5) if portrait else horizontal(card,8)
 	var info:=vertical(row,2)
 	info.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	info.add_child(text_label(label,18,Color("#ebd29c")))
 	info.add_child(text_label(description,15,Color("#c3d0ca")))
-	row.add_child(button(action_text,func():action_requested.emit(id),disabled))
+	var act:=button(action_text,func():action_requested.emit(id),disabled)
+	act.custom_minimum_size.x=clampf(float(action_text.length())*9+30,100,240)
+	row.add_child(act)
 
 func add_map(map_grid:AStarGrid2D,hero:Vector2i,waypoints:Dictionary={})->void:
 	var region:=map_grid.region
@@ -514,7 +682,8 @@ func add_map(map_grid:AStarGrid2D,hero:Vector2i,waypoints:Dictionary={})->void:
 		for x in range(region.position.x,region.end.x):
 			var cell:=Vector2i(x,y)
 			var tile:=ColorRect.new()
-			tile.custom_minimum_size=Vector2(11 if region.size.x>50 else 15 if region.size.x>30 else 18,8 if region.size.y>40 else 10 if region.size.y>24 else 13)
+			var cell_width:=maxf(3.0,minf(18.0,floorf((dialog.size.x-65)/region.size.x)-1))
+			tile.custom_minimum_size=Vector2(cell_width,minf(13,cell_width))
 			tile.mouse_filter=Control.MOUSE_FILTER_IGNORE
 			tile.color=Color("#e2af59") if cell==hero else Color("#5dc8db") if waypoints.has(cell) else Color("#323a43") if map_grid.is_point_solid(cell) else Color("#859787")
 			box.add_child(tile)
@@ -523,9 +692,27 @@ func add_map(map_grid:AStarGrid2D,hero:Vector2i,waypoints:Dictionary={})->void:
 	for c in waypoints:
 		add_text("◆ "+str(c.x)+", "+str(c.y)+" · "+str(waypoints[c]),14)
 
+func _register_search(card:Control,words:String)->void:
+	card.set_meta("search_text",words.to_lower())
+	searchable_cards.append(card)
+	dialog_search.visible=true
+	var needle:=dialog_search.text.strip_edges().to_lower()
+	card.visible=needle.is_empty() or words.to_lower().contains(needle)
+func _filter_cards(query:String)->void:
+	var needle:=query.strip_edges().to_lower()
+	for card in searchable_cards:
+		if is_instance_valid(card):card.visible=needle.is_empty() or str(card.get_meta("search_text","")).contains(needle)
+func _input(event:InputEvent)->void:
+	if service_open and event.is_action_pressed("ui_cancel") and not event.is_echo():
+		get_viewport().set_input_as_handled()
+		close_service()
 func close_service()->void:
 	service_open=false
+	active_group=""
+	group_home_title=""
 	dialog.hide()
+	set_game_layers(game_visible)
+	creation.visible=not game_visible
 	action_requested.emit("close")
 
 
@@ -533,7 +720,7 @@ func release_inputs()->void:
 	if is_instance_valid(mobile_stick):
 		mobile_stick.release()
 	for id in ["move_left","move_right","move_forward","move_back","sprint","look_left","look_right"]:
-		Input.action_release(id)
+		if InputMap.has_action(id):Input.action_release(id)
 
 func show_transfer(code:String)->void:
 	clear_service("Перенос сохранения · ПК / браузер / Android")

@@ -45,6 +45,7 @@ jobs:
           node godot/deploy/test_web_loader.mjs "$RUNNER_TEMP/site"
           node godot/deploy/test_android_update.mjs
           python3 godot/deploy/test_prepare_android_update.py
+          python3 godot/deploy/test_repair_android_provider.py
       - name: Upload static Web preview
         uses: actions/upload-artifact@v4
         with:

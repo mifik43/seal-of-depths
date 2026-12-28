@@ -2,7 +2,7 @@
   const screen=document.getElementById("start-screen"), play=document.getElementById("play"), status=document.getElementById("status"), progress=document.getElementById("progress"), canvas=document.getElementById("canvas"), full=document.getElementById("full"), portrait=document.getElementById("portrait");
   let started=false,loading=false,portraitDismissed=false;
   const coarse=matchMedia("(pointer:coarse)");
-  function orientation(){portrait.classList.toggle("shown",!portraitDismissed&&coarse.matches&&innerHeight>innerWidth*1.12);}
+  function orientation(){portrait.classList.remove("shown");}
   addEventListener("resize",orientation);orientation();
   document.getElementById("portrait-continue").addEventListener("click",()=>{portraitDismissed=true;orientation();});
   full.addEventListener("click",async()=>{

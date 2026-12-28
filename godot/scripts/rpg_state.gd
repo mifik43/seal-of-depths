@@ -2,7 +2,7 @@ class_name ExpeditionState
 extends RefCounted
 ## Pure, testable campaign rules. World and UI may not invent item prices,
 ## damage, experience, or rewards. Separate from the legacy web campaign.
-const VERSION := 10
+const VERSION := 11
 const RACES := {
 	"human": {"name": "Человек", "hp": 6, "mp": 6, "atk": 1, "def": 0},
 	"elf": {"name": "Эльф", "hp": 0, "mp": 14, "atk": 2, "def": 0},
@@ -182,7 +182,8 @@ var resource_ready:Dictionary={}
 var npc_sim:=ExpeditionNpcSimulation.new()
 var crafting:=ExpeditionCrafting.new()
 var buildings:Dictionary={}
-var companions:Dictionary={"guardian":true,"mystic":true}
+var companions:Dictionary={"guardian":false,"mystic":false}
+var ally_roster:Dictionary=ExpeditionCompanionRules.fresh()
 var ally_focus:Dictionary={"guardian":50,"mystic":50}
 var companion_guard:bool=false
 var wild_origin:String="dungeon"
@@ -275,7 +276,8 @@ func new_hero(hero: String, race: String, school: String) -> bool:
 	npc_sim=ExpeditionNpcSimulation.new()
 	crafting=ExpeditionCrafting.new()
 	buildings={}
-	companions={"guardian":true,"mystic":true}
+	companions={"guardian":false,"mystic":false}
+	ally_roster=ExpeditionCompanionRules.fresh()
 	ally_focus={"guardian":50,"mystic":50}
 	companion_guard=false
 	field_discoveries={}
@@ -444,6 +446,7 @@ func claim_quest() -> bool:
 	if not quest_ready() or gold>99975 or quantity("potion")>97 or not active_enemy.is_empty():
 		return false
 	quest=2
+	ally_earn("guardian")
 	gold+=25
 	give("potion",2)
 	award(35)
@@ -576,7 +579,7 @@ func turn(action: String, attack_roll: int, enemy_roll: int) -> Dictionary:
 			mp-=drain
 			lines.append("Проклятие · −"+str(drain)+" MP")
 	if companion_guard:
-		enemy_damage=ceili(enemy_damage*0.65)
+		enemy_damage=ceili(enemy_damage*ally_guard_factor())
 		companion_guard=false
 	hp=maxi(0,hp-enemy_damage)
 	result.enemy_hit=enemy_damage
@@ -641,6 +644,7 @@ func profession(id:String)->bool:
 		give("silver_brew")
 		give("potion",2)
 		herb_stage=2
+		ally_earn("mystic")
 		award(30)
 		return true
 	return false
@@ -842,26 +846,142 @@ func demolish(c:Vector2i)->bool:
 	buildings.erase(key)
 	return true
 
+func ally_owned(role:String)->bool:
+	return ally_roster.has(role) and ExpeditionCompanionRules.owned(ally_roster[role],world_minutes)
+
+func ally_active(role:String)->bool:
+	return ally_roster.has(role) and ExpeditionCompanionRules.active(ally_roster[role],world_minutes)
+
+func ally_mode(role:String)->String:
+	return str(ally_roster.get(role,{}).get("mode","reserve"))
+
+func ally_rank(role:String)->int:
+	return ExpeditionCompanionRules.level(ally_roster.get(role,{}))
+
+func ally_points(role:String)->int:
+	return ExpeditionCompanionRules.points(ally_roster.get(role,{}))
+
+func ally_skill(role:String,id:String)->int:
+	return ExpeditionCompanionRules.skill(ally_roster.get(role,{}),id)
+
+func sync_ally(role:String)->void:
+	var entry:Dictionary=ally_roster[role]
+	if not bool(entry.permanent) and int(entry.until)>0 and int(entry.until)<=world_minutes:
+		entry.until=0
+		entry.mode="reserve"
+	companions[role]=ally_active(role)
+	if role=="guardian" and not companions[role]:companion_guard=false
+
+func ally_status(role:String)->String:
+	if not ally_roster.has(role):return ""
+	var entry:Dictionary=ally_roster[role]
+	var membership:="Постоянный спутник" if entry.permanent else ("Контракт: %d игровых мин. (~%d сек. движения)"%[maxi(0,int(entry.until)-world_minutes),ceili(float(maxi(0,int(entry.until)-world_minutes))*.5)] if ally_owned(role) else ("Доступен после поручения Радану" if role=="guardian" else "Доступна после обучения у Элины"))
+	if not ally_owned(role) and not entry.permanent:membership+=" или найма в Гавани"
+	return "%s · Ур. %d · опыт %d · очки %d · концентрация %d/50 · %s"%[membership,ally_rank(role),entry.xp,ally_points(role),ally_focus[role],ExpeditionCompanionRules.MODES[str(entry.mode)]]
+
+func ally_can_hire(role:String)->bool:
+	return ally_roster.has(role) and region=="frontier" and active_enemy.is_empty() and not ally_owned(role) and gold>=int(ExpeditionCompanionRules.FEES[role]) and world_minutes<=1000000000-ExpeditionCompanionRules.CONTRACT_MINUTES
+
+func ally_hire(role:String)->bool:
+	if not ally_can_hire(role):return false
+	gold-=int(ExpeditionCompanionRules.FEES[role])
+	ally_roster[role].until=world_minutes+ExpeditionCompanionRules.CONTRACT_MINUTES
+	ally_roster[role].mode="follow"
+	ally_focus[role]=50
+	sync_ally(role)
+	return true
+
+func ally_earn(role:String)->bool:
+	if not ally_roster.has(role) or bool(ally_roster[role].permanent):return false
+	if (role=="guardian" and quest!=2) or (role=="mystic" and herb_stage!=2):return false
+	var was_owned:=ally_owned(role)
+	ally_roster[role].permanent=true
+	ally_roster[role].until=0
+	if not was_owned:
+		ally_roster[role].mode="follow"
+		ally_focus[role]=50
+	sync_ally(role)
+	return true
+
+func ally_can_order(role:String,mode:String)->bool:
+	if not ally_owned(role) or not ExpeditionCompanionRules.valid_mode(role,mode) or not active_enemy.is_empty():return false
+	if (mode=="wait" or ally_mode(role)=="wait") and region!="frontier":return false
+	return true
+
+func ally_order(role:String,mode:String)->bool:
+	if not ally_can_order(role,mode):return false
+	ally_roster[role].mode=mode
+	if role=="guardian" and mode in ["avoid","wait","reserve"]:companion_guard=false
+	sync_ally(role)
+	return true
+
+func ally_can_upgrade(role:String,id:String)->bool:
+	return ally_owned(role) and active_enemy.is_empty() and ExpeditionCompanionRules.SKILLS.has(id) and ally_points(role)>0 and ally_skill(role,id)<3
+
+func ally_upgrade(role:String,id:String)->bool:
+	if not ally_can_upgrade(role,id):return false
+	ally_roster[role].skills[id]+=1
+	return true
+
+func ally_gain(role:String,amount:int)->void:
+	if ally_owned(role) and amount>0:
+		ally_roster[role].xp=mini(ExpeditionCompanionRules.MAX_XP,int(ally_roster[role].xp)+amount)
+
+func ally_cost(role:String,action:String)->int:
+	if action=="gather":return maxi(1,6-ally_skill(role,"gathering")-ally_skill(role,"discipline"))
+	var base:=8 if action=="heal" else 4 if action=="guard" else 3
+	return maxi(1,base-ally_skill(role,"discipline"))
+
+func ally_damage(role:String,field:bool=false)->int:
+	return (7 if field and role=="guardian" else 5 if field else 6 if role=="guardian" else 4)+2*ally_skill(role,"power")
+
+func ally_healing(role:String)->int:
+	return 10+4*ally_skill(role,"support")
+
+func ally_guard_factor()->float:
+	return 0.65-0.1*ally_skill("guardian","support")
+
 func ally_action(role:String,action:String)->bool:
-	if not companions.has(role) or not companions[role] or not action in ["attack","guard","heal"]:
+	if not ally_active(role) or ally_mode(role)=="avoid" or not action in ["attack","guard","heal"]:
 		return false
-	var cost:int=8 if action=="heal" else 4 if action=="guard" else 3
-	if int(ally_focus[role])<cost or (action=="heal" and (role!="mystic" or hp>=stats().hp)) or (action=="guard" and role!="guardian"):
+	var mode:=ally_mode(role)
+	if (mode=="guard" and action!="guard") or (mode=="heal" and action!="heal") or (mode=="attack" and action!="attack"):
 		return false
+	var cost:=ally_cost(role,action)
+	if int(ally_focus[role])<cost or (action=="heal" and (role!="mystic" or hp>=stats().hp)) or (action=="guard" and (role!="guardian" or companion_guard)):
+		return false
+	if action in ["attack","guard"] and active_enemy.is_empty() and not is_field_region():return false
+	if action=="attack" and active_enemy!="" and int(enemy_hp.get(active_enemy,0))<=1:return false
 	ally_focus[role]-=cost
 	if action=="heal":
-		hp=mini(stats().hp,hp+10)
+		hp=mini(stats().hp,hp+ally_healing(role))
 	elif action=="guard":
 		companion_guard=true
 	elif active_enemy!="":
 		# A companion assists, but cannot take the final blow or bypass
 		# normal boss-reward and gate logic.
-		enemy_hp[active_enemy]=maxi(1,int(enemy_hp[active_enemy])-(6 if role=="guardian" else 4))
+		enemy_hp[active_enemy]=maxi(1,int(enemy_hp[active_enemy])-ally_damage(role))
+	ally_gain(role,4 if action=="guard" else 5)
+	return true
+
+func ally_gather_resource(role:String,id:String)->bool:
+	if not ally_active(role) or int(ally_focus[role])<ally_cost(role,"gather"):return false
+	if not gather_resource(id):return false
+	ally_focus[role]-=ally_cost(role,"gather")
+	ally_gain(role,7)
 	return true
 
 func advance_world(minutes:int)->void:
+	var previous:=world_minutes
 	world_minutes=mini(1000000000,world_minutes+clampi(minutes,0,1440))
-	npc_sim.advance(clampi(minutes,0,1440))
+	npc_sim.advance(world_minutes-previous)
+	# Slow passive concentration recovery; active abilities consume
+	# substantially more, so a player cannot maintain infinite combat aid.
+	var recovery:=floori(float(world_minutes)/30.0)-floori(float(previous)/30.0)
+	for role in ExpeditionCompanionRules.ROLES:
+		sync_ally(role)
+		if ally_active(role) and recovery>0 and active_enemy.is_empty():
+			ally_focus[role]=mini(50,int(ally_focus[role])+recovery)
 
 func is_night()->bool:
 	var hour:=int(world_minutes%1440)/60
@@ -950,11 +1070,11 @@ func storage_transfer(cell:String,item:String,amount:int,deposit:bool)->bool:
 	return true
 
 func gather_by_ally(role:String,cell:Vector2i)->bool:
-	if region!="wilds" or not companions.get(role,false) or int(ally_focus.get(role,0))<6:
+	if region!="wilds" or not ally_active(role) or int(ally_focus[role])<ally_cost(role,"gather"):
 		return false
-	if not break_natural(cell):
-		return false
-	ally_focus[role]-=6
+	if not break_natural(cell):return false
+	ally_focus[role]-=ally_cost(role,"gather")
+	ally_gain(role,7)
 	return true
 
 func accept_highland()->bool:
@@ -981,7 +1101,7 @@ func claim_highland(reward:String)->bool:
 	return true
 
 func save_data() -> Dictionary:
-	return {"version":VERSION,"hero_name":hero_name,"race":race_id,"class":class_id,"level":level,"xp":xp,"points":points,"gold":gold,"hp":hp,"mp":mp,"training":training.duplicate(),"inventory":inventory.duplicate(),"weapon":weapon,"armor":armor,"accessory":accessory,"enemy_hp":enemy_hp.duplicate(),"quest":quest,"chest":chest_opened,"herbs":herbs_collected,"won":won,"region":region,"frontier_ore":frontier_ore,"frontier_herbs":frontier_herbs,"smith_stage":smith_stage,"herb_stage":herb_stage,"city_reward":city_reward,"talents":talents.duplicate(),"deep_quest":deep_quest,"deep_clues":deep_clues.duplicate(),"deep_runes":deep_runes,"deep_attempts":deep_attempts,"deep_trap":deep_trap,"deep_cache":deep_cache,"deep_reward":deep_reward,"wild_origin":wild_origin,"contracts":contracts.duplicate(true),"field_discoveries":field_discoveries.duplicate(),"world_destroyed":world_destroyed.duplicate(),"resource_ready":resource_ready.duplicate(),"npc_sim":npc_sim.save_data(),"crafting":crafting.save_data(),"buildings":buildings.duplicate(),"companions":companions.duplicate(),"ally_focus":ally_focus.duplicate(),"world_minutes":world_minutes,"camp_stage":camp_stage,"camp_processed":camp_processed,"camp_night_kills":camp_night_kills,"survey_claimed":survey_claimed,"storage":storage.duplicate(true),"highland_quest":highland_quest,"highland_sites":highland_sites.duplicate(),"highland_boss":highland_boss,"highland_reward":highland_reward}
+	return {"version":VERSION,"hero_name":hero_name,"race":race_id,"class":class_id,"level":level,"xp":xp,"points":points,"gold":gold,"hp":hp,"mp":mp,"training":training.duplicate(),"inventory":inventory.duplicate(),"weapon":weapon,"armor":armor,"accessory":accessory,"enemy_hp":enemy_hp.duplicate(),"quest":quest,"chest":chest_opened,"herbs":herbs_collected,"won":won,"region":region,"frontier_ore":frontier_ore,"frontier_herbs":frontier_herbs,"smith_stage":smith_stage,"herb_stage":herb_stage,"city_reward":city_reward,"talents":talents.duplicate(),"deep_quest":deep_quest,"deep_clues":deep_clues.duplicate(),"deep_runes":deep_runes,"deep_attempts":deep_attempts,"deep_trap":deep_trap,"deep_cache":deep_cache,"deep_reward":deep_reward,"wild_origin":wild_origin,"contracts":contracts.duplicate(true),"field_discoveries":field_discoveries.duplicate(),"world_destroyed":world_destroyed.duplicate(),"resource_ready":resource_ready.duplicate(),"npc_sim":npc_sim.save_data(),"crafting":crafting.save_data(),"buildings":buildings.duplicate(),"companions":companions.duplicate(),"ally_roster":ally_roster.duplicate(true),"ally_focus":ally_focus.duplicate(),"world_minutes":world_minutes,"camp_stage":camp_stage,"camp_processed":camp_processed,"camp_night_kills":camp_night_kills,"survey_claimed":survey_claimed,"storage":storage.duplicate(true),"highland_quest":highland_quest,"highland_sites":highland_sites.duplicate(),"highland_boss":highland_boss,"highland_reward":highland_reward}
 
 static func integer(value: Variant, lo: int, hi: int) -> bool:
 	return (typeof(value)==TYPE_INT or typeof(value)==TYPE_FLOAT) and is_finite(float(value)) and float(value)==floor(float(value)) and float(value)>=lo and float(value)<=hi
@@ -1204,6 +1324,21 @@ static func load_data(raw: Variant) -> ExpeditionState:
 	if int(d.version)>=10:
 		s.crafting=ExpeditionCrafting.from_data(d.get("crafting"))
 		if s.crafting==null:return null
+	if int(d.version)>=11:
+		s.ally_roster=ExpeditionCompanionRules.validate(d.get("ally_roster"),s.world_minutes)
+		if s.ally_roster.is_empty():return null
+		for role in ExpeditionCompanionRules.ROLES:
+			if s.companions[role]!=s.ally_active(role):return null
+	else:
+		# Existing v5+ heroes already owned both companions, even if they
+		# had temporarily dismissed one. Preserve progress and ownership.
+		for role in ExpeditionCompanionRules.ROLES:
+			if int(d.version)>=5:
+				s.ally_roster[role].permanent=true
+				s.ally_roster[role].mode="follow" if s.companions[role] else "reserve"
+			else:
+				s.ally_earn(role)
+			s.sync_ally(role)
 	if int(d.version)>=9:
 		s.npc_sim=ExpeditionNpcSimulation.from_data(d.get("npc_sim"))
 		if s.npc_sim==null:return null
@@ -1211,7 +1346,17 @@ static func load_data(raw: Variant) -> ExpeditionState:
 		# One world minute per ten real seconds; at most 8 hours counted.
 		# Artisan catch-up is handled separately, so never double-step it.
 		var away:=clampi(int(Time.get_unix_time_from_system())-int(d.npc_sim.saved_at),0,ExpeditionNpcSimulation.OFFLINE_CAP_SECONDS)
+		var old_minute:=s.world_minutes
 		s.world_minutes=mini(1000000000,s.world_minutes+floori(float(away)/10.0))
+		var offline_minutes:=s.world_minutes-old_minute
+		# Offline world advancement grows crops and workshops, but the
+		# player has not consumed the active contract. Carry its remaining
+		# game minutes forward; expire cleanly at the representable limit.
+		for role in ExpeditionCompanionRules.ROLES:
+			var entry:Dictionary=s.ally_roster[role]
+			if not bool(entry.permanent) and int(entry.until)>old_minute:
+				entry.until=mini(1000000000,int(entry.until)+offline_minutes)
+			s.sync_ally(role)
 	var t:=s.stats()
 	if not integer(d.hp,1,t.hp) or not integer(d.mp,0,t.mp):
 		return null

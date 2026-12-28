@@ -27,6 +27,8 @@ var companion_notice:float=0
 var assist_turn:int=0
 var world_clock:float=0
 var gather_orders:Dictionary={}
+var party_role:String="guardian"
+var party_tab:String="orders"
 var active_workstation:String=""
 var control_mode:String="auto"
 var detected_touch:bool=false
@@ -102,7 +104,7 @@ func _ready()->void:
 	updater=ExpeditionUpdateChecker.new()
 	add_child(updater)
 	updater.update_available.connect(func(manifest:Dictionary):
-		if started:hud.notify("Доступна версия "+str(manifest.version_name)+" · Android в рюкзаке"))
+		if started:hud.notify("Доступна версия "+str(manifest.version_name)+" · Меню → Обновление Android"))
 	updater.startup_check(func():return not started)
 	sfx=ExpeditionSFX.new()
 	add_child(sfx)
@@ -471,35 +473,97 @@ func cancel_build()->void:
 		(dungeon as ExpeditionWilds).hide_preview()
 	hud.notify("Строительство завершено.")
 
+func gather_kind_tool(kind:String)->String:
+	if ExpeditionResources.KINDS.has(kind):return str(ExpeditionResources.KINDS[kind].tool)
+	return ExpeditionResources.natural_tool(kind)
+
+func gather_kinds_in_region()->Array[String]:
+	var kinds:Array[String]=[]
+	if state.region=="wilds":
+		kinds.append_array(["tree","rock","crate"])
+	for entry in dungeon.interactables:
+		var kind:=ExpeditionResources.kind(str(entry.id))
+		if kind!="" and ExpeditionResources.region(str(entry.id))==state.region and kind not in kinds:
+			kinds.append(kind)
+	return kinds
+
+func ally_gather_clear(ally:ExpeditionCompanion,pos:Vector3)->bool:
+	var origin:=ally.global_position
+	var endpoint:=pos+Vector3(0,.45,0)
+	var hit:=ally.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(origin,endpoint,1,[ally.get_rid()]))
+	return hit.is_empty() or origin.distance_to(hit.position)>=origin.distance_to(endpoint)-1.4
+
+func ally_route_reachable(ally:ExpeditionCompanion,pos:Vector3)->bool:
+	# The grid cell may be solid due to a small trunk, but an ally standing
+	# at its edge is already within legitimate hand/tool interaction range.
+	var planar:=Vector2(ally.position.x-pos.x,ally.position.z-pos.z).length()
+	if planar<=2.8 and ally_gather_clear(ally,pos):return true
+	var current:=ally.navigation_cell()
+	var goal:=ExpeditionDungeon.world_cell(pos)
+	if not dungeon.grid.is_in_boundsv(current) or not dungeon.grid.is_in_boundsv(goal):return false
+	var path:=dungeon.grid.get_id_path(current,goal,true)
+	return not path.is_empty() and path[path.size()-1].distance_to(goal)<=1.5
+
 func assign_gather(role:String,kind:String)->bool:
-	if state.region!="wilds" or not state.companions.get(role,false) or int(state.ally_focus.get(role,0))<6 or not kind in ["tree","rock","crate"]:
+	if not allies.has(role) or not state.ally_active(role) or int(state.ally_focus[role])<state.ally_cost(role,"gather") or kind not in gather_kinds_in_region():
 		return false
-	var tool:=ExpeditionResources.natural_tool(kind)
+	var tool:=gather_kind_tool(kind)
 	if tool!="" and state.quantity(tool)==0:return false
-	var area:=dungeon as ExpeditionWilds
+	var ally:ExpeditionCompanion=allies[role]
 	var best:float=19.0
 	var selected:String=""
-	for key in area.structures:
-		var rec:Dictionary=area.structures[key]
-		var distance:=player.position.distance_to(rec.node.position)
-		if rec.natural and rec.kind==kind and distance<best and key not in gather_orders.values():
-			selected=key
-			best=distance
-	if selected=="":
-		return false
+	if ExpeditionResources.KINDS.has(kind):
+		for entry in dungeon.interactables:
+			var id:=str(entry.id)
+			if ExpeditionResources.kind(id)!=kind or ExpeditionResources.region(id)!=state.region or state.resource_remaining(id)>0:continue
+			var def:Dictionary=ExpeditionResources.KINDS[kind]
+			if state.quantity(def.item)+int(def.count)>99:continue
+			var distance:=player.position.distance_to(entry.pos)
+			var key:="node:"+id
+			if distance<best and key not in gather_orders.values() and ally_route_reachable(ally,entry.pos):
+				selected=key
+				best=distance
+	elif state.region=="wilds":
+		var area:=dungeon as ExpeditionWilds
+		for key in area.structures:
+			var rec:Dictionary=area.structures[key]
+			if not rec.natural or rec.kind!=kind:continue
+			var distance:=player.position.distance_to(rec.node.position)
+			if distance<best and key not in gather_orders.values() and ally_route_reachable(ally,rec.node.position):
+				selected=key
+				best=distance
+	if selected=="":return false
 	gather_orders[role]=selected
 	return true
 
 func execute_gather(role:String,ally:ExpeditionCompanion,delta:float)->bool:
-	if state.region!="wilds" or not gather_orders.has(role):
-		return false
-	var area:=dungeon as ExpeditionWilds
+	if not gather_orders.has(role):return false
 	var key:String=gather_orders[role]
-	if not area.structures.has(key) or not state.companions[role] or int(state.ally_focus[role])<6:
+	if not state.ally_active(role) or int(state.ally_focus[role])<state.ally_cost(role,"gather"):
 		gather_orders.erase(role)
 		return false
-	var rec:Dictionary=area.structures[key]
-	var pos:Vector3=rec.node.position
+	var pos:Vector3
+	var rec:Dictionary={}
+	var resource_node:=key.begins_with("node:")
+	var id:=key.trim_prefix("node:")
+	if resource_node:
+		if state.resource_remaining(id)>0 or ExpeditionResources.region(id)!=state.region:
+			gather_orders.erase(role)
+			return false
+		for entry in dungeon.interactables:
+			if str(entry.id)==id:
+				rec=entry
+				break
+		if rec.is_empty():
+			gather_orders.erase(role)
+			return false
+		pos=rec.pos
+	else:
+		if state.region!="wilds" or not (dungeon as ExpeditionWilds).structures.has(key):
+			gather_orders.erase(role)
+			return false
+		rec=(dungeon as ExpeditionWilds).structures[key]
+		pos=rec.node.position
 	if player.position.distance_to(pos)>24:
 		gather_orders.erase(role)
 		hud.notify("Спутник вернулся: ресурс слишком далеко.")
@@ -508,24 +572,58 @@ func execute_gather(role:String,ally:ExpeditionCompanion,delta:float)->bool:
 	ally.phase+=delta
 	ally.action_clock=maxf(0,ally.action_clock-delta)
 	ally.label.text=ExpeditionCompanion.NAMES[role]+" · добывает ресурсы"
-	if ally.position.distance_to(pos)>2.8:
+	var planar:=Vector2(ally.position.x-pos.x,ally.position.z-pos.z).length()
+	var reach:=1.65 if resource_node else 2.8
+	if planar>reach:
 		ally.move_toward_point(delta,pos,3.8)
 		return true
+	# Approaching through a wall is not sufficient; the end of the hit ray
+	# may be the target's own solid body, but not a remote obstruction.
+	if not ally_gather_clear(ally,pos):
+		gather_orders.erase(role)
+		hud.notify("Спутник не может добраться до ресурса.")
+		return false
 	ally.velocity=Vector3.ZERO
 	if ally.action_clock<=0:
 		ally.action_clock=1.0
-		ally.animate("attack")
-		rec.hp=maxi(0,int(rec.hp)-12)
-		if rec.hp==0:
-			if state.gather_by_ally(role,rec.cell):
-				area.remove_structure(key)
-				hud.notify(ExpeditionCompanion.NAMES[role]+" принёс материал · в рюкзаке")
+		ally.animate("gather")
+		if resource_node:
+			if state.ally_gather_resource(role,id):
+				update_resources()
+				hud.notify(ExpeditionCompanion.NAMES[role]+" принёс "+str(ExpeditionState.ITEMS[ExpeditionResources.KINDS[ExpeditionResources.kind(id)].item].name))
 				persist_silent()
 			else:
-				rec.hp=1
-				hud.notify("Добыча отменена: недостаточно места или сил.")
+				hud.notify("Добыча отменена: нужен инструмент или место в рюкзаке.")
 			gather_orders.erase(role)
+		else:
+			rec.hp=maxi(0,int(rec.hp)-12-3*state.ally_skill(role,"gathering"))
+			if rec.hp==0:
+				if state.gather_by_ally(role,rec.cell):
+					(dungeon as ExpeditionWilds).remove_structure(key)
+					hud.notify(ExpeditionCompanion.NAMES[role]+" принёс материал · в рюкзаке")
+					persist_silent()
+				else:
+					rec.hp=1
+					hud.notify("Добыча отменена: недостаточно места, инструмента или сил.")
+				gather_orders.erase(role)
 	return true
+
+func ally_decision(role:String,has_threat:bool,danger:bool=false)->String:
+	var mode:=state.ally_mode(role)
+	var hp_ratio:=float(state.hp)/float(state.stats().hp)
+	if mode in ["avoid","wait","reserve"]:return "follow"
+	if mode=="heal":return "heal" if hp_ratio<0.92 else "follow"
+	if mode=="guard":return "guard" if has_threat else "follow"
+	if mode=="attack":return "attack" if has_threat else "follow"
+	# Explicit priorities always respond to real danger and wounds. The
+	# trained neural policy remains a fallback, not an excuse for inactivity.
+	if role=="mystic" and hp_ratio<0.82:return "heal"
+	if role=="guardian" and has_threat and danger and not state.companion_guard:return "guard"
+	if has_threat:
+		var model:=ExpeditionCompanion.infer(role,[hp_ratio,0.6,0.2,float(state.ally_focus[role])/50.0,1.0,1.0 if danger else .25,1.0])
+		if model=="guard" and role=="guardian" and not state.companion_guard:return "guard"
+		if model=="heal" and role=="mystic" and hp_ratio<0.92:return "heal"
+	return "attack" if has_threat else "follow"
 
 func update_companions(delta:float,paused:bool)->void:
 	var target:ExpeditionWildMob=null
@@ -533,57 +631,68 @@ func update_companions(delta:float,paused:bool)->void:
 	if state.is_field_region():
 		for mob in (dungeon as ExpeditionWilds).field_mobs:
 			var distance:=player.position.distance_to(mob.position)
-			if mob.live and mob.hero_engaged and mob.hot and distance<best:
+			# Defend against genuinely hostile creatures, even if the hero
+			# has not struck first. Neutral animals are never selected.
+			if mob.live and mob.hot and distance<best:
 				best=distance
 				target=mob
+	if target==null and state.active_enemy.is_empty():state.companion_guard=false
 	companion_notice=maxf(0,companion_notice-delta)
 	for role in allies:
 		var ally:ExpeditionCompanion=allies[role]
+		var mode:=state.ally_mode(role)
+		if state.ally_owned(role) and mode=="wait" and state.region=="frontier":
+			var camp:=ExpeditionDungeon.cell_position(Vector2i(3,11))
+			ally.wait_at(camp+Vector3(1.0 if role=="guardian" else -1.0,.86,1.1))
+			continue
 		if not paused and target==null and execute_gather(role,ally,delta):
 			continue
-		ally.update_motion(delta,player,state.companions[role],paused,target)
-		if paused or target==null or not state.companions[role] or ally.action_clock>0 or ally.position.distance_to(player.position)>9:
+		var decision:=ally_decision(role,target!=null,target!=null and target.windup>=0)
+		var chase:ExpeditionWildMob=target if decision=="attack" else null
+		ally.update_motion(delta,player,state.ally_active(role),paused,chase,mode)
+		if paused or not state.ally_active(role) or ally.action_clock>0 or ally.position.distance_to(player.position)>9:
 			continue
-		var distance:=ally.position.distance_to(target.position)
-		var hp_ratio:=float(state.hp)/float(state.stats().hp)
-		var decision:=ExpeditionCompanion.infer(role,[hp_ratio,float(target.health)/float(ExpeditionState.FIELD_MOBS[target.kind].hp),distance/8.0,float(state.ally_focus[role])/50.0,1.0,1.0 if target.hot else 0.0,1.0])
-		# The model suggests; world constraints decide whether to execute.
-		if decision=="attack" and distance<3.1 and ally.sees(target.global_position) and state.ally_action(role,"attack"):
-			ally.action_clock=1.6
-			ally.animate("attack")
-			if target.hit(7 if role=="guardian" else 5) and state.field_kill(target.kind):
-				hud.notify(ExpeditionCompanion.NAMES[role]+" завершил бой · добыча в рюкзаке")
-				persist_silent()
-		elif decision=="heal" and hp_ratio<0.8 and ally.sees(player.position) and state.ally_action(role,"heal"):
+		var distance:=ally.position.distance_to(target.position) if target!=null else INF
+		var reach:=3.1 if role=="guardian" else 5.2
+		if decision=="attack" and target!=null and distance<reach and ally.sees(target.global_position):
+			# A story boss still needs the hero's finishing blow.
+			var amount:=state.ally_damage(role,true)
+			if target.kind=="troll":amount=mini(amount,target.health-1)
+			if amount>0 and state.ally_action(role,"attack"):
+				ally.action_clock=1.6
+				ally.animate("attack")
+				if role=="mystic":ExpeditionEffects.projectile(dungeon,ally.position,target.position,true)
+				if target.hit(amount) and state.field_kill(target.kind):
+					hud.notify(ExpeditionCompanion.NAMES[role]+" завершил бой · добыча в рюкзаке")
+					persist_silent()
+		elif decision=="heal" and ally.sees(player.position) and state.ally_action(role,"heal"):
 			ally.action_clock=3.0
 			ally.animate("heal")
-			hud.notify("Эйра исцеляет · +10 HP")
+			hud.notify("Эйра исцеляет · до +%d HP"%state.ally_healing(role))
 			persist_silent()
 		elif decision=="guard" and state.ally_action(role,"guard"):
 			ally.action_clock=3.0
 			ally.animate("guard")
-			field_guard_time=maxf(field_guard_time,1.4)
 			hud.notify("Рунар прикрывает тебя")
 		else:
 			ally.action_clock=0.6
 	hud.update_party(state)
 
 func companion_turn()->void:
-	if state.active_enemy=="":
-		return
+	if state.active_enemy=="":return
 	assist_turn+=1
-	if assist_turn%2!=0:
-		return
 	for role in allies:
 		var ally:ExpeditionCompanion=allies[role]
-		if not state.companions[role] or ally.position.distance_to(player.position)>6:
-			continue
-		var e:Dictionary=ExpeditionState.ENEMIES[state.active_enemy]
-		var hp_ratio:=float(state.hp)/float(state.stats().hp)
-		var decision:=ExpeditionCompanion.infer(role,[hp_ratio,float(state.enemy_hp[state.active_enemy])/float(e.hp),0.15,float(state.ally_focus[role])/50.0,1.0,1.0 if (state.round_number+1)%3==0 else 0.25,1.0])
+		if not state.ally_active(role) or ally.position.distance_to(player.position)>6:continue
+		var decision:=ally_decision(role,true,(state.round_number+1)%3==0)
+		# Normal auto aid is once per two hero turns; a precise command or
+		# critical wound is acted upon immediately, subject to focus costs.
+		var urgent:=decision=="heal" and float(state.hp)/float(state.stats().hp)<0.5
+		if assist_turn%2!=0 and not urgent and state.ally_mode(role)=="follow":continue
 		if decision in ["attack","guard","heal"] and state.ally_action(role,decision):
 			ally.animate(decision)
 			hud.notify(ExpeditionCompanion.NAMES[role]+" · "+ally.last_decision)
+
 
 func npc_routine(id:String,npc:Dictionary,delta:float)->void:
 	var n:Node3D=npc.node
@@ -595,7 +704,7 @@ func npc_routine(id:String,npc:Dictionary,delta:float)->void:
 	if work:
 		n.rotation.y=PI
 		n.position=n.position.move_toward(npc.home,delta*1.1)
-		MeshFactory.walk_pose(npc.parts,0,0)
+		MeshFactory.walk_pose(npc.parts,phase*1.1,0.0)
 		var cycle:=phase*4.4
 		MeshFactory.joint(npc.parts,"right_arm",-0.6-0.8*maxf(0.0,sin(cycle)) if id=="smith" else -0.75+0.2*sin(cycle))
 		MeshFactory.joint(npc.parts,"left_arm",-0.48+0.09*cos(cycle))
@@ -617,7 +726,7 @@ func npc_routine(id:String,npc:Dictionary,delta:float)->void:
 				n.rotation.y=atan2(-flat.x,-flat.y)
 			MeshFactory.walk_pose(npc.parts,phase*6.4,0.38 if flat.length()>0.004 else 0.0)
 		else:
-			MeshFactory.walk_pose(npc.parts,0,0)
+			MeshFactory.walk_pose(npc.parts,phase*1.1,0.0)
 		MeshFactory.joint(npc.parts,"head",sin(phase*.75)*.14,Vector3.UP)
 		npc.label.text=npc.title+(" · отдыхает" if not daylight and id in ExpeditionCrafting.ROLES else "")
 	npc.entry.pos=n.position
@@ -698,7 +807,7 @@ func update_field(delta:float,paused:bool)->void:
 			if field_guard_time>0:
 				damage=maxi(1,ceili(damage*0.33))
 			if state.companion_guard:
-				damage=ceili(damage*0.65)
+				damage=ceili(damage*state.ally_guard_factor())
 				state.companion_guard=false
 			state.hp=maxi(0,state.hp-damage)
 			hud.notify("%s атакует · −%d HP"%[ExpeditionState.FIELD_MOBS[mob.kind].name,damage])
@@ -878,7 +987,7 @@ func action(id:String)->void:
 		return
 	if id=="android_update":
 		if OS.get_name()=="Android" and not OS.has_feature("web") and (not started or state.active_enemy.is_empty()):
-			OS.shell_open(ExpeditionUpdateChecker.DOWNLOAD_PAGE)
+			updater.manual_check()
 		return
 	if id=="cloud":
 		open_cloud()
@@ -898,6 +1007,12 @@ func action(id:String)->void:
 	if not started:
 		if id=="close":panel_id=""
 		return
+	if id.begins_with("menu:"):
+		if state.active_enemy.is_empty():
+			panel_id=id
+			player.lock_controls(true)
+			hud.open_group(id.trim_prefix("menu:"),state,sfx.enabled,build_mode!="")
+		return
 	if id=="cancel_build":
 		cancel_build()
 		return
@@ -906,7 +1021,7 @@ func action(id:String)->void:
 		return
 	if id=="sound":
 		sfx.enabled=not sfx.enabled
-		hud.sound_button.text="Звук" if sfx.enabled else "Без звука"
+		hud.set_sound_enabled(sfx.enabled)
 		return
 	if id=="close":
 		panel_id=""
@@ -1075,6 +1190,18 @@ func handle_service(id:String)->void:
 			hud.notify("Путь пока закрыт. Проверь условия перехода в атласе.")
 		return
 	var ok:=false
+	if id.begins_with("party_role:") and panel_id=="party":
+		var chosen:=id.trim_prefix("party_role:")
+		if chosen in ExpeditionCompanionRules.ROLES:
+			party_role=chosen
+			open_panel("party")
+		return
+	if id.begins_with("party_tab:") and panel_id=="party":
+		var chosen:=id.trim_prefix("party_tab:")
+		if chosen in ["orders","gather","skills"]:
+			party_tab=chosen
+			open_panel("party")
+		return
 	if id.begins_with("gather:") and panel_id=="party":
 		var parts:PackedStringArray=id.split(":")
 		if parts.size()==3 and assign_gather(parts[1],parts[2]):
@@ -1083,8 +1210,9 @@ func handle_service(id:String)->void:
 		else:
 			hud.notify("Нет подходящего ресурса поблизости или сил у спутника.")
 		return
-	if id=="cancel_order" and panel_id=="party":
-		gather_orders.clear()
+	if (id=="cancel_order" or id.begins_with("cancel_order:")) and panel_id=="party":
+		if id=="cancel_order":gather_orders.clear()
+		else:gather_orders.erase(id.trim_prefix("cancel_order:"))
 		open_panel("party")
 		return
 	if id.begins_with("blueprint:") and panel_id=="build":
@@ -1094,11 +1222,20 @@ func handle_service(id:String)->void:
 			hud.close_service()
 			hud.notify("Режим строительства · "+str(ExpeditionBuildRules.BLUEPRINTS[kind].name)+" · ЛКМ/E поставить · X отменить")
 		return
-	if id.begins_with("ally:") and panel_id=="party":
-		var role:=id.trim_prefix("ally:")
-		if state.companions.has(role):
-			state.companions[role]=not state.companions[role]
-			persist_silent()
+	if panel_id=="party" and (id.begins_with("ally:") or id.begins_with("ally_hire:") or id.begins_with("ally_order:") or id.begins_with("ally_upgrade:")):
+		var parts:PackedStringArray=id.split(":")
+		if parts.size()>=2 and parts[1] in ExpeditionCompanionRules.ROLES:
+			var role:String=parts[1]
+			var changed:=false
+			if parts[0]=="ally_hire" and parts.size()==2:changed=state.ally_hire(role)
+			elif parts[0]=="ally_order" and parts.size()==3:changed=state.ally_order(role,parts[2])
+			elif parts[0]=="ally_upgrade" and parts.size()==3:changed=state.ally_upgrade(role,parts[2])
+			elif parts[0]=="ally" and parts.size()==2:changed=state.ally_order(role,"reserve" if state.ally_active(role) else "follow")
+			if changed:
+				gather_orders.erase(role)
+				hud.notify("Спутник принял решение.")
+				persist_silent()
+			else:hud.notify("Действие недоступно: проверь договор, место или очки.")
 			open_panel("party")
 		return
 	if id.begins_with("filter:") and panel_id=="inventory":
@@ -1227,7 +1364,7 @@ func open_panel(id:String)->void:
 			if state.quest==0:
 				hud.add_action("Принять поручение","accept")
 			elif state.quest_ready():
-				hud.add_text("Ты выполнил поручение. Награда: 25 золота, 35 опыта и два зелья.")
+				hud.add_text("Ты выполнил поручение. Награда: 25 золота, 35 опыта, два зелья и постоянный спутник Рунар.")
 				hud.add_action("Забрать награду","claim")
 			elif state.quest==2:
 				hud.add_text("«Город будет помнить тебя, путник». Поручение завершено.")
@@ -1247,9 +1384,10 @@ func open_panel(id:String)->void:
 		"altar":
 			hud.clear_service("Алтарь ремесла")
 			hud.add_text("Шесть независимых профессий. Опыт и разнообразие изготовленных вещей открывают новые рецепты.")
-			hud.add_action("Базовые рецепты","prof_role:",craft_role=="")
+			var professions:Array=[["Базовые",""]]
 			for role in ExpeditionCrafting.ROLES:
-				hud.add_action(ExpeditionCrafting.ROLE_NAMES[role]+" · "+str(state.crafting.rank(role))+"/5","prof_role:"+role,craft_role==role)
+				professions.append([ExpeditionCrafting.ROLE_NAMES[role]+" · "+str(state.crafting.rank(role))+"/5",role])
+			hud.add_tabs(professions,craft_role,"prof_role:")
 			if craft_role!="":
 				draw_profession(craft_role)
 				return
@@ -1352,14 +1490,38 @@ func open_panel(id:String)->void:
 				hud.add_row(entry.name," · ".join(req),"Выбрать","blueprint:"+kind,not available)
 		"party":
 			hud.clear_service("Спутники · P")
-			hud.add_text("Две обученные локальные нейросети выбирают действия без интернета. Спутники помогают в боях, но не убивают сюжетных боссов вместо героя. Концентрация восстанавливается у костра.")
-			for role in ["guardian","mystic"]:
-				hud.add_row(ExpeditionCompanion.NAMES[role],"Концентрация %d/50 · %s"%[state.ally_focus[role], "прикрывает и атакует" if role=="guardian" else "лечит и атакует"],"Отпустить" if state.companions[role] else "Позвать","ally:"+role)
-				if state.region=="wilds" and state.companions[role]:
-					hud.add_action("Отправить "+ExpeditionCompanion.NAMES[role]+" за деревом","gather:"+role+":tree",state.ally_focus[role]<6 or state.quantity("hatchet")==0)
-					hud.add_action("Отправить за камнем","gather:"+role+":rock",state.ally_focus[role]<6 or state.quantity("pickaxe")==0)
-			if not gather_orders.is_empty():
-				hud.add_action("Отменить заказы","cancel_order")
+			hud.add_tabs([["Рунар","guardian"],["Эйра","mystic"]],party_role,"party_role:")
+			var role:=party_role
+			hud.add_text(ExpeditionCompanion.NAMES[role],22,Color("#dcca8b"))
+			hud.add_text(state.ally_status(role),16)
+			if not state.ally_owned(role):
+				hud.add_text("Рунар вступает навсегда после задания Радана. Эйра — после обучения у Элины. Нанять можно в Речной Гавани на один игровой день (~12 минут движения); время вне игры не расходует договор.",16)
+				hud.add_action("Нанять · %d золота"%ExpeditionCompanionRules.FEES[role],"ally_hire:"+role,not state.ally_can_hire(role))
+				return
+			hud.add_tabs([["Приказы","orders"],["Добыча","gather"],["Умения","skills"]],party_tab,"party_tab:")
+			match party_tab:
+				"orders":
+					for mode in ["follow","attack","guard","heal","avoid","wait"]:
+						if not ExpeditionCompanionRules.valid_mode(role,mode):continue
+						hud.add_action(ExpeditionCompanionRules.MODES[mode],"ally_order:"+role+":"+mode,not state.ally_can_order(role,mode) or state.ally_mode(role)==mode)
+					hud.add_text("Защита, лечение и атака требуют концентрации. Ждущего в городе спутника можно вернуть там же.",15)
+					if gather_orders.has(role):hud.add_action("Отменить поручение","cancel_order:"+role)
+				"gather":
+					hud.add_text("Выбери ресурс в текущей области. Спутник доберётся до ближайшего подходящего объекта; инструмент должен быть в рюкзаке.",16)
+					if not state.ally_active(role):
+						hud.add_text("Спутник не в отряде. Сначала отдай приказ сопровождать тебя.")
+					else:
+						for kind in gather_kinds_in_region():
+							var tool:=gather_kind_tool(kind)
+							var blocked:bool=state.ally_focus[role]<state.ally_cost(role,"gather") or (tool!="" and state.quantity(tool)==0)
+							hud.add_action(str(ExpeditionCompanionRules.GATHER_NAMES[kind])+(" · нужен "+ExpeditionResources.TOOLS[tool] if tool!="" and state.quantity(tool)==0 else ""),"gather:"+role+":"+kind,blocked)
+						if gather_kinds_in_region().is_empty():hud.add_text("Здесь нет подходящих ресурсов.")
+						if gather_orders.has(role):hud.add_action("Отменить поручение","cancel_order:"+role)
+				"skills":
+					hud.add_text("Уровень %d · очки развития: %d"%[state.ally_rank(role),state.ally_points(role)],19)
+					for skill in ExpeditionCompanionRules.SKILLS:
+						hud.add_row(str(ExpeditionCompanionRules.SKILLS[skill]),"%d/3 · очки: %d"%[state.ally_skill(role,skill),state.ally_points(role)],"Улучшить","ally_upgrade:"+role+":"+skill,not state.ally_can_upgrade(role,skill))
+
 		"inventory":
 			hud.clear_service("Рюкзак · снаряжение и припасы")
 			hud.add_text("%d золота · %d видов предметов · уровень %d"%[state.gold,state.inventory.size(),state.level],17)
@@ -1456,7 +1618,7 @@ func open_panel(id:String)->void:
 			draw_profession("smith")
 		"herbalist":
 			hud.clear_service("Элина · обучение травничеству")
-			hud.add_text("«Я выдам нож травника. На юге от дороги растёт серебролист. Собери три стебля; я научу тебя готовить настой».")
+			hud.add_text("«Я выдам нож травника. На юге от дороги растёт серебролист. Собери три стебля; я научу тебя готовить настой. После задания Эйра станет постоянной спутницей».")
 			if state.herb_stage==0:
 				hud.add_action("Начать обучение","herb_accept")
 			elif state.herb_stage==1:

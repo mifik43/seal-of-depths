@@ -12,7 +12,8 @@ const SPAWNS:={
 const DISCOVERY_CELLS:={"grove":Vector2i(13,8),"marsh":Vector2i(18,20),"ruins":Vector2i(29,12),"ridge":Vector2i(43,7),"quarry":Vector2i(52,6),"south":Vector2i(36,36)}
 var field_mobs:Array[ExpeditionWildMob]=[]
 var world_rng:=RandomNumberGenerator.new()
-var soil:StandardMaterial3D
+var soil:Material
+var landscape_body:StaticBody3D
 var structures:Dictionary={}
 var preview:MeshInstance3D
 var field_env:Environment
@@ -29,11 +30,9 @@ func build()->void:
 	bronze_mat=MeshFactory.material(Color("#bba26c"),0.51,0.5)
 	magic_mat=MeshFactory.glow(Color("#b8e4d6"),0.7)
 	foliage=MeshFactory.material(Color("#49764a"),0.98)
-	soil=MeshFactory.material(Color("#a19779"),0.97,0,paving_tex,Vector3(5,1,1))
+	soil=ExpeditionScenery.natural_trail()
 	# Photogrammetric terrain with large-scale natural colour variation.
-	var field_mat:=ExpeditionScenery.natural_ground()
-	var land:=MeshFactory.solid_box(self,Vector3(244,0.5,172),Vector3(120,-0.25,84),MeshFactory.material(Color("#64734a")))
-	(land.get_child(0) as MeshInstance3D).material_override=field_mat
+	build_landscape()
 	# Boundaries are physical low rock ridges with scenic terrain beyond.
 	for y in range(WILD_SIZE.y):
 		for x in range(WILD_SIZE.x):
@@ -62,7 +61,7 @@ func build()->void:
 	for y in range(22,25):
 		for x in range(15,18):
 			grid.set_point_solid(Vector2i(x,y),true)
-	var water_mat:=MeshFactory.material(Color("#487f89"),0.24,0.12)
+	var water_mat:=ExpeditionScenery.water_material()
 	MeshFactory.cylinder(self,6.1,6.1,0.035,Vector3(64,0.035,92),water_mat)
 	for y in range(22,25):
 		for x in range(15,18):
@@ -80,7 +79,7 @@ func build()->void:
 	for id in DISCOVERY_CELLS:
 		service(DISCOVERY_CELLS[id],"discover:"+id,ExpeditionState.LOCATIONS[id])
 	# Stone arches and collapsed watchtower, not a row of cubes.
-	var tower:=MeshFactory.pivot(self,cell_position(Vector2i(30,13)))
+	var tower:=MeshFactory.pivot(self,ground_point(Vector2i(30,13)))
 	grid.set_point_solid(Vector2i(30,13),true)
 	var stone_body:=MeshFactory.solid_box(tower,Vector3(2.4,4.0,2.4),Vector3(0,2,0),stone_mat)
 	(stone_body.get_child(0) as MeshInstance3D).hide()
@@ -94,7 +93,7 @@ func build()->void:
 	service(Vector2i(8,29),"build_plot","Южный участок · строительство")
 	service(Vector2i(35,35),"camp","Южный костёр")
 	for id in ExpeditionResources.WILD_NODES:
-		add_resource(id,cell_position(ExpeditionResources.WILD_NODES[id][1]))
+		add_resource(id,ground_point(ExpeditionResources.WILD_NODES[id][1]))
 	grass_clumps()
 	environment_outside()
 	for child in get_children():
@@ -128,47 +127,114 @@ func apply_daylight(minutes:int)->void:
 			sky.sky_horizon_color=Color("#40506b").lerp(Color("#d6c6a1"),sun)
 			sky.ground_horizon_color=Color("#35483f").lerp(Color("#a8b48d"),sun)
 
+func terrain_height(x:float,z:float)->float:
+	# Gentle hills and a wooded ridgeline. A smooth mask protects the
+	# arrival and caravan camp, the lake, and both build plots completely.
+	var hill:=1.4+1.24*sin(x*.036+z*.024)+.82*cos(z*.061-x*.014)+.55*sin((x+z)*.081)
+	hill+=2.65*exp(-pow((x-180.0)/29,2.0)-pow((z-35.0)/25,2.0))
+	hill+=1.80*exp(-pow((x-114.0)/31,2.0)-pow((z-83.0)/29,2.0))
+	var f:=smoothstep(35.0,56.0,x)*smoothstep(12.0,26.0,Vector2(x-64,z-92).length())
+	var near_edge:=minf(minf(x,240.0-x),minf(z,168.0-z))
+	f*=smoothstep(3.0,12.0,near_edge)
+	for r in ExpeditionBuildRules.PLOTS:
+		var low:=Vector2(r.position)*CELL-Vector2(2,2)
+		var high:=Vector2(r.end)*CELL-Vector2(2,2)
+		var outside:=Vector2(maxf(maxf(low.x-x,x-high.x),0.0),maxf(maxf(low.y-z,z-high.y),0.0)).length()
+		f*=smoothstep(2.0,10.0,outside)
+	# Keep physical sign/return points and the traversable first road flat.
+	f*=smoothstep(2.2,9.0,Vector2(x-228,z-76).length())
+	return maxf(-.19,hill)*f
+
+func ground_height(pos:Vector3)->float:
+	return terrain_height(pos.x,pos.z)
+
+func ground_point(c:Vector2i)->Vector3:
+	var p:=cell_position(c);p.y=ground_height(p);return p
+
+func build_landscape()->void:
+	var verts:=PackedVector3Array()
+	var normals:=PackedVector3Array()
+	var tangents:=PackedFloat32Array()
+	var uvs:=PackedVector2Array()
+	var indices:=PackedInt32Array()
+	var nx:=123;var nz:=87
+	for iz in range(nz):
+		for ix in range(nx):
+			var x:=float(ix*2)-2;var z:=float(iz*2)-2
+			var h:=terrain_height(x,z)
+			verts.append(Vector3(x,h,z))
+			var dx:=(terrain_height(x+.25,z)-terrain_height(x-.25,z))*.5/.25
+			var dz:=(terrain_height(x,z+.25)-terrain_height(x,z-.25))*.5/.25
+			normals.append(Vector3(-dx,1,-dz).normalized())
+			var tangent:=Vector3(1,dx,0).normalized()
+			tangents.append_array(PackedFloat32Array([tangent.x,tangent.y,tangent.z,1.0]))
+			uvs.append(Vector2(x*.25,z*.25))
+	for iz in range(nz-1):
+		for ix in range(nx-1):
+			var i:=iz*nx+ix;indices.append_array(PackedInt32Array([i,i+1,i+nx,i+1,i+nx+1,i+nx]))
+	var arrays:Array=[];arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX]=verts;arrays[Mesh.ARRAY_NORMAL]=normals
+	arrays[Mesh.ARRAY_TANGENT]=tangents;arrays[Mesh.ARRAY_TEX_UV]=uvs
+	arrays[Mesh.ARRAY_INDEX]=indices
+	var mesh:=ArrayMesh.new();mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+	landscape_body=StaticBody3D.new();landscape_body.name="RollingLandscapeCollider"
+	landscape_body.collision_layer=1;landscape_body.collision_mask=0;add_child(landscape_body)
+	MeshFactory.instance(landscape_body,mesh,ExpeditionScenery.natural_ground()).name="RollingWoodlandTerrain"
+	var shape:=mesh.create_trimesh_shape() as ConcavePolygonShape3D
+	shape.backface_collision=true
+	var collider:=CollisionShape3D.new();collider.shape=shape;landscape_body.add_child(collider)
+
+func npc(c:Vector2i,id:String,caption:String,tint:Color,drift:Vector3)->void:
+	super.npc(c,id,caption,tint,drift)
+	var info:Dictionary=npcs[id]
+	info.node.position.y=ground_height(info.node.position)
+	info.home=info.node.position;info.entry.pos=info.node.position
+
+func service(c:Vector2i,id:String,caption:String)->void:
+	super.service(c,id,caption)
+	var rec:Dictionary=interactables.back()
+	var node:Node3D=get_child(get_child_count()-1)
+	node.position.y=ground_height(node.position);rec.pos=node.position
+
 func path(points:Array,width:float)->void:
-	var curve:=Curve3D.new()
-	curve.bake_interval=1.0
-	for p in points:
-		curve.add_point(p)
+	var curve:=Curve3D.new();curve.bake_interval=.75
+	for p in points:curve.add_point(p)
 	var baked:=curve.get_baked_points()
-	var st:=SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var st:=SurfaceTool.new();st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in range(baked.size()-1):
-		var a:Vector3=baked[i]
-		var b:Vector3=baked[i+1]
-		var side:=Vector3(-(b.z-a.z),0,b.x-a.x).normalized()*width*0.5
-		for v in [a-side,a+side,b+side,a-side,b+side,b-side]:
-			st.set_normal(Vector3.UP)
-			st.set_uv(Vector2(v.x,v.z)*0.25)
-			st.add_vertex(v)
-	var mesh:=st.commit()
-	MeshFactory.instance(self,mesh,soil)
+		var a:Vector3=baked[i];var b:Vector3=baked[i+1]
+		var side:=Vector3(-(b.z-a.z),0,b.x-a.x).normalized()*width*.5
+		var verts:=[a-side,a+side,b+side,a-side,b+side,b-side]
+		var uvs:=[Vector2(0,i*.22),Vector2(1,i*.22),Vector2(1,(i+1)*.22),Vector2(0,i*.22),Vector2(1,(i+1)*.22),Vector2(0,(i+1)*.22)]
+		for j in range(6):
+			var v:Vector3=verts[j];v.y=ground_height(v)+.065
+			st.set_normal(Vector3.UP);st.set_uv(uvs[j]);st.add_vertex(v)
+	var mesh:=st.commit();MeshFactory.instance(self,mesh,soil).name="ContouredEarthTrail"
 
 func broadleaf(c:Vector2i)->void:
 	grid.set_point_solid(c,true)
-	var n:=MeshFactory.pivot(self,cell_position(c))
+	var n:=MeshFactory.pivot(self,ground_point(c))
 	var h:=world_rng.randf_range(3.8,5.8)
 	var body:=MeshFactory.solid_box(n,Vector3(0.68,h,0.68),Vector3(0,h/2,0),wood_mat)
 	(body.get_child(0) as MeshInstance3D).hide()
+	ExpeditionScenery.contact(n,self,n.position,1.12,.91)
 	ExpeditionScenery.tree(n,h,wood_mat,c.x*139+c.y*53+47363)
 	register_structure(c,"tree",n,true)
 
 func boulder(c:Vector2i)->void:
 	grid.set_point_solid(c,true)
-	var n:=MeshFactory.pivot(self,cell_position(c))
+	var n:=MeshFactory.pivot(self,ground_point(c))
 	var b:=MeshFactory.solid_box(n,Vector3(2.7,1.7,2.45),Vector3(0,0.85,0),stone_mat)
 	(b.get_child(0) as MeshInstance3D).hide()
 	for i in range(3):
 		var mesh:=MeshFactory.rugged_rock(n,world_rng.randf_range(0.85,1.28),Vector3((i-1)*0.62,0.63+0.13*i,0.24*i),stone_mat,Vector3(1.15,0.83,0.95),c.x+c.y+i)
 		mesh.rotation=Vector3(0.4*i,0.7*i,0.16*i)
+	ExpeditionScenery.contact(n,self,n.position,1.56,1.0)
 	register_structure(c,"rock",n,true)
 
 func tent(c:Vector2i)->void:
 	grid.set_point_solid(c,true)
-	var n:=MeshFactory.pivot(self,cell_position(c))
+	var n:=MeshFactory.pivot(self,ground_point(c))
 	var fabric:=MeshFactory.material(Color("#ad9871"),0.91,0,timber_tex)
 	var b:=MeshFactory.solid_box(n,Vector3(3.0,2.0,3.0),Vector3(0,1,0),wood_mat)
 	(b.get_child(0) as MeshInstance3D).hide()
@@ -182,17 +248,12 @@ func grass_clumps()->void:
 	var mm:=MultiMesh.new()
 	mm.transform_format=MultiMesh.TRANSFORM_3D
 	mm.use_colors=true
-	var blade:=PrismMesh.new()
-	blade.size=Vector3(0.10,0.40,0.05)
-	var mat:=StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo=true
-	mat.roughness=1.0
-	mat.cull_mode=BaseMaterial3D.CULL_DISABLED
-	blade.material=mat
+	var blade:=ExpeditionScenery.grass_mesh()
 	mm.mesh=blade
 	var transforms:Array[Transform3D]=[]
-	for i in range(4200):
-		var p:=Vector3(world_rng.randf_range(4,236),0.17,world_rng.randf_range(4,164))
+	for i in range(3600):
+		var p:=Vector3(world_rng.randf_range(4,236),0,world_rng.randf_range(4,164))
+		p.y=ground_height(p)+.02
 		var cell:=world_cell(p)
 		if grid.is_point_solid(cell) or absf(p.z-56)<2.9 or p.x<26:
 			continue
@@ -204,12 +265,14 @@ func grass_clumps()->void:
 		mm.set_instance_color(i,Color("#4c6b36").lerp(Color("#a3ae57"),world_rng.randf()))
 	var holder:=MultiMeshInstance3D.new()
 	holder.multimesh=mm
+	holder.material_override=ExpeditionScenery.grass_material()
+	holder.name="SwayingGrassTufts"
 	holder.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(holder)
 
 func crate(c:Vector2i)->void:
 	grid.set_point_solid(c,true)
-	var n:=MeshFactory.pivot(self,cell_position(c))
+	var n:=MeshFactory.pivot(self,ground_point(c))
 	MeshFactory.solid_box(n,Vector3(1.0,0.9,1.0),Vector3(0,0.45,0),wood_mat)
 	for x in [-0.38,0.38]:
 		MeshFactory.box(n,Vector3(0.12,0.98,1.05),Vector3(x,0.45,0),bronze_mat)
@@ -245,7 +308,7 @@ func sync_construction(s:ExpeditionState)->void:
 			spawn_building(s.buildings[key],ExpeditionBuildRules.parse_cell(key))
 
 func spawn_building(kind:String,c:Vector2i)->void:
-	var n:=MeshFactory.pivot(self,cell_position(c))
+	var n:=MeshFactory.pivot(self,ground_point(c))
 	var def:Dictionary=ExpeditionBuildRules.BLUEPRINTS[kind]
 	grid.set_point_solid(c,def.solid)
 	match kind:
