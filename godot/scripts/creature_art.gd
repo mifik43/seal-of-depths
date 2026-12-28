@@ -396,6 +396,12 @@ static func build_quadruped(model:Node3D,ram:bool=false)->Dictionary:
 		for fore in [true,false]:
 			legs.append(leg(body,fore,float(side),ram,fur))
 	var rig:Dictionary={"body":body,"head":head,"jaw":jaw,"ears":ears,"tail":tail,"legs":legs,"ram":ram}
+	# Keep the old joint controls for compatibility with the AI/pose callers,
+	# but render one textured, continuously weighted skin instead.
+	var detailed:=ExpeditionFaunaArt.build(model,ram)
+	if not detailed.is_empty():
+		for old_mesh in body.find_children("*","MeshInstance3D",true,false):old_mesh.hide()
+		rig["detail"]=detailed
 	pose(rig,0,0,false,0)
 	return rig
 
@@ -451,6 +457,7 @@ static func pose(rig:Dictionary,time:float,motion:float,hot:bool,attack:float,ga
 		upper.rotation.x=up_angle
 		lower.rotation.x=absolute_low-up_angle
 		paw.rotation.x=-absolute_low+.12*maxf(0.0,sin(phase))*speed
+	ExpeditionFaunaArt.pose(rig.get("detail",{}),time,speed,hot,bite,p)
 
 ## The remaining wild monsters receive topology appropriate to their nature:
 ## angular crystalline geometry for the icy spirit, a veined wet irregular

@@ -12,6 +12,9 @@ var pet_clock:float=0.0
 var pet_name_edit:LineEdit
 var field_cooldowns:Dictionary={}
 var locked_mob:ExpeditionWildMob
+var locked_enemy:String=""
+var turn_advance:float=0.0
+var turn_advance_wait:float=0.0
 var full_hints:bool=false
 var night_spawned:bool=false
 var sfx:ExpeditionSFX
@@ -249,6 +252,9 @@ func start(next:ExpeditionState,from_crypt:bool=false,from_highlands:bool=false,
 	pet_actor=null
 	pet_clock=0.0
 	locked_mob=null
+	locked_enemy=""
+	turn_advance=0.0
+	turn_advance_wait=0.0
 	night_spawned=false
 	field_cooldowns.clear()
 	if is_instance_valid(target_glint):target_glint.clear_target()
@@ -279,7 +285,7 @@ func start(next:ExpeditionState,from_crypt:bool=false,from_highlands:bool=false,
 	swing_wait=0.0
 	field_guard_time=0.0
 	player.action_pressed.connect(action)
-	player.set_visual_weapon(str(ExpeditionState.ITEMS[state.weapon].school))
+	player.set_visual_weapon(state.weapon_visual())
 	for id in ([] if state.is_field_region() else (["golem"] if state.won else []) if state.region=="frontier" else ExpeditionCrypt.MOB_CELLS.keys() if state.region=="crypt" else ExpeditionObsidian.MOB_CELLS.keys() if state.region=="obsidian" else ExpeditionDungeon.ENEMY_CELLS.keys()):
 		if int(state.enemy_hp[id])>0:
 			var enemy:=ExpeditionEnemy.new()
@@ -386,13 +392,92 @@ func aimed(pos:Vector3,reach:float)->bool:
 		return false
 	return flat.normalized().dot(planar.normalized())>=0.60 and visible_between(pos)
 
+func bow_clear(target:CollisionObject3D)->bool:
+	if not is_instance_valid(target):return false
+	var origin:=player.camera.global_position
+	var end:=target.global_position
+	var query:=PhysicsRayQueryParameters3D.create(origin,end,1|4,[player.get_rid()])
+	var hit:=player.get_world_3d().direct_space_state.intersect_ray(query)
+	# A nearer creature or any solid scenery blocks the shot. A hit on the
+	# selected target itself is valid; no collision or wall bypass.
+	return hit.is_empty() or hit.collider==target
+
+func bow_targetable(target:CollisionObject3D,reach:float,locked:bool=false)->bool:
+	if not is_instance_valid(target) or player.global_position.distance_to(target.global_position)>reach:return false
+	var direction:=target.global_position-player.camera.global_position
+	if direction.length()<.05:return false
+	return (locked or direction.normalized().dot(-player.camera.global_transform.basis.z)>=.80) and bow_clear(target)
+
+func bow_effect(point:Vector3,damage:int=-1,skill:bool=false)->void:
+	var origin:=player.camera.global_position-player.camera.global_transform.basis.z*.45
+	ExpeditionEffects.arrow(dungeon,origin,point,damage,skill)
+
+func free_bow_swing(skill:bool)->void:
+	if fight_delay>0:return
+	var reach:=state.bow_reach(skill)
+	var closest:=reach+.01
+	var target:ExpeditionWildMob=null
+	var classic:String=""
+	if state.is_field_region():
+		for mob in (dungeon as ExpeditionWilds).field_mobs:
+			if not mob.live or not bow_targetable(mob,reach,mob==locked_mob):continue
+			if mob==locked_mob:
+				target=mob
+				break
+			var distance:=player.global_position.distance_to(mob.global_position)
+			if distance<closest:
+				closest=distance
+				target=mob
+	else:
+		for id in enemies:
+			var mob:ExpeditionEnemy=enemies[id]
+			if int(state.enemy_hp[id])<=0 or not bow_targetable(mob,reach,id==locked_enemy):continue
+			if id==locked_enemy:
+				classic=id
+				break
+			var distance:=player.global_position.distance_to(mob.global_position)
+			if distance<closest:
+				closest=distance
+				classic=id
+	if not classic.is_empty():
+		begin_fight(classic)
+		if state.active_enemy==classic:
+			fight_delay=0
+			combat_action("skill" if skill else "attack")
+		return
+	swing_wait=.95 if skill else .74
+	player.strike(skill)
+	sfx.play("swing")
+	if not is_instance_valid(target):
+		var origin:=player.camera.global_position
+		var finish:=origin-player.camera.global_transform.basis.z*reach
+		var ray:=PhysicsRayQueryParameters3D.create(origin,finish,1|4,[player.get_rid()])
+		var hit:=player.get_world_3d().direct_space_state.intersect_ray(ray)
+		bow_effect(hit.position if not hit.is_empty() else finish)
+		hud.notify("Нет видимой цели в радиусе %.1f м. Наведи прицел или выбери цель."%reach)
+		return
+	var distance:=player.global_position.distance_to(target.global_position)
+	var damage:=state.field_damage(target.kind,skill,rng.randi_range(1,20),distance)
+	var point:=target.global_position
+	target.hero_engaged=true
+	var killed:=target.hit(damage)
+	if skill and damage>0 and state.class_id=="ranger":target.slow_timer=maxf(target.slow_timer,1.8)
+	bow_effect(point,damage,skill)
+	if killed and state.field_kill(target.kind):
+		hud.notify("%s повержен · +%d XP · добыча в рюкзаке"%[ExpeditionState.FIELD_MOBS[target.kind].name,ExpeditionState.FIELD_MOBS[target.kind].xp])
+	else:hud.notify("%s · %.1f м · %d урона"%[ExpeditionState.FIELD_MOBS[target.kind].name,distance,damage])
+	persist_silent()
+
 func free_swing(skill:bool=false)->void:
 	if hud.service_open or swing_wait>0 or not started:
 		return
 	if build_mode!="" and not skill:
 		place_blueprint()
 		return
-	if skill and (not state.is_field_region() or state.mp<int(ExpeditionState.CLASSES[state.class_id].cost)):
+	if skill and ((not state.is_field_region() and not state.has_bow()) or state.mp<int(ExpeditionState.CLASSES[state.class_id].cost)):
+		return
+	if state.has_bow():
+		free_bow_swing(skill)
 		return
 	swing_wait=0.48 if not skill else 0.76
 	player.strike(skill)
@@ -907,10 +992,23 @@ func update_resources()->void:
 			else:area.boulder(cell)
 
 func select_field_target()->void:
-	if not state.is_field_region() or hud.service_open or not state.active_enemy.is_empty():return
+	if hud.service_open or not state.active_enemy.is_empty():return
+	if not state.is_field_region():
+		if not state.has_bow():return
+		var ids:Array[String]=[]
+		for id in enemies:
+			if int(state.enemy_hp[id])>0 and bow_targetable(enemies[id],state.bow_reach(true),true):ids.append(str(id))
+		ids.sort_custom(func(a:String,b:String):return player.global_position.distance_squared_to(enemies[a].global_position)<player.global_position.distance_squared_to(enemies[b].global_position))
+		if ids.is_empty():
+			locked_enemy=""
+			hud.notify("Нет видимых целей для лука.")
+			return
+		locked_enemy=ids[(ids.find(locked_enemy)+1)%ids.size()]
+		hud.notify("Цель · "+str(ExpeditionState.ENEMIES[locked_enemy].name))
+		return
 	var choices:Array[ExpeditionWildMob]=[]
 	for mob in (dungeon as ExpeditionWilds).field_mobs:
-		if mob.live and player.position.distance_to(mob.position)<12.0 and mob.can_see(player.position):
+		if mob.live and (bow_targetable(mob,state.bow_reach(true),true) if state.has_bow() else player.position.distance_to(mob.position)<12.0 and mob.can_see(player.position)):
 			choices.append(mob)
 	choices.sort_custom(func(a,b):return player.position.distance_squared_to(a.position)<player.position.distance_squared_to(b.position))
 	if choices.is_empty():
@@ -925,14 +1023,22 @@ func field_cast(index:int)->bool:
 	if not state.is_field_region() or hud.service_open or not state.active_enemy.is_empty() or index<0 or index>=2:return false
 	var ability:Dictionary=state.field_spell(index)
 	var key:String=ability.id
+	if key=="arrow" and not state.has_bow():
+		hud.notify("Для сдерживающей стрелы экипируй лук.")
+		return false
+	if key=="arrow" and swing_wait>0:return false
 	if float(field_cooldowns.get(key,0))>0 or state.mp<int(ability.cost):
 		hud.notify("Приём ещё не восстановился или не хватает маны.")
 		return false
 	var kind:String=ability.kind
+	var arrow_skill:=key=="arrow"
+	var reach:float=minf(float(ability.range),state.bow_reach(true)) if arrow_skill else float(ability.range)
 	var targets:Array[ExpeditionWildMob]=[]
 	if kind in ["area","shot","slow"]:
 		for mob in (dungeon as ExpeditionWilds).field_mobs:
-			if mob.live and player.position.distance_to(mob.position)<=float(ability.range) and mob.can_see(player.position):
+			if mob.live and arrow_skill:
+				if bow_targetable(mob,reach,mob==locked_mob):targets.append(mob)
+			elif mob.live and player.position.distance_to(mob.position)<=reach and mob.can_see(player.position):
 				if kind=="area" and (mob.hot or mob==locked_mob or aimed(mob.position,float(ability.range))):targets.append(mob)
 				elif kind!="area" and (mob==locked_mob or aimed(mob.position,float(ability.range))):targets.append(mob)
 		targets.sort_custom(func(a,b):return player.position.distance_squared_to(a.position)<player.position.distance_squared_to(b.position))
@@ -945,6 +1051,7 @@ func field_cast(index:int)->bool:
 	if kind=="heal" and state.hp>=state.stats().hp:return false
 	state.mp-=int(ability.cost)
 	field_cooldowns[key]=float(ability.cd)
+	if arrow_skill:swing_wait=.74
 	if kind=="guard":
 		field_guard_time=maxf(field_guard_time,5.0 if key=="mirror_ward" else 4.0)
 		ExpeditionEffects.ward(dungeon,player.position,Color("#d9c18d"))
@@ -959,13 +1066,16 @@ func field_cast(index:int)->bool:
 		player.strike(true)
 		var total:=0
 		for mob in targets:
-			var damage:=ExpeditionFieldAbilities.damage(state,mob.kind,float(ability.power),rng.randi_range(1,20))
+			var power:float=float(ability.power)*(state.bow_damage_factor(player.global_position.distance_to(mob.global_position)) if arrow_skill else 1.0)
+			var damage:=ExpeditionFieldAbilities.damage(state,mob.kind,power,rng.randi_range(1,20))
 			mob.hero_engaged=true
 			var dead:=mob.hit(damage)
 			total+=damage
 			if kind=="slow" and damage>0:mob.slow_timer=maxf(mob.slow_timer,3.8)
-			ExpeditionEffects.impact(dungeon,mob.position,damage,true)
-			if kind!="area":ExpeditionEffects.projectile(dungeon,player.camera.global_position,mob.position,kind=="slow")
+			if arrow_skill:bow_effect(mob.global_position,damage,true)
+			else:
+				ExpeditionEffects.impact(dungeon,mob.position,damage,true)
+				if kind!="area":ExpeditionEffects.projectile(dungeon,player.camera.global_position,mob.position,kind=="slow")
 			if dead:state.field_kill(mob.kind)
 		hud.notify(str(ability.name)+" · "+str(total)+" урона")
 		sfx.play("hit")
@@ -1069,6 +1179,9 @@ func _physics_process(delta:float)->void:
 	if not hud.service_open:
 		for key in field_cooldowns:field_cooldowns[key]=maxf(0,float(field_cooldowns[key])-delta)
 	if is_instance_valid(locked_mob) and (not locked_mob.live or player.position.distance_to(locked_mob.position)>16):locked_mob=null
+	if not locked_enemy.is_empty() and (not state.has_bow() or not enemies.has(locked_enemy) or int(state.enemy_hp.get(locked_enemy,0))<=0):locked_enemy=""
+	if not state.active_enemy.is_empty() and enemies.has(state.active_enemy) and state.has_bow():
+		advance_turn_enemy(delta)
 	autosave_clock+=delta
 	if autosave_clock>=20.0 and state.active_enemy.is_empty():
 		autosave_clock=0.0
@@ -1126,11 +1239,33 @@ func _physics_process(delta:float)->void:
 		if not paused:
 			update_target()
 		hud.refresh(state,near_target)
-	hud.update_field_bar(state,field_cooldowns,locked_mob,find_tameable())
+	hud.update_field_bar(state,field_cooldowns,locked_mob,find_tameable(),locked_enemy)
+
+func update_battle_space(enemy:ExpeditionEnemy)->void:
+	state.set_combat_space(player.global_position.distance_to(enemy.global_position),bow_clear(enemy))
+
+func advance_turn_enemy(delta:float)->void:
+	var enemy:ExpeditionEnemy=enemies[state.active_enemy]
+	turn_advance_wait=maxf(0.0,turn_advance_wait-delta)
+	if turn_advance_wait>0:return
+	if turn_advance>0:
+		var vector:=player.global_position-enemy.global_position
+		vector.y=0
+		var step:=minf(minf(8.0*delta,turn_advance),maxf(0.0,vector.length()-1.6))
+		if step>.001:
+			var move:=vector.normalized()*step
+			enemy.look_at(enemy.global_position+vector.normalized(),Vector3.UP)
+			var collision:=enemy.move_and_collide(move)
+			turn_advance=maxf(0.0,turn_advance-step) if collision==null else 0.0
+			if not enemy.parts.is_empty():MeshFactory.walk_pose(enemy.parts,Time.get_ticks_msec()*.024,.70)
+		else:turn_advance=0.0
+	update_battle_space(enemy)
 
 func begin_fight(id:String)->void:
 	if state.begin_fight(id):
 		assist_turn=0
+		turn_advance=0.0
+		turn_advance_wait=0.0
 		player.lock_controls(true)
 		near_target={}
 		var e:ExpeditionEnemy=enemies[id]
@@ -1139,6 +1274,7 @@ func begin_fight(id:String)->void:
 		if absf(heading.x)+absf(heading.z)>0.05:
 			player.rotation.y=atan2(-heading.x,-heading.z)
 			player.camera.rotation.x=0
+		if state.has_bow():update_battle_space(e)
 		hud.notify("Начался бой. Результат зависит от D20, класса, оружия и защиты.")
 		hud.refresh(state,near_target)
 
@@ -1147,6 +1283,10 @@ func combat_action(id:String)->void:
 	if enemy_id.is_empty() or fight_delay>0:
 		return
 	var e:ExpeditionEnemy=enemies[enemy_id]
+	if state.has_bow():update_battle_space(e)
+	if id in ["attack","skill"] and not state.bow_attack_ready(id=="skill"):
+		hud.notify("Цель вне дальности лука или закрыта препятствием. Защищайся или отступи.")
+		return
 	var pet_id:=ExpeditionPetRules.active_id(state.pets)
 	var support_point:=e.position if pet_id=="wolf" else player.position
 	var result:=state.turn(id,rng.randi_range(1,20),rng.randi_range(1,20),pet_ready(support_point))
@@ -1154,13 +1294,17 @@ func combat_action(id:String)->void:
 	if result.is_empty():
 		hud.notify("Действие сейчас недоступно.")
 		return
-	fight_delay=0.39
+	turn_advance=float(result.get("enemy_advance",0.0))
+	turn_advance_wait=.17+clampf(state.combat_distance*.02,.08,.28) if state.has_bow() and id in ["attack","skill"] else 0.0
+	fight_delay=.95 if state.has_bow() else .39
 	hud.notify(result.text)
 	if id in ["attack","skill"]:
 		player.strike(id=="skill")
-		ExpeditionEffects.impact(dungeon,e.position,int(result.get("hero_hit",0)),id=="skill")
-		if id=="skill":ExpeditionEffects.projectile(dungeon,player.camera.global_position-player.camera.global_transform.basis.z*.45,e.position,state.class_id=="cleric")
-		elif result.get("hero_hit",0)>0:ExpeditionEffects.slash(dungeon,e.position,player.global_position,result.hero_hit)
+		if state.has_bow():bow_effect(e.global_position,int(result.get("hero_hit",0)),id=="skill")
+		else:
+			ExpeditionEffects.impact(dungeon,e.position,int(result.get("hero_hit",0)),id=="skill")
+			if id=="skill":ExpeditionEffects.projectile(dungeon,player.camera.global_position-player.camera.global_transform.basis.z*.45,e.position,state.class_id=="cleric")
+			elif result.get("hero_hit",0)>0:ExpeditionEffects.slash(dungeon,e.position,player.global_position,result.hero_hit)
 		sfx.play("hit" if result.get("hero_hit",0)>0 else "swing")
 	elif id=="guard":
 		sfx.play("guard")
@@ -1315,7 +1459,7 @@ func action(id:String)->void:
 		else:
 			hud.notify("Уклонение пока недоступно: нужна выносливость.")
 		return
-	if id=="attack" or (id=="skill" and state.is_field_region()):
+	if id=="attack" or (id=="skill" and (state.is_field_region() or state.has_bow())):
 		free_swing(id=="skill")
 		return
 	if id=="guard" and not hud.service_open:
@@ -1653,7 +1797,7 @@ func handle_service(id:String)->void:
 	elif id.begins_with("equip:") and panel_id=="inventory":
 		ok=state.equip(id.trim_prefix("equip:"))
 		if ok:
-			player.set_visual_weapon(str(ExpeditionState.ITEMS[state.weapon].school))
+			player.set_visual_weapon(state.weapon_visual())
 	elif id.begins_with("train:") and panel_id in ["inventory","skills"]:
 		ok=state.train(id.trim_prefix("train:"))
 	elif id.begins_with("use:") and panel_id=="inventory":
@@ -1682,6 +1826,11 @@ func handle_service(id:String)->void:
 			(dungeon as ExpeditionCrypt).sync_crypt(state)
 	elif id.begins_with("artisan_buy:") and panel_id in ExpeditionCrafting.ROLES:
 		ok=state.npc_sim.purchase(panel_id,id.trim_prefix("artisan_buy:"),state)
+	elif id.begins_with("prof_accept:") and panel_id==id.trim_prefix("prof_accept:"):
+		ok=state.crafting.accept_training(panel_id,state)
+	elif id.begins_with("prof_finish:") and panel_id==id.trim_prefix("prof_finish:"):
+		ok=state.crafting.finish_training(panel_id,state)
+		if ok:player.strike(true)
 	elif (panel_id=="smith" and id in ["smith_accept","smith_craft"]) or (panel_id=="herbalist" and id in ["herb_accept","herb_craft"]):
 		ok=state.profession(id)
 		if ok:
@@ -1697,6 +1846,22 @@ func handle_service(id:String)->void:
 
 func draw_profession(role:String)->void:
 	hud.add_text(state.crafting.status_line(role),18,Color("#dcca8b"))
+	if not state.crafting.trained(role):
+		var lesson:Dictionary=ExpeditionCrafting.MENTORS[role]
+		hud.add_text(lesson.brief)
+		if panel_id==role:
+			if state.crafting.stage(role)==0:
+				hud.add_action("Начать обучение","prof_accept:"+role)
+			else:
+				var trial:Dictionary=ExpeditionCrafting.RECIPES[lesson.recipe]
+				var materials:PackedStringArray=[]
+				for id in trial.need:
+					materials.append(ExpeditionState.ITEMS[id].name+" "+str(state.quantity(id))+"/"+str(trial.need[id]))
+				hud.add_row("Практический урок", " · ".join(materials)+" · "+ExpeditionState.ITEMS[trial.output].name+" ×"+str(trial.count)+" · +25 опыта героя","Выполнить урок","prof_finish:"+role,not state.crafting.can_finish_training(role,state))
+		else:
+			hud.add_text("Урок можно пройти только лично у наставника. Ищи: "+lesson.place+".")
+		return
+	if ExpeditionCrafting.MENTORS.has(role):hud.add_text("✓ Обучение завершено. Продолжай развивать мастерство в мастерской или у алтаря.")
 	for id_recipe in state.crafting.recipes_for(role):
 		var recipe:Dictionary=ExpeditionCrafting.RECIPES[id_recipe]
 		var item:Dictionary=ExpeditionState.ITEMS[recipe.output]
@@ -1773,7 +1938,7 @@ func open_panel(id:String)->void:
 			hud.add_text("Шесть независимых профессий. Опыт и разнообразие изготовленных вещей открывают новые рецепты.")
 			var professions:Array=[["Базовые",""]]
 			for role in ExpeditionCrafting.ROLES:
-				professions.append([ExpeditionCrafting.ROLE_NAMES[role]+" · "+str(state.crafting.rank(role))+"/5",role])
+				professions.append([ExpeditionCrafting.ROLE_NAMES[role]+" · "+(str(state.crafting.rank(role))+"/5" if state.crafting.trained(role) else ("задание" if state.crafting.stage(role)==1 else "не изучено")),role])
 			hud.add_tabs(professions,craft_role,"prof_role:")
 			if craft_role!="":
 				draw_profession(craft_role)
@@ -2072,6 +2237,8 @@ func open_panel(id:String)->void:
 Юг: серебролист (10,14).")
 				hud.add_text("Профессии: кузнец "+str(state.smith_stage)+"/2, травница "+str(state.herb_stage)+"/2.
 Ворота: "+("открыты" if state.city_unlocked() else "закрыты")+" · Награда Дозора: "+("получена" if state.city_reward else "не получена"))
+				for profession_role in ExpeditionCrafting.MENTORS:
+					hud.add_text(state.crafting.status_line(profession_role),16)
 			elif state.region=="crypt":
 				hud.add_text("Крипта: надписи "+str(state.deep_clues.size())+"/3 · руны "+str(state.deep_runes)+"/3 · стражи "+str(int(state.enemy_hp.shade==0)+int(state.enemy_hp.reaver==0))+"/2 · Сердце "+("очищено" if state.deep_reward!="" else "не очищено"))
 				hud.add_text("Врата в центре (8,8). Архивариус у лагеря.")
@@ -2079,9 +2246,17 @@ func open_panel(id:String)->void:
 				hud.add_text("Катакомбы. Найди старинный сундук и победи стража печати. У лагеря: выход в Гавань (3,3), выход в лес (2,3). Северные врата — печать сюжета.")
 			var waypoints:Dictionary={}
 			for entry in dungeon.interactables:
-				if entry.id in ["enter_wilds","exit_wilds","enter_highlands","exit_highlands","enter_harbour","return_dungeon","return_frontier","enter_crypt","exit","city_gate","guild_board","enter_moonwood","exit_moonwood","enter_obsidian","exit_obsidian","obsidian_relic","moon_guide"]:
+				if entry.id in ["enter_wilds","exit_wilds","enter_highlands","exit_highlands","enter_harbour","return_dungeon","return_frontier","enter_crypt","exit","city_gate","guild_board","enter_moonwood","exit_moonwood","enter_obsidian","exit_obsidian","obsidian_relic","moon_guide"] or entry.id in ExpeditionCrafting.ROLES:
 					waypoints[ExpeditionDungeon.world_cell(entry.pos)]=str(entry.title)
 			hud.add_map(dungeon.grid,cell,waypoints)
+			for profession_role in ExpeditionCrafting.MENTORS:
+				if state.crafting.stage(profession_role)!=1:continue
+				var lesson:Dictionary=ExpeditionCrafting.MENTORS[profession_role]
+				var trial:Dictionary=ExpeditionCrafting.RECIPES[lesson.recipe]
+				var gathered:PackedStringArray=[]
+				for ingredient in trial.need:
+					gathered.append(ExpeditionState.ITEMS[ingredient].name+" "+str(state.quantity(ingredient))+"/"+str(trial.need[ingredient]))
+				hud.add_text("Урок · "+lesson.name+" · "+" · ".join(gathered)+" · "+lesson.place,16)
 			for mission in state.guilds.tracked(state):hud.add_text(mission,16)
 			hud.add_action("Журнал гильдий","guild_journal")
 		"frontier_captain":
@@ -2112,9 +2287,8 @@ func open_panel(id:String)->void:
 			draw_profession("herbalist")
 		"leatherworker","woodworker","jeweler","cook":
 			hud.clear_service(ExpeditionCrafting.ROLE_NAMES[id])
-			hud.add_text("Учись на разных изделиях. Мастер исследует рецепты независимо и продаёт ограниченный запас.")
-			artisan_catalog(id)
 			draw_profession(id)
+			artisan_catalog(id)
 		"enter_crypt":
 			hud.clear_service("Крипта Забытых")
 			hud.add_text("За городом лежит закрытая усыпальница: надписи, ловушки и Владыка Забытых. До входа нужно получить награду коменданта.")

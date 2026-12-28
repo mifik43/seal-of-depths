@@ -3,7 +3,7 @@ extends RefCounted
 ## Six separate player professions, not the NPC simulation's research state.
 ## Authored recipes and material costs keep the solo economy finite. Repeated
 ## work grants profession XP, and varied work is required for higher tiers.
-const VERSION:=1
+const VERSION:=2
 const MAX_COUNT:=200
 const ROLES:=["smith","herbalist","leatherworker","woodworker","jeweler","cook"]
 const ROLE_NAMES:={
@@ -17,6 +17,14 @@ const ROLE_NAMES:={
 const TITLES:=["Ученик","Подмастерье","Ремесленник","Мастер","Магистр"]
 const RANK_XP:=[0,12,32,62,100]
 const RANK_VARIETY:=[0,1,2,3,4]
+## Each new specialty has a practical apprenticeship with an actual
+## authored recipe. No materials or products are granted just for accepting.
+const MENTORS:={
+	"leatherworker":{"name":"Рута","place":"Речная Гавань (10,9)","recipe":"leather_strip","brief":"Добудь шкуру лесного волка в лесных угодьях. Принеси её; вместе нарежем две кожаные полосы."},
+	"woodworker":{"name":"Яромир","place":"Речная Гавань (9,12)","recipe":"plane_board","brief":"Принеси две единицы древесины. Ветки можно собрать руками, а дерево рубить топором. Вместе выстругаем три доски."},
+	"jeweler":{"name":"Селена","place":"Речная Гавань (11,11)","recipe":"gem_powder","brief":"Собери три камня в лесных угодьях. Камни можно поднять руками. Перетрём их в минеральный порошок."},
+	"cook":{"name":"Марта","place":"Речная Гавань (5,9)","recipe":"herb_spice","brief":"Собери две лунные травы в лесу или катакомбах. Вместе приготовим смесь пряных трав для походной кухни."}
+}
 ## New inventory definitions. Legacy recipes and NPC products may also be
 ## player-crafted; their existing inventory definitions stay authoritative.
 const ITEMS:={
@@ -101,6 +109,27 @@ const RECIPES:={
 	"feast":{"role":"cook","rank":5,"output":"feast","count":1,"xp":12,"need":{"dried_meat":2,"herb_spice":2,"silverleaf":2}}
 }
 var crafts:Dictionary={}
+var apprenticeships:Dictionary={}
+
+func stage(role:String)->int:
+	return int(apprenticeships.get(role,0))
+
+func trained(role:String)->bool:
+	return not MENTORS.has(role) or stage(role)==2
+
+func accept_training(role:String,hero:RefCounted)->bool:
+	if hero==null or hero.region!="frontier" or not str(hero.active_enemy).is_empty() or not MENTORS.has(role) or stage(role)!=0:return false
+	apprenticeships[role]=1
+	return true
+
+func can_finish_training(role:String,hero:RefCounted)->bool:
+	return hero!=null and hero.region=="frontier" and MENTORS.has(role) and stage(role)==1 and _can_make(role,MENTORS[role].recipe,hero)
+
+func finish_training(role:String,hero:RefCounted)->bool:
+	if not can_finish_training(role,hero) or not _make(MENTORS[role].recipe,hero):return false
+	apprenticeships[role]=2
+	hero.award(25)
+	return true
 
 func recipes_for(role:String)->Array[String]:
 	var result:Array[String]=[]
@@ -131,6 +160,8 @@ func rank(role:String,max_tier:int=5)->int:
 	return 1
 
 func status_line(role:String)->String:
+	if MENTORS.has(role) and not trained(role):
+		return "%s · %s · наставник: %s, %s"%[ROLE_NAMES[role],"практическое задание" if stage(role)==1 else "не изучено",MENTORS[role].name,MENTORS[role].place]
 	var tier:=rank(role)
 	if tier<1:return ""
 	var base:="%s · %s %d/5 · опыт %d · изделий освоено %d/%d"%[ROLE_NAMES[role],TITLES[tier-1],tier,experience(role),variety(role),recipes_for(role).size()]
@@ -139,6 +170,9 @@ func status_line(role:String)->String:
 	return base
 
 func can_craft(role:String,id:String,hero:RefCounted)->bool:
+	return trained(role) and _can_make(role,id,hero)
+
+func _can_make(role:String,id:String,hero:RefCounted)->bool:
 	if hero==null or not str(hero.active_enemy).is_empty() or not RECIPES.has(id):
 		return false
 	var recipe:Dictionary=RECIPES[id]
@@ -149,7 +183,9 @@ func can_craft(role:String,id:String,hero:RefCounted)->bool:
 	return true
 
 func craft(role:String,id:String,hero:RefCounted)->bool:
-	if not can_craft(role,id,hero):return false
+	return can_craft(role,id,hero) and _make(id,hero)
+
+func _make(id:String,hero:RefCounted)->bool:
 	var rule:Dictionary=RECIPES[id]
 	# Synchronous inventory transaction. A failed operation restores the
 	# original quantities and never increments mastery.
@@ -165,7 +201,7 @@ func craft(role:String,id:String,hero:RefCounted)->bool:
 	return true
 
 func save_data()->Dictionary:
-	return {"schema":VERSION,"crafts":crafts.duplicate()}
+	return {"schema":VERSION,"crafts":crafts.duplicate(),"apprenticeships":apprenticeships.duplicate()}
 
 static func _integer(value:Variant,lo:int,hi:int)->bool:
 	return (typeof(value)==TYPE_INT or typeof(value)==TYPE_FLOAT) and is_finite(float(value)) and float(value)==floor(float(value)) and float(value)>=lo and float(value)<=hi
@@ -173,11 +209,26 @@ static func _integer(value:Variant,lo:int,hi:int)->bool:
 static func from_data(raw:Variant)->ExpeditionCrafting:
 	if typeof(raw)!=TYPE_DICTIONARY:return null
 	var d:Dictionary=raw
-	if d.size()!=2 or not _integer(d.get("schema"),VERSION,VERSION) or typeof(d.get("crafts"))!=TYPE_DICTIONARY or d.crafts.size()>RECIPES.size():return null
+	if not _integer(d.get("schema"),1,VERSION) or typeof(d.get("crafts"))!=TYPE_DICTIONARY or d.crafts.size()>RECIPES.size():return null
+	var legacy:bool=int(d.schema)==1
+	if d.size()!=(2 if legacy else 3):return null
 	var result:=ExpeditionCrafting.new()
+	if not legacy:
+		if typeof(d.get("apprenticeships"))!=TYPE_DICTIONARY or d.apprenticeships.size()>MENTORS.size():return null
+		for role in d.apprenticeships:
+			if not MENTORS.has(role) or not _integer(d.apprenticeships[role],1,2):return null
+			result.apprenticeships[role]=int(d.apprenticeships[role])
 	for id in d.crafts:
 		if not RECIPES.has(id) or not _integer(d.crafts[id],1,MAX_COUNT):return null
 		result.crafts[id]=int(d.crafts[id])
+		var role:String=RECIPES[id].role
+		if MENTORS.has(role):
+			if legacy:result.apprenticeships[role]=2
+			elif not result.trained(role):return null
+	# Trained old specialists may have started with a different recipe; that
+	# existing history is sufficient evidence, so never require replaying it.
+	for role in result.apprenticeships:
+		if result.stage(role)==2 and result.variety(role)==0:return null
 	# A history cannot bootstrap a high-tier recipe's own proficiency: its
 	# first attempt required sufficient experience in earlier recipes.
 	for id in result.crafts:

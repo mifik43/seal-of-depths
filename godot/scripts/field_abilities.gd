@@ -5,7 +5,7 @@ extends RefCounted
 const SKILLS:={
 	"warrior":[{"id":"whirl","name":"Вихрь","cost":9,"cd":7.5,"kind":"area","range":3.8,"power":1.12,"desc":"Рассекает угрозы вокруг героя"},{"id":"fortress","name":"Крепость","cost":5,"cd":10.0,"kind":"guard","range":0.0,"power":0.0,"desc":"Защита на четыре секунды"}],
 	"mage":[{"id":"ice","name":"Ледяное копьё","cost":8,"cd":5.5,"kind":"slow","range":8.0,"power":1.35,"desc":"Дальний удар и замедление"},{"id":"meteor","name":"Метеор","cost":14,"cd":10.0,"kind":"area","range":5.0,"power":1.45,"desc":"Магия по близким угрозам"}],
-	"ranger":[{"id":"arrow","name":"Стрела тени","cost":7,"cd":4.5,"kind":"shot","range":9.0,"power":1.55,"desc":"Точный дальний выстрел"},{"id":"windstep","name":"Шаг ветра","cost":5,"cd":9.0,"kind":"evade","range":0.0,"power":0.0,"desc":"Восстанавливает силы и даёт уворот"}],
+	"ranger":[{"id":"arrow","name":"Сдерживающая стрела","cost":7,"cd":4.5,"kind":"slow","range":14.0,"power":1.55,"desc":"Из снаряжённого лука: дальний выстрел, замедляющий цель на 3,8 с"},{"id":"windstep","name":"Шаг ветра","cost":5,"cd":9.0,"kind":"evade","range":0.0,"power":0.0,"desc":"Восстанавливает силы и даёт уворот"}],
 	"cleric":[{"id":"renew","name":"Обновление","cost":9,"cd":8.0,"kind":"heal","range":0.0,"power":0.0,"desc":"Лечит до 22 HP"},{"id":"sanctuary","name":"Световой круг","cost":12,"cd":10.0,"kind":"area","range":4.8,"power":1.36,"desc":"Свет поражает близкие угрозы"}],
 }
 const ARCANA:=[

@@ -2,6 +2,7 @@ class_name ExpeditionObsidianDragon
 extends RefCounted
 ## Original scaled reptilian geometry, independently hinged membrane wings,
 ## articulated tail and jaw, silhouette ridges, luminous eyes.
+const DETAILED_DRAGON:PackedScene=preload("res://assets/fauna/dragon.glb")
 static func tube(parent:Node3D,points:Array[Vector3],radii:Array[Vector2],mat:Material,radial:int=12)->MeshInstance3D:
 	var closed_points:=points.duplicate()
 	var closed_radii:=radii.duplicate()
@@ -78,7 +79,20 @@ static func build(root:Node3D)->Dictionary:
 				var toe:=Vector3(side*.14+(i-1)*.12,-.86,-.16)
 				MeshFactory.sphere(leg,.08,toe,plate,Vector3(.75,.68,1.5))
 				MeshFactory.cylinder(leg,.006,.052,.15,toe+Vector3(0,0,-.12),horn,Vector3(-PI/2,0,0))
-	return {"body":body,"neck":neck,"skull":skull,"jaw":jaw,"tail":tail,"wings":wings,"legs":legs}
+	var out:Dictionary={"body":body,"neck":neck,"skull":skull,"jaw":jaw,"tail":tail,"wings":wings,"legs":legs}
+	var asset:Node3D=DETAILED_DRAGON.instantiate()
+	root.add_child(asset)
+	asset.name="DetailedObsidianDragon"
+	var sk:=asset.find_children("*","Skeleton3D",true,false)[0] as Skeleton3D
+	var mesh:=asset.find_children("*","MeshInstance3D",true,false)[0] as MeshInstance3D
+	mesh.custom_aabb=mesh.get_aabb().grow(.7)
+	if mesh.skin!=null and sk.get_bone_count()==14:
+		for old_mesh in body.find_children("*","MeshInstance3D",true,false):old_mesh.hide()
+		var joints:Dictionary={}
+		for i in range(sk.get_bone_count()):joints[sk.get_bone_name(i)]=i
+		out.detail={"root":asset,"skeleton":sk,"mesh":mesh,"bones":joints}
+	else:asset.queue_free()
+	return out
 
 static func pose(r:Dictionary,t:float,motion:float=0,attack:float=0)->void:
 	r.body.position.y=1+.026*sin(t*2.7)
@@ -91,3 +105,27 @@ static func pose(r:Dictionary,t:float,motion:float=0,attack:float=0)->void:
 		r.wings[i].rotation.y=side*(.48+.09*sin(t*1.5))
 	for i in range(r.legs.size()):
 		r.legs[i].rotation.x=motion*.20*sin(t*5.4+i*PI*.5)
+
+	# Continuous skinned PBR model: flank breathing, shoulder/wings,
+	# flexible tail and staggered legs, attacking neck/head and claws.
+	var detail:Dictionary=r.get("detail",{})
+	if detail.is_empty():return
+	var sk:Skeleton3D=detail.skeleton
+	var b:Dictionary=detail.bones
+	var intensity:=clampf(motion,0,1.0)
+	var pos:Vector3=sk.get_bone_rest(b.body).origin
+	sk.set_bone_pose_position(b.body,pos+Vector3(0,.018*sin(t*2.7),-.06*attack))
+	ExpeditionFaunaArt.rot(sk,b.body,0,0,.022*intensity*sin(t*5.4))
+	ExpeditionFaunaArt.rot(sk,b.neck,.07*sin(t*1.6)+.19*attack)
+	ExpeditionFaunaArt.rot(sk,b.head,.045*sin(t*2.0)+.16*attack,.055*sin(t*1.2))
+	ExpeditionFaunaArt.rot(sk,b.tail,.045*sin(t*1.8),.13*sin(t*1.7))
+	ExpeditionFaunaArt.rot(sk,b.tail_tip,0,.12*sin(t*1.7-.5))
+	ExpeditionFaunaArt.rot(sk,b.tail_end,.07*sin(t*1.6-1.0),.09*sin(t*1.7-1.0))
+	for side in [-1,1]:
+		var suffix: String="_left" if side<0 else "_right"
+		var wave:=sin(t*2.4)
+		ExpeditionFaunaArt.rot(sk,b["wing"+suffix],.055*wave,-side*.06*attack,side*(.10*wave+.15*attack))
+		ExpeditionFaunaArt.rot(sk,b["wing"+suffix+"_tip"],.035*sin(t*2.4-.7),0,side*(.09*sin(t*2.4-.6)+.10*attack))
+		ExpeditionFaunaArt.rot(sk,b["arm"+suffix],-.22*attack+side*.12*intensity*sin(t*5.4))
+		ExpeditionFaunaArt.rot(sk,b["leg"+suffix],side*.19*intensity*sin(t*5.4))
+	sk.force_update_all_bone_transforms()

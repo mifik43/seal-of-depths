@@ -45,11 +45,12 @@ func setup(id:String,area:ExpeditionDungeon,ground_pos:Vector3)->void:
 		model.scale=Vector3.ONE*(.64 if id=="wolf" else .62)
 		var band:=TorusMesh.new();band.inner_radius=.177 if id=="wolf" else .215;band.outer_radius=.202 if id=="wolf" else .24;band.rings=20;band.ring_segments=8
 		var bronze:=MeshFactory.material(Color("#b59a61"),.41,.7)
-		var neck:Node3D=rig.head
+		var detailed:Dictionary=rig.get("detail",{})
+		var neck:Node3D=ExpeditionFaunaArt.collar_anchor(detailed) if not detailed.is_empty() else rig.head
 		# Collar follows the neck/head animation; no floating box badge.
-		MeshFactory.instance(neck,band,bronze,Vector3(0,-.045,.16),Vector3(PI/2,0,0),Vector3(1,1.10,1))
+		MeshFactory.instance(neck,band,bronze,Vector3(0,-.095,-.035) if not detailed.is_empty() else Vector3(0,-.045,.16),Vector3(PI/2,0,0),Vector3(1.13,1.25,1.08))
 		var jewel:=MeshFactory.glow(Color("#79cbb8"),.65)
-		MeshFactory.sphere(neck,.045,Vector3(0,-.23,.16),jewel,Vector3(.80,1.15,.62))
+		MeshFactory.sphere(neck,.045,Vector3(0,-.29,-.035) if not detailed.is_empty() else Vector3(0,-.23,.16),jewel,Vector3(.80,1.15,.62))
 	label=world.marker(model,display_name,1.56 if kind=="wisp" else 1.48)
 	label.modulate=Color("#b7e7c7")
 	place_near(ground_pos)

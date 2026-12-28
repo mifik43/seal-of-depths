@@ -69,6 +69,12 @@ func run()->void:
 		var apprentice:=ExpeditionState.new()
 		apprentice.new_hero("Мастер","human","warrior")
 		var skill:=apprentice.crafting
+		if ExpeditionCrafting.MENTORS.has(role):
+			apprentice.travel("frontier")
+			skill.accept_training(role,apprentice)
+			for ingredient in ExpeditionCrafting.RECIPES[ExpeditionCrafting.MENTORS[role].recipe].need:
+				apprentice.inventory[ingredient]=99
+			skill.finish_training(role,apprentice)
 		var attempted:Dictionary={}
 		var all_ok:=true
 		for _cycle in range(10):
@@ -84,7 +90,9 @@ func run()->void:
 		check(ExpeditionCrafting.from_data(skill.save_data())!=null,"master history validates: "+role)
 	# Jeweler handles naturally gathered stone/ore and smithing intermediates.
 	hero.inventory.stone_chunk=40
-	for i in range(3):check(craft.craft("jeweler","gem_powder",hero),"stone becomes mineral powder")
+	hero.travel("frontier")
+	check(craft.accept_training("jeweler",hero) and craft.finish_training("jeweler",hero),"real apprenticeship with first mineral powder")
+	for i in range(2):check(craft.craft("jeweler","gem_powder",hero),"stone becomes mineral powder")
 	check(craft.craft("jeweler","polished_gem",hero) and craft.rank("jeweler")==2,"one stone recipe complements another")
 	check(craft.craft("jeweler","copper_band",hero),"cross-profession ring uses actual iron ingot")
 	var base_atk:int=hero.stats().atk
@@ -150,7 +158,7 @@ func run()->void:
 	scene.open_panel("altar")
 	scene.handle_service("prof_role:woodworker")
 	scene.handle_service("prof_craft:woodworker:plane_board")
-	check(scene.state.quantity("planks")==3 and scene.state.quantity("timber")==8 and scene.state.crafting.experience("woodworker")==4,"actual altar profession tabs and craft action")
+	check(scene.state.quantity("planks")==0 and scene.state.quantity("timber")==10,"altar cannot skip woodworker apprenticeship")
 	scene.state.inventory.herb=10
 	check(scene.state.travel("frontier"),"River Harbour reachable for apprentices")
 	scene.start(scene.state)
@@ -168,9 +176,14 @@ func run()->void:
 		scene.action("interact")
 		check(scene.panel_id==role and scene.hud.service_open,"actual proximity-based NPC interaction: "+role)
 
+	scene.open_panel("woodworker")
+	scene.handle_service("prof_accept:woodworker")
+	scene.handle_service("prof_finish:woodworker")
+	check(scene.state.quantity("planks")==3 and scene.state.quantity("timber")==8 and scene.state.crafting.experience("woodworker")==4,"actual woodworker apprenticeship")
 	scene.open_panel("cook")
-	scene.handle_service("prof_craft:cook:herb_spice")
-	check(scene.state.quantity("herb_spice")==1 and scene.state.crafting.experience("cook")==5,"actual cook workshop crafting action")
+	scene.handle_service("prof_accept:cook")
+	scene.handle_service("prof_finish:cook")
+	check(scene.state.quantity("herb_spice")==1 and scene.state.crafting.experience("cook")==5,"actual cook workshop practical lesson")
 	scene.state.advance_world(720)
 	scene.state.gold=100
 	scene.handle_service("artisan_buy:trail_ration")

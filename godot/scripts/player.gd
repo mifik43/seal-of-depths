@@ -21,6 +21,8 @@ var mobile_run:bool=false
 var dodge_time:float=0
 var dodge_cooldown:float=0
 var dodge_direction:Vector3=Vector3.ZERO
+var bow_strings:Array[MeshInstance3D]=[]
+var bow_arrow:Node3D
 
 
 func build() -> void:
@@ -53,12 +55,16 @@ func set_visual_weapon(school:String)->void:
 	build_grip()
 
 func clear_hand()->void:
+	bow_strings.clear()
+	bow_arrow=null
 	for child in weapon_pivot.get_children():
 		weapon_pivot.remove_child(child)
 		child.queue_free()
 
 func build_weapon(school:String)->void:
-	if school=="fire" or school=="light":
+	if school=="bow":
+		build_bow()
+	elif school=="fire" or school=="light":
 		var wood:=MeshFactory.material(Color("#77604e"))
 		MeshFactory.cylinder(weapon_pivot,0.035,0.045,0.82,Vector3(0,0.26,0),wood)
 		MeshFactory.sphere(weapon_pivot,0.12,Vector3(0,0.77,0),MeshFactory.glow(Color("#f4a35e") if school=="fire" else Color("#f0dfa0"),1.4))
@@ -68,6 +74,40 @@ func build_weapon(school:String)->void:
 		MeshFactory.box(weapon_pivot,Vector3(0.22,0.18,0.22),Vector3(0,0.68,0),mat)
 	else:
 		MeshFactory.sword(weapon_pivot,Vector3.ZERO,school=="light")
+
+func bow_link(mesh:MeshInstance3D,a:Vector3,b:Vector3)->void:
+	var direction:=b-a
+	mesh.position=(a+b)*.5
+	mesh.scale.y=direction.length()
+	if direction.length()>0.0001:mesh.quaternion=Quaternion(Vector3.UP,direction.normalized())
+
+func build_bow()->void:
+	# Original stylized wood limbs and a visible draw string, attached to the
+	# camera hand. Decorative game meshes, with no physics or hit rules.
+	var wood:=MeshFactory.material(Color("#b38b51"),.65)
+	var binding:=MeshFactory.material(Color("#64674a"),.95)
+	var cord:=MeshFactory.material(Color("#dfce9e"),.8)
+	var frame:=MeshFactory.pivot(weapon_pivot,Vector3.ZERO)
+	frame.name="ArcherBow"
+	for side in [-1,1]:
+		var points:=[Vector3(0,0,0),Vector3(0,side*.18,-.045),Vector3(0,side*.37,-.015),Vector3(0,side*.52,.085),Vector3(0,side*.59,.19)]
+		for i in range(points.size()-1):
+			var radius:float=.037-float(i)*.005
+			var limb:=MeshFactory.cylinder(frame,radius*.85,radius,1.0,Vector3.ZERO,wood)
+			bow_link(limb,points[i],points[i+1])
+		bow_strings.append(MeshFactory.cylinder(frame,.007,.007,1.0,Vector3.ZERO,cord))
+	MeshFactory.cylinder(frame,.047,.047,.19,Vector3.ZERO,binding)
+	bow_arrow=MeshFactory.pivot(frame,Vector3(0,.06,-.10))
+	bow_arrow.name="NockedArrow"
+	ExpeditionEffects.arrow_mesh(bow_arrow,false)
+	pose_bow(0.0)
+
+func pose_bow(draw:float)->void:
+	if bow_strings.size()!=2 or not is_instance_valid(bow_arrow):return
+	var center:=Vector3(0,.035,.19+draw*.31)
+	bow_link(bow_strings[0],Vector3(0,-.59,.19),center)
+	bow_link(bow_strings[1],center,Vector3(0,.59,.19))
+	bow_arrow.position=Vector3(0,.035,center.z-.2)
 
 func build_grip()->void:
 	# Hand and forearm stay attached to the actual held weapon, including
@@ -212,6 +252,18 @@ func animate_hand(magic:bool=false)->void:
 	weapon_pivot.rotation=Vector3(-0.29,0,-0.43)
 	weapon_pivot.position=Vector3(.47,-.43,-.76)
 	attack_anim=create_tween()
+	if not tool_active and visual_school=="bow" and is_instance_valid(bow_arrow):
+		bow_arrow.show()
+		pose_bow(0.0)
+		attack_anim.tween_method(pose_bow,0.0,1.0,.17)
+		attack_anim.parallel().tween_property(weapon_pivot,"rotation",Vector3(-.12,0,-.17),.17)
+		attack_anim.tween_callback(func():
+			if is_instance_valid(bow_arrow):bow_arrow.hide())
+		attack_anim.tween_method(pose_bow,1.0,0.0,.065)
+		attack_anim.tween_property(weapon_pivot,"rotation",Vector3(-.29,0,-.43),.22)
+		attack_anim.tween_callback(func():
+			if is_instance_valid(bow_arrow):bow_arrow.show())
+		return
 	var prep:=Vector3(-.84,.12,-.91)
 	var swing:=Vector3(.30,-.20,.52)
 	var thrust:=Vector3(.30,-.43,-.93)

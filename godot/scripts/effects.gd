@@ -38,6 +38,34 @@ static func projectile(parent:Node3D,start:Vector3,finish:Vector3,ice:bool=false
 	tween.tween_property(pivot,"global_position",finish,0.18)
 	tween.tween_callback(pivot.queue_free)
 
+## Physical-looking 3D arrow silhouette; decorative and collisionless. Hit
+## validation belongs to the controller before this effect is spawned.
+static func arrow_mesh(parent:Node3D,enhanced:bool=false)->void:
+	var timber:=MeshFactory.material(Color("#b39a69"),.8)
+	var iron:=MeshFactory.glow(Color("#a8d7ac"),.55) if enhanced else MeshFactory.material(Color("#b9bfba"),.45,.65)
+	var feather:=MeshFactory.material(Color("#87a991") if enhanced else Color("#d9c18d"),.8)
+	MeshFactory.cylinder(parent,.012,.012,.46,Vector3.ZERO,timber,Vector3(PI/2,0,0))
+	MeshFactory.cylinder(parent,0,.037,.13,Vector3(0,0,-.275),iron,Vector3(-PI/2,0,0))
+	for i in range(3):
+		var vane:=MeshFactory.pivot(parent,Vector3(0,0,.15))
+		vane.rotation.z=TAU*float(i)/3.0
+		MeshFactory.box(vane,Vector3(.013,.07,.095),Vector3(0,.035,0),feather)
+
+static func arrow(parent:Node3D,start:Vector3,finish:Vector3,amount:int=-1,enhanced:bool=false)->void:
+	if start.distance_to(finish)<.05:return
+	var pivot:=MeshFactory.pivot(parent,start)
+	pivot.name="FlyingArrow"
+	arrow_mesh(pivot,enhanced)
+	var direction:Vector3=(finish-start).normalized()
+	pivot.look_at(finish,Vector3.RIGHT if absf(direction.dot(Vector3.UP))>.97 else Vector3.UP)
+	pivot.hide()
+	var tween:=pivot.create_tween()
+	tween.tween_interval(.17)
+	tween.tween_callback(pivot.show)
+	tween.tween_property(pivot,"global_position",finish,clampf(start.distance_to(finish)*.02,.08,.28))
+	if amount>=0:tween.tween_callback(func():impact(parent,finish,amount,enhanced))
+	tween.tween_callback(pivot.queue_free)
+
 ## A genuine 3D blade arc across the target plane, not a screen overlay.
 static func slash(parent:Node3D,target:Vector3,attacker:Vector3,amount:int)->void:
 	if amount<=0:return

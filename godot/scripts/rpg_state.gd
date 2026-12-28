@@ -12,7 +12,7 @@ const RACES := {
 const CLASSES := {
 	"warrior": {"name": "Воин", "hp": 56, "mp": 22, "atk": 10, "def": 5, "skill": "Раскол щита", "cost": 5, "school": "impact", "weapon": "mace"},
 	"mage": {"name": "Маг", "hp": 42, "mp": 34, "atk": 8, "def": 2, "skill": "Огненная руна", "cost": 6, "school": "fire", "weapon": "staff"},
-	"ranger": {"name": "Следопыт", "hp": 49, "mp": 27, "atk": 10, "def": 3, "skill": "Точный выпад", "cost": 5, "school": "pierce", "weapon": "dagger"},
+	"ranger": {"name": "Следопыт · лучник", "hp": 49, "mp": 27, "atk": 10, "def": 3, "skill": "Меткий выстрел", "cost": 5, "school": "pierce", "weapon": "shortbow"},
 	"cleric": {"name": "Хранитель", "hp": 52, "mp": 30, "atk": 7, "def": 4, "skill": "Свет исцеления", "cost": 6, "school": "light", "weapon": "scepter"},
 }
 const ITEMS := {
@@ -71,6 +71,10 @@ const ITEMS := {
 	"mace": {"name": "Булава караула", "type": "weapon", "atk": 3, "school": "impact", "price": 22, "sell": 9, "desc": "+3 АТК · дробящий"},
 	"staff": {"name": "Посох уголька", "type": "weapon", "atk": 3, "school": "fire", "price": 22, "sell": 9, "desc": "+3 АТК · огонь"},
 	"dagger": {"name": "Кинжал дозора", "type": "weapon", "atk": 3, "school": "pierce", "price": 22, "sell": 9, "desc": "+3 АТК · колющий"},
+	"shortbow":{"name":"Лук разведчика","type":"weapon","atk":3,"school":"pierce","bow_range":8.0,"price":22,"sell":9,"desc":"+3 АТК · дальнобойное оружие"},
+	"longbow":{"name":"Длинный лук Тихолесья","type":"weapon","atk":7,"school":"pierce","bow_range":10.0,"price":0,"sell":14,"desc":"+7 АТК · усиленный деревянный лук"},
+	"frostbow":{"name":"Лук Морозного дозора","type":"weapon","atk":11,"school":"pierce","bow_range":11.0,"price":0,"sell":22,"desc":"+11 АТК · лук мастера"},
+	"moonbow":{"name":"Лук Лунной дорожки","type":"weapon","atk":17,"school":"pierce","bow_range":12.0,"price":0,"sell":31,"desc":"+17 АТК · лунный лук для поздних походов"},
 	"scepter": {"name": "Жезл хранителя", "type": "weapon", "atk": 3, "school": "light", "price": 22, "sell": 9, "desc": "+3 АТК · свет"},
 	"sword": {"name": "Рунный клинок", "type": "weapon", "atk": 6, "school": "blade", "price": 42, "sell": 16, "desc": "+6 АТК · рубящий"},
 	"armor": {"name": "Кожаный доспех", "type": "armor", "def": 3, "price": 24, "sell": 10, "desc": "+3 Защита"},
@@ -112,7 +116,7 @@ const ITEMS := {
 	"night_hide":{"name":"Шкура полуночи","type":"material","price":0,"sell":12,"desc":"Редкая добыча ночного хищника"},
 	"night_amulet":{"name":"Оберег сумерек","type":"accessory","atk":3,"def":3,"price":0,"sell":15,"desc":"+3 АТК · +3 ЗАЩ · ночное ремесло"},
 }
-const SHOP := ["pickaxe", "herbal_knife", "hatchet", "potion", "ether", "herb", "ore", "mace", "staff", "dagger", "scepter", "armor", "timber", "stone_chunk"]
+const SHOP := ["pickaxe", "herbal_knife", "hatchet", "potion", "ether", "herb", "ore", "mace", "staff", "dagger", "shortbow", "scepter", "armor", "timber", "stone_chunk"]
 const RECIPES := {
 	"pickaxe":{"need":{"timber":2,"stone_chunk":3},"count":1},
 	"herbal_knife":{"need":{"timber":1,"ore":1},"count":1},
@@ -126,6 +130,9 @@ const RECIPES := {
 	"night_amulet":{"need":{"moss_heart":2,"night_hide":1},"count":1},
 	"scout_coat":{"need":{"wolf_pelt":3,"ore":1},"count":1},
 	"hunter_bow":{"need":{"bandit_badge":2,"ore":2},"count":1},
+	"longbow":{"need":{"timber":4,"ore":2},"count":1},
+	"frostbow":{"need":{"treated_board":2,"frost_shard":2,"steel_blank":1},"count":1},
+	"moonbow":{"need":{"treated_board":3,"moon_fang":3,"moon_crystal":2,"polished_gem":2},"count":1},
 }
 const ENEMIES := {
 	"slime": {"name": "Пещерная слизь", "hp": 28, "atk": 6, "def": 1, "ac": 10, "weak": ["fire"], "resist": ["pierce"], "xp": 20, "gold": 10, "style": "calm"},
@@ -153,6 +160,9 @@ var mp: int = 1
 var training := {"hp": 0, "mp": 0, "atk": 0, "def": 0}
 var inventory: Dictionary = {}
 var weapon: String = ""
+## Transient battle geometry travels from the real scene; never saved.
+var combat_distance:float=1.8
+var combat_visible:bool=true
 var armor: String = ""
 var accessory: String = ""
 var enemy_hp: Dictionary = {}
@@ -346,6 +356,30 @@ func stats() -> Dictionary:
 func quantity(id: String) -> int:
 	return int(inventory.get(id, 0))
 
+func has_bow()->bool:
+	return float(ITEMS.get(weapon,{}).get("bow_range",0.0))>0.0
+
+func weapon_visual()->String:
+	return "bow" if has_bow() else str(ITEMS.get(weapon,{}).get("school","blade"))
+
+func skill_name()->String:
+	return "Точный выпад" if class_id=="ranger" and not has_bow() else str(CLASSES[class_id].skill)
+
+func bow_reach(skill:bool=false)->float:
+	if not has_bow():return 0.0
+	return float(ITEMS[weapon].bow_range)+(2.0 if skill and class_id=="ranger" else 0.0)
+
+func bow_damage_factor(distance:float)->float:
+	# A bow is powerful at a distance, but shooting during a melee costs power.
+	return .78 if distance<=2.1 else 1.0
+
+func set_combat_space(distance:float,clear:bool)->void:
+	combat_distance=clampf(distance,0.0,30.0) if is_finite(distance) else 30.0
+	combat_visible=clear
+
+func bow_attack_ready(skill:bool=false)->bool:
+	return not has_bow() or (combat_visible and combat_distance<=bow_reach(skill))
+
 func give(id: String, count: int=1) -> bool:
 	if not ITEMS.has(id) or count <= 0 or quantity(id)+count > 99:
 		return false
@@ -522,6 +556,7 @@ func begin_fight(id: String) -> bool:
 	elif region!="dungeon":return false
 	active_enemy=id
 	combat_stance="balanced"
+	set_combat_space(1.8,true)
 	round_number=0
 	bleeding=0
 	return true
@@ -555,12 +590,14 @@ func combat_preview(action: String) -> Dictionary:
 	var e: Dictionary=ENEMIES[active_enemy]
 	var t:=stats()
 	var skill:=action=="skill"
-	var school:=str(CLASSES[class_id].school if skill else ITEMS.get(weapon,{}).get("school","blade"))
+	var school:=str(ITEMS[weapon].school if has_bow() else CLASSES[class_id].school if skill else ITEMS.get(weapon,{}).get("school","blade"))
 	var power: float=(float(t.atk)*1.6+3.0-float(e.def)*0.5) if skill else (float(t.atk)-float(e.def))
+	if has_bow():power*=bow_damage_factor(combat_distance)
 	var stance:Dictionary=STANCES.get(combat_stance,STANCES.balanced)
 	var amount:=maxi(1,roundi(power*multiplier(active_enemy,school)*float(stance.damage)))
 	var attack_bonus:=mini(10,3+level+int(t.atk/5.0)+(1 if talents.has("precision") else 0))
 	attack_bonus+=int(stance.bonus)
+	if has_bow() and skill and class_id=="ranger" and combat_distance>2.1:attack_bonus+=2
 	var dc:=int(e.ac)+(2 if active_enemy=="shade" and (round_number+1)%3==0 else 0)
 	var chance:=5+5*maxi(0,20-maxi(2,dc-attack_bonus))
 	return {"school":school,"damage":amount,"bonus":attack_bonus,"dc":dc,"chance":clampi(chance,5,95),"multiplier":multiplier(active_enemy,school),"cost":int(CLASSES[class_id].cost) if skill else 0}
@@ -573,6 +610,8 @@ func turn(action: String, attack_roll: int, enemy_roll: int, pet_support:bool=fa
 	var e: Dictionary=ENEMIES[active_enemy]
 	var id:=active_enemy
 	var t:=stats()
+	if action in ["attack","skill"] and not bow_attack_ready(action=="skill"):
+		return {}
 	if action=="skill" and mp<int(CLASSES[class_id].cost):
 		return {}
 	if action=="potion" and (quantity("potion")==0 or hp>=t.hp):
@@ -638,9 +677,13 @@ func turn(action: String, attack_roll: int, enemy_roll: int, pet_support:bool=fa
 				result["pet_kind"]="heal";result["pet_amount"]=support.amount
 				lines.append("Питомец · +"+str(support.amount)+" HP")
 	round_number+=1
+	var approaching:=has_bow() and combat_distance>2.1
+	if approaching:
+		result["enemy_advance"]=minf(3.2,maxf(0.0,combat_distance-1.6))
+		lines.append(e.name+" сокращает дистанцию вместо атаки")
 	var power:=1.6 if round_number%3==0 else 1.0
 	var enemy_damage:=0
-	if enemy_roll==20 or (enemy_roll!=1 and enemy_roll+3>=10+int(t.def)):
+	if not approaching and (not has_bow() or combat_visible) and (enemy_roll==20 or (enemy_roll!=1 and enemy_roll+3>=10+int(t.def))):
 		enemy_damage=maxi(1,roundi(float(e.atk)*power-float(t.def)))
 		if enemy_roll==20:
 			enemy_damage=roundi(enemy_damage*1.5)
@@ -671,7 +714,7 @@ func turn(action: String, attack_roll: int, enemy_roll: int, pet_support:bool=fa
 			lines.append("Питомец прикрыл · −"+str(support.amount)+" урона")
 	hp=maxi(0,hp-enemy_damage)
 	result.enemy_hit=enemy_damage
-	lines.append(e.name+": −"+str(enemy_damage)+" HP · D20 "+str(enemy_roll))
+	if not approaching or enemy_damage>0:lines.append(e.name+": −"+str(enemy_damage)+" HP · D20 "+str(enemy_roll))
 	if hp==0:
 		enemy_hp[id]=e.hp
 		active_enemy=""
@@ -872,10 +915,12 @@ func discover_field(id:String)->bool:
 	award(18)
 	return true
 
-func field_damage(kind:String,skill:bool,roll:int)->int:
+func field_damage(kind:String,skill:bool,roll:int,distance:float=1.8)->int:
 	if not valid_field_kind(kind) or roll<1 or roll>20:
 		return 0
 	var cost:int=int(CLASSES[class_id].cost)
+	if has_bow() and (not is_finite(distance) or distance<0 or distance>bow_reach(skill)):
+		return 0
 	if skill and mp<cost:
 		return 0
 	if skill:
@@ -885,6 +930,7 @@ func field_damage(kind:String,skill:bool,roll:int)->int:
 	if roll==1:
 		return 0
 	var power:=float(stats().atk)+(5.0 if skill else 0.0)-float(FIELD_MOBS[kind].def)
+	if has_bow():power*=bow_damage_factor(distance)
 	if talents.has("field_blade"):
 		power*=1.2
 	return maxi(1,roundi(power*(1.6 if roll==20 else 1.0)))

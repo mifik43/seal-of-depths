@@ -11,7 +11,7 @@ func check(ok:bool,what:String)->void:
 func run()->void:
 	var group:=Node3D.new()
 	root.add_child(group)
-	var ids:Array[String]=["door","barrel","cliff","boulder","crate","stump","firepit","fort_wall","fort_wall_detail","fort_tower","fort_arch"]
+	var ids:Array[String]=["door","barrel","cliff","boulder","crate","stump","firepit","fort_wall","fort_wall_detail","fort_tower","fort_arch","statue","lantern","fern"]
 	for i in range(ids.size()):
 		var id:=ids[i]
 		var data:=ExpeditionScannedProps.model(id)

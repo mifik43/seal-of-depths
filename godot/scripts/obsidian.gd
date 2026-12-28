@@ -58,6 +58,13 @@ func build()->void:
 	# Hall columns are against the solid perimeter, never obstruct a path.
 	for c in [Vector2i(2,1),Vector2i(5,1),Vector2i(9,7),Vector2i(13,7),Vector2i(10,13),Vector2i(14,13),Vector2i(17,10)]:
 		pillar(c)
+	# Detailed scanned carved statues and floor lanterns at perimeter pillars.
+	for c in [Vector2i(2,1),Vector2i(5,1),Vector2i(10,13),Vector2i(14,13)]:
+		var base:=cell_position(c)+Vector3(-1.28,0,1.27 if c.y>1 else -1.27)
+		var plinth:=MeshFactory.pivot(self,base)
+		MeshFactory.cylinder(plinth,.47,.53,.27,Vector3(0,.135,0),stone_mat)
+		ExpeditionScannedProps.spawn(plinth,"statue",Vector3(0,.27,0),Vector3(.83,2.12,.64),PI if c.y==1 else 0.0)
+		ExpeditionScannedProps.spawn(plinth,"lantern",Vector3(.62,0,0),Vector3(.30,.49,.30),.18)
 	build_relic(Vector2i(17,12))
 	for node in get_children():
 		if node is WorldEnvironment:

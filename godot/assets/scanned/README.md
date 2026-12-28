@@ -21,3 +21,10 @@ Official metadata and source files were retrieved from api.polyhaven.com and dl.
 - Retained Godot automatic mesh LODs. Existing game collision and pathfinding are independent from decorative meshes.
 
 Reproduction: retrieve the official 1K glTF file and its includes using the API files endpoint into <source_dir>/<asset_id>. Run `blender -b --python tooling/prepare_scanned_mesh.py -- <input.gltf> <source_dir>/optimized/<asset_id>/<asset_id>.gltf <triangle_cap>` for the four listed reduced models; then `python tooling/pack_scanned_meshes.py <source_dir>`.
+
+## 0.17 additions
+The official glTF includes were individually checked against the Poly Haven API MD5. Statue geometry reduced to 8,500 triangles; four real fern variants and the wooden lantern preserve their source geometry.
+- [Gothic statue](https://polyhaven.com/a/gothic_statue), source MD5 `4fb49ae8f4278a0f5f1c7ca89a416f69`.
+- [Wooden lantern](https://polyhaven.com/a/wooden_lantern_01), original asset and materials from file API.
+- [Fern](https://polyhaven.com/a/fern_02), source MD5 `cf276874d37bfb73c299504a6b355b77`.
+All three CC0 1.0; original embedded PBR maps. No new gameplay collision.

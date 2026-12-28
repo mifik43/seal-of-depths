@@ -400,7 +400,7 @@ func make_creation()->void:
 	var title:=text_label("ПЕЧАТЬ ГЛУБИН",36,Color("#f0d7a2"))
 	title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	c.add_child(title)
-	var subtitle:=text_label("GODOT 4.8  /  ВЕРСИЯ 0.16 · WEB + ANDROID",16,Color("#bccecb"))
+	var subtitle:=text_label("GODOT 4.8  /  ВЕРСИЯ 0.17 · WEB + ANDROID",16,Color("#bccecb"))
 	subtitle.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	c.add_child(subtitle)
 	c.add_child(text_label("Создай героя. Можно начать с катакомб или охотничьих угодий, тренироваться, развиваться и вернуться к сюжетным заданиям. Сохранения браузерной RPG не заменяются.",17))
@@ -471,7 +471,8 @@ func update_creation_preview()->void:
 	var s:=ExpeditionState.new()
 	s.new_hero("Арден",str(race_select.get_selected_metadata()),str(class_select.get_selected_metadata()))
 	var t:=s.stats()
-	preview_label.text="%d HP  ·  %d MP  ·  АТК %d  ·  ЗАЩ %d\nНавык: %s (%d MP)"%[t.hp,t.mp,t.atk,t.def,ExpeditionState.CLASSES[s.class_id].skill,ExpeditionState.CLASSES[s.class_id].cost]
+	preview_label.text="%d HP  ·  %d MP  ·  АТК %d  ·  ЗАЩ %d\nНавык: %s (%d MP)"%[t.hp,t.mp,t.atk,t.def,s.skill_name(),ExpeditionState.CLASSES[s.class_id].cost]
+	if s.has_bow():preview_label.text+="\nЛук: %.0f м · стреляй до сближения. Tab — выбрать цель."%s.bow_reach()
 
 func set_game_layers(value:bool)->void:
 	top_left.visible=value
@@ -502,19 +503,24 @@ func notify(message:String)->void:
 		dialog_notice.text=message
 		dialog_notice.visible=not message.is_empty()
 
-func update_field_bar(s:ExpeditionState,cooldowns:Dictionary,locked:ExpeditionWildMob,tame:ExpeditionWildMob)->void:
-	field_bar.visible=s.is_field_region() and s.active_enemy.is_empty()
+func update_field_bar(s:ExpeditionState,cooldowns:Dictionary,locked:ExpeditionWildMob,tame:ExpeditionWildMob,classic_lock:String="")->void:
+	field_bar.visible=(s.is_field_region() or s.has_bow()) and s.active_enemy.is_empty()
 	if not field_bar.visible:return
 	for i in range(2):
+		field_buttons[i].visible=s.is_field_region()
 		var a:Dictionary=s.field_spell(i)
 		var left:float=float(cooldowns.get(a.id,0.0))
 		field_buttons[i].text=(str(i+7)+" · " if not mobile else "")+str(a.name)+(" "+str(ceili(left))+"с" if left>0 else "")
 		field_buttons[i].tooltip_text=str(a.desc)+" · "+str(a.cost)+" MP"
-		field_buttons[i].disabled=left>0 or s.mp<int(a.cost)
-	tame_button.visible=is_instance_valid(tame)
+		field_buttons[i].disabled=left>0 or s.mp<int(a.cost) or (a.id=="arrow" and not s.has_bow())
+	tame_button.visible=s.is_field_region() and is_instance_valid(tame)
 	if is_instance_valid(locked) and locked.live:
 		quest_label.show()
 		quest_label.text=str(ExpeditionState.FIELD_MOBS[locked.kind].name)+" · "+str(locked.health)+"/"+str(ExpeditionState.FIELD_MOBS[locked.kind].hp)+" HP"
+		field_target.text="Сменить цель"
+	elif s.has_bow() and ExpeditionState.ENEMIES.has(classic_lock) and int(s.enemy_hp.get(classic_lock,0))>0:
+		quest_label.show()
+		quest_label.text=str(ExpeditionState.ENEMIES[classic_lock].name)+" · "+str(s.enemy_hp[classic_lock])+" HP"
 		field_target.text="Сменить цель"
 	else:
 		field_target.text="Цель · Tab"
@@ -568,7 +574,7 @@ func refresh(s:ExpeditionState,target:Dictionary)->void:
 	var fighting:=not s.active_enemy.is_empty()
 	quest_label.visible=full_hints or fighting
 	message_label.visible=full_hints or fighting or Time.get_ticks_msec()<message_until
-	if game_visible and not service_open:top_right.visible=full_hints or fighting or s.is_field_region()
+	if game_visible and not service_open:top_right.visible=full_hints or fighting or s.is_field_region() or s.has_bow()
 	category_grid.visible=not fighting
 	stance_grid.visible=fighting
 	for id in stance_buttons:
@@ -580,7 +586,7 @@ func refresh(s:ExpeditionState,target:Dictionary)->void:
 	buttons.interact.visible=not fighting
 	buttons.dodge.visible=not fighting
 	buttons.retreat.visible=fighting
-	buttons.skill.visible=fighting or s.is_field_region()
+	buttons.skill.visible=fighting or s.is_field_region() or s.has_bow()
 	buttons.guard.visible=fighting or s.is_field_region()
 	buttons.potion.visible=fighting or (s.quantity("potion")>0 and s.hp<t.hp)
 	buttons.ether.visible=fighting or (s.quantity("ether")>0 and s.mp<t.mp)
@@ -590,13 +596,18 @@ func refresh(s:ExpeditionState,target:Dictionary)->void:
 		combat_label.text="%s · %d/%d HP · %s · слабость: %s"%[e.name,s.enemy_hp[s.active_enemy],e.hp,s.intent(),ExpeditionState.SCHOOLS[e.weak[0]]]
 		var normal:=s.combat_preview("attack")
 		target_label.text="%s · Удар ~%d (%d%%) · Навык ~%d (%d%%), %d MP"%[ExpeditionState.STANCES[s.combat_stance].name,normal.damage,normal.chance,p.damage,p.chance,p.cost]
+		if s.has_bow():
+			target_label.text="%.1f/%.0f м · %s\nВыстрел ~%d (%d%%) · Навык ~%d (%d%%)"%[s.combat_distance,s.bow_reach(),"Цель видна" if s.combat_visible else "Цель закрыта",normal.damage,normal.chance,p.damage,p.chance]
 		quest_label.text="Стойка: "+str(ExpeditionState.STANCES[s.combat_stance].name)+"\nНатиск: риск/урон · Оборона: защита · Точность: шанс"
 	else:
 		target_label.text=str(target.get("title","Исследуй мир · E у объекта" if full_hints else ""))
+		if s.has_bow() and target.is_empty():target_label.text="Лук %.0f м · прицел или захват цели"%s.bow_reach()
 	buttons.interact.disabled=fighting or target.is_empty()
-	buttons.attack.disabled=false
-	buttons.attack.text=("Атака" if fighting else "Замах") if mobile else ("1 · Атака" if fighting else "1 · Замах")
-	buttons.skill.disabled=(not fighting and not s.is_field_region()) or s.mp<int(ExpeditionState.CLASSES[s.class_id].cost)
+	buttons.attack.disabled=fighting and not s.bow_attack_ready()
+	buttons.attack.text=("Выстрел" if mobile else "1 · Выстрел") if s.has_bow() else (("Атака" if fighting else "Замах") if mobile else ("1 · Атака" if fighting else "1 · Замах"))
+	buttons.skill.disabled=(not fighting and not s.is_field_region() and not s.has_bow()) or s.mp<int(ExpeditionState.CLASSES[s.class_id].cost) or (fighting and not s.bow_attack_ready(true))
+	buttons.skill.text=("Меткий" if mobile else "2 · Меткий выстрел") if s.has_bow() and s.class_id=="ranger" else ("Навык" if mobile else "2 · Навык")
+	buttons.skill.tooltip_text=s.skill_name()
 	buttons.guard.disabled=false
 	if buttons.has("dodge"):
 		buttons.dodge.disabled=fighting
@@ -739,7 +750,7 @@ func _inventory_icon(id:String,kind:String)->Texture2D:
 	var mode:=kind if not item.is_empty() else "empty_"+kind
 	match kind:
 		"weapon":
-			if not item.is_empty():mode=str(item.get("school","blade"))
+			if not item.is_empty():mode="bow" if item.has("bow_range") else str(item.get("school","blade"))
 		"supply":
 			if id=="ether" or (int(item.get("heal_hp",0))==0 and int(item.get("heal_mp",0))>0):mode="mana"
 			elif id=="potion" or (int(item.get("heal_mp",0))==0 and int(item.get("heal_hp",0))>0):mode="healing"
@@ -757,6 +768,7 @@ func _inventory_icon(id:String,kind:String)->Texture2D:
 	var svg:="<svg xmlns='http://www.w3.org/2000/svg' width='48' height='48' viewBox='0 0 48 48'><rect x='1' y='1' width='46' height='46' rx='7' fill='#102127' stroke='#"+accent.darkened(.2).to_html(false)+"' stroke-width='2'/><g stroke='#b8d2ce' stroke-width='1.5' stroke-linejoin='round' stroke-linecap='round'>"
 	var shape:=""
 	match mode:
+		"bow":shape="<path d='M11 7 Q39 24 11 41' fill='none' stroke='#bf9459' stroke-width='5'/><path d='M11 7 L18 24 L11 41 M9 24 H39' fill='none' stroke='#d9dfc6'/><path d='M34 20 L42 24 L34 28Z' fill='#b9ccae'/>"
 		"blade","herbal_knife":shape="<path d='M13 33 L31 10 L39 8 L36 17 L20 36Z' fill='#8caeac'/><path d='M19 30 L11 22 L8 25 L25 41 L28 38Z' fill='#bb9e68'/><path d='M13 34 L7 40 L10 43 L17 37Z' fill='#895e42'/>"
 		"impact","hatchet":shape="<path d='M13 37 L32 13 L35 16 L17 41Z' fill='#8f674b'/><path d='M19 13 L26 6 L42 17 L35 25Z' fill='#8faeac'/><path d='M23 15 L31 22' fill='none'/>"
 		"pierce":shape="<path d='M11 40 L34 14 L37 17 L15 43Z' fill='#916a4b'/><path d='M27 16 L39 5 L42 7 L34 23Z' fill='#bac6bf'/>"
@@ -922,6 +934,11 @@ func _inventory_inspect(s:ExpeditionState,id:String,detail:VBoxContainer,grid:Gr
 			var school:String=str(ExpeditionState.SCHOOLS.get(str(item.get("school","")),"—"))
 			var previous_school:String=str(ExpeditionState.SCHOOLS.get(str(old.get("school","")),"—"))
 			detail.add_child(text_label("Тип урона: "+(school if equipped or school==previous_school else previous_school+" → "+school),15,Color("#bfcdcd")))
+			if item.has("bow_range") or old.has("bow_range"):
+				var reach:float=float(item.get("bow_range",2.45))
+				var old_reach:float=float(old.get("bow_range",2.45))
+				detail.add_child(text_label("Дальность: %.1f → %.1f м"%[old_reach,reach],16,Color("#8ac89b") if reach>old_reach else Color("#bfcdcd")))
+				if item.has("bow_range"):detail.add_child(text_label("Выстрелы слабее при сближении. У следопыта меткий выстрел достаёт на 2 м дальше.",14,Color("#bfcdcd")))
 		var equip_button:=button("Уже надето" if equipped else "Экипировать",func():action_requested.emit("equip:"+id),equipped or not s.active_enemy.is_empty())
 		equip_button.focus_mode=Control.FOCUS_ALL
 		equip_button.set_meta("inventory_action","equip:"+id)

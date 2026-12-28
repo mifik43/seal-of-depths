@@ -11,7 +11,10 @@ const MODELS:Dictionary={
 	"boulder":preload("res://assets/scanned/rock_07.glb"),
 	"crate":preload("res://assets/scanned/wooden_crate_01.glb"),
 	"stump":preload("res://assets/scanned/tree_stump_01.glb"),
-	"firepit":preload("res://assets/scanned/stone_fire_pit.glb")
+	"firepit":preload("res://assets/scanned/stone_fire_pit.glb"),
+	"statue":preload("res://assets/scanned/gothic_statue.glb"),
+	"lantern":preload("res://assets/scanned/wooden_lantern_01.glb"),
+	"fern":preload("res://assets/scanned/fern_02.glb")
 }
 const MODULE_NAMES:Dictionary={
 	"fort_wall":"wall_thick_straight_01",

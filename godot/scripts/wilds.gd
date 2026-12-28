@@ -221,6 +221,8 @@ func broadleaf(c:Vector2i)->void:
 	(body.get_child(0) as MeshInstance3D).hide()
 	ExpeditionScenery.contact(n,self,n.position,1.12,.91)
 	ExpeditionScenery.tree(n,h,wood_mat,c.x*139+c.y*53+47363)
+	if posmod(c.x*19+c.y*31,5)==0:
+		ExpeditionScannedProps.spawn(n,"fern",Vector3(.88,0,.68),Vector3(1.38,.54,1.30),float(c.x+c.y)*.37)
 	register_structure(c,"tree",n,true)
 
 func boulder(c:Vector2i)->void:
@@ -228,9 +230,14 @@ func boulder(c:Vector2i)->void:
 	var n:=MeshFactory.pivot(self,ground_point(c))
 	var b:=MeshFactory.solid_box(n,Vector3(2.7,1.7,2.45),Vector3(0,0.85,0),stone_mat)
 	(b.get_child(0) as MeshInstance3D).hide()
-	for i in range(3):
-		var mesh:=MeshFactory.rugged_rock(n,world_rng.randf_range(0.85,1.28),Vector3((i-1)*0.62,0.63+0.13*i,0.24*i),stone_mat,Vector3(1.15,0.83,0.95),c.x+c.y+i)
-		mesh.rotation=Vector3(0.4*i,0.7*i,0.16*i)
+	if posmod(c.x*19+c.y*31,3)==0:
+		ExpeditionScannedProps.spawn(n,"boulder",Vector3.ZERO,Vector3(2.65,1.65,2.38),float(c.x+c.y)*.23)
+		# Preserve the old world RNG sequence (resource/camp placements).
+		for i in range(3):world_rng.randf_range(.85,1.28)
+	else:
+		for i in range(3):
+			var mesh:=MeshFactory.rugged_rock(n,world_rng.randf_range(0.85,1.28),Vector3((i-1)*0.62,0.63+0.13*i,0.24*i),stone_mat,Vector3(1.15,0.83,0.95),c.x+c.y+i)
+			mesh.rotation=Vector3(0.4*i,0.7*i,0.16*i)
 	ExpeditionScenery.contact(n,self,n.position,1.56,1.0)
 	register_structure(c,"rock",n,true)
 
