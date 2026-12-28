@@ -1,0 +1,39 @@
+class_name ExpeditionEffects
+extends RefCounted
+## Low-cost mesh particles and readable feedback, not screen-space sprites.
+static func impact(parent:Node3D,pos:Vector3,amount:int,magic:bool=false)->void:
+	var pivot:=MeshFactory.pivot(parent,pos)
+	var color:=Color("#7fd6f3") if magic else Color("#ffd199")
+	var mat:=MeshFactory.glow(color,1.1)
+	for i in range(7):
+		var a:=float(i)*TAU/7.0
+		var m:=MeshFactory.sphere(pivot,0.045,Vector3.ZERO,mat,Vector3(0.7,1.5,0.8))
+		var tween:=m.create_tween()
+		tween.tween_property(m,"position",Vector3(cos(a),0.3+float(i%3)*0.2,sin(a))*0.85,0.24)
+		tween.parallel().tween_property(m,"scale",Vector3.ZERO,0.28)
+	var text:=Label3D.new()
+	text.text=str(amount) if amount>0 else "Промах"
+	text.font_size=42
+	text.pixel_size=0.005
+	text.modulate=color
+	text.outline_size=8
+	text.billboard=BaseMaterial3D.BILLBOARD_ENABLED
+	text.position.y=0.75
+	pivot.add_child(text)
+	var t:=pivot.create_tween()
+	t.tween_property(text,"position:y",1.52,0.65)
+	t.parallel().tween_property(text,"modulate:a",0.0,0.65)
+	t.tween_callback(pivot.queue_free)
+
+static func projectile(parent:Node3D,start:Vector3,finish:Vector3,ice:bool=false)->void:
+	var pivot:=MeshFactory.pivot(parent,start)
+	var color:=Color("#79dfff") if ice else Color("#ffd293")
+	MeshFactory.sphere(pivot,0.13,Vector3.ZERO,MeshFactory.glow(color,2.0),Vector3(0.8,0.8,1.8))
+	var light:=OmniLight3D.new()
+	light.light_color=color
+	light.light_energy=0.7
+	light.omni_range=2.6
+	pivot.add_child(light)
+	var tween:=pivot.create_tween()
+	tween.tween_property(pivot,"global_position",finish,0.18)
+	tween.tween_callback(pivot.queue_free)

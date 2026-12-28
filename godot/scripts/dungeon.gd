@@ -52,6 +52,9 @@ var time:float=0.0
 static func cell_position(c:Vector2i)->Vector3:
 	return Vector3(c.x*CELL,0,c.y*CELL)
 
+func ground_height(_pos:Vector3)->float:
+	return 0.0
+
 static func world_cell(pos:Vector3)->Vector2i:
 	return Vector2i(roundi(pos.x/CELL),roundi(pos.z/CELL))
 

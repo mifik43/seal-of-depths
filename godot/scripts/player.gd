@@ -15,11 +15,16 @@ var running:bool=false
 var exhausted:bool=false
 var stride:float=0
 var mobile_run:bool=false
+var dodge_time:float=0
+var dodge_cooldown:float=0
+var dodge_direction:Vector3=Vector3.ZERO
 
 
 func build() -> void:
 	collision_layer=2
 	collision_mask=1|4
+	floor_snap_length=0.55
+	floor_max_angle=deg_to_rad(48)
 	var collider:=CollisionShape3D.new()
 	var capsule:=CapsuleShape3D.new()
 	capsule.radius=0.36
@@ -59,6 +64,7 @@ func lock_controls(locked:bool)->void:
 		touch_index=-1
 		velocity=Vector3.ZERO
 		running=false
+		dodge_time=0
 
 func capture_mouse()->void:
 	if not mobile and not controls_locked:
@@ -87,11 +93,25 @@ func _unhandled_input(event:InputEvent)->void:
 			touch_index=-1
 	elif event is InputEventScreenDrag and event.index==touch_index:
 		look(event.relative*1.6)
-	for id in ["interact","attack","skill","guard","potion","ether","retreat","inventory","skills","build","party","cancel_build","map","save","rest"]:
+	for id in ["interact","attack","skill","guard","potion","ether","retreat","inventory","skills","build","party","cancel_build","dodge","map","save","rest"]:
 		if event.is_action_pressed(id) and not event.is_echo():
 			action_pressed.emit(id)
 
+func dodge()->bool:
+	if controls_locked or dodge_cooldown>0 or stamina<22:
+		return false
+	var input:=Input.get_vector("move_left","move_right","move_forward","move_back")
+	dodge_direction=(basis*Vector3(input.x,0,input.y)).normalized() if input.length()>0.05 else -basis.z.normalized()
+	dodge_time=0.31
+	dodge_cooldown=1.15
+	stamina-=22
+	return true
+
+func is_evading()->bool:
+	return dodge_time>0.04
+
 func _physics_process(delta:float)->void:
+	dodge_cooldown=maxf(0,dodge_cooldown-delta)
 	if controls_locked:
 		velocity=Vector3.ZERO
 		return
@@ -99,6 +119,14 @@ func _physics_process(delta:float)->void:
 		velocity.y-=18.0*delta
 	else:
 		velocity.y=-0.1
+	if dodge_time>0:
+		dodge_time=maxf(0,dodge_time-delta)
+		velocity.x=dodge_direction.x*8.6
+		velocity.z=dodge_direction.z*8.6
+		camera.rotation.z=lerpf(camera.rotation.z,0.09,minf(1,delta*15))
+		move_and_slide()
+		return
+	camera.rotation.z=lerpf(camera.rotation.z,0.0,minf(1,delta*12))
 	var input:=Input.get_vector("move_left","move_right","move_forward","move_back")
 	var direction:=basis*Vector3(input.x,0,input.y)
 	var wants_run:bool=(Input.is_action_pressed("sprint") or mobile_run) and input.length()>0.05

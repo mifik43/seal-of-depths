@@ -187,12 +187,14 @@ func build(is_mobile:bool)->void:
 	(second_row if mobile else action_row).add_child(sound_button)
 	var utility:=horizontal(v,6)
 	utility.alignment=BoxContainer.ALIGNMENT_CENTER
-	for pair in [["skills","K · Навыки"],["build","B · Строить"],["cancel_build","X · Отмена"],["party","P · Спутники"],["map","M · Карта"]]:
+	for pair in [["skills","K · Навыки"],["build","B · Строить"],["cancel_build","X · Отмена"],["party","P · Спутники"],["map","M · Карта"],["dodge","Пробел · Уворот"]]:
 		var id:String=pair[0]
 		var b:=button(str(pair[1]).get_slice("·",1).strip_edges() if mobile else pair[1],func():action_requested.emit(id))
 		if mobile:
 			b.custom_minimum_size=Vector2(112,60)
 		utility.add_child(b)
+		if id=="dodge":
+			buttons[id]=b
 
 	touch_controls=panel_at(Control.PRESET_BOTTOM_LEFT,Vector4(12,-340,282,-12))
 	var t:=vertical(touch_controls,4)
@@ -323,7 +325,9 @@ func refresh(s:ExpeditionState,target:Dictionary)->void:
 	xp_bar.value=s.xp
 	xp_bar.tooltip_text="%d/%d XP · очки %d"%[s.xp,s.xp_need(),s.points]
 	quest_label.text="Поговори с капитаном Раданом." if s.quest==0 else "Сундук: %s  ·  Страж: %s\n%s"%["✓" if s.chest_opened else "—","✓" if s.gate_open() else "—","Вернись к Раданy." if s.quest_ready() else "Открой печать." if s.quest==1 else "✓ Поручение завершено!"]
-	if s.region=="wilds":
+	if s.region=="highlands":
+		quest_label.text="Северный перевал · "+s.clock_label()+"\nМеста "+str(s.highland_sites.size())+"/3 · Великан "+("повержен" if s.highland_boss else "жив")
+	elif s.region=="wilds":
 		var lines:PackedStringArray=["Лесные угодья · "+str(s.field_discoveries.size())+"/"+str(ExpeditionState.LOCATIONS.size())+" мест",s.clock_label()]
 		for kind in ExpeditionState.HUNTS:
 			if s.contracts[kind].active:
@@ -351,8 +355,10 @@ func refresh(s:ExpeditionState,target:Dictionary)->void:
 	buttons.interact.disabled=fighting or target.is_empty()
 	buttons.attack.disabled=false
 	buttons.attack.text=("Атака" if fighting else "Замах") if mobile else ("1 · Атака" if fighting else "1 · Замах")
-	buttons.skill.disabled=(not fighting and s.region!="wilds") or s.mp<int(ExpeditionState.CLASSES[s.class_id].cost)
+	buttons.skill.disabled=(not fighting and not s.is_field_region()) or s.mp<int(ExpeditionState.CLASSES[s.class_id].cost)
 	buttons.guard.disabled=false
+	if buttons.has("dodge"):
+		buttons.dodge.disabled=fighting
 	buttons.retreat.disabled=not fighting
 	buttons.potion.disabled=s.quantity("potion")==0 or s.hp>=t.hp
 	buttons.ether.disabled=s.quantity("ether")==0 or s.mp>=t.mp

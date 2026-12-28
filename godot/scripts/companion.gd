@@ -42,6 +42,7 @@ func setup(id:String,area:ExpeditionDungeon,pos:Vector3)->void:
 	position=pos
 	collision_layer=0
 	collision_mask=1
+	floor_snap_length=0.55
 	var collider:=CollisionShape3D.new()
 	var capsule:=CapsuleShape3D.new()
 	capsule.height=1.72
@@ -76,7 +77,7 @@ func move_toward_point(delta:float,target:Vector3,speed:float)->void:
 		velocity=Vector3.ZERO
 		return
 	var direction:=vector.normalized()
-	velocity=direction*speed+Vector3(0,-0.1,0)
+	velocity=direction*speed+Vector3(0,-0.1 if is_on_floor() else velocity.y-18.0*delta,0)
 	look_at(position+direction,Vector3.UP)
 	move_and_slide()
 	MeshFactory.walk_pose(parts,phase*9.0)
@@ -113,7 +114,8 @@ func update_motion(delta:float,player:ExpeditionPlayer,enabled:bool,paused:bool,
 	if away>25:
 		var candidate:=ExpeditionDungeon.world_cell(player.position)+Vector2i(-1,0)
 		if world.grid.is_in_boundsv(candidate) and not world.grid.is_point_solid(candidate):
-			position=ExpeditionDungeon.cell_position(candidate)+Vector3(0,0.86,0)
+			var p:=ExpeditionDungeon.cell_position(candidate)
+			position=p+Vector3(0,world.ground_height(p)+0.86,0)
 			return
 	var wanted:Vector3=player.position+player.global_transform.basis.x*(1.9 if role=="guardian" else -1.9)
 	if target!=null and role=="guardian" and away<10:

@@ -104,6 +104,7 @@ func build()->void:
 		MeshFactory.box(tower,Vector3(0.65,0.65,0.6),Vector3(cos(rad)*1.6,5.23,sin(rad)*1.6),wall_mat,Vector3(0,-rad,0))
 	npc(Vector2i(37,14),"settler","Леона · мастер лагеря",Color("#98764f"),Vector3.ZERO)
 	service(Vector2i(38,14),"build_plot","Северный участок · строительство")
+	service(Vector2i(58,19),"enter_highlands","Северный перевал · путь в горы")
 	service(Vector2i(8,29),"build_plot","Южный участок · строительство")
 	service(Vector2i(35,35),"camp","Южный костёр")
 	grass_clumps()

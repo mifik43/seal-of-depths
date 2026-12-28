@@ -57,6 +57,7 @@ func configure_input()->void:
 	key_action("build",[KEY_B])
 	key_action("party",[KEY_P])
 	key_action("cancel_build",[KEY_X])
+	key_action("dodge",[KEY_SPACE])
 	key_action("map",[KEY_M])
 	key_action("save",[KEY_F5])
 	key_action("rest",[KEY_R])
@@ -99,6 +100,8 @@ func resume_game()->void:
 	hud.notify("Сохранение загружено. Ты вернулся к безопасному лагерю своей области.")
 
 func arrival_cell()->Vector2i:
+	if state.region=="highlands":
+		return ExpeditionHighlands.ARRIVAL_HIGH
 	if state.region=="wilds":
 		return ExpeditionWilds.WILD_ARRIVAL
 	if state.region=="frontier":
@@ -107,7 +110,7 @@ func arrival_cell()->Vector2i:
 		return ExpeditionCrypt.ARRIVAL
 	return ExpeditionDungeon.START
 
-func start(next:ExpeditionState,from_crypt:bool=false)->void:
+func start(next:ExpeditionState,from_crypt:bool=false,from_highlands:bool=false)->void:
 	if is_instance_valid(player):
 		remove_child(player)
 		player.queue_free()
@@ -123,13 +126,15 @@ func start(next:ExpeditionState,from_crypt:bool=false)->void:
 	build_mode=""
 	companion_notice=0
 	assist_turn=0
-	dungeon=ExpeditionWilds.new() if state.region=="wilds" else ExpeditionFrontier.new() if state.region=="frontier" else ExpeditionCrypt.new() if state.region=="crypt" else ExpeditionDungeon.new()
+	dungeon=ExpeditionHighlands.new() if state.region=="highlands" else ExpeditionWilds.new() if state.region=="wilds" else ExpeditionFrontier.new() if state.region=="frontier" else ExpeditionCrypt.new() if state.region=="crypt" else ExpeditionDungeon.new()
 	add_child(dungeon)
 	dungeon.build()
 	player=ExpeditionPlayer.new()
 	add_child(player)
 	player.build()
-	player.position=ExpeditionDungeon.cell_position(ExpeditionFrontier.CITY_CENTER if from_crypt and state.region=="frontier" else arrival_cell())+Vector3(0,0.90,0)
+	var spawn_cell:=ExpeditionFrontier.CITY_CENTER if from_crypt and state.region=="frontier" else Vector2i(57,19) if from_highlands and state.region=="wilds" else arrival_cell()
+	var spawn_pos:=ExpeditionDungeon.cell_position(spawn_cell)
+	player.position=spawn_pos+Vector3(0,dungeon.ground_height(spawn_pos)+0.90,0)
 	player.rotation.y=-PI/2
 	player.mobile=mobile
 	player.max_stamina=135 if state.talents.has("runner") else 100
@@ -140,13 +145,16 @@ func start(next:ExpeditionState,from_crypt:bool=false)->void:
 	field_guard_time=0.0
 	player.action_pressed.connect(action)
 	player.set_visual_weapon(str(ExpeditionState.ITEMS[state.weapon].school))
-	for id in ([] if state.region=="wilds" else ["golem"] if state.region=="frontier" else ExpeditionCrypt.MOB_CELLS.keys() if state.region=="crypt" else ExpeditionDungeon.ENEMY_CELLS.keys()):
+	for id in ([] if state.is_field_region() else ["golem"] if state.region=="frontier" else ExpeditionCrypt.MOB_CELLS.keys() if state.region=="crypt" else ExpeditionDungeon.ENEMY_CELLS.keys()):
 		if int(state.enemy_hp[id])>0:
 			var enemy:=ExpeditionEnemy.new()
 			dungeon.add_child(enemy)
 			enemy.setup(id,dungeon,ExpeditionFrontier.BOSS_CELL if id=="golem" else ExpeditionCrypt.MOB_CELLS[id] if state.region=="crypt" else Vector2i(-1,-1))
 			enemies[id]=enemy
-	if state.region=="wilds":
+	if state.region=="highlands":
+		(dungeon as ExpeditionHighlands).sync_highlands(state)
+		(dungeon as ExpeditionHighlands).apply_daylight(state.world_minutes)
+	elif state.region=="wilds":
 		(dungeon as ExpeditionWilds).sync_construction(state)
 		(dungeon as ExpeditionWilds).apply_daylight(state.world_minutes)
 	elif state.region=="frontier":
@@ -170,7 +178,7 @@ func start(next:ExpeditionState,from_crypt:bool=false)->void:
 	panel_id=""
 	hud.show_game()
 	player.lock_controls(false)
-	hud.notify("Лесные угодья. Эрвин выдаёт повторяемые задания; Shift — бег, ЛКМ — удар." if state.region=="wilds" else "Речная Гавань. Поговори с Лиарой, кузнецом и травницей." if state.region=="frontier" else "Крипта Забытых. Поговори с архивариусом, найди надписи." if state.region=="crypt" else "Подойди к капитану и поговори: E. Клик по сцене — захват мыши, Esc — курсор.")
+	hud.notify("Северный перевал. Исса ждёт у лагеря. Пробел — уклонение от замаха." if state.region=="highlands" else "Лесные угодья. Эрвин выдаёт повторяемые задания; Shift — бег, ЛКМ — удар." if state.region=="wilds" else "Речная Гавань. Поговори с Лиарой, кузнецом и травницей." if state.region=="frontier" else "Крипта Забытых. Поговори с архивариусом, найди надписи." if state.region=="crypt" else "Подойди к капитану и поговори: E. Клик по сцене — захват мыши, Esc — курсор.")
 	update_target()
 	hud.refresh(state,near_target)
 
@@ -228,7 +236,7 @@ func free_swing(skill:bool=false)->void:
 	if build_mode!="" and not skill:
 		place_blueprint()
 		return
-	if skill and (state.region!="wilds" or state.mp<int(ExpeditionState.CLASSES[state.class_id].cost)):
+	if skill and (not state.is_field_region() or state.mp<int(ExpeditionState.CLASSES[state.class_id].cost)):
 		return
 	swing_wait=0.48 if not skill else 0.76
 	player.strike(skill)
@@ -237,7 +245,7 @@ func free_swing(skill:bool=false)->void:
 	var closest:float=reach+1
 	var target:Variant=null
 	var target_type:String=""
-	if state.region=="wilds":
+	if state.is_field_region():
 		var area:=dungeon as ExpeditionWilds
 		for key in area.structures:
 			var rec:Dictionary=area.structures[key]
@@ -275,6 +283,9 @@ func free_swing(skill:bool=false)->void:
 			var damage:=state.field_damage(mob.kind,skill,rng.randi_range(1,20))
 			mob.hero_engaged=true
 			var killed:=mob.hit(damage)
+			ExpeditionEffects.impact(dungeon,mob.position,damage,skill)
+			if skill:
+				ExpeditionEffects.projectile(dungeon,player.camera.global_position-player.camera.global_transform.basis.z*.45,mob.position)
 			sfx.play("hit")
 			if killed and state.field_kill(mob.kind):
 				hud.notify("%s повержен · +%d XP · добыча в рюкзаке"%[ExpeditionState.FIELD_MOBS[mob.kind].name,ExpeditionState.FIELD_MOBS[mob.kind].xp])
@@ -400,7 +411,7 @@ func execute_gather(role:String,ally:ExpeditionCompanion,delta:float)->bool:
 func update_companions(delta:float,paused:bool)->void:
 	var target:ExpeditionWildMob=null
 	var best:float=10.0
-	if state.region=="wilds":
+	if state.is_field_region():
 		for mob in (dungeon as ExpeditionWilds).field_mobs:
 			var distance:=player.position.distance_to(mob.position)
 			if mob.live and mob.hero_engaged and mob.hot and distance<best:
@@ -480,6 +491,9 @@ func update_npcs(delta:float,paused:bool)->void:
 		# merchants and quest-givers cannot be permanently killed or moved.
 		if to.length()<2.3 and npc.cooldown<=0 and visible_between(n.position):
 			npc.cooldown=1.1
+			if player.is_evading():
+				hud.notify("Уворот от ответного удара.")
+				continue
 			var damage:=maxi(1,10-int(state.stats().def))
 			if field_guard_time>0:
 				damage=maxi(1,ceili(damage*0.33))
@@ -494,7 +508,8 @@ func update_npcs(delta:float,paused:bool)->void:
 func field_defeat()->void:
 	state.gold-=floori(state.gold*0.15)
 	state.restore()
-	player.position=ExpeditionDungeon.cell_position(arrival_cell())+Vector3(0,0.90,0)
+	var safe:=ExpeditionDungeon.cell_position(arrival_cell())
+	player.position=safe+Vector3(0,dungeon.ground_height(safe)+0.90,0)
 	player.velocity=Vector3.ZERO
 	hud.notify("Ты очнулся у лагеря. Потеряно 15% золота.")
 	for mob in (dungeon as ExpeditionWilds).field_mobs:
@@ -504,13 +519,23 @@ func field_defeat()->void:
 
 func update_field(delta:float,paused:bool)->void:
 	var area:=dungeon as ExpeditionWilds
-	for id in ExpeditionWilds.DISCOVERY_CELLS:
-		var p:=ExpeditionDungeon.cell_position(ExpeditionWilds.DISCOVERY_CELLS[id])
-		if not paused and player.position.distance_to(p)<4.0 and state.discover_field(id):
-			hud.notify("Открыта локация: "+ExpeditionState.LOCATIONS[id]+" · +18 XP")
-			persist_silent()
+	var sites:Dictionary=ExpeditionHighlands.HIGH_SITES if state.region=="highlands" else ExpeditionWilds.DISCOVERY_CELLS
+	for id in sites:
+		var p:=ExpeditionDungeon.cell_position(sites[id])
+		p.y=dungeon.ground_height(p)
+		if not paused and player.position.distance_to(p)<4.0:
+			var discovered:bool=state.visit_highland(id) if state.region=="highlands" else state.discover_field(id)
+			if discovered:
+				hud.notify("Открыта локация: "+str(ExpeditionState.HIGHLAND_LOCATIONS[id] if state.region=="highlands" else ExpeditionState.LOCATIONS[id])+" · опыт получен")
+				persist_silent()
 	for mob in area.field_mobs:
 		if mob.update_motion(delta,player,paused,state.is_night()):
+			if player.is_evading():
+				hud.notify("Уворот! Атака не попала.")
+				ExpeditionEffects.impact(dungeon,player.position,0,true)
+				continue
+			if mob.kind=="wisp":
+				ExpeditionEffects.projectile(dungeon,mob.position,player.position,true)
 			var damage:=maxi(1,int(ExpeditionState.FIELD_MOBS[mob.kind].atk)-int(state.stats().def))
 			if field_guard_time>0:
 				damage=maxi(1,ceili(damage*0.33))
@@ -519,6 +544,7 @@ func update_field(delta:float,paused:bool)->void:
 				state.companion_guard=false
 			state.hp=maxi(0,state.hp-damage)
 			hud.notify("%s атакует · −%d HP"%[ExpeditionState.FIELD_MOBS[mob.kind].name,damage])
+			ExpeditionEffects.impact(dungeon,player.position,damage,mob.kind=="wisp")
 			sfx.play("hit")
 			if state.hp==0:
 				field_defeat()
@@ -534,7 +560,7 @@ func _physics_process(delta:float)->void:
 	var paused:=hud.service_open or not state.active_enemy.is_empty()
 	update_npcs(delta,paused)
 	update_companions(delta,paused)
-	if state.region=="wilds":
+	if state.is_field_region():
 		if not paused:
 			world_clock+=delta
 			if world_clock>=0.5:
@@ -601,6 +627,7 @@ func combat_action(id:String)->void:
 	hud.notify(result.text)
 	if id in ["attack","skill"]:
 		player.strike(id=="skill")
+		ExpeditionEffects.impact(dungeon,e.position,int(result.get("hero_hit",0)),id=="skill")
 		sfx.play("hit" if result.get("hero_hit",0)>0 else "swing")
 	elif id=="guard":
 		sfx.play("guard")
@@ -640,6 +667,10 @@ func outside_use(id:String)->bool:
 	if id=="ether" and state.mp<t.mp and state.take("ether"):
 		state.mp=mini(t.mp,state.mp+18)
 		return true
+	if id=="frost_brew" and (state.hp<t.hp or state.mp<t.mp) and state.take("frost_brew"):
+		state.hp=mini(t.hp,state.hp+18)
+		state.mp=mini(t.mp,state.mp+22)
+		return true
 	if id=="stew" and (state.hp<t.hp or state.mp<t.mp) and state.take("stew"):
 		state.hp=mini(t.hp,state.hp+35)
 		state.mp=mini(t.mp,state.mp+10)
@@ -674,7 +705,13 @@ func action(id:String)->void:
 	if not state.active_enemy.is_empty():
 		combat_action(id)
 		return
-	if id=="attack" or (id=="skill" and state.region=="wilds"):
+	if id=="dodge" and not hud.service_open:
+		if player.dodge():
+			sfx.play("swing")
+		else:
+			hud.notify("Уклонение пока недоступно: нужна выносливость.")
+		return
+	if id=="attack" or (id=="skill" and state.is_field_region()):
 		free_swing(id=="skill")
 		return
 	if id=="guard" and not hud.service_open:
@@ -760,8 +797,12 @@ func action(id:String)->void:
 		elif target.begins_with("built_store:"):
 			active_workstation=target.trim_prefix("built_store:")
 			open_panel("storehouse")
-		elif target=="enter_wilds" or target=="exit_wilds":
+		elif target in ["enter_wilds","exit_wilds","enter_highlands","exit_highlands"]:
 			open_panel(target)
+		elif target.begins_with("visit_highland:"):
+			if state.visit_highland(target.trim_prefix("visit_highland:")):
+				hud.notify("Горная достопримечательность открыта · +30 XP")
+				persist_silent()
 		elif target.begins_with("discover:"):
 			if state.discover_field(target.trim_prefix("discover:")):
 				hud.notify("Локация открыта · +18 XP")
@@ -803,11 +844,12 @@ func action(id:String)->void:
 	hud.refresh(state,near_target)
 
 func handle_service(id:String)->void:
-	if (id=="travel:wilds" and panel_id=="enter_wilds") or (id=="travel:"+state.wild_origin and panel_id=="exit_wilds") or (id=="travel:frontier" and panel_id in ["finish","return_frontier"]) or (id=="travel:dungeon" and panel_id=="return_dungeon") or (id=="travel:crypt" and panel_id=="enter_crypt"):
+	if (id=="travel:highlands" and panel_id=="enter_highlands") or (id=="travel:wilds" and panel_id in ["enter_wilds","exit_highlands"]) or (id=="travel:"+state.wild_origin and panel_id=="exit_wilds") or (id=="travel:frontier" and panel_id in ["finish","return_frontier"]) or (id=="travel:dungeon" and panel_id=="return_dungeon") or (id=="travel:crypt" and panel_id=="enter_crypt"):
 		var from_crypt:=state.region=="crypt"
+		var from_highlands:=state.region=="highlands"
 		if state.travel(id.trim_prefix("travel:")):
 			hud.close_service()
-			start(state,from_crypt)
+			start(state,from_crypt,from_highlands)
 			persist_silent()
 		return
 	var ok:=false
@@ -841,7 +883,11 @@ func handle_service(id:String)->void:
 		inventory_category=id.trim_prefix("filter:")
 		open_panel("inventory")
 		return
-	if id=="camp_advance" and panel_id=="settler":
+	if id=="high_accept" and panel_id=="highland_guide":
+		ok=state.accept_highland()
+	elif id.begins_with("high_reward:") and panel_id=="highland_guide":
+		ok=state.claim_highland(id.trim_prefix("high_reward:"))
+	elif id=="camp_advance" and panel_id=="settler":
 		ok=state.camp_advance()
 	elif id=="survey_claim" and panel_id=="settler":
 		ok=state.claim_survey()
@@ -963,6 +1009,24 @@ func open_panel(id:String)->void:
 				hud.add_text(state.clock_label())
 				hud.add_action("Дождаться 18:00 · ночной дозор","wait_dusk")
 			hud.add_action("Сохранить поход","save")
+		"enter_highlands":
+			hud.clear_service("Северный перевал")
+			hud.add_text("За перевалом лежат склоны, ущелье с мостом, водопад и древний Круг Великана. Исса ждёт путников. Рекомендуется уровень 3 и выше.")
+			hud.add_action("Перейти на Северный перевал","travel:highlands",not state.can_travel("highlands"))
+		"exit_highlands":
+			hud.clear_service("Спуск в лесные угодья")
+			hud.add_action("Вернуться к восточной дороге","travel:wilds")
+		"highland_guide":
+			hud.clear_service("Исса · Печать перевала")
+			hud.add_text("«Исследуй Орлиную площадку, Ледяной каскад и Круг Великана. За мостом живёт Каменный великан. Его тяжёлый замах виден заранее: уклоняйся пробелом».")
+			if state.highland_quest==0:
+				hud.add_action("Принять поручение · Печать перевала","high_accept")
+			elif state.highland_quest==1:
+				hud.add_text("Места %d/3 · Великан: %s"%[state.highland_sites.size(),"побеждён" if state.highland_boss else "жив"])
+				for choice in ["ridge_edge","ridge_mail"]:
+					hud.add_row(ExpeditionState.ITEMS[choice].name,ExpeditionState.ITEMS[choice].desc,"Выбрать","high_reward:"+choice,not state.highland_boss or state.highland_sites.size()!=3)
+			else:
+				hud.add_text("✓ Печать перевала открыта. Награда: "+ExpeditionState.ITEMS[state.highland_reward].name)
 		"settler":
 			hud.clear_service("Леона · развитие поселения")
 			hud.add_text("«Здесь вырастет наш лагерь. Сначала поставь укрытие, потом мастерские; ночью придётся охранять участок».")
@@ -1082,7 +1146,9 @@ func open_panel(id:String)->void:
 			hud.clear_service("Атлас и журнал")
 			var cell:=ExpeditionDungeon.world_cell(player.position)
 			hud.add_text("Твоя позиция: "+str(cell.x)+", "+str(cell.y)+" · север на верхней стороне карты.")
-			if state.region=="wilds":
+			if state.region=="highlands":
+				hud.add_text("Северный перевал · мост (22,16). Орлиная площадка (10,7), каскад (18,9), Круг Великана (34,24).")
+			elif state.region=="wilds":
 				hud.add_text("Лесные угодья · 244 × 172 м. Эрвин (5,14). Кряж (43,7), карьер (52,6), долина (36,36). Участки строительства x38–53/y13–27 и x8–25/y29–38.")
 				for kind in ExpeditionState.HUNTS:
 					var task:Dictionary=state.contracts[kind]

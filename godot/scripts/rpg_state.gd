@@ -2,7 +2,7 @@ class_name ExpeditionState
 extends RefCounted
 ## Pure, testable campaign rules. World and UI may not invent item prices,
 ## damage, experience, or rewards. Separate from the legacy web campaign.
-const VERSION := 6
+const VERSION := 7
 const RACES := {
 	"human": {"name": "Человек", "hp": 6, "mp": 6, "atk": 1, "def": 0},
 	"elf": {"name": "Эльф", "hp": 0, "mp": 14, "atk": 2, "def": 0},
@@ -50,6 +50,12 @@ const ITEMS := {
 	"camp_axe":{"name":"Молот поселенца","type":"weapon","atk":9,"school":"impact","price":0,"sell":18,"desc":"+9 АТК · кузница лагеря"},
 	"stew":{"name":"Походная похлёбка","type":"supply","price":0,"sell":4,"desc":"До +35 HP и +10 MP"},
 	"iron_helm":{"name":"Доспех поселенца","type":"armor","def":5,"price":0,"sell":13,"desc":"+5 ЗАЩ · кузница лагеря"},
+	"ram_horn":{"name":"Рог горного барана","type":"material","price":0,"sell":5,"desc":"Редкий материал гор"},
+	"frost_shard":{"name":"Ледяной осколок","type":"material","price":0,"sell":7,"desc":"Кристалл горного духа"},
+	"troll_core":{"name":"Сердце каменного великана","type":"material","price":0,"sell":0,"desc":"Доказательство победы над хранителем"},
+	"frost_brew":{"name":"Ледяной эликсир","type":"supply","price":0,"sell":5,"desc":"До +18 HP и +22 MP"},
+	"ridge_edge":{"name":"Клинок Северного перевала","type":"weapon","atk":13,"school":"blade","price":0,"sell":0,"desc":"+13 АТК · награда экспедиции"},
+	"ridge_mail":{"name":"Панцирь Северного перевала","type":"armor","def":8,"price":0,"sell":0,"desc":"+8 ЗАЩ · награда экспедиции"},
 }
 const SHOP := ["potion", "ether", "herb", "ore", "mace", "staff", "dagger", "scepter", "armor", "timber", "stone_chunk"]
 const RECIPES := {
@@ -57,6 +63,7 @@ const RECIPES := {
 	"sword": {"need": {"ore": 4, "crystal": 1}, "count": 1},
 	"armor": {"need": {"ore": 3, "herb": 2}, "count": 1},
 	"field_tonic":{"need":{"herb":1,"bog_essence":1},"count":2},
+	"frost_brew":{"need":{"frost_shard":1,"herb":2},"count":2},
 	"scout_coat":{"need":{"wolf_pelt":3,"ore":1},"count":1},
 	"hunter_bow":{"need":{"bandit_badge":2,"ore":2},"count":1},
 }
@@ -106,6 +113,12 @@ var deep_attempts:int=0
 var deep_trap:int=0
 var deep_cache:bool=false
 var deep_reward:String=""
+var highland_quest:int=0
+var highland_sites:Dictionary={}
+var highland_boss:bool=false
+var highland_reward:String=""
+const HIGHLAND_MOBS:=["ram","wisp","troll"]
+const HIGHLAND_LOCATIONS:={"lookout":"Орлиная площадка","cascade":"Ледяной каскад","shrine":"Круг Великана"}
 var world_minutes:int=480
 var camp_stage:int=0
 var camp_processed:int=0
@@ -128,7 +141,11 @@ const HUNTS:={
 const FIELD_MOBS:={
 	"wolf":{"name":"Лесной волк","hp":34,"atk":9,"def":1,"xp":18,"gold":3,"loot":"wolf_pelt","temper":"aggressive","speed":3.0},
 	"bog":{"name":"Болотная слизь","hp":25,"atk":7,"def":2,"xp":14,"gold":2,"loot":"bog_essence","temper":"calm","speed":1.65},
-	"bandit":{"name":"Лесной разбойник","hp":52,"atk":13,"def":4,"xp":28,"gold":6,"loot":"bandit_badge","temper":"territorial","speed":2.5}
+	"bandit":{"name":"Лесной разбойник","hp":52,"atk":13,"def":4,"xp":28,"gold":6,"loot":"bandit_badge","temper":"territorial","speed":2.5},
+	"ram":{"name":"Горный баран","hp":56,"atk":12,"def":3,"xp":30,"gold":5,"loot":"ram_horn","temper":"territorial","speed":3.2,"reach":2.3,"windup":0.55},
+	"wisp":{"name":"Морозный дух","hp":42,"atk":13,"def":2,"xp":35,"gold":7,"loot":"frost_shard","temper":"aggressive","speed":2.25,"reach":6.2,"windup":0.80},
+	"troll":{"name":"Каменный великан","hp":180,"atk":25,"def":8,"xp":145,"gold":52,"loot":"troll_core","temper":"aggressive","speed":1.7,"reach":3.2,"windup":1.18}
+
 }
 const LOCATIONS:={"grove":"Волчья роща","marsh":"Серебряные топи","ruins":"Сторожевая башня","ridge":"Северный кряж","quarry":"Заброшенный карьер","south":"Южная долина"}
 const RUNE_ORDER:=["dawn","river","stone"]
@@ -187,6 +204,10 @@ func new_hero(hero: String, race: String, school: String) -> bool:
 	deep_cache=false
 	deep_reward=""
 	wild_origin="dungeon"
+	highland_quest=0
+	highland_sites={}
+	highland_boss=false
+	highland_reward=""
 	world_minutes=480
 	camp_stage=0
 	camp_processed=0
@@ -480,6 +501,10 @@ func turn(action: String, attack_roll: int, enemy_roll: int) -> Dictionary:
 func can_travel(destination:String)->bool:
 	if not active_enemy.is_empty() or region==destination:
 		return false
+	if destination=="highlands":
+		return region=="wilds" and level>=3
+	if region=="highlands":
+		return destination=="wilds"
 	if destination=="wilds":
 		return region in ["dungeon","frontier"]
 	if region=="wilds":
@@ -495,7 +520,7 @@ func can_travel(destination:String)->bool:
 func travel(destination:String)->bool:
 	if not can_travel(destination):
 		return false
-	if destination=="wilds":
+	if destination=="wilds" and region!="highlands":
 		wild_origin=region
 	region=destination
 	return true
@@ -631,8 +656,11 @@ func hunt_claim(kind:String)->bool:
 	award(HUNTS[kind].xp)
 	return true
 
+func is_field_region()->bool:
+	return region in ["wilds","highlands"]
+
 func field_kill(kind:String)->bool:
-	if region!="wilds" or not FIELD_MOBS.has(kind):
+	if not is_field_region() or not FIELD_MOBS.has(kind) or (region=="highlands")!=(kind in HIGHLAND_MOBS) or (kind=="troll" and highland_boss):
 		return false
 	var mob:Dictionary=FIELD_MOBS[kind]
 	gold=mini(100000,gold+int(mob.gold))
@@ -640,9 +668,11 @@ func field_kill(kind:String)->bool:
 	if kind=="wolf":
 		give("wolf_meat")
 	award(mob.xp)
-	if contracts[kind].active:
+	if contracts.has(kind) and contracts[kind].active:
 		contracts[kind].count=mini(int(HUNTS[kind].need),int(contracts[kind].count)+1)
-	if camp_stage==3 and is_night():
+	if kind=="troll":
+		highland_boss=true
+	if region=="wilds" and camp_stage==3 and is_night():
 		camp_night_kills=mini(3,camp_night_kills+1)
 	return true
 
@@ -654,7 +684,7 @@ func discover_field(id:String)->bool:
 	return true
 
 func field_damage(kind:String,skill:bool,roll:int)->int:
-	if region!="wilds" or not FIELD_MOBS.has(kind) or roll<1 or roll>20:
+	if not is_field_region() or not FIELD_MOBS.has(kind) or (region=="highlands")!=(kind in HIGHLAND_MOBS) or roll<1 or roll>20:
 		return 0
 	var cost:int=int(CLASSES[class_id].cost)
 	if skill and mp<cost:
@@ -828,8 +858,31 @@ func gather_by_ally(role:String,cell:Vector2i)->bool:
 	ally_focus[role]-=6
 	return true
 
+func accept_highland()->bool:
+	if region!="highlands" or highland_quest!=0:
+		return false
+	highland_quest=1
+	return true
+
+func visit_highland(id:String)->bool:
+	if region!="highlands" or not HIGHLAND_LOCATIONS.has(id) or highland_sites.has(id):
+		return false
+	highland_sites[id]=true
+	award(30)
+	return true
+
+func claim_highland(reward:String)->bool:
+	if region!="highlands" or highland_quest!=1 or not highland_boss or highland_sites.size()!=HIGHLAND_LOCATIONS.size() or not reward in ["ridge_edge","ridge_mail"] or highland_reward!="" or quantity(reward)>=99:
+		return false
+	give(reward)
+	highland_reward=reward
+	highland_quest=2
+	gold=mini(100000,gold+75)
+	award(150)
+	return true
+
 func save_data() -> Dictionary:
-	return {"version":VERSION,"hero_name":hero_name,"race":race_id,"class":class_id,"level":level,"xp":xp,"points":points,"gold":gold,"hp":hp,"mp":mp,"training":training.duplicate(),"inventory":inventory.duplicate(),"weapon":weapon,"armor":armor,"enemy_hp":enemy_hp.duplicate(),"quest":quest,"chest":chest_opened,"herbs":herbs_collected,"won":won,"region":region,"frontier_ore":frontier_ore,"frontier_herbs":frontier_herbs,"smith_stage":smith_stage,"herb_stage":herb_stage,"city_reward":city_reward,"talents":talents.duplicate(),"deep_quest":deep_quest,"deep_clues":deep_clues.duplicate(),"deep_runes":deep_runes,"deep_attempts":deep_attempts,"deep_trap":deep_trap,"deep_cache":deep_cache,"deep_reward":deep_reward,"wild_origin":wild_origin,"contracts":contracts.duplicate(true),"field_discoveries":field_discoveries.duplicate(),"world_destroyed":world_destroyed.duplicate(),"buildings":buildings.duplicate(),"companions":companions.duplicate(),"ally_focus":ally_focus.duplicate(),"world_minutes":world_minutes,"camp_stage":camp_stage,"camp_processed":camp_processed,"camp_night_kills":camp_night_kills,"survey_claimed":survey_claimed,"storage":storage.duplicate(true)}
+	return {"version":VERSION,"hero_name":hero_name,"race":race_id,"class":class_id,"level":level,"xp":xp,"points":points,"gold":gold,"hp":hp,"mp":mp,"training":training.duplicate(),"inventory":inventory.duplicate(),"weapon":weapon,"armor":armor,"enemy_hp":enemy_hp.duplicate(),"quest":quest,"chest":chest_opened,"herbs":herbs_collected,"won":won,"region":region,"frontier_ore":frontier_ore,"frontier_herbs":frontier_herbs,"smith_stage":smith_stage,"herb_stage":herb_stage,"city_reward":city_reward,"talents":talents.duplicate(),"deep_quest":deep_quest,"deep_clues":deep_clues.duplicate(),"deep_runes":deep_runes,"deep_attempts":deep_attempts,"deep_trap":deep_trap,"deep_cache":deep_cache,"deep_reward":deep_reward,"wild_origin":wild_origin,"contracts":contracts.duplicate(true),"field_discoveries":field_discoveries.duplicate(),"world_destroyed":world_destroyed.duplicate(),"buildings":buildings.duplicate(),"companions":companions.duplicate(),"ally_focus":ally_focus.duplicate(),"world_minutes":world_minutes,"camp_stage":camp_stage,"camp_processed":camp_processed,"camp_night_kills":camp_night_kills,"survey_claimed":survey_claimed,"storage":storage.duplicate(true),"highland_quest":highland_quest,"highland_sites":highland_sites.duplicate(),"highland_boss":highland_boss,"highland_reward":highland_reward}
 
 static func integer(value: Variant, lo: int, hi: int) -> bool:
 	return (typeof(value)==TYPE_INT or typeof(value)==TYPE_FLOAT) and is_finite(float(value)) and float(value)==floor(float(value)) and float(value)>=lo and float(value)<=hi
@@ -896,7 +949,7 @@ static func load_data(raw: Variant) -> ExpeditionState:
 	if s.quantity("warden_blade")>0 and not s.gate_open():
 		return null
 	if int(d.version)>=2:
-		if typeof(d.get("region"))!=TYPE_STRING or not d.region in (["dungeon","frontier"] if int(d.version)==2 else ["dungeon","frontier","crypt"] if int(d.version)==3 else ["dungeon","frontier","crypt","wilds"]) or (d.region in ["frontier","crypt"] and not s.won):
+		if typeof(d.get("region"))!=TYPE_STRING or not d.region in (["dungeon","frontier"] if int(d.version)==2 else ["dungeon","frontier","crypt"] if int(d.version)==3 else ["dungeon","frontier","crypt","wilds"] if int(d.version)<7 else ["dungeon","frontier","crypt","wilds","highlands"]) or (d.region in ["frontier","crypt"] and not s.won):
 			return null
 		for k in ["frontier_ore","frontier_herbs","city_reward"]:
 			if typeof(d.get(k))!=TYPE_BOOL:
@@ -1005,6 +1058,22 @@ static func load_data(raw: Variant) -> ExpeditionState:
 		for cell in s.buildings:
 			if s.buildings[cell]=="storehouse" and not s.storage.has(cell):
 				return null
+	if int(d.version)>=7:
+		if not integer(d.get("highland_quest"),0,2) or typeof(d.get("highland_sites"))!=TYPE_DICTIONARY or typeof(d.get("highland_boss"))!=TYPE_BOOL or typeof(d.get("highland_reward"))!=TYPE_STRING:
+			return null
+		s.highland_quest=int(d.highland_quest)
+		s.highland_boss=d.highland_boss
+		s.highland_reward=d.highland_reward
+		for id in d.highland_sites:
+			if not HIGHLAND_LOCATIONS.has(id) or d.highland_sites[id]!=true:
+				return null
+			s.highland_sites[id]=true
+		if not s.highland_reward in ["","ridge_edge","ridge_mail"] or (s.highland_quest==2 and (not s.highland_boss or s.highland_sites.size()!=HIGHLAND_LOCATIONS.size() or s.highland_reward=="" or s.quantity(s.highland_reward)!=1)) or (s.highland_quest!=2 and s.highland_reward!=""):
+			return null
+		if (s.quantity("troll_core")>0 and not s.highland_boss) or (s.quantity("ridge_edge")>0 and s.highland_reward!="ridge_edge") or (s.quantity("ridge_mail")>0 and s.highland_reward!="ridge_mail") or ((s.region=="highlands" or s.highland_quest>0 or s.highland_boss or not s.highland_sites.is_empty()) and s.level<3):
+			return null
+	elif s.quantity("ridge_edge")>0 or s.quantity("ridge_mail")>0 or s.quantity("troll_core")>0:
+		return null
 	var t:=s.stats()
 	if not integer(d.hp,1,t.hp) or not integer(d.mp,0,t.mp):
 		return null
