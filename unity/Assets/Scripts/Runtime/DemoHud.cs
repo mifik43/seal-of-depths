@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace SealUnity
 {
-    public enum HudAction { None, Blocked, Use, Attack, Magic, Dodge, Guard, Potion, Menu, Train, Buy, Quality, Camera, Travel, Map, Inventory, Ascend, Descend, MainMenu, LearnTalent, AtlasMode, RunToggle, CycleTarget, Chat, ChatOlder, ChatNewer, ChatHide, ChatShow, ChatDialogue, ChatEvents, ChatQuest, DialogueNext, DialogueBack, DialogueClose, GatherFirst, GatherSecond, Talent0=100 }
+    public enum HudAction { None, Blocked, Use, Attack, Magic, Dodge, Guard, Potion, Menu, Train, Buy, Quality, Camera, Travel, Map, Inventory, Ascend, Descend, MainMenu, LearnTalent, AtlasMode, RunToggle, CycleTarget, Chat, ChatOlder, ChatNewer, ChatHide, ChatShow, ChatDialogue, ChatEvents, ChatQuest, DialogueNext, DialogueBack, DialogueClose, GatherFirst, GatherSecond, AtlasZoomIn, AtlasZoomOut, AtlasCenter, Talent0=100 }
     public sealed class DemoHud : MonoBehaviour
     {
         public DemoBootstrap Game;
@@ -25,7 +25,8 @@ namespace SealUnity
         void Update(){
             if(!Game||Game.Progress==null)return;
             if(dialogue.Open&&!dialogue.Validate(Game)){InvalidateGatherChoices();dialogue.Close();if(Game.Hero)Game.Hero.ClearInput();}
-            var safe=Safe;if(safeObserved&&!previousSafe.Equals(safe)&&TouchPlay){InvalidateGatherChoices();Game.Hero.ClearInput();}previousSafe=safe;safeObserved=true;
+            var safe=Safe;if(safeObserved&&!previousSafe.Equals(safe)&&TouchPlay){InvalidateGatherChoices();Game.Hero.ClearInput();worldAtlas.ResetContacts();}previousSafe=safe;safeObserved=true;
+            if(map&&TouchPlay&&!dialogue.Open)worldAtlas.TouchFrame(Input.touches,safe,Scale,AtlasLayout);
             if(journalSlot!=Game.ActiveSlot){journalSlot=Game.ActiveSlot;journal.Clear();chatIndex=chatPage=0;chatExpanded=false;cachedChatText=null;previewMessage=null;previewUntil=dialogueUntil=0;}
             var prior=journal.Latest;journal.Observe(Game.Message);
             if(prior!=journal.Latest&&Time.unscaledTime>=dialogueUntil){previewMessage=journal.Latest;previewUntil=Time.unscaledTime+3.5f;}
@@ -47,11 +48,14 @@ namespace SealUnity
         }
         bool combatActive;int combatFrame=-1;
         Texture2D[] icons=new Texture2D[18], cooldownRings=new Texture2D[13];
-        bool menu,map,atlasKingdoms;
+        bool menu,map;
+        readonly RealmWorldMap worldAtlas=new RealmWorldMap();
+        int mapTransitionFrame=-1;
+        bool MapInputBlocked=>mapTransitionFrame==Time.frameCount;
         int selectedTalent;
         int lastLevel=-1;
         float levelUntil;
-        Texture2D shade,navBg,provinceMap;
+        Texture2D shade,navBg;
         readonly Dictionary<string,Texture2D> itemArt=new Dictionary<string,Texture2D>();
         GameObject mapRoot;
         readonly List<Bounds> mapWalls=new List<Bounds>();
@@ -78,8 +82,8 @@ namespace SealUnity
                 GUI.Label(new Rect(at.x-30,at.y-15,60,30),mark.damage.ToString(),title);GUI.color=prev;
             }
         }
-        public bool MenuOpen=>dialogue.Open||menu||map||chatExpanded||Game.CreationOpen||(Game.MainMenu!=null&&Game.MainMenu.InputBlocked)||(Game.TradeHud!=null&&Game.TradeHud.InputBlocked)||(Game.CraftHud!=null&&Game.CraftHud.InputBlocked);
-        public void ClosePanels(){InvalidateGatherChoices();dialogue.Close();menu=map=chatExpanded=false;}
+        public bool MenuOpen=>MapInputBlocked||dialogue.Open||menu||map||chatExpanded||Game.CreationOpen||(Game.MainMenu!=null&&Game.MainMenu.InputBlocked)||(Game.TradeHud!=null&&Game.TradeHud.InputBlocked)||(Game.CraftHud!=null&&Game.CraftHud.InputBlocked);
+        public void ClosePanels(){if(map)mapTransitionFrame=Time.frameCount;InvalidateGatherChoices();dialogue.Close();menu=map=chatExpanded=false;worldAtlas.ResetContacts();}
         public bool TryCloseOverlay(){if(!dialogue.Open&&!menu&&!map&&!chatExpanded)return false;ClosePanels();Game.Hero.ClearInput();return true;}
         // Coordinates in a safe-area-relative logical canvas. Drawing and hit testing
         // use the same rectangles, including notches and orientation changes.
@@ -152,8 +156,7 @@ namespace SealUnity
         Rect RunButton=>TouchPlay?Play.Run:RunRect(W,H,Game.Hero.CanAdjustHeight);
         Rect CycleButton=>TouchPlay?Play.Target:TargetCycleRect(W,H);
 
-        Rect MapClose=>new Rect(W-105,12,95,48);
-        Rect AtlasToggle=>new Rect(W-220,12,108,48);
+        RealmAtlasLayout AtlasLayout=>new RealmAtlasLayout(W,H,Scale);
         Rect Joy=>TouchPlay?Play.Joy:new Rect(14,H-120,106,106);
         public float JoystickRadius=>(TouchPlay?Play.JoyRadius:43)*Scale;
         public Vector2 ClampJoystickOrigin(Vector2 screen){
@@ -538,6 +541,7 @@ namespace SealUnity
             if(Game.TradeHud!=null&&Game.TradeHud.InputBlocked||Game.CraftHud!=null&&Game.CraftHud.InputBlocked||Game.MainMenu!=null&&Game.MainMenu.InputBlocked)return HudAction.Blocked;
             var p=ToLogical(screen);
             if(dialogue.Open)return dialogue.Hit(p,W,H,Scale);
+            if(MapInputBlocked)return HudAction.Blocked;
             if(chatExpanded){
                 if(ChatClose.Contains(p))return HudAction.Chat;
                 if(ChatHidePanel.Contains(p))return HudAction.ChatHide;
@@ -546,7 +550,7 @@ namespace SealUnity
                 for(int i=0;i<3;i++)if(ChatTabRect(i).Contains(p))return (HudAction)((int)HudAction.ChatDialogue+i);
                 return HudAction.Blocked;
             }
-            if(map)return MapClose.Contains(p)?HudAction.Map:Game.Stream&&Game.Stream.Active&&AtlasToggle.Contains(p)?HudAction.AtlasMode:HudAction.Blocked;
+            if(map)return AtlasLayout.Hit(p);
             if(menu){
                 if(TalentClose.Contains(p))return HudAction.Menu;
                 if(LearnButton.Contains(p))return HudAction.LearnTalent;
@@ -588,6 +592,7 @@ namespace SealUnity
         public void Dispatch(HudAction a)
         {
             if(dialogue.Open){InvalidateGatherChoices();dialogue.Dispatch(Game,a);return;}
+            if(MapInputBlocked)return;
             if(a==HudAction.GatherFirst||a==HudAction.GatherSecond){
                 int i=a==HudAction.GatherFirst?0:1;
                 if(!MenuOpen&&gatherMap.TryTake(i,Safe,out var item,out var id)&&item)Game.Hero.UseResource(item,id);
@@ -611,13 +616,15 @@ namespace SealUnity
                 return;
             }
             if(a==HudAction.MainMenu){Game.Hero.ClearInput();Game.MainMenu.Show();return;}
-            if(a==HudAction.Menu){menu=!menu;Game.Hero.ClearInput();if(menu)Cursor.lockState=CursorLockMode.None;return;}
+            if(a==HudAction.Menu){if(map){mapTransitionFrame=Time.frameCount;map=false;worldAtlas.ResetContacts();Game.Hero.ClearInput();return;}menu=!menu;Game.Hero.ClearInput();if(menu)Cursor.lockState=CursorLockMode.None;return;}
             if(a==HudAction.Quality){Game.CycleQuality();Game.SetMessage("Графика: "+Game.QualityName);return;}
             if(a==HudAction.Camera){Game.Hero.ToggleCamera();return;}
             if(a==HudAction.RunToggle){Game.Hero.ToggleRun();return;}
             if(a==HudAction.CycleTarget){if(Game.InCombatZone)Game.Hero.CycleTarget();return;}
-            if(a==HudAction.AtlasMode){atlasKingdoms=!atlasKingdoms;return;}
-            if(a==HudAction.Map){map=!map;atlasKingdoms=false;Game.Hero.ClearInput();return;}
+            if(a==HudAction.AtlasMode){if(map)worldAtlas.Cycle(Game);return;}
+            if(a==HudAction.AtlasZoomIn||a==HudAction.AtlasZoomOut){if(map)worldAtlas.Zoom(AtlasLayout,a==HudAction.AtlasZoomIn?1.35f:1/1.35f);return;}
+            if(a==HudAction.AtlasCenter){if(map)worldAtlas.Center(AtlasLayout,Game,CurrentMapRoot());return;}
+            if(a==HudAction.Map){InvalidateGatherChoices();mapTransitionFrame=Time.frameCount;map=!map;Game.Hero.ClearInput();worldAtlas.ResetContacts();if(map){menu=chatExpanded=false;worldAtlas.Open(Game);Cursor.lockState=CursorLockMode.None;}return;}
             if(a==HudAction.Travel){Game.Hero.ToggleTravel();return;}
             if(a==HudAction.Inventory){menu=false;Game.Hero.ClearInput();Game.TradeHud.ShowInventory();return;}
             if(a==HudAction.Train){Game.Train();return;}
@@ -661,6 +668,7 @@ namespace SealUnity
             float s=Scale,w=W,h=H;var a=Safe;bool touch=Game.Hero.TouchMode;
             var old=GUI.matrix;GUI.matrix=Matrix4x4.TRS(new Vector3(a.x,Screen.height-a.yMax,0),Quaternion.identity,new Vector3(s,s,1))*old;
             if(dialogue.Open){InvalidateGatherChoices();dialogue.Draw(Game,w,h,s,touch);GUI.matrix=old;return;}
+            if(map){InvalidateGatherChoices();DrawAtlas(w,h,touch);GUI.matrix=old;return;}
             var p=Game.Progress;DrawWorldCombat();DrawMiniMap();Rect r=Stats;
             Fill(r,new Color(.03f,.055f,.08f,touch ? .26f : .57f));
             CompactBar(touch?Play.Hp:new Rect(r.x+3,r.y+2,r.width-6,14),p.Hp,p.MaxHp,new Color(.80f,.17f,.26f,.96f),"HP "+p.Hp+"/"+p.MaxHp);
@@ -730,7 +738,6 @@ namespace SealUnity
                 }
             }else GUI.Label(new Rect(12,h-40,w-24,31),"WASD · Shift бег · ЛКМ удар · E действие · Q магия · PageUp/PageDown высота · Esc меню",body);
             if(Game.Hero.Guarding)GUI.Label(new Rect(w*.5f-90,h*.5f-28,180,25),"ЗАЩИТА",hint);
-            if(map)DrawAtlas(w,h,touch);
             if(menu)DrawTalents(w,h,touch);
             if(chatExpanded)DrawChatHistory(touch);
             GUI.matrix=old;
@@ -813,58 +820,9 @@ namespace SealUnity
             GUI.Label(l.Requirement,requirement,req);
             TalentButton(l.Learn,p.CanLearnTalent(sel)?"Изучить · 1":"Недоступно",HudAction.LearnTalent,p.CanLearnTalent(sel)?new Color(.34f,.48f,.25f):new Color(.22f,.26f,.32f),touch,action);
         }
-        void DrawProvinceAtlas(float w,float h,bool touch){
-            Fill(new Rect(0,0,w,h),new Color(.025f,.055f,.07f,.98f));
-            GUI.Label(new Rect(12,10,w-230,33),"ЗЕМНЫЕ ПРОСТОРЫ · 0,85 км²",title);
-            Btn(MapClose,"Закрыть",HudAction.Map,new Color(.75f,.89f,1),touch);
-            Btn(AtlasToggle,"Царства",HudAction.AtlasMode,new Color(.76f,.91f,.82f),touch);
-            if(!provinceMap){
-                const int width=208,height=64;provinceMap=new Texture2D(width,height,TextureFormat.RGBA32,false){name="Province atlas",filterMode=FilterMode.Bilinear,wrapMode=TextureWrapMode.Clamp};
-                var data=new Color[width*height];
-                for(int y=0;y<height;y++)for(int x=0;x<width;x++){
-                    float wx=Mathf.Lerp(RealmOpenWorldLayout.MinX,RealmOpenWorldLayout.MaxX,(x+.5f)/width),wz=Mathf.Lerp(RealmOpenWorldLayout.MinZ,RealmOpenWorldLayout.MaxZ,(y+.5f)/height);
-                    float elevation=Mathf.InverseLerp(-1,7,RealmOpenWorldLayout.Height(wx,wz));
-                    data[y*width+x]=Color.Lerp(new Color(.16f,.31f,.21f),new Color(.42f,.52f,.30f),elevation);
-                }
-                provinceMap.SetPixels(data);provinceMap.Apply(false,true);
-            }
-            float mapW=w-24,mapH=Mathf.Min(h-147,mapW*512/1664);
-            var r=new Rect(12,66,mapW,mapH);
-            GUI.DrawTexture(r,provinceMap);var mid=r.center.y;Fill(new Rect(r.x,mid-2,r.width,4),new Color(.81f,.66f,.42f));
-            Vector2 Point(float x,float z)=>new Vector2(Mathf.Lerp(r.xMin,r.xMax,Mathf.InverseLerp(RealmOpenWorldLayout.MinX,RealmOpenWorldLayout.MaxX,x)),Mathf.Lerp(r.yMax,r.yMin,Mathf.InverseLerp(RealmOpenWorldLayout.MinZ,RealmOpenWorldLayout.MaxZ,z)));
-            int i=0;
-            foreach(var site in RealmOpenWorldLayout.Sites){
-                var pos=Point(site.X,0);Fill(new Rect(pos.x-5,pos.y-5,10,10),new Color(1,.82f,.40f));
-                float lineY=i%2==0?mid-32:mid+15;float labelX=Mathf.Clamp(pos.x-76,r.xMin,r.xMax-152);
-                Fill(new Rect(pos.x-1,Mathf.Min(mid,lineY+15),2,Mathf.Abs(mid-lineY-15)),new Color(.79f,.69f,.45f,.85f));
-                GUI.Label(new Rect(labelX,lineY,152,22),site.Name,small);i++;
-            }
-            var hero=Game.Hero.transform.position;var hp=Point(hero.x,hero.z);
-            Fill(new Rect(hp.x-3,hp.y-3,6,6),new Color(.30f,.98f,1));GUI.Label(new Rect(Mathf.Clamp(hp.x-30,r.xMin,r.xMax-60),Mathf.Clamp(hp.y+8,r.yMin,r.yMax-20),60,19),"Ты здесь",micro);
-            GUI.Label(new Rect(12,r.yMax+9,w-24,28),"1,66 × 0,51 км · восток ↔ запад · 4 физических поселения и области",small);
-            GUI.Label(new Rect(12,r.yMax+40,w-24,42),Game.QuestText+" · участки подгружаются вокруг героя, переходы пешком.",body);
-        }
-        void DrawAtlas(float w,float h,bool touch)
-        {
-            if(Game.Stream&&Game.Stream.Active&&!atlasKingdoms){DrawProvinceAtlas(w,h,touch);return;}
-            Fill(new Rect(0,0,w,h),new Color(.035f,.055f,.08f,.96f));
-            GUI.Label(new Rect(10,8,w-125,35),"АТЛАС · ПЕЧАТЬ "+Game.Campaign.Parts+"/4",title);
-            Btn(MapClose,"Закрыть",HudAction.Map,new Color(.40f,.35f,.3f),touch);
-            if(Game.Stream&&Game.Stream.Active)Btn(AtlasToggle,"Просторы",HudAction.AtlasMode,new Color(.76f,.91f,.82f),touch);
-            float cardWidth=(w-60)/4;float y=64;
-            for(int i=0;i<4;i++){
-                var k=(Kingdom)i;float x=12+i*(cardWidth+12);
-                Rect r=new Rect(x,y,cardWidth,67);Box(r);
-                GUI.Label(new Rect(r.x+5,r.y+4,r.width-10,23),RealmRules.Name(k),hint);
-                GUI.Label(new Rect(r.x+5,r.y+27,r.width-10,38),RealmRules.Capital(k)+(Game.IsCapital&&Game.LocalRealm==k?" · здесь":""),small);
-                Fill(new Rect(r.center.x-2,r.yMax,4,10),new Color(.75f,.57f,.30f));
-                Rect outer=new Rect(x,142,cardWidth,54);Box(outer);GUI.Label(new Rect(x+5,146,cardWidth-10,46),RealmLore.Region(i+1)+(Game.Campaign.HasEvidence(k)?" ✓":""),small);
-                Rect dungeon=new Rect(x,202,cardWidth,63);Box(dungeon);
-                GUI.Label(new Rect(x+5,206,cardWidth-10,55),RealmLore.Dungeon(k)+(Game.Campaign.HasFragment(k)?" ✓":Game.Campaign.Briefed(k)?" · открыт":" · приказ"),small);
-            }
-            GUI.Label(new Rect(12,269,w-24,38),Game.IsEarthWildland?"Земные просторы: Златовенец — Пепельная степь — Соляной брод — Медовая застава. Восток ↔ запад.":Game.IsMinorTown?"Поселение: "+RealmTowns.Names[Game.CurrentTown]+" · дороги ведут в соседний город и область.":"8 малых поселений · по 2 в каждой внешней области.",small);
-            GUI.Label(new Rect(12,h-50,w-24,44),"Путевые камни соединяют зоны. Речной маршрут и прежние руины сохранены. Первая развилка Сената доступна после Печати.",small);
-        }
-        void OnDestroy(){dialogue.Destroy();if(gatherPill)Destroy(gatherPill);if(bg)Destroy(bg);if(ring)Destroy(ring);if(orb)Destroy(orb);if(shade)Destroy(shade);if(navBg)Destroy(navBg);if(provinceMap)Destroy(provinceMap);if(mapDisk)Destroy(mapDisk);if(mapBase)Destroy(mapBase);foreach(var t in icons)if(t)Destroy(t);foreach(var t in cooldownRings)if(t)Destroy(t);}
+        void DrawAtlas(float w,float h,bool touch)=>worldAtlas.Draw(AtlasLayout,Game,CurrentMapRoot(),w,h,touch,Dispatch);
+        void OnApplicationPause(bool paused){if(paused){InvalidateGatherChoices();worldAtlas.ResetContacts();}}
+        void OnApplicationFocus(bool focused){if(!focused){InvalidateGatherChoices();worldAtlas.ResetContacts();}}
+        void OnDestroy(){dialogue.Destroy();if(gatherPill)Destroy(gatherPill);if(bg)Destroy(bg);if(ring)Destroy(ring);if(orb)Destroy(orb);if(shade)Destroy(shade);if(navBg)Destroy(navBg);worldAtlas.Dispose();if(mapDisk)Destroy(mapDisk);if(mapBase)Destroy(mapBase);foreach(var t in icons)if(t)Destroy(t);foreach(var t in cooldownRings)if(t)Destroy(t);}
     }
 }

@@ -465,23 +465,6 @@ namespace SealUnity
         public void LearnTalent(int node){Message=Progress.LearnTalent(node)?DemoProgress.TalentNames[node]+" · "+DemoProgress.TalentEffects[node]:"Навык пока недоступен.";SaveCharacter();}
         public void Train(){Message=Progress.TrainStrength()?"Сила увеличена на 2.":"Нет свободных очков навыка.";SaveCharacter();}
         public void BuyPotion(){Message=InCombatZone?"Торговля доступна в городе.":Progress.BuyPotion()?"Куплено лечебное зелье.":"Не хватает 12 монет.";SaveCharacter();}
-        System.Collections.IEnumerator ShowMagic(Vector3 start,Vector3 end)
-        {
-            var orb=Geometry.Ball("Rune bolt",transform,start,new Vector3(.19f,.19f,.19f),palette.glow);
-            var trail=orb.AddComponent<TrailRenderer>();trail.sharedMaterial=palette.glow;trail.startWidth=.14f;trail.endWidth=.015f;trail.time=.18f;
-            float elapsed=0;
-            while(elapsed<.24f&&orb){elapsed+=Time.deltaTime;orb.transform.position=Vector3.Lerp(start,end,Mathf.Clamp01(elapsed/.24f));yield return null;}
-            if(orb)Destroy(orb,.15f);
-        }
-        System.Collections.IEnumerator ShowArrow(Vector3 start,Vector3 end)
-        {
-            var n=Geometry.Group("Archer's arrow",transform,start);
-            n.transform.rotation=Quaternion.LookRotation(end-start);
-            Geometry.Cylinder("Arrow shaft",n.transform,new Vector3(0,0,.03f),.014f,.52f,palette.oak,new Vector3(90,0,0));
-            Geometry.Ball("Forged arrowhead",n.transform,new Vector3(0,0,.31f),new Vector3(.045f,.045f,.10f),palette.steel);
-            var trail=n.AddComponent<TrailRenderer>();trail.sharedMaterial=palette.pale;trail.startWidth=.045f;trail.endWidth=.006f;trail.time=.13f;
-            float age=0;while(age<.25f&&n){age+=Time.deltaTime;n.transform.position=Vector3.Lerp(start,end,Mathf.Clamp01(age/.25f));yield return null;}if(n)Destroy(n,.12f);
-        }
         public bool ClearSight(Vector3 from,Vector3 to,Transform source,Transform target)
         {
             var diff=to-from;
@@ -559,7 +542,10 @@ namespace SealUnity
             var e=preselected&&CanTargetEnemy(preselected,range,true,Hero.LockedEnemy==preselected)?preselected:FindEnemy(range,true);
             if(!e){Message=AttackFailure(range);return;}
             if(Hero.Tactical||Hero.TouchMode&&Hero.LockedEnemy==e)Hero.Face(e.CombatPoint(Hero.AimOrigin));
-            if(ranged&&Application.isPlaying&&isActiveAndEnabled){var start=Hero.AimOrigin+Hero.transform.forward*.45f;var end=e.CombatPoint(start);StartCoroutine(magic?ShowMagic(start,end):ShowArrow(start,end));}
+            // One snapshot serves the cosmetic projectile and its impact.
+            var visualStart=Hero.AimOrigin+Hero.transform.forward*.45f;
+            var visualTarget=e.CombatPoint(ranged?visualStart:Hero.AimOrigin);
+            var visualWeapon=RealmWeaponLook.Key(ch.Class,Progress.EquippedWeapon);
             int damage=(magic?31:24)+Progress.Strength+Progress.Level*2+Progress.EquipmentAttack;
             damage+=magic?Progress.MagicTalentDamage:Progress.PhysicalTalentDamage;
             if(ch!=null)damage+=magic?(ch.Intellect+(ch.Class==RealmClass.Mage?8:ch.Class==RealmClass.Shaman?4:0)):ch.Class==RealmClass.Archer?ch.Awareness+ch.Agility/2:ch.Class==RealmClass.Duelist?ch.Agility:ch.Strength;
@@ -574,7 +560,7 @@ namespace SealUnity
             damage=Mathf.Max(1,Mathf.RoundToInt((damage+rune.BonusDamage)*modifier*(critical?1.5f:1f)));
             if(rune.Heal>0)Progress.Heal(rune.Heal);if(rune.SlowSeconds>0)e.SlowFor(rune.SlowSeconds);
             Progress.Crafting.WearGear(Progress.EquippedWeapon,Progress.Inventory);int dealt=e.Hit(damage);if(!e.Dead)Message=(critical?"Критический удар: ":magic?"Рунный удар: ":"Удар: ")+dealt+" урона."+(e.Armoured?" Броня поглотила часть.":"");
-            if(dealt>0&&Application.isPlaying&&isActiveAndEnabled)RealmCombatVisuals.For(transform).Strike(Hero.transform.position+Vector3.up*1.05f,e.CombatPoint(Hero.AimOrigin),element,ranged,magic,critical);
+            if((ranged||dealt>0)&&Application.isPlaying&&isActiveAndEnabled)RealmCombatVisuals.For(transform).Strike(Hero.transform.position+Vector3.up*1.05f,visualStart,visualTarget,element,ranged,magic,critical,visualWeapon,dealt>0);
             Hud.ShowDamage(e.transform.position+Vector3.up*(e.Boss?2.45f:1.9f),dealt);
         }
         public void EnemyStrike(int damage)
@@ -607,6 +593,7 @@ namespace SealUnity
         }
         void Enter(DemoArea area)
         {
+            var combatVisuals=GetComponent<RealmCombatVisuals>();if(combatVisuals)combatVisuals.Clear();
             if(Atmosphere)Atmosphere.Exit();else Atmosphere=gameObject.AddComponent<RealmLivingAtmosphere>();
             if(Stream)Stream.End();
             bool seamless=RealmOpenWorldLayout.Supports(area)&&Progress.Enlisted;
