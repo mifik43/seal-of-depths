@@ -1,5 +1,6 @@
 using System;
 using System.Reflection;
+using UnityEditor;
 using UnityEngine;
 
 namespace SealUnity.Editor
@@ -16,7 +17,16 @@ namespace SealUnity.Editor
                 Check(l.Close.W*scale>=43.99f&&l.Close.H*scale>=43.99f&&l.Action.W*scale>=43.99f&&l.Action.H*scale>=43.99f,"finger target");
                 Check(!l.Art.Overlaps(l.Card)&&!l.Close.Overlaps(l.Header)&&!l.Title.Overlaps(l.Status)&&!l.Note.Overlaps(l.Action),"separate cards and actions");
             }
-            var illustration=Resources.Load<Texture2D>("QuestArt/imperial_hunt");Check(illustration&&illustration.width>=320&&illustration.height>=210,"native original insignia imported");
+            var illustration=Resources.Load<Texture2D>(DemoProjectBuilder.HuntArtResource);
+            Check(illustration&&illustration.width==DemoProjectBuilder.HuntArtWidth&&illustration.height==DemoProjectBuilder.HuntArtHeight,"native original 640×420 insignia imported: "+DemoProjectBuilder.HuntArtDiagnostics());
+            var source=AssetDatabase.LoadAssetAtPath<Texture2D>(DemoProjectBuilder.HuntArtPath);
+            Check(source&&source.width==illustration.width&&source.height==illustration.height&&AssetDatabase.GetAssetPath(illustration)==DemoProjectBuilder.HuntArtPath,"actual Resources view loads the original imported asset, not a placeholder");
+            var importer=AssetImporter.GetAtPath(DemoProjectBuilder.HuntArtPath) as TextureImporter;
+            Check(importer!=null&&importer.textureType==TextureImporterType.Default&&importer.textureShape==TextureImporterShape.Texture2D&&importer.npotScale==TextureImporterNPOTScale.None&&!importer.mipmapEnabled,"native UI texture type, unchanged aspect and no mip downscaling");
+            var defaults=importer.GetDefaultPlatformTextureSettings();
+            Check(defaults.maxTextureSize>=DemoProjectBuilder.HuntArtWidth&&defaults.format==TextureImporterFormat.RGBA32&&defaults.textureCompression==TextureImporterCompression.Uncompressed,"default original art imports uncompressed at full resolution");
+            var android=importer.GetPlatformTextureSettings("Android");
+            Check(android.overridden&&android.maxTextureSize>=DemoProjectBuilder.HuntArtWidth&&android.format==TextureImporterFormat.RGBA32&&android.textureCompression==TextureImporterCompression.Uncompressed,"Android original art imports uncompressed at full resolution");
             var host=new GameObject("Hunt board smoke host");host.SetActive(false);
             var game=host.AddComponent<DemoBootstrap>();var trade=host.AddComponent<RealmTradeHud>();trade.Game=game;Set(game,"TradeHud",trade);
             var heroObject=new GameObject("Hunt smoke hero");var boardObject=new GameObject("Hunt physical board");

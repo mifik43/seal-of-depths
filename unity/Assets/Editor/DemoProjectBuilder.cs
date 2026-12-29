@@ -18,6 +18,9 @@ namespace SealUnity.Editor
         const string Generated="Assets/Resources/Generated";
         const string Tex="Assets/Resources/Textures";
         const string Models="Assets/Resources/Models";
+        internal const string HuntArtPath="Assets/Resources/QuestArt/imperial_hunt.png";
+        internal const string HuntArtResource="QuestArt/imperial_hunt";
+        internal const int HuntArtWidth=640,HuntArtHeight=420;
 
         [MenuItem("Seal of Depths/Create or open Unity demo")]
         public static void GenerateDemo()
@@ -31,6 +34,7 @@ namespace SealUnity.Editor
             // Changing the active render pipeline can invalidate texture imports.
             // Complete the refresh before assigning any material references.
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+            PrepareHuntArtImport();
             BuildPalette();
             BuildVolume();
             // Idempotent: opening an existing demo never overwrites user scene edits.
@@ -110,6 +114,55 @@ namespace SealUnity.Editor
                     if(changed)imp.SaveAndReimport();
                 }
             }
+        }
+        // The original illustration is NPOT (640×420) and lives outside the
+        // generated Resources/Textures folder. Its GUID-only meta otherwise
+        // leaves type, rescaling and platform compression up to import defaults.
+        // Explicitly preserve this one small UI image and never depend on an
+        // Android/GPU compressor in headless CI. No other textures are changed.
+        static void PrepareHuntArtImport()
+        {
+            if(!File.Exists(HuntArtPath))throw new FileNotFoundException("Missing original hunt board illustration",HuntArtPath);
+            var importer=AssetImporter.GetAtPath(HuntArtPath) as TextureImporter;
+            if(importer==null)throw new InvalidOperationException("Missing hunt board TextureImporter: "+HuntArtPath);
+            importer.textureType=TextureImporterType.Default;
+            importer.textureShape=TextureImporterShape.Texture2D;
+            importer.npotScale=TextureImporterNPOTScale.None;
+            importer.sRGBTexture=true;
+            importer.alphaSource=TextureImporterAlphaSource.FromInput;
+            importer.alphaIsTransparency=false;
+            importer.mipmapEnabled=false;
+            importer.streamingMipmaps=false;
+            importer.isReadable=false;
+            importer.wrapMode=TextureWrapMode.Clamp;
+            importer.filterMode=FilterMode.Bilinear;
+            importer.maxTextureSize=1024;
+            importer.textureCompression=TextureImporterCompression.Uncompressed;
+            var defaults=importer.GetDefaultPlatformTextureSettings();
+            defaults.maxTextureSize=1024;defaults.format=TextureImporterFormat.RGBA32;defaults.textureCompression=TextureImporterCompression.Uncompressed;
+            importer.SetPlatformTextureSettings(defaults);
+            var android=importer.GetPlatformTextureSettings("Android");
+            android.name="Android";android.overridden=true;android.maxTextureSize=1024;android.format=TextureImporterFormat.RGBA32;android.textureCompression=TextureImporterCompression.Uncompressed;
+            android.allowsAlphaSplitting=false;
+            importer.SetPlatformTextureSettings(android);
+            AssetDatabase.WriteImportSettingsIfDirty(HuntArtPath);
+            AssetDatabase.ImportAsset(HuntArtPath,ImportAssetOptions.ForceUpdate|ImportAssetOptions.ForceSynchronousImport|ImportAssetOptions.ForceUncompressedImport);
+            var texture=ImportedTexture(HuntArtPath);
+            if(!texture||texture.width!=HuntArtWidth||texture.height!=HuntArtHeight)
+                throw new InvalidOperationException("Original hunt art failed exact-size import: "+HuntArtDiagnostics());
+        }
+        internal static string HuntArtDiagnostics(){
+            var importer=AssetImporter.GetAtPath(HuntArtPath) as TextureImporter;
+            var asset=AssetDatabase.LoadAssetAtPath<Texture2D>(HuntArtPath);
+            var resource=Resources.Load<Texture2D>(HuntArtResource);
+            var main=AssetDatabase.GetMainAssetTypeAtPath(HuntArtPath);
+            string Describe(Texture2D t)=>t?t.width+"×"+t.height+"/"+t.format+" @ "+AssetDatabase.GetAssetPath(t):"null";
+            string platform="none";
+            if(importer!=null){
+                var d=importer.GetDefaultPlatformTextureSettings();var a=importer.GetPlatformTextureSettings("Android");
+                platform="default "+d.maxTextureSize+"/"+d.format+"/"+d.textureCompression+", Android "+a.overridden+"/"+a.maxTextureSize+"/"+a.format+"/"+a.textureCompression;
+            }
+            return HuntArtPath+" · target="+EditorUserBuildSettings.activeBuildTarget+" · main="+(main!=null?main.Name:"none")+" · importer="+(importer!=null?importer.textureType+"/"+importer.npotScale+"/"+importer.maxTextureSize+"/"+importer.textureCompression:"none")+" · "+platform+" · AssetDatabase="+Describe(asset)+" · Resources="+Describe(resource);
         }
         static void CreatePipeline()
         {
