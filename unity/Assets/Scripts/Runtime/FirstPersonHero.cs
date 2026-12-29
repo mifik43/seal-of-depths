@@ -68,6 +68,11 @@ namespace SealUnity
         {
             creationInputBlockUntil=Time.unscaledTime+.25f;
             if(wings)Destroy(wings.gameObject);
+            if(avatarWeapon){avatarWeapon.SetActive(false);Destroy(avatarWeapon);avatarWeapon=null;}
+            if(avatar){avatar.gameObject.SetActive(false);Destroy(avatar.gameObject);}
+            var style=c.Class==RealmClass.Tank?RealmVisualAvatar.Style.Veteran:
+                c.Class==RealmClass.Mage||c.Class==RealmClass.Healer||c.Class==RealmClass.Shaman?RealmVisualAvatar.Style.Scholar:RealmVisualAvatar.Style.Adventurer;
+            avatar=RealmVisualAvatar.Build(fullRig,palette,c.Class==RealmClass.Tank,style);bodyArm=avatar.RightHand;
             wings=c.Wings==WingKind.None?null:RealmWings.Create(fullRig,palette,c.Wings==WingKind.Heavy);
             foreach(var r in fullRig.GetComponentsInChildren<Renderer>())r.shadowCastingMode=Tactical?UnityEngine.Rendering.ShadowCastingMode.On:UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
             if(avatarWeapon){avatarWeapon.SetActive(false);Destroy(avatarWeapon);}

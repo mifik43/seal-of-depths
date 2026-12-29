@@ -1,14 +1,32 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace SealUnity
 {
+    // JsonUtility-compatible local character snapshot. No Unity references,
+    // dictionary serialization, online credentials or server wallet imports.
+    [Serializable] public sealed class DemoProgressSave
+    {
+        public int Version=1;
+        public Kingdom Origin;
+        public RealmClass Class;
+        public int[] Distributed;
+        public WingKind Wings;
+        public bool Enlisted,Accepted,SealFound,Completed,AmberFound,AmberDelivered;
+        public int FrontierKills,Gold,Level,Xp,SkillPoints,Strength,Hp,Mana,BasePotions;
+        public string EquippedWeapon,EquippedArmor;
+        public RealmEconomyCount[] Inventory;
+        public PlayerCraftingSave Crafting;
+    }
+
     // Independent demo state. Deliberately never reads or writes production saves.
     public sealed class DemoProgress
     {
         public RealmCharacter Character {get;private set;}
         public Dictionary<string,int> Inventory {get;}=new Dictionary<string,int>();
-        public PlayerCrafting Crafting {get;}=new PlayerCrafting();
+        public PlayerCrafting Crafting {get;private set;}=new PlayerCrafting();
+        public const int MaxLevel=10000,MaxBasePotions=99;
         public bool LearnCraft(RealmProfession profession,RealmEconomy economy,string trainer,Kingdom at)
         {int gold=Gold;if(!Crafting.TryLearn(profession,economy,trainer,at,ref gold))return false;Gold=gold;return true;}
         public bool CraftItem(string recipe,out CraftResult result)
@@ -70,7 +88,7 @@ namespace SealUnity
         public bool AmberDelivered {get;private set;}
         public void FrontierKill(){FrontierKills=Math.Min(2,FrontierKills+1);}
         public bool VaultUnlocked=>Completed&&FrontierKills>=2;
-        public bool RecoverAmber(){if(!VaultUnlocked||AmberFound)return false;AmberFound=true;Gold+=60;return true;}
+        public bool RecoverAmber(){if(!VaultUnlocked||AmberFound)return false;AmberFound=true;CreditGold(60);return true;}
         public bool DeliverAmber(){if(!AmberFound||AmberDelivered)return false;AmberDelivered=true;Reward(140,90);return true;}
         public string FrontierQuest=>!Completed?"Сначала верни печать Арине":FrontierKills<2?"Берёзовая слобода: победить разведчиков "+FrontierKills+"/2":!AmberFound?"Янтарная обитель: сокрушить стража":!AmberDelivered?"Отнести янтарь Арине":"Янтарь возвращён!";
         public int Gold { get; private set; }
@@ -96,22 +114,25 @@ namespace SealUnity
         {
             if (!Accepted || SealFound) return false;
             SealFound = true;
-            Gold += 25;
+            CreditGold(25);
             return true;
         }
         public bool Complete()
         {
             if (!Accepted || !SealFound || Completed) return false;
             Completed = true;
-            Gold += 30;
+            CreditGold(30);
             return true;
         }
         public void Reward(int xp,int gold)
         {
             if(xp<0||gold<0)return;
-            Gold+=gold; Xp+=xp;
-            while(Xp>=XpGoal){Xp-=XpGoal;Level++;SkillPoints++;Restore();}
+            CreditGold(gold);
+            long total=(long)Xp+xp;
+            while(Level<MaxLevel&&total>=XpGoal){total-=XpGoal;Level++;SkillPoints++;Restore();}
+            Xp=(int)Math.Min(total,XpGoal-1L);
         }
+        void CreditGold(int amount){Gold=(int)Math.Min(RealmEconomy.MaxGold,(long)Gold+amount);}
         public bool TrainStrength()
         {
             if(SkillPoints<=0)return false;SkillPoints--;Strength+=2;return true;
@@ -119,9 +140,73 @@ namespace SealUnity
         public void Hurt(int damage){Hp=Math.Max(0,Hp-Math.Max(0,damage));}
         public bool SpendMana(int amount){if(amount<0||Mana<amount)return false;Mana-=amount;return true;}
         public bool DrinkPotion(){if(Potions<=0||Hp>=MaxHp||Defeated)return false;if(Inventory.TryGetValue("healing_potion",out int n)&&n>0){if(n==1)Inventory.Remove("healing_potion");else Inventory["healing_potion"]=n-1;}else basePotions--;Hp=Math.Min(MaxHp,Hp+45);return true;}
-        public bool BuyPotion(){if(Gold<12)return false;Gold-=12;basePotions++;return true;}
+        public bool BuyPotion(){if(Gold<12||basePotions>=MaxBasePotions)return false;Gold-=12;basePotions++;return true;}
         public void Restore(){Hp=MaxHp;Mana=MaxMana;}
         public bool Heal(int amount){if(amount<=0||Defeated||Hp>=MaxHp)return false;Hp=Math.Min(MaxHp,Hp+amount);return true;}
+
+        public DemoProgressSave ExportState()
+        {
+            if(Character==null)return null;
+            var distributed=new[]{Character.Strength,Character.Agility,Character.Intellect,Character.Awareness};
+            for(int i=0;i<distributed.Length;i++)distributed[i]-=RealmRules.BaseStat+RealmRules.ClassStatBonus(Character.Class,i);
+            var crafting=Crafting.ExportState();
+            // Stale external market/deposit bindings must never be exported.
+            // Do not mutate the running hero as a side effect of a save.
+            crafting.Gear=crafting.Gear.Where(g=>Inventory.TryGetValue(g.Id,out int n)&&n>0).ToArray();
+            return new DemoProgressSave
+            {
+                Origin=Character.Origin,Class=Character.Class,Distributed=distributed,Wings=Character.Wings,
+                Enlisted=Enlisted,Accepted=Accepted,SealFound=SealFound,Completed=Completed,
+                AmberFound=AmberFound,AmberDelivered=AmberDelivered,FrontierKills=FrontierKills,
+                Gold=Gold,Level=Level,Xp=Xp,SkillPoints=SkillPoints,Strength=Strength,Hp=Hp,Mana=Mana,BasePotions=basePotions,
+                EquippedWeapon=EquippedWeapon??string.Empty,EquippedArmor=EquippedArmor??string.Empty,
+                Inventory=Inventory.OrderBy(p=>p.Key,StringComparer.Ordinal).Select(p=>new RealmEconomyCount{Item=p.Key,Count=p.Value}).ToArray(),
+                Crafting=crafting
+            };
+        }
+        // Validate into a fresh object. Never call Choose/Enlist/Reward/
+        // Complete/GrantMaterials during restore, as they award actual loot.
+        // A failed restore therefore leaves the caller's prior hero intact.
+        public static DemoProgress RestoreState(DemoProgressSave save)
+        {
+            if(save==null||save.Version!=1||save.Distributed==null||save.Distributed.Length!=4||
+                !Enum.IsDefined(typeof(Kingdom),save.Origin)||!Enum.IsDefined(typeof(RealmClass),save.Class)||
+                !Enum.IsDefined(typeof(WingKind),save.Wings)||save.Gold<0||save.Gold>RealmEconomy.MaxGold||
+                save.Level<1||save.Level>MaxLevel||save.Xp<0||save.Xp>=80+save.Level*20||
+                save.SkillPoints<0||save.SkillPoints>=save.Level||save.Strength<0||save.Strength%2!=0||
+                (long)save.SkillPoints+save.Strength/2!=save.Level-1||
+                save.FrontierKills<0||save.FrontierKills>2||save.BasePotions<0||save.BasePotions>MaxBasePotions||
+                save.SealFound&&!save.Accepted||save.Completed&&!save.SealFound||
+                save.FrontierKills>0&&!save.Completed||save.AmberFound&&(!save.Completed||save.FrontierKills<2)||
+                save.AmberDelivered&&!save.AmberFound||save.Inventory==null||
+                save.Inventory.Length>RealmEconomy.Catalog.Count||save.Crafting==null)return null;
+            RealmCharacter hero;
+            try{hero=new RealmCharacter(save.Origin,save.Class,(int[])save.Distributed.Clone());}
+            catch(ArgumentException){return null;}
+            if(save.Wings!=hero.Wings&&(save.Wings==WingKind.None||!hero.Equip(save.Wings)))return null;
+            var result=new DemoProgress{Character=hero,Level=save.Level};
+            if(save.Hp<0||save.Hp>result.MaxHp||save.Mana<0||save.Mana>result.MaxMana)return null;
+            foreach(var entry in save.Inventory)
+            {
+                if(entry==null||entry.Item==null||!RealmEconomy.Catalog.ContainsKey(entry.Item)||
+                    entry.Count<1||entry.Count>RealmEconomy.MaxHeroPerItem||result.Inventory.ContainsKey(entry.Item))return null;
+                result.Inventory.Add(entry.Item,entry.Count);
+            }
+            string weapon=string.IsNullOrEmpty(save.EquippedWeapon)?null:save.EquippedWeapon;
+            string armor=string.IsNullOrEmpty(save.EquippedArmor)?null:save.EquippedArmor;
+            if(weapon!=null&&(!result.Inventory.ContainsKey(weapon)||RealmEconomy.Catalog[weapon].Attack<=0)||
+                armor!=null&&(!result.Inventory.ContainsKey(armor)||RealmEconomy.Catalog[armor].Defense<=0||RealmEconomy.Catalog[armor].Attack>0))return null;
+            var crafting=PlayerCrafting.RestoreState(save.Crafting,result.Inventory,hero.Wings);
+            if(crafting==null)return null;
+            result.Crafting=crafting;
+            result.Enlisted=save.Enlisted;result.Accepted=save.Accepted;result.SealFound=save.SealFound;
+            result.Completed=save.Completed;result.FrontierKills=save.FrontierKills;
+            result.AmberFound=save.AmberFound;result.AmberDelivered=save.AmberDelivered;
+            result.Gold=save.Gold;result.Xp=save.Xp;result.SkillPoints=save.SkillPoints;result.Strength=save.Strength;
+            result.Hp=save.Hp;result.Mana=save.Mana;result.basePotions=save.BasePotions;
+            result.EquippedWeapon=weapon;result.EquippedArmor=armor;
+            return result;
+        }
         public string Quest => !Accepted ? "Поговори с хранительницей Ариной" :
             !SealFound ? "Войди в руины и отыщи печать" :
             !Completed ? "Вернись к Арине с печатью" : "Печать возвращена!";

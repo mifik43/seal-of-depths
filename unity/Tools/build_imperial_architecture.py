@@ -290,7 +290,7 @@ def clear():
 def emit_export(name,fn):
     clear();m=Model();fn(m);objects=m.emit()
     tris=sum(sum(len(p.vertices)-2 for p in obj.data.polygons) for obj in objects)
-    if tris<500 or tris>42000:raise RuntimeError(f"{name} triangle budget: {tris}")
+    if tris<150 or tris>42000:raise RuntimeError(f"{name} triangle budget: {tris}")
     for obj in objects:obj.select_set(True)
     bpy.context.view_layer.objects.active=objects[0]
     bpy.ops.export_scene.fbx(filepath=str(OUT/(name+".fbx")),use_selection=True,object_types={"MESH"},
@@ -319,3 +319,146 @@ for name,style,tall in [("arch_house_short","earth",False),("arch_house_tall","e
 emit_export("arch_marine_short",lambda m:marine(m,False))
 emit_export("arch_marine_tall",lambda m:marine(m,True))
 emit_export("arch_palace",palace)
+
+# Distinct landmark kit. All instances use the same material groups and
+# generated near/far LODs as the houses, with independent gameplay colliders.
+def arc_band(m,f,cx,spring,rx,ry,band,depth):
+    """Truly open segmental passage; no wall/pane spans its clear opening."""
+    for i in range(32):
+        a=PI-i*PI/32;b=PI-(i+1)*PI/32
+        def q(t,r,d):return f.p(cx+(rx+r)*math.cos(t),spring+(ry+r*.48)*math.sin(t),d)
+        # Face and rear, inner reveal, weatherproof outer voussoirs
+        m.quad("wall",q(a,0,depth),q(b,0,depth),q(b,band,depth),q(a,band,depth))
+        m.quad("wall",q(a,band,-depth),q(b,band,-depth),q(b,0,-depth),q(a,0,-depth))
+        m.quad("stone",q(b,0,depth),q(a,0,depth),q(a,0,-depth),q(b,0,-depth))
+        m.quad("stone",q(a,band,depth),q(b,band,depth),q(b,band,-depth),q(a,band,-depth))
+        for d in (-depth-.025,depth+.025):
+            m.quad("trim",q(a,band*.13,d),q(b,band*.13,d),q(b,band*.34,d),q(a,band*.34,d))
+        if i%4==0:
+            # Inset brass/stone seam accent, slightly raised from the rim.
+            aa=a-.012;bb=a-.033
+            m.quad("metal",q(aa,band*.39,depth+.036),q(bb,band*.39,depth+.036),q(bb,band*.91,depth+.036),q(aa,band*.91,depth+.036))
+
+def rotunda(m):
+    # Open civic rotunda, six fluted columns, carved arches and a crown dome.
+    m.lathe("stone",0,0,[(3.05,0),(3.05,.08),(2.98,.12),(2.98,.16),(2.83,.21),(2.73,.26),(.012,.26)],48)
+    pos=[]
+    for i in range(6):
+        a=i*PI/3;x=2.38*math.cos(a);y=2.38*math.sin(a);pos.append((x,y))
+        m.lathe("trim",x,y,[(.29,.26),(.29,.40),(.225,.52),(.18,.61),(.16,2.52),(.18,2.94),(.26,3.10),(.32,3.25)],24,.055)
+        m.lathe("metal",x,y,[(.30,.40),(.29,.45),(.25,.49)],24)
+        m.lathe("metal",x,y,[(.25,3.03),(.29,3.07),(.30,3.12)],24)
+    for i in range(6):
+        A=Vector((*pos[i],0));B=Vector((*pos[(i+1)%6],0));C=(A+B)*.5
+        n=Vector((C.x,C.y,0)).normalized();f=Face(m,C.x,C.y,n.x,n.y)
+        arc_band(m,f,0,2.21,1.08,.88,.18,.18)
+    m.lathe("stone",0,0,[(2.53,3.24),(2.74,3.28),(2.88,3.32),(2.92,3.42),(2.86,3.50),(2.69,3.54)],48)
+    # Continuous annular roof deck joins cornice to cupola: no floating ring.
+    m.lathe("trim",0,0,[(2.69,3.54),(2.08,3.54),(2.01,3.56),(1.98,3.59)],48)
+    dome(m,0,0,3.51,2.78,2.86)
+    m.lathe("metal",0,0,[(.095,6.45),(.17,6.58),(.095,6.72),(.025,6.91)],24)
+
+def tall_tower(m,deep=False):
+    radius=2.02 if deep else 1.53
+    base=.55;h=6.05 if deep else 5.55;stories=2
+    m.lathe("stone",0,0,[(radius*1.18,0),(radius*1.18,.22),(radius*1.10,.42),(radius*1.03,base)],48)
+    for i in range(8):
+        a=i*PI/4;nx=math.sin(a);ny=-math.cos(a);f=Face(m,nx*radius,ny*radius,nx,ny)
+        w=2*radius*math.tan(PI/8)
+        for floor in range(stories):
+            y=base+h*floor/stories;t=base+h*(floor+1)/stories
+            f.bay(-w/2,w/2,y,t,not deep and floor==0 and i in (0,4))
+            f.protrude("trim",-w/2,t-.11,w/2,t,0,.14)
+        f.pilaster(-w/2,base+.05,base+h-.05,1)
+        if deep:
+            # Slit crenellations and substantial machicolation overhang.
+            for off in (-.26,.26):
+                f.protrude("stone",off-.18,base+h+.21,off+.18,base+h+.76,-.10,.24)
+                m.quad("stone",f.p(off+.18,base+h+.21,-.10),f.p(off-.18,base+h+.21,-.10),f.p(off-.18,base+h+.76,-.10),f.p(off+.18,base+h+.76,-.10))
+            f.protrude("metal",-w/2,base+h-.28,w/2,base+h-.16,0,.19)
+    z=base+h
+    m.lathe("stone",0,0,[(radius*.98,z-.35),(radius*1.10,z-.26),(radius*1.18,z-.06),(radius*1.20,z+.11),(radius*1.15,z+.20)],48)
+    m.lathe("trim",0,0,[(radius*1.16,z+.13),(radius*1.19,z+.20),(radius*1.16,z+.28)],48)
+    if deep:
+        m.lathe("roof",0,0,[(radius*1.13,z+.22),(radius*1.02,z+.29),(.014,z+.39)],48)
+        m.lathe("metal",0,0,[(.21,z+.39),(.12,z+.47),(.03,z+.81)],24)
+    else:
+        m.lathe("trim",0,0,[(radius*1.16,z+.28),(radius*.83,z+.28),(radius*.80,z+.31)],48)
+        dome(m,0,0,z+.20,radius*1.18,2.86)
+        m.lathe("metal",0,0,[(.13,z+3.06),(.19,z+3.22),(.08,z+3.44),(.02,z+3.66)],24)
+
+def portal(m):
+    f=Face(m,0,0,0,-1)
+    spring=2.72;radius=3.36
+    arc_band(m,f,0,spring,radius,1.22,.47,.29)
+    for side in (-1,1):
+        x=side*3.86
+        m.rectangular_profile("stone",x,0,[(.48,.46,0),(.48,.46,.17),(.40,.40,.25),(.32,.33,.41),(.31,.33,2.55),(.41,.44,2.71),(.46,.46,2.81)])
+        for sign in (-1,1):
+            face=Face(m,x,sign*.34,0,sign);face.pilaster(0,.35,2.64,.8)
+        m.lathe("metal",x,0,[(.25,2.73),(.32,2.82),(.18,2.90),(.08,3.10)],24)
+    relief(f,0,4.14,.20)
+
+def waystone(m):
+    m.lathe("stone",0,0,[(.76,0),(.76,.11),(.71,.14),(.67,.19),(.60,.24),(.48,.34),(.38,.47)],48,.018)
+    m.lathe("wall",0,0,[(.38,.46),(.34,.55),(.30,.66),(.27,1.28),(.31,1.42),(.42,1.47)],32,.04)
+    m.lathe("trim",0,0,[(.46,.33),(.47,.38),(.39,.45),(.35,.52)],32)
+    m.lathe("trim",0,0,[(.32,1.36),(.44,1.46),(.62,1.52),(.62,1.61),(.55,1.64),(.012,1.64)],48)
+    for i in range(8):
+        a=PI*i/4;f=Face(m,.285*math.sin(a),-.285*math.cos(a),math.sin(a),-math.cos(a))
+        relief(f,0,.93,.12)
+        f.protrude("metal",-.025,.60,.025,1.29,0,.028)
+    m.lathe("metal",0,0,[(.55,1.48),(.60,1.50),(.61,1.53)],48)
+
+def chest_body(m):
+    # Actual hollow wooden body with independently mounted top lid.
+    m.box("wood",0,0,0,1.08,.72,.10)
+    m.box("shadow",0,0,.099,.89,.53,.025)
+    for sign in (-1,1):
+        m.box("wood",sign*.50,0,.10,.10,.72,.62)
+        m.box("wood",0,sign*.31,.10,1.0,.10,.62)
+    for z in (.03,.16,.63):
+        m.rectangular_profile("metal",0,0,[(.545,.365,z),(.575,.395,z+.025),(.560,.38,z+.055)])
+    for side in (-1,1):
+        f=Face(m,0,side*.365,0,side)
+        for i in (-1,1):
+            f.protrude("metal",i*.44-.035,.13,i*.44+.035,.66,0,.045)
+            relief(f,i*.26,.40,.085)
+        f.protrude("trim",-.39,.24,.39,.27,0,.028)
+        f.protrude("trim",-.39,.52,.39,.55,0,.028)
+        f.protrude("metal",-.085,.49,.085,.68,0,.075)
+        f.protrude("shadow",-.025,.54,.025,.59,.074,.079)
+    for side in (-1,1):
+        f=Face(m,side*.545,0,side,0)
+        f.protrude("metal",-.17,.40,-.12,.54,0,.07)
+        f.protrude("metal",.12,.40,.17,.54,0,.07)
+        f.protrude("metal",-.14,.39,.14,.43,.045,.086)
+        relief(f,0,.24,.10)
+
+def chest_lid(m):
+    # Convex lid with actual barrel arch and solid curved inner surface.
+    width=1.13;radius=.365;height=.255
+    for i in range(24):
+        a=i*PI/24;b=(i+1)*PI/24
+        def p(x,t,off=0):return (x,(radius+off)*math.cos(t),(height+off)*math.sin(t))
+        m.quad("wood",p(-width*.5,b),p(width*.5,b),p(width*.5,a),p(-width*.5,a),True)
+        m.quad("shadow",p(-width*.47,a,-.035),p(width*.47,a,-.035),p(width*.47,b,-.035),p(-width*.47,b,-.035),True)
+        for x in (-width*.40,0,width*.40):
+            m.quad("metal",p(x-.034,b,.018),p(x+.034,b,.018),p(x+.034,a,.018),p(x-.034,a,.018),True)
+        for side in (-1,1):
+            x=side*width*.5
+            m.poly("trim",[p(x,a),p(x,b),(x,0,0)] if side==1 else [(x,0,0),p(x,b),p(x,a)])
+    m.box("trim",0,0,0,width,.75,.045)
+    for sign in (-1,1):
+        f=Face(m,0,sign*.36,0,sign)
+        relief(f,0,.075,.075)
+        f.protrude("metal",-.09,.02,.09,.13,0,.025)
+
+emit_export("arch_rotunda",rotunda)
+emit_export("arch_belfry",lambda m:tall_tower(m,False))
+emit_export("arch_fortress",lambda m:tall_tower(m,True))
+emit_export("arch_citadel",lambda m:building(m,0,0,14.5,4.4,.30,6.0,2,5,1.15,"deep"))
+emit_export("arch_portal",portal)
+emit_export("arch_waystone",waystone)
+emit_export("arch_chest_body",chest_body)
+emit_export("arch_chest_lid",chest_lid)

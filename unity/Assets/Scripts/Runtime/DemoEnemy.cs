@@ -6,6 +6,7 @@ namespace SealUnity
     public sealed class DemoEnemy : MonoBehaviour
     {
         public string Title {get;private set;}
+        public string SaveId {get;private set;}
         public int MaxHp {get;private set;}
         public int Hp {get;private set;}
         public bool Boss {get;private set;}
@@ -27,7 +28,7 @@ namespace SealUnity
         public static DemoEnemy Create(DemoBootstrap game,DemoPalette p,Transform zone,Vector3 position,bool boss,bool amber=false,Kingdom? realmBoss=null,string species=null)
         {
             var n=Geometry.Group(boss?"Moonstone guardian":"Crypt sentinel",zone,position);
-            var e=n.AddComponent<DemoEnemy>();e.game=game;e.Boss=boss;e.RealmBoss=realmBoss;e.Title=realmBoss.HasValue?RealmLore.Boss(realmBoss.Value):amber?"Янтарный колосс":boss?"Страж Лунного камня":"Проклятый часовой";
+            var e=n.AddComponent<DemoEnemy>();e.game=game;e.SaveId=System.FormattableString.Invariant($"{Mathf.RoundToInt(zone.position.x*100)}:{Mathf.RoundToInt(position.x*100)}:{Mathf.RoundToInt(position.z*100)}");e.Boss=boss;e.RealmBoss=realmBoss;e.Title=realmBoss.HasValue?RealmLore.Boss(realmBoss.Value):amber?"Янтарный колосс":boss?"Страж Лунного камня":"Проклятый часовой";
             e.Hp=e.MaxHp=realmBoss.HasValue?195+(int)realmBoss.Value*12:amber?235:boss?155:68;e.home=n.transform.position;
             e.body=n.GetComponent<CharacterController>();e.body.height=boss?2.36f:1.88f;e.body.radius=.32f;e.body.center=Vector3.up*(e.body.height*.5f);
             e.rig=Geometry.Group("Armoured enemy rig",n.transform,Vector3.zero).transform;
@@ -46,7 +47,7 @@ namespace SealUnity
                 }
             }
             if(e.fauna==null){
-            e.avatar=RealmVisualAvatar.Build(r,p,true);
+            e.avatar=RealmVisualAvatar.Build(r,p,true,RealmVisualAvatar.Style.Veteran);
             ImperialArt.Helmet(r,p,boss);
             if(realmBoss==Kingdom.Sky)RealmWings.Create(r,p,true).Flying=true;
             if(realmBoss==Kingdom.Water){
@@ -78,6 +79,12 @@ namespace SealUnity
                 Geometry.Lathe("Ground attack warning",new[]{new Vector2(1.95f,0),new Vector2(1.95f,.035f),new Vector2(1.78f,.035f),new Vector2(1.78f,0)},48),p.glow);
             e.warning.SetActive(false);
             return e;
+        }
+        // Restoration is not combat; no XP, coins, sounds or reward callbacks.
+        public void RestoreHealth(int health)
+        {
+            Hp=Mathf.Clamp(health,0,MaxHp);Aggro=false;windup=cooldown=stagger=0;
+            if(Dead){body.enabled=false;if(warning)warning.SetActive(false);fall=85;rig.localRotation=Quaternion.Euler(0,0,fall);}
         }
         public int Hit(int damage)
         {

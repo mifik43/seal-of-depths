@@ -11,12 +11,45 @@ namespace SealUnity
     public sealed class DemoBootstrap : MonoBehaviour
     {
         [SerializeField] DemoPalette palette;
-        public DemoProgress Progress {get;}=new DemoProgress();
-        public RealmCampaign Campaign {get;}=new RealmCampaign();
-        public TownErrands Errands {get;}=new TownErrands();
+        public DemoProgress Progress {get;private set;}=new DemoProgress();
+        public RealmCampaign Campaign {get;private set;}=new RealmCampaign();
+        public TownErrands Errands {get;private set;}=new TownErrands();
         public RealmCraftHud CraftHud {get;private set;}
         public RealmMainMenu MainMenu {get;private set;}
-        public void RestartCampaign(){SaveEconomy();Time.timeScale=1;UnityEngine.SceneManagement.SceneManager.LoadScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex);}
+        public int ActiveSlot {get;private set;}=-1;
+        public string ActiveName {get;private set;}
+        static int pendingSlot=-1;static bool pendingNew;
+        bool loadingSlot;float characterSaveElapsed;
+        RealmCreationHud creator;
+        readonly Dictionary<string,int> savedEnemyHealth=new Dictionary<string,int>();
+        readonly HashSet<DemoEnemy> restoredActors=new HashSet<DemoEnemy>();
+        readonly List<RealmCorpseSlot> pendingCorpses=new List<RealmCorpseSlot>();
+        readonly Dictionary<DemoInteractable,DemoArea> corpseAreas=new Dictionary<DemoInteractable,DemoArea>();
+        public bool ArchiveSlot(int slot)
+        {
+            if(slot==ActiveSlot&&Progress.Character!=null)return false;
+            if(!RealmCharacterSlots.Archive(slot))return false;
+            if(PlayerPrefs.GetInt("seal_last_character",-1)==slot)PlayerPrefs.DeleteKey("seal_last_character");
+            return true;
+        }
+        public bool RequestSlot(int slot,bool create)
+        {
+            if(!RealmCharacterSlots.ValidSlot(slot))return false;
+            if(create&&RealmCharacterSlots.Exists(slot))return false;
+            if(!create&&!RealmCharacterSlots.Exists(slot))return false;
+            if(Progress.Character!=null&&slot==ActiveSlot&&!create){MainMenu.Continue();return true;}
+            if(Progress.Character!=null&&!SaveCharacter())return false;
+            if(create&&Progress.Character==null){BeginNewSlot(slot);return true;}
+            pendingSlot=slot;pendingNew=create;Time.timeScale=1;
+            UnityEngine.SceneManagement.SceneManager.LoadScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex);
+            return true;
+        }
+        void BeginNewSlot(int slot)
+        {
+            bool any=false;for(int i=0;i<RealmCharacterSlots.Count;i++)if(RealmCharacterSlots.Exists(i)){any=true;break;}
+            if(any){Economy=new RealmEconomy();offlineRemainder=0;economyElapsed=0;}
+            ActiveSlot=slot;ActiveName=RealmCharacterSlots.CleanName(null,slot);creator.ResetDraft();MainMenu.Continue();
+        }
         public RealmEconomy Economy {get;private set;}
         public RealmTradeHud TradeHud {get;private set;}
         public RealmMarketClient MarketClient {get;private set;}
@@ -45,16 +78,19 @@ namespace SealUnity
         void Update()
         {
             if(Economy==null)return;
-            economyElapsed+=Time.unscaledDeltaTime;saveElapsed+=Time.unscaledDeltaTime;
+            economyElapsed+=Time.unscaledDeltaTime;saveElapsed+=Time.unscaledDeltaTime;characterSaveElapsed+=Time.unscaledDeltaTime;
             if(economyElapsed>=1){int minutes=Math.Min(60,(int)economyElapsed);economyElapsed-=minutes;Economy.Advance(minutes);}
-            if(saveElapsed>=60){saveElapsed=0;SaveEconomy();}
+            if(saveElapsed>=60){saveElapsed=0;if(ActiveSlot<0||Progress.Character==null)SaveEconomy();}
+            if(characterSaveElapsed>=10){characterSaveElapsed=0;if(Progress.Character!=null)SaveCharacter();}
         }
-        void OnApplicationQuit()=>SaveEconomy();
+        void SaveAll(){if(Progress.Character!=null)SaveCharacter();else SaveEconomy();}
+        void OnApplicationQuit()=>SaveAll();
+        void OnApplicationFocus(bool focused){if(!focused&&Progress.Character!=null)SaveCharacter();}
         void OnApplicationPause(bool paused)
         {
             if(Economy==null)return;
-            if(paused){suspendedUtc=DateTimeOffset.UtcNow.ToUnixTimeSeconds();SaveEconomy();}
-            else if(suspendedUtc>0){AdvanceIdle(DateTimeOffset.UtcNow.ToUnixTimeSeconds()-suspendedUtc);suspendedUtc=0;SaveEconomy();}
+            if(paused){suspendedUtc=DateTimeOffset.UtcNow.ToUnixTimeSeconds();SaveAll();}
+            else if(suspendedUtc>0){AdvanceIdle(DateTimeOffset.UtcNow.ToUnixTimeSeconds()-suspendedUtc);suspendedUtc=0;SaveAll();}
         }
         void SpawnMarkets(Kingdom k)
         {
@@ -98,10 +134,11 @@ namespace SealUnity
         public bool InWater=>Area==DemoArea.WaterCapital||Area==DemoArea.CoralCathedrals||Area==DemoArea.WaterDungeon||(IsMinorTown&&LocalRealm==Kingdom.Water);
         public bool CanFlyHere=>Area==DemoArea.Town||Area==DemoArea.Forest||Area==DemoArea.EarthCapital||Area==DemoArea.SkyCapital||Area==DemoArea.SkyFragments||Area==DemoArea.Crossroads||Area==DemoArea.AshSteppe||(IsMinorTown&&(LocalRealm==Kingdom.Earth||LocalRealm==Kingdom.Sky));
         public bool CreationOpen=>Progress.Character==null;
-        public void CreateCharacter(RealmCharacter c)
+        public void CreateCharacter(RealmCharacter c,string name=null)
         {
-            if(!Progress.Choose(c))return;Progress.Enlist(c.Origin);Hero.ApplyCharacter(c);
+            if(!RealmCharacterSlots.ValidSlot(ActiveSlot)||RealmCharacterSlots.Exists(ActiveSlot)||!Progress.Choose(c))return;ActiveName=RealmCharacterSlots.CleanName(name,ActiveSlot);Progress.Enlist(c.Origin);Hero.ApplyCharacter(c);
             Enter(CapitalArea(c.Origin));Message="Добро пожаловать в "+RealmRules.Capital(c.Origin)+". Получи тайный приказ у "+RealmLore.Recruiter(c.Origin)+".";
+            if(!SaveCharacter())Message="Герой создан, но запись не удалась. Не закрывай игру; сохранение будет повторено.";
         }
         static DemoArea CapitalArea(Kingdom k)=>(DemoArea)((int)DemoArea.EarthCapital+(int)k);
         static DemoArea RegionArea(int i)=>(DemoArea)((int)DemoArea.Crossroads+i);
@@ -139,11 +176,11 @@ namespace SealUnity
                 if(Area==DemoArea.Forest)pos.y=ImperialFrontier.Height(pos.x-200,pos.z)+.12f;
                 var corpse=Geometry.Group("Satchel of the fallen hero",root.transform,root.transform.InverseTransformPoint(pos));
                 Geometry.Ball("Fallen adventurer's satchel",corpse.transform,new Vector3(0,.15f,0),new Vector3(.65f,.30f,.44f),palette.leather);
-                var marker=DemoInteractable.Bind(corpse,DemoInteraction.Corpse,"Вернуть снаряжение с места гибели",new Vector3(0,.45f,0),new Vector3(1.6f,1.3f,1.6f));corpses[marker]=bag;
+                var marker=DemoInteractable.Bind(corpse,DemoInteraction.Corpse,"Вернуть снаряжение с места гибели",new Vector3(0,.45f,0),new Vector3(1.6f,1.3f,1.6f));corpses[marker]=bag;corpseAreas[marker]=Area;
             }
             Progress.Restore();Enter(Progress.Enlisted?CapitalArea(Progress.Character.Origin):DemoArea.Crossroads);
             if(IsCapital)Hero.Teleport(new Vector3(ZoneOffset,.12f,-22.3f),0);
-            Message="Возрождение в храме · потеряно опыта "+lost+". Вернись за вещами.";
+            Message="Возрождение в храме · потеряно опыта "+lost+". Вернись за вещами.";SaveCharacter();
         }
         void PrepareArea(DemoArea area)
         {
@@ -185,7 +222,7 @@ namespace SealUnity
             Hero=FirstPersonHero.Create(this,palette);
             var vol=gameObject.AddComponent<Volume>();vol.isGlobal=true;vol.priority=1;
             vol.sharedProfile=Resources.Load<VolumeProfile>("Generated/DemoVolume");volume=vol;
-            Hud=gameObject.AddComponent<DemoHud>();Hud.Game=this;MarketClient=gameObject.AddComponent<RealmMarketClient>();TradeHud=gameObject.AddComponent<RealmTradeHud>();TradeHud.Game=this;TradeHud.Client=MarketClient;CraftHud=gameObject.AddComponent<RealmCraftHud>();CraftHud.Game=this;var creator=gameObject.AddComponent<RealmCreationHud>();creator.Game=this;
+            Hud=gameObject.AddComponent<DemoHud>();Hud.Game=this;MarketClient=gameObject.AddComponent<RealmMarketClient>();TradeHud=gameObject.AddComponent<RealmTradeHud>();TradeHud.Game=this;TradeHud.Client=MarketClient;CraftHud=gameObject.AddComponent<RealmCraftHud>();CraftHud.Game=this;creator=gameObject.AddComponent<RealmCreationHud>();creator.Game=this;
             enemies.Add(DemoEnemy.Create(this,palette,SceneWorld.Ruins.transform,new Vector3(-2.6f,0,-1.7f),false));
             enemies.Add(DemoEnemy.Create(this,palette,SceneWorld.Ruins.transform,new Vector3(3.0f,0,3.8f),false));
             guardian=DemoEnemy.Create(this,palette,SceneWorld.Ruins.transform,new Vector3(0,0,6.1f),true);enemies.Add(guardian);
@@ -197,6 +234,12 @@ namespace SealUnity
             amberGuardian=DemoEnemy.Create(this,palette,SceneWorld.Vault.transform,new Vector3(0,0,10.6f),true,true);enemies.Add(amberGuardian);
             Enter(DemoArea.Crossroads);
             ApplyQuality(PlayerPrefs.GetInt("seal_graphic_quality",2));MainMenu=gameObject.AddComponent<RealmMainMenu>();MainMenu.Game=this;MainMenu.Show();
+            if(RealmCharacterSlots.ValidSlot(pendingSlot)){
+                int slot=pendingSlot;bool create=pendingNew;pendingSlot=-1;pendingNew=false;
+                if(create&&!RealmCharacterSlots.Exists(slot))BeginNewSlot(slot);
+                else if(!create&&TryLoadSlot(slot))MainMenu.Continue();
+                else MainMenu.ShowSlots("Сохранение не читается. Предыдущая копия не удалена.");
+            }
         }
         public void Interact(DemoInteractable item)
         {
@@ -221,7 +264,7 @@ namespace SealUnity
                     else Message=Progress.SealFound?"Реликварий уже пуст.":"Сначала возьми поручение.";
                     break;
                 case DemoInteraction.Corpse:
-                    if(corpses.TryGetValue(item,out var bag)&&Progress.GrantMaterials(bag)){corpses.Remove(item);Destroy(item.gameObject);Message="Вещи возвращены."; }else Message="Рюкзак переполнен.";
+                    if(corpses.TryGetValue(item,out var bag)&&Progress.GrantMaterials(bag)){corpses.Remove(item);corpseAreas.Remove(item);Destroy(item.gameObject);Message="Вещи возвращены."; }else Message="Рюкзак переполнен.";
                     break;
                 case DemoInteraction.Temple:
                     Progress.Restore();Hero.RefillAir();Message="Храм восстановил силы.";break;
@@ -313,6 +356,7 @@ namespace SealUnity
                     if(Progress.RecoverAmber()){item.OpenLid();Message="Янтарь добыт! Возвращайся к Арине.";}
                     else Message="Реликварий уже пуст.";break;
             }
+            SaveCharacter();
         }
         public void Drown()
         {
@@ -321,9 +365,9 @@ namespace SealUnity
             else Message="Не хватает воздуха! Найди источник или всплыви.";
         }
         public void SetMessage(string text)=>Message=text;
-        public void Drink()=>Message=Progress.DrinkPotion()?"Зелье выпито: здоровье восстановлено.":"Зелье сейчас не нужно или закончилось.";
-        public void Train()=>Message=Progress.TrainStrength()?"Сила увеличена на 2.":"Нет свободных очков навыка.";
-        public void BuyPotion()=>Message=InCombatZone?"Торговля доступна в городе.":Progress.BuyPotion()?"Куплено лечебное зелье.":"Не хватает 12 монет.";
+        public void Drink(){Message=Progress.DrinkPotion()?"Зелье выпито: здоровье восстановлено.":"Зелье сейчас не нужно или закончилось.";SaveCharacter();}
+        public void Train(){Message=Progress.TrainStrength()?"Сила увеличена на 2.":"Нет свободных очков навыка.";SaveCharacter();}
+        public void BuyPotion(){Message=InCombatZone?"Торговля доступна в городе.":Progress.BuyPotion()?"Куплено лечебное зелье.":"Не хватает 12 монет.";SaveCharacter();}
         System.Collections.IEnumerator ShowMagic(Vector3 start,Vector3 end)
         {
             var orb=Geometry.Ball("Rune bolt",transform,start,new Vector3(.19f,.19f,.19f),palette.glow);
@@ -429,7 +473,7 @@ namespace SealUnity
             int before=Progress.Level;
             Progress.Reward(e==amberGuardian?180:e.Boss?100:45,e==amberGuardian?55:e.Boss?30:14);
             if(frontierEnemies.Contains(e))Progress.FrontierKill();
-            Message=e.Title+" повержен. "+(Progress.Level>before?"НОВЫЙ УРОВЕНЬ! Открой «Герой».":"Опыт и монеты получены.");
+            Message=e.Title+" повержен. "+(Progress.Level>before?"НОВЫЙ УРОВЕНЬ! Открой «Герой».":"Опыт и монеты получены.");SaveCharacter();
         }
         public void ResetLocation()
         {
@@ -476,6 +520,7 @@ namespace SealUnity
                 RenderSettings.ambientSkyColor=new Color(.34f,.31f,.40f);RenderSettings.fogColor=new Color(.12f,.10f,.15f);RenderSettings.fogDensity=.018f;
             }
             RefreshSceneLights();RenderSettings.fogMode=FogMode.ExponentialSquared;SceneWorld.SetTactical(Hero.Tactical);Physics.SyncTransforms();ResetLocation();
+            RestoreEnemies();RestoreAreaObjects();RestoreCorpses();
         }
         void RefreshSceneLights()
         {
@@ -487,6 +532,116 @@ namespace SealUnity
             }
             if(main)RenderSettings.sun=main;
         }
+        public bool SaveCharacter()
+        {
+            if(loadingSlot||Progress.Character==null||!RealmCharacterSlots.ValidSlot(ActiveSlot)||!Hero||Economy==null)return false;
+            try{
+                var enemiesToSave=new Dictionary<string,int>(savedEnemyHealth,StringComparer.Ordinal);
+                foreach(var e in enemies)if(e&&!string.IsNullOrEmpty(e.SaveId))enemiesToSave[e.SaveId]=e.Hp;
+                var enemyRecords=new List<RealmEnemySlot>();
+                foreach(var e in enemiesToSave)enemyRecords.Add(new RealmEnemySlot{id=e.Key,hp=e.Value});
+                var bags=new List<RealmCorpseSlot>(pendingCorpses);
+                foreach(var entry in corpses){
+                    var marker=entry.Key;if(!marker||!corpseAreas.TryGetValue(marker,out var area))continue;
+                    var keys=new List<string>();var counts=new List<int>();
+                    foreach(var material in entry.Value){keys.Add(material.Key);counts.Add(material.Value);}
+                    bags.Add(new RealmCorpseSlot{area=(int)area,x=marker.transform.localPosition.x,z=marker.transform.localPosition.z,keys=keys.ToArray(),counts=counts.ToArray()});
+                }
+                var pos=Hero.transform.position;var character=Progress.Character;
+                var data=new RealmCharacterSlotSave{slot=ActiveSlot,name=RealmCharacterSlots.CleanName(ActiveName,ActiveSlot),
+                    area=(int)Area,realm=(int)character.Origin,heroClass=(int)character.Class,level=Progress.Level,
+                    utc=DateTimeOffset.UtcNow.ToUnixTimeSeconds(),x=Mathf.Clamp(pos.x-ZoneOffset,-45,45),z=Mathf.Clamp(pos.z,-45,45),
+                    yaw=Hero.transform.eulerAngles.y,offlineRemainder=offlineRemainder,
+                    progress=Progress.ExportState(),campaign=Campaign.ExportState(),errands=Errands.ExportState(),economy=Economy.ExportState(),
+                    enemies=enemyRecords.ToArray(),corpses=bags.ToArray()};
+                if(!RealmCharacterSlots.Write(data))return false;
+                PlayerPrefs.SetInt("seal_last_character",ActiveSlot);PlayerPrefs.Save();characterSaveElapsed=0;return true;
+            }catch(Exception ex){Debug.LogWarning("Character snapshot failed: "+ex.GetType().Name);return false;}
+        }
+        bool TryLoadSlot(int slot)
+        {
+            foreach(var save in RealmCharacterSlots.Candidates(slot)){
+                bool switched=false;
+                try{
+                    var progress=DemoProgress.RestoreState(save.progress);
+                    var campaign=progress==null?null:RealmCampaign.RestoreState(save.campaign,progress.Enlisted);
+                    var errands=TownErrands.RestoreState(save.errands);
+                    var economy=RealmEconomy.RestoreState(save.economy);
+                    if(progress==null||campaign==null||errands==null||economy==null||progress.Crafting.LastMinute>economy.GameMinutes||
+                        save.level!=progress.Level||save.realm!=(int)progress.Character.Origin||save.heroClass!=(int)progress.Character.Class)continue;
+                    var registry=new Dictionary<string,int>(StringComparer.Ordinal);bool invalid=false;
+                    foreach(var enemy in save.enemies){
+                        if(enemy==null||string.IsNullOrEmpty(enemy.id)||enemy.id.Length>48||enemy.hp<0||enemy.hp>5000||registry.ContainsKey(enemy.id)){invalid=true;break;}
+                        registry.Add(enemy.id,enemy.hp);
+                    }
+                    if(invalid)continue;
+                    var bagRecords=new List<RealmCorpseSlot>();
+                    foreach(var bag in save.corpses){
+                        if(!RealmCharacterSlots.ValidCorpse(bag)){invalid=true;break;}bagRecords.Add(bag);
+                    }
+                    if(invalid)continue;
+                    loadingSlot=true;switched=true;Progress=progress;Campaign=campaign;Errands=errands;Economy=economy;
+                    ActiveSlot=slot;ActiveName=RealmCharacterSlots.CleanName(save.name,slot);offlineRemainder=Mathf.Clamp(save.offlineRemainder,0,999);
+                    AdvanceIdle(DateTimeOffset.UtcNow.ToUnixTimeSeconds()-save.utc);
+                    savedEnemyHealth.Clear();foreach(var enemy in registry)savedEnemyHealth.Add(enemy.Key,enemy.Value);
+                    restoredActors.Clear();pendingCorpses.Clear();pendingCorpses.AddRange(bagRecords);
+                    Hero.ApplyCharacter(progress.Character);
+                    var area=(DemoArea)save.area;
+                    if(progress.Defeated){progress.Restore();area=CapitalArea(progress.Character.Origin);}
+                    if(area==DemoArea.Forest&&!progress.Completed||area==DemoArea.Vault&&!progress.VaultUnlocked)
+                        area=CapitalArea(progress.Character.Origin);
+                    Enter(area);
+                    if((int)area==save.area)TryRestorePosition(save.x,save.z,save.yaw);
+                    loadingSlot=false;SaveCharacter();Message=ActiveName+(save.recovered?" · восстановлена резервная копия.":" · игра продолжена.");return true;
+                }catch(Exception ex){
+                    loadingSlot=false;Debug.LogWarning("Character load rejected: "+ex.GetType().Name);
+                    if(switched){Progress=new DemoProgress();Campaign=new RealmCampaign();Errands=new TownErrands();ActiveSlot=-1;ActiveName=null;return false;}
+                }
+            }
+            loadingSlot=false;return false;
+        }
+        float Ground(float x,float z)=>Area==DemoArea.Town?DemoWorld.Height(x,z):Area==DemoArea.Forest?ImperialFrontier.Height(x,z):0;
+        void TryRestorePosition(float x,float z,float yaw)
+        {
+            float halfX=IsCapital?32: IsMinorTown?18:IsRegion?23:IsRealmDungeon?11:Area==DemoArea.Town?34:Area==DemoArea.Ruins?7:Area==DemoArea.Forest?18:11;
+            float halfZ=IsCapital?30:IsMinorTown?20:IsRegion?22:IsRealmDungeon?17:Area==DemoArea.Town?30:Area==DemoArea.Ruins?11:Area==DemoArea.Forest?18:17;
+            if(Mathf.Abs(x)>halfX||Mathf.Abs(z)>halfZ)return;
+            var at=new Vector3(ZoneOffset+x,Ground(x,z)+.12f,z);
+            var controller=Hero.Body;controller.enabled=false;Physics.SyncTransforms();
+            bool blocked=Physics.CheckCapsule(at+Vector3.up*.39f,at+Vector3.up*1.41f,.29f,~0,QueryTriggerInteraction.Ignore);
+            controller.enabled=true;
+            if(!blocked)Hero.Teleport(at,yaw);
+        }
+        void RestoreEnemies()
+        {
+            foreach(var e in enemies)if(e&&restoredActors.Add(e)){
+                if(savedEnemyHealth.TryGetValue(e.SaveId,out int hp))e.RestoreHealth(hp);
+                // Claimed story relics imply their guardian is already defeated.
+                if(e==guardian&&Progress.SealFound||e==amberGuardian&&Progress.AmberFound||
+                    e.RealmBoss.HasValue&&Campaign.HasFragment(e.RealmBoss.Value))e.RestoreHealth(0);
+            }
+        }
+        void RestoreAreaObjects()
+        {
+            var root=ActiveRoot();if(!root)return;
+            foreach(var item in root.GetComponentsInChildren<DemoInteractable>(true)){
+                if(item.action==DemoInteraction.Chest&&Progress.SealFound||item.action==DemoInteraction.VaultChest&&Progress.AmberFound||
+                    item.action==DemoInteraction.RealmRelic&&Campaign.HasFragment(item.targetRealm))item.RestoreOpened();
+            }
+        }
+        void RestoreCorpses()
+        {
+            var root=ActiveRoot();if(!root)return;
+            for(int i=pendingCorpses.Count-1;i>=0;i--){
+                var record=pendingCorpses[i];if(record.area!=(int)Area)continue;
+                var bag=new Dictionary<string,int>();for(int j=0;j<record.keys.Length;j++)bag.Add(record.keys[j],record.counts[j]);
+                var n=Geometry.Group("Satchel of the fallen hero",root.transform,new Vector3(record.x,Ground(record.x,record.z)+.12f,record.z));
+                Geometry.Ball("Fallen adventurer's satchel",n.transform,new Vector3(0,.15f,0),new Vector3(.65f,.30f,.44f),palette.leather);
+                var marker=DemoInteractable.Bind(n,DemoInteraction.Corpse,"Вернуть снаряжение с места гибели",new Vector3(0,.45f,0),new Vector3(1.6f,1.3f,1.6f));
+                corpses.Add(marker,bag);corpseAreas.Add(marker,Area);pendingCorpses.RemoveAt(i);
+            }
+        }
+
         public void CycleQuality()=>ApplyQuality((quality+1)%3);
         public void ApplyQuality(int level)
         {

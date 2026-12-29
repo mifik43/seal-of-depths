@@ -95,6 +95,72 @@ namespace SealUnity.Editor
             }finally{UnityEngine.Object.DestroyImmediate(root);}
         }
 
+        static void VerifyLandmarkAssets()
+        {
+            var palette=Resources.Load<DemoPalette>("Generated/DemoPalette");
+            var root=new GameObject("CI native landmark geometry probe");
+            try{
+                ImperialArchitecture.Pavilion(root.transform,Vector3.zero,palette,3.0f,palette.roofTeal,palette.ivory);
+                ImperialArchitecture.Belfry(root.transform,new Vector3(12,0,0),palette);
+                ImperialArchitecture.FortressTower(root.transform,new Vector3(24,0,0),palette,2.1f,6.6f);
+                ImperialArchitecture.Citadel(root.transform,new Vector3(36,0,0),palette);
+                ImperialArchitecture.Portal(root.transform,new Vector3(48,0,0),palette,8.68f,4.4f,palette.wall,palette.ivory);
+                ImperialArchitecture.Waystone(root.transform,new Vector3(60,0,0),palette,1.5f,1.64f);
+                var chest=Geometry.Group("Hinged native chest fixture",root.transform,new Vector3(70,0,0));
+                var lid=ImperialArchitecture.Chest(chest,palette,1.12f,.72f,.72f);
+                if(!lid||lid.localPosition.y<.71f||lid.localPosition.z<.35f)throw new InvalidOperationException("Native chest hinge lost.");
+                lid.localRotation=Quaternion.Euler(108,0,0);
+                var groups=root.GetComponentsInChildren<LODGroup>(true);
+                if(groups.Length!=8)throw new InvalidOperationException("Missing detailed landmark and prop LODs.");
+                foreach(var group in groups){
+                    var tiers=group.GetLODs();
+                    if(tiers.Length!=2||tiers[0].renderers.Length<4||tiers[1].renderers.Length<4)
+                        throw new InvalidOperationException("Incomplete landmark material groups.");
+                }
+                Debug.Log("Native landmark smoke: 8 extra models, 16 detail tiers and independent chest hinge.");
+            }finally{UnityEngine.Object.DestroyImmediate(root);}
+        }
+
+        static void VerifyPortraitAssets()
+        {
+            var palette=Resources.Load<DemoPalette>("Generated/DemoPalette");
+            var root=new GameObject("CI character detail probe");
+            try{
+                foreach(RealmVisualAvatar.Style style in System.Enum.GetValues(typeof(RealmVisualAvatar.Style))){
+                    var face=Resources.Load<GameObject>("Models/realm_portrait_"+style.ToString().ToLowerInvariant());
+                    if(!face)throw new InvalidOperationException("Missing native portrait "+style);
+                    var renderers=face.GetComponentsInChildren<MeshRenderer>(true);
+                    if(renderers.Length!=1)throw new InvalidOperationException("Portrait renderer budget "+style);
+                    foreach(var role in new[]{"Skin","Lip","Hair","Strand","Sclera","Iris","Pupil"}){
+                        bool present=false;
+                        foreach(var mat in renderers[0].sharedMaterials)if(mat&&mat.name.Contains("Portrait"+role))present=true;
+                        if(!present)throw new InvalidOperationException("Portrait material import missing "+style+" "+role);
+                    }
+                    var actor=RealmVisualAvatar.Build(root.transform,palette,style==RealmVisualAvatar.Style.Veteran,style);
+                    if(actor.BodyRenderer.bones.Length!=18||!actor.RightHand||!actor.LeftHand||!actor.Head)
+                        throw new InvalidOperationException("Portrait/rig mounting broken "+style);
+                    actor.Pose(28,.4f,true,false);
+                }
+                Debug.Log("Native portrait/rig smoke: 4 styles, 18 bones, skin/eye/hair slots, wrists and combat pose.");
+            }finally{UnityEngine.Object.DestroyImmediate(root);}
+        }
+
+        static void VerifySaveAndCreation()
+        {
+            RealmCharacterSlots.VerifyFileRoundTrip();
+            foreach(var dim in new[]{new Vector2(640,360),new Vector2(844,390),new Vector2(2048,942),new Vector2(390,844),new Vector2(360,640)}){
+                float scale=DemoHud.LayoutScale(dim.x,dim.y,true),w=dim.x/scale,h=dim.y/scale;
+                for(int i=0;i<7;i++){
+                    var card=RealmCreationHud.ClassCard(w,h,i);
+                    if(card.width*scale<40||card.height*scale<40||card.xMin<0||card.yMin<40||card.xMax>w||card.yMax>h-65)
+                        throw new InvalidOperationException("Character selection touch layout out of bounds.");
+                    for(int j=0;j<i;j++)if(card.Overlaps(RealmCreationHud.ClassCard(w,h,j)))
+                        throw new InvalidOperationException("Character class buttons overlap.");
+                }
+            }
+            Debug.Log("Character save smoke: 4 local slots, JSON domain restore, backup recovery, all 7 mobile class cards.");
+        }
+
         static void BuildPlayer()
         {
             string projectRoot = Directory.GetParent(Application.dataPath).FullName;
@@ -102,6 +168,9 @@ namespace SealUnity.Editor
             DemoProjectBuilder.GenerateDemo();
             VerifyEnvironmentAssets();
             VerifyArchitectureAssets();
+            VerifyLandmarkAssets();
+            VerifyPortraitAssets();
+            VerifySaveAndCreation();
             BuildTarget target = EditorUserBuildSettings.activeBuildTarget;
             if (target != BuildTarget.Android && target != BuildTarget.WebGL)
                 throw new InvalidOperationException("CI demo only supports Android or WebGL.");
@@ -110,7 +179,7 @@ namespace SealUnity.Editor
 
             string output;
             BuildOptions options = BuildOptions.None;
-            PlayerSettings.bundleVersion = "0.11.0";
+            PlayerSettings.bundleVersion = "0.12.0";
             if (target == BuildTarget.Android)
             {
                 // Unique demo app ID: installing this must not overwrite
@@ -120,7 +189,7 @@ namespace SealUnity.Editor
                 PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
                 PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
                 PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevelAuto;
-                PlayerSettings.Android.bundleVersionCode = 11;
+                PlayerSettings.Android.bundleVersionCode = 12;
                 PlayerSettings.Android.useCustomKeystore = false;
                 EditorUserBuildSettings.buildAppBundle = false;
                 PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;

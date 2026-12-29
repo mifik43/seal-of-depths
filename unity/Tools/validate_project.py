@@ -169,7 +169,7 @@ for name in ["RealmWorldArt","RealmRegionArt","MinorTownArt","RealmDungeonArt"]:
     check("RealmEnvironmentArt." in (root/"Assets/Scripts/Runtime"/(name+".cs")).read_text(),f"quality environment wiring {name}")
 check("VerifyEnvironmentAssets" in (root/"Assets/Editor/DemoCiBuilder.cs").read_text(),"native CI geometry budget smoke")
 architecture=(root/"Assets/Scripts/Runtime/ImperialArchitecture.cs").read_text()
-names=["arch_house_short","arch_house_tall","arch_sky_short","arch_sky_tall","arch_deep_short","arch_deep_tall","arch_marine_short","arch_marine_tall","arch_palace"]
+names=["arch_house_short","arch_house_tall","arch_sky_short","arch_sky_tall","arch_deep_short","arch_deep_tall","arch_marine_short","arch_marine_tall","arch_palace","arch_rotunda","arch_belfry","arch_fortress","arch_citadel","arch_portal","arch_waystone","arch_chest_body","arch_chest_lid"]
 for name in names:
     sizes=[]
     for tier in ["","_lod"]:
@@ -183,5 +183,27 @@ for name in ["ImperialArt","MinorTownArt","RealmWorldArt"]:
     check("ImperialArchitecture." in (root/"Assets/Scripts/Runtime"/(name+".cs")).read_text(),f"authored architecture in {name}")
 check("VerifyArchitectureAssets" in (root/"Assets/Editor/DemoCiBuilder.cs").read_text(),"native architecture tier/collision/material smoke")
 check("build_imperial_architecture.py" in workflow,"reproducible architecture asset generator")
+for name,symbol in [("RealmWorldArt","ImperialArchitecture.FortressTower"),("RealmRegionArt","ImperialArchitecture.Portal"),("RealmDungeonArt","ImperialArchitecture.Portal"),("DemoWorld","ImperialArchitecture.Chest"),("ImperialFrontier","ImperialArchitecture.Chest"),("DemoWorld","ImperialArchitecture.Waystone")]:
+    check(symbol in (root/"Assets/Scripts/Runtime"/(name+".cs")).read_text(),f"native landmark and prop wiring {name} {symbol}")
+check("VerifyLandmarkAssets" in (root/"Assets/Editor/DemoCiBuilder.cs").read_text(),"native landmark/hinge smoke")
+for style in ["adventurer","veteran","scholar","artisan"]:
+    face=root/"Assets/Resources/Models"/f"realm_portrait_{style}.fbx"
+    check(face.stat().st_size>10000 and face.read_bytes()[:18]==b"Kaydara FBX Binary",f"native detailed portrait {style}")
+check("build_realm_heads.py" in workflow and "validate_realm_heads.py" in workflow,"reproducible detailed human portraits")
+check("VerifyPortraitAssets" in (root/"Assets/Editor/DemoCiBuilder.cs").read_text(),"native Unity eye/skin/rig smoke")
+check("ImportStandard" in (root/"Assets/Editor/DemoProjectBuilder.cs").read_text(),"retain authored portrait material slots")
+slots=(root/"Assets/Scripts/Runtime/RealmCharacterSlots.cs").read_text()
+for symbol in ["Count=4","VerifyFileRoundTrip","File.Replace","CandidatesIn","ValidCorpse","Archive","stream.Flush(true)"]:
+    check(symbol in slots,f"local save persistence {symbol}")
+for name in ["DemoProgress","RealmCampaign","RealmTowns"]:
+    source=(root/"Assets/Scripts/Runtime"/(name+".cs")).read_text()
+    check("ExportState()" in source and "RestoreState(" in source,f"domain snapshot {name}")
+for symbol in ["SaveCharacter","TryLoadSlot","RequestSlot","RestoreEnemies","RestoreAreaObjects","RestoreCorpses","TryRestorePosition"]:
+    check(symbol in boot,f"campaign resume {symbol}")
+creation=(root/"Assets/Scripts/Runtime/RealmCreationHud.cs").read_text()
+for symbol in ["ClassCard","Allocate()","RealmCharacterSlots","НАЧАТЬ · ОСТАТОК АВТО","i<7"]:
+    check(symbol in creation,f"available hero class {symbol}")
+check((root/"Tests/Saves/CharacterSaveSmoke.csproj").exists(),"compiled save domain test project present")
+check("VerifySaveAndCreation" in (root/"Assets/Editor/DemoCiBuilder.cs").read_text(),"native JSON and touch selection smoke")
 print(f"STRUCTURE CHECKS: {checks}/{checks} passed; C# syntax parser={'tree-sitter' if parser else 'basic braces only'}")
 print("Unity semantic compilation, Editor tests, player build and GPU rendering NOT executed.")

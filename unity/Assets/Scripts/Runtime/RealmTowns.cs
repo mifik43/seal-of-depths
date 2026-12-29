@@ -44,6 +44,11 @@ namespace SealUnity
             return new TownResident(people[town][index],roles[index],stories[town],materials[town][index],2+index%3,14+index*3);
         }
     }
+    [Serializable] public sealed class TownErrandsSave
+    {
+        public int Version=1;
+        public int[] State,Reputation;
+    }
     public sealed class TownErrands
     {
         readonly int[,] state=new int[8,8];readonly int[] reputation=new int[8];
@@ -59,6 +64,31 @@ namespace SealUnity
             if(!inventory.TryGetValue(res.Material,out int count)||count<res.Amount)return 3;
             if(count==res.Amount)inventory.Remove(res.Material);else inventory[res.Material]=count-res.Amount;
             state[town,npc]=2;reputation[town]+=3;return 2;
+        }
+        public TownErrandsSave ExportState()
+        {
+            var flat=new int[64];
+            for(int town=0;town<8;town++)for(int npc=0;npc<8;npc++)flat[town*8+npc]=state[town,npc];
+            return new TownErrandsSave{State=flat,Reputation=(int[])reputation.Clone()};
+        }
+        public static TownErrands RestoreState(TownErrandsSave save)
+        {
+            if(save==null||save.Version!=1||save.State==null||save.State.Length!=64||save.Reputation==null||save.Reputation.Length!=8)return null;
+            var result=new TownErrands();
+            for(int town=0;town<8;town++)
+            {
+                int completed=0;
+                for(int npc=0;npc<8;npc++)
+                {
+                    int status=save.State[town*8+npc];
+                    if(status<0||status>2||(npc>=RealmTowns.Population(town)&&status!=0))return null;
+                    result.state[town,npc]=status;
+                    if(status==2)completed++;
+                }
+                if(save.Reputation[town]!=3*completed)return null;
+                result.reputation[town]=save.Reputation[town];
+            }
+            return result;
         }
     }
 

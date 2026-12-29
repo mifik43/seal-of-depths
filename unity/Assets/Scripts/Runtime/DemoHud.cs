@@ -279,7 +279,7 @@ namespace SealUnity
             if(map)DrawAtlas(w,h,touch);
             if(menu){
                 Fill(new Rect(0,0,w,h),new Color(0,0,0,.62f));r=Modal;Box(r);
-                GUI.Label(new Rect(r.x+14,r.y+10,r.width-28,31),"РЮКЗАК · ПЕРСОНАЖ",title);
+                GUI.Label(new Rect(r.x+14,r.y+10,r.width-28,31),Game.ActiveName+" · ур. "+p.Level,title);
                 GUI.Label(new Rect(r.x+14,r.y+42,r.width-28,82),RealmRules.ClassName(p.Character.Class)+" · "+RealmRules.Name(p.Character.Origin)+" • Сила "+(p.Strength+p.Character.Strength)+"\nЗелья: "+p.Potions+"   •   Монеты: "+p.Gold+"   •   Очки: "+p.SkillPoints+"\n"+(p.SealFound?"Печать Лунного камня":"Печать ещё не найдена"),body);
                 Btn(ModalAction(0),"Прокачать силу ("+p.SkillPoints+")",HudAction.Train,new Color(.6f,.46f,.21f),touch);
                 Btn(ModalAction(1),"Купить зелье · 12 монет · в городе",HudAction.Buy,new Color(.2f,.5f,.4f),touch);

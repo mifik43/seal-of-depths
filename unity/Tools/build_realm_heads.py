@@ -1,0 +1,174 @@
+"""Original imperial portrait variants from existing CC0 MakeHuman anatomy.
+Run: blender -b --python-exit-code 1 --python unity/Tools/build_realm_heads.py
+Optional environment variable REALM_PORTRAIT_PREVIEW=/tmp/portrait.png renders actual meshes.
+"""
+import math, os, bpy
+from mathutils import Vector
+from mathutils.bvhtree import BVHTree
+from pathlib import Path
+ROOT=Path(__file__).resolve().parents[2]
+OUT=ROOT/'unity/Assets/Resources/Models'
+SRC=ROOT/'godot/assets/character-head-hm08.obj'
+styles=[('adventurer',(0.56,.31,.20),(.045,.018,.012)),('veteran',(.44,.25,.16),(.27,.26,.23)),('scholar',(.68,.43,.31),(.10,.034,.02)),('artisan',(.36,.20,.125),(.035,.024,.016))]
+# Blender Y is face forward, Z up. Export matches existing head FBX axes.
+
+def material(name,color,rough=.7):
+    m=bpy.data.materials.get(name) or bpy.data.materials.new(name);m.diffuse_color=(*color,1);m.use_nodes=True
+    bs=m.node_tree.nodes.get('Principled BSDF');bs.inputs['Base Color'].default_value=(*color,1);bs.inputs['Roughness'].default_value=rough
+    return m
+
+def mesh(name,verts,faces,mat):
+    m=bpy.data.meshes.new(name);m.from_pydata(verts,[],faces);m.update();o=bpy.data.objects.new(name,m);bpy.context.collection.objects.link(o);o.data.materials.append(mat)
+    for f in o.data.polygons:f.use_smooth=True
+    return o
+
+def profile(name,rows,mat,steps=24,lo=-math.pi,hi=math.pi):
+    vs=[];fs=[]
+    for k,(z,rx,ry,cx,cy,fold,fringe) in enumerate(rows):
+        for j in range(steps+1):
+            a=lo+(hi-lo)*j/steps;rep=1+fold*(math.sin(a*7+z*28)+.45*math.sin(a*13-z*18));vs.append((cx+rx*math.sin(a)*rep,cy+ry*math.cos(a)*rep,z+fringe*math.cos(a)))
+    for k in range(len(rows)-1):
+        for j in range(steps):
+            a=k*(steps+1)+j;fs.append((a,a+steps+1,a+steps+2,a+1))
+    return mesh(name,vs,fs,mat)
+
+def ridge(name,points,widths,mat,depth=.0015,steps=5):
+    vs=[];fs=[]
+    for i,(x,y,z) in enumerate(points):
+        for j in range(steps):
+            a=-math.pi/2+math.pi*j/(steps-1);vs.append((x,y+depth*math.cos(a),z+widths[i]*.5*math.sin(a)))
+    for i in range(len(points)-1):
+        for j in range(steps-1):
+            a=i*steps+j;fs.append((a,a+1,a+steps+1,a+steps))
+    if points[-1][0]<points[0][0]:fs=[tuple(reversed(f)) for f in fs]
+    return mesh(name,vs,fs,mat)
+
+def make(style,index):
+    key,skin,hair=style
+    bpy.ops.wm.obj_import(filepath=str(SRC),forward_axis='NEGATIVE_Z',up_axis='Y')
+    o=bpy.context.selected_objects[0];bpy.context.view_layer.objects.active=o;bpy.ops.object.transform_apply(location=True,rotation=True,scale=True)
+    o.name='Face_skin';o.data.name='Sculpted CC0 face '+key
+    coords=[v.co.copy() for v in o.data.vertices];low=[min(v[i] for v in coords) for i in range(3)];high=[max(v[i] for v in coords) for i in range(3)];scale=.309/(high[2]-low[2]);mid=(low[1]+high[1])*.5
+    for v in o.data.vertices:
+        x,y,z=v.co;x*=scale;y=(y-mid)*scale;z=(z-low[2])*scale
+        # Gentle anatomy variation, not scaled copies: square veteran jaw,
+        # long scholar chin, broad artisan cheek and softer adventurer brows.
+        jaw=math.exp(-((z-.085)/.052)**2);cheek=math.exp(-((z-.137)/.037)**2)
+        x*=1+([-.025,.12,-.09,.075][index])*jaw+([0,.045,-.025,.09][index])*cheek
+        y+=([0,.003,-.002,.002][index])*jaw*max(0,y/.13)
+        v.co=(x,y,z)
+    o.data.update();bvh=BVHTree.FromObject(o,bpy.context.evaluated_depsgraph_get())
+    def surface(x,z,fallback=.100):
+        p,*_=bvh.ray_cast(Vector((x,.25,z)),Vector((0,-1,0)),.45)
+        return p.y if p else fallback
+    skinmat=material('PortraitSkin_'+key,skin,.72);lip=material('PortraitLip_'+key,tuple(v*.70 for v in skin),.65);lid=material('PortraitLid_'+key,tuple(v*.55 for v in skin));hairmat=material('PortraitHair_'+key,hair,.68);strand=material('PortraitStrand_'+key,tuple(min(.8,v*1.35+.018) for v in hair),.65)
+    white=material('PortraitSclera_'+key,(.72,.68,.59),.42);iris=material('PortraitIris_'+key,[(.10,.19,.09),(.12,.21,.23),(.18,.10,.043),(.12,.09,.04)][index],.32);pupil=material('PortraitPupil_'+key,(.008,.006,.005),.28)
+    o.data.materials.clear()
+    for mat in [skinmat,lip,lid]:o.data.materials.append(mat)
+    for poly in o.data.polygons:
+        poly.use_smooth=True;c=poly.center
+        # Anatomical closed lips, subtle eyelid hue; not large painted discs.
+        if abs(c.x)<.035 and .071<c.z<.087 and c.y>.103:poly.material_index=1
+        # Keep eyelids skin-toned; angular polygon patches are conspicuous.
+    mod=o.modifiers.new('Preserve facial profile mobile','DECIMATE');mod.ratio=min(1.,2200/max(1,sum(len(p.vertices)-2 for p in o.data.polygons)));bpy.context.view_layer.objects.active=o;bpy.ops.object.modifier_apply(modifier=mod.name)
+    objects=[o]
+    # Eye surfaces are individually curved and socket-limited: front projection
+    # follows the actual source mesh at each corner (no hovering cartoon eyes).
+    for side in (-1,1):
+        cx=side*.040;cz=.1595
+        # Find exposed original eye socket front; white patch curves over globe.
+        pts=[];faces=[];n=12
+        center_y=surface(cx,cz)+.007
+        pts.append((cx,center_y+.002,cz))
+        for ring in [0.56,1]:
+            for i in range(n):
+                a=2*math.pi*i/n;x=cx+.017*ring*math.cos(a);z=cz+.0068*ring*math.sin(a)*(1-.18*abs(math.cos(a)));pts.append((x,surface(x,z)+(.008 if ring<1 else .0045),z))
+        for i in range(n):faces.append((0,1+(i+1)%n,1+i));faces.append((1+i,1+(i+1)%n,1+n+(i+1)%n,1+n+i))
+        objects.append(mesh('Eyes_'+key,pts,faces,white))
+        def eye_disc(name,r,mat,extra):
+            v=[(cx,surface(cx,cz)+extra+.001,cz)];f=[]
+            for i in range(12):
+                a=2*math.pi*i/12;x=cx+r*math.cos(a);z=cz+r*math.sin(a);v.append((x,surface(x,z)+extra,z))
+            for i in range(12):f.append((0,1+(i+1)%12,1+i))
+            return mesh(name,v,f,mat)
+        objects.append(eye_disc('Iris_'+key,.0057,iris,.012));objects.append(eye_disc('Pupil_'+key,.0027,pupil,.014))
+        # Raised tapered brow with individualized heavy/arched silhouette.
+        brow=[];width=[]
+        for i in range(10):
+            t=i/9;x=side*(.018+.056*t);z=.180+[.006,.002,.009,.004][index]*math.sin(math.pi*t)-.003*t
+            brow.append((x,surface(x,z)+.0018,z));width.append((.004+.004*(index==1))*(.2+.8*math.sin(math.pi*t)))
+        objects.append(ridge('Eyebrow_'+key,brow,width,hairmat,.002))
+    # Scalp whose front hairline rises naturally, with raised swept lock ridges;
+    # individual styles differ in forehead, volume, back length and side locks.
+    lowz=[.215,.218,.204,.188][index];front=[.035,.035,.043,.063][index]
+    rows=[(lowz,.098,.125,0,-.004,.022,front),(.232,.105,.127,0,-.005,.045,.022),(.264,.093,.106,.005,-.004,.060,.009),(.300,.067,.078,.008,-.006,.065,0),(.324,.035,.043,.008,-.006,.03,0),(.332,.002,.002,.008,-.006,0,0)]
+    objects.append(profile('SweptHair_'+key,rows,hairmat,24))
+    # Temple side locks do not cover the face, beard follows actual jaw.
+    for side in (-1,1):
+        objects.append(profile('TempleLock_'+key,[(.116 if index==3 else .155,.003,.006,side*.091,.025,0,0),(.190,.016,.027,side*.091,.026,.05,0),(.231,.020,.030,side*.089,.015,.05,0),(.264,.010,.018,side*.081,.005,.02,0)],hairmat,9))
+    if index in (1,3):
+        # Project a sculpted beard to the real jaw. Centre chin is lower,
+        # cheek edges taper into the temple; full polygons avoid detached wisps.
+        verts=[];faces=[]
+        for k in range(7):
+            t=k/6
+            for j in range(19):
+                u=(j-9)/9;x=u*(.050+.024*t);bottom=.040+.045*abs(u)**1.5;top=.069+.04*abs(u)**2;z=bottom+(top-bottom)*t
+                y=surface(x,z,.075)+.003+.004*math.sin(math.pi*t)*(1-u*u)
+                verts.append((x,y,z))
+        for k in range(6):
+            for j in range(18):
+                a=k*19+j;faces.append((a,a+19,a+20,a+1))
+        objects.append(mesh('Beard_'+key,verts,faces,hairmat))
+        for side in (-1,1):
+            points=[]
+            for i in range(10):
+                t=i/9;x=side*(.002+.041*t);z=.092+.008*math.sin(math.pi*t)-.012*t;points.append((x,surface(x,z)+.003,z))
+            objects.append(ridge('Moustache_'+key,points,[.002+.010*math.sin(math.pi*i/9) for i in range(10)],hairmat,.003))
+    # Hair sculpted crown strands: overlapping tapered ribbon patches placed
+    # on the surface, varying sweep angle and thickness, with curved tips.
+    cap=objects[1] if False else next(ob for ob in objects if ob.name.startswith('SweptHair_'))
+    deps=bpy.context.evaluated_depsgraph_get();bpy.context.view_layer.update();hair_bvh=BVHTree.FromObject(cap,deps)
+    for i in range(9):
+        a=-1.52+3.04*i/8
+        verts=[];faces=[]
+        for k in range(7):
+            t=k/6;z=.251+.062*t;angle=a+.28*t
+            direction=Vector((math.sin(angle),math.cos(angle),0)); origin=direction*.20+Vector((0,0,z));pt,*_=hair_bvh.ray_cast(origin,-direction,.24)
+            if pt is None:pt=direction*(.104-.060*t)+Vector((0,0,z))
+            tangent=Vector((direction.y,-direction.x,0));width=.009*math.sin(math.pi*t)**.55+.0009
+            for j in range(5):
+                u=(j-2)/2;v=pt+tangent*(u*width)+direction*(.001+.0035*math.sin(math.pi*t)*(1-u*u));verts.append(v)
+        for k in range(6):
+            for j in range(4):
+                q=k*5+j;faces.append((q,q+5,q+6,q+1))
+        objects.append(mesh('HairRidge_'+key,verts,faces,strand if i%3==0 else hairmat))
+    # Join actual geometry into one renderer (material submeshes retained)
+    # rather than making 20 individually animated draw calls per citizen.
+    bpy.ops.object.select_all(action='DESELECT')
+    for ob in objects:ob.select_set(True)
+    bpy.context.view_layer.objects.active=o
+    bpy.ops.object.join();o.name='ImperialPortrait_'+key;objects=[o]
+    bpy.ops.export_scene.fbx(filepath=str(OUT/f'realm_portrait_{key}.fbx'),use_selection=True,object_types={'MESH'},axis_forward='-Z',axis_up='Y',bake_space_transform=False,add_leaf_bones=False,path_mode='STRIP')
+    count=sum(sum(len(p.vertices)-2 for p in ob.data.polygons) for ob in objects)
+    assert count<3900,(key,count)
+    assert len(o.data.materials)<=9,(key,len(o.data.materials))
+    assert all(v.co.length<.5 for v in o.data.vertices)
+    assert all(p.area>1e-12 for p in o.data.polygons),key
+    print('PORTRAIT',key,'triangles',count,'meshes',len(objects))
+    return objects
+
+bpy.ops.object.select_all(action='SELECT');bpy.ops.object.delete(use_global=False)
+preview=os.getenv('REALM_PORTRAIT_PREVIEW')
+for i,style in enumerate(styles):
+    parts=make(style,i)
+    if preview:
+        for ob in parts:ob.location.x+=(i-1.5)*.28
+    else:
+        bpy.ops.object.select_all(action='SELECT');bpy.ops.object.delete(use_global=False)
+if preview:
+    scene=bpy.context.scene
+    bpy.ops.object.camera_add(location=(0,1.65,.21));camera=bpy.context.object;camera.rotation_euler=(Vector((0,.01,.16))-camera.location).to_track_quat('-Z','Y').to_euler();camera.data.type='ORTHO';camera.data.ortho_scale=1.20;scene.camera=camera
+    for loc,power,size,col in [((-.4,.65,.7),12,1.0,(1,.82,.65)),((.45,.5,.28),7,.75,(.7,.83,1)),((0,-.5,.7),12,.55,(1,.91,.72))]:
+        bpy.ops.object.light_add(type='AREA',location=loc);l=bpy.context.object;l.data.energy=power;l.data.shape='DISK';l.data.size=size;l.data.color=col;l.rotation_euler=(Vector((0,0,.18))-l.location).to_track_quat('-Z','Y').to_euler()
+    scene.world.color=(.045,.045,.045);scene.render.engine='CYCLES';scene.cycles.samples=24;scene.cycles.use_denoising=False;scene.render.resolution_x=1500;scene.render.resolution_y=550;scene.render.resolution_percentage=100;scene.render.image_settings.file_format='PNG';scene.render.filepath=preview;bpy.ops.render.render(write_still=True)

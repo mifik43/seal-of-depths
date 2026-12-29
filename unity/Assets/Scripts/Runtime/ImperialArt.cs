@@ -69,18 +69,7 @@ namespace SealUnity
         }
         public static void Belfry(Transform root,Vector3 at,DemoPalette p)
         {
-            var n=Geometry.Group("Imperial fantasy cupola",root,at).transform;
-            // Decorative skyline tower is beyond the traversable village avenue.
-            Tailored("Octagonal masonry tower",n,Vector3.zero,new[]{new Vector2(2.0f,0),new Vector2(2.0f,.65f),new Vector2(1.55f,.80f),new Vector2(1.55f,5.7f),new Vector2(1.78f,5.8f),new Vector2(1.78f,6.02f)},1,p.imperialTeal);
-            var c=n.gameObject.AddComponent<CapsuleCollider>();c.center=V(0,3,0);c.height=6;c.radius=1.6f;
-            foreach(int i in new[]{0,1,2,3}){
-                var bay=Geometry.Group("Tower window bay",n,Vector3.zero).transform;bay.localRotation=Quaternion.Euler(0,90*i,0);
-                Window(bay,0,4.35f,1.56f,p);
-                Column(bay,V(-.82f,.7f,1.46f),5.08f,p);Column(bay,V(.82f,.7f,1.46f),5.08f,p);
-            }
-            Tailored("Rounded copper onion dome",n,V(0,6.02f,0),new[]{new Vector2(1.25f,0),new Vector2(1.62f,.22f),new Vector2(1.90f,.65f),new Vector2(1.86f,1.04f),new Vector2(1.55f,1.44f),new Vector2(1.12f,1.82f),new Vector2(.71f,2.18f),new Vector2(.36f,2.58f),new Vector2(.13f,2.91f),new Vector2(.03f,3.12f)},1,p.roofTeal,.026f);
-            Geometry.Ball("Gilded orb",n,V(0,9.25f,0),V(.39f,.39f,.39f),p.imperialGold);
-            Tailored("Star finial",n,V(0,9.4f,0),new[]{new Vector2(.08f,0),new Vector2(.15f,.15f),new Vector2(.01f,.56f)},1,p.imperialGold);
+            ImperialArchitecture.Belfry(root,at,p);
         }
         public static void LanternPost(Transform root,Vector3 at,DemoPalette p)
         {

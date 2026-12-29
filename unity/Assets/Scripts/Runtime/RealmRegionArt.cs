@@ -266,17 +266,9 @@ namespace SealUnity
         {
             var n=Geometry.Group("Wind monastery",r,at).transform;
             Geometry.Box("Ivory monastery platform",n,V(0,.24f,0),V(10,.48f,6.9f),p.ivory,true);
-            Geometry.Box("Enclosed monastery sanctuary",n,V(0,2.56f,.6f),V(5.5f,4.2f,4.8f),p.plaster,true);
-            Geometry.MeshObject("Monastery roof",n,V(0,4.67f,.6f),Roof(6.2f,5.5f,1.28f,true),p.roofTeal);
-            Dome(n,V(0,5.51f,.6f),1.31f,2.30f,p.roofTeal,p.imperialGold);
-            foreach(int s in new[]{-1,1})
-            {
-                Column(n,V(s*2.35f,.48f,-2.4f),3.35f,.24f,p.ivory,p.imperialGold);
-                Column(n,V(s*4.0f,.48f,-1.6f),3.95f,.29f,p.ivory,p.imperialGold);
-                Dome(n,V(s*4.0f,4.42f,-1.6f),.64f,1.30f,p.imperialGold,p.ivory);
-            }
-            Geometry.MeshObject("Monastery entrance arch",n,V(0,2.54f,-1.86f),ImperialArt.ArchTrim(1.18f,.16f,.2f,24),p.ivory);
-            Geometry.Box("Monastery closed entrance",n,V(0,1.49f,-1.84f),V(1.4f,2.0f,.13f),p.windowBlue);
+            ImperialArchitecture.Mount(n,V(0,.48f,.6f),p,8,10.2f,1,p.ivory,p.roofTeal,7.6f);
+            Boundary(n,V(0,2.56f,.6f),V(5.8f,4.16f,2.6f));
+            foreach(int side in new[]{-1,1})Boundary(n,V(side*3.9f,1.92f,.65f),V(2.2f,2.88f,2.3f));
         }
 
         static void BuildSky(Transform r,DemoPalette p)
@@ -334,19 +326,9 @@ namespace SealUnity
         {
             var n=Geometry.Group("Drowned coral cathedral",root,at).transform;
             Geometry.Box("Reef cathedral raised stone base",n,V(0,.22f,0),V(9,.44f,9),p.wall,true);
-            Geometry.Box("Submerged apse",n,V(0,2.6f,1.3f),V(6.0f,4.76f,5.1f),p.imperialTeal,true);
-            Dome(n,V(0,4.97f,1.3f),2.1f,3.16f,p.roofTeal,p.imperialGold);
-            for(int i=0;i<3;i++)foreach(int sign in new[]{-1,1})
-            {
-                var pos=V(sign*3.1f,.44f,-2.95f+i*1.7f);
-                Column(n,pos,3.68f,.29f,p.ivory,p.imperialGold);
-                if(i==0&&sign==1)
-                {
-                    Geometry.MeshObject("Coral pointed entry moulding",n,V(0,2.6f,-3.04f),ImperialArt.ArchTrim(1.71f,.22f,.28f,32),p.ivory);
-                    Geometry.Box("Deep cathedral recess",n,V(0,1.71f,-2.91f),V(2.31f,2.62f,.12f),p.windowBlue);
-                }
-            }
-            Geometry.Ball("Cathedral luminous pearl crest",n,V(0,3.1f,-3.15f),V(.43f,.43f,.12f),p.glow);
+            ImperialArchitecture.Mount(n,V(0,.44f,1.3f),p,7,7.8f,3,p.imperialTeal,p.windowBlue,8.1f);
+            Boundary(n,V(0,2.6f,1.3f),V(6.0f,4.76f,5.1f));
+            ImperialArchitecture.Portal(n,V(0,.44f,-3.04f),p,6.8f,3.7f,p.ivory,p.imperialGold);
         }
 
         static void BuildCoral(Transform r,DemoPalette p)
@@ -398,7 +380,7 @@ namespace SealUnity
                 Geometry.Box("Iron side brace",n,V(s*1.9f,2.96f,-1.1f),V(.16f,1.24f,.17f),p.steel).transform.localRotation=Quaternion.Euler(0,0,s*35);
             }
             Geometry.Box("Heavy lintel",n,V(0,3.73f,-.82f),V(4.35f,.38f,.46f),p.oak);
-            Geometry.MeshObject("Shaft masonry crown",n,V(0,3.25f,-.61f),ImperialArt.ArchTrim(1.82f,.24f,.3f,20),p.wall);
+            ImperialArchitecture.Portal(n,V(0,0,-.72f),p,5.4f,4.6f,p.wall,p.steel);
             Geometry.Ball("Miner's lantern",n,V(-2.0f,2.4f,-1.07f),V(.26f,.37f,.26f),p.glow);
         }
 

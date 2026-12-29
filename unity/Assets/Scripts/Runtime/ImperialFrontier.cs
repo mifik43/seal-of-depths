@@ -120,14 +120,10 @@ namespace SealUnity
             Crystal(root,V(-5.4f,0,12),2.6f,p);Crystal(root,V(5.4f,0,12),2.3f,p);
             Gateway(root,V(0,0,-16.3f),p,DemoInteraction.ToForest,"Вернуться в Берёзовую слободу");
             var chest=Geometry.Group("Imperial amber reliquary",root,V(0,0,15.2f));
-            Geometry.Box("Reliquary base",chest.transform,V(0,.22f,0),V(1.15f,.44f,.78f),p.oak,true);
-            var lid=Geometry.Group("Rounded hinged lid",chest.transform,V(0,.44f,.39f));
-            for(int j=0;j<12;j++){
-                float a=Mathf.PI*j/11;
-                Geometry.Box("Curved lid band",lid.transform,V(0,Mathf.Sin(a)*.25f,-.39f+Mathf.Cos(a)*.39f),V(1.19f,.085f,.13f),j%3==0?p.imperialGold:p.oak,false,V(a*Mathf.Rad2Deg-90,0,0));
-            }
+            var body=chest.AddComponent<BoxCollider>();body.center=V(0,.22f,0);body.size=V(1.15f,.44f,.78f);
+            var lid=ImperialArchitecture.Chest(chest,p,1.15f,.44f,.78f);
             var loot=Crystal(chest.transform,V(0,.46f,0),.28f,p);
-            var inter=DemoInteractable.Bind(chest,DemoInteraction.VaultChest,"Янтарный реликварий",V(0,.62f,0),V(1.8f,1.4f,1.25f));inter.lid=lid.transform;inter.loot=loot;
+            var inter=DemoInteractable.Bind(chest,DemoInteraction.VaultChest,"Янтарный реликварий",V(0,.62f,0),V(1.8f,1.4f,1.25f));inter.lid=lid;inter.loot=loot;
         }
     }
 }

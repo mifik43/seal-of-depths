@@ -74,9 +74,9 @@ namespace SealUnity
             foreach(int s in new[]{-1,1}){
                 Geometry.Box("Dividing chamber wing",root,V(s*7.7f,.77f,z),V(7.98f,1.54f,.66f),wall,true);
                 Geometry.Box("Partition cornice",root,V(s*7.7f,1.53f,z),V(8.13f,.19f,.86f),trim);
-                Pillar(root,V(s*4.04f,0,z),2.65f,.38f,wall,p.imperialGold);
-                Geometry.Ball("Gate finial",root,V(s*4.04f,2.88f,z),V(.38f,.40f,.38f),p.imperialGold);
+                ColliderBox(root,V(s*4.04f,1.325f,z),V(.89f,2.65f,.89f));
             }
+            ImperialArchitecture.Portal(root,V(0,0,z),p,8.68f,4.40f,wall,trim);
         }
 
         static Mesh RibbonRing(float radius,float width,int segments,int pieces=1)

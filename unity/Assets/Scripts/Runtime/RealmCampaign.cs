@@ -21,6 +21,13 @@ namespace SealUnity
     }
 
     public enum SenateParty { None, PeaceWithKron, Victory, ReturnEmperor }
+    [Serializable] public sealed class RealmCampaignSave
+    {
+        public int Version=1;
+        public bool[] Briefing,Fragments,Evidence;
+        public int[] Reputation;
+        public SenateParty Party;
+    }
     public sealed class RealmCampaign
     {
         readonly bool[] briefing=new bool[4],fragments=new bool[4],evidence=new bool[4];
@@ -33,7 +40,7 @@ namespace SealUnity
             else if(party==SenateParty.Victory){AdjustReputation(Kingdom.Earth,10);AdjustReputation(Kingdom.Underground,-10);}
             else{AdjustReputation(Kingdom.Earth,10);AdjustReputation(Kingdom.Sky,5);AdjustReputation(Kingdom.Underground,-5);}
             return true;}
-        public void AdjustReputation(Kingdom k,int amount){reputation[(int)k]=Math.Max(-100,Math.Min(100,reputation[(int)k]+amount));}
+        public void AdjustReputation(Kingdom k,int amount){reputation[(int)k]=(int)Math.Max(-100L,Math.Min(100L,(long)reputation[(int)k]+amount));}
         public bool Briefed(Kingdom k)=>briefing[(int)k];
         public bool HasFragment(Kingdom k)=>fragments[(int)k];
         public bool HasEvidence(Kingdom k)=>evidence[(int)k];
@@ -42,12 +49,34 @@ namespace SealUnity
         public bool Recover(Kingdom k,bool guardianDefeated)
         {
             if(!guardianDefeated||!Briefed(k)||HasFragment(k))return false;
-            fragments[(int)k]=true;reputation[(int)k]+=25;return true;
+            fragments[(int)k]=true;AdjustReputation(k,25);return true;
         }
         public bool Discover(Kingdom k,bool enlisted)
         {
             if(!enlisted||HasEvidence(k))return false;
-            evidence[(int)k]=true;reputation[(int)k]+=10;return true;
+            evidence[(int)k]=true;AdjustReputation(k,10);return true;
+        }
+        public RealmCampaignSave ExportState()=>new RealmCampaignSave
+        {
+            Briefing=(bool[])briefing.Clone(),Fragments=(bool[])fragments.Clone(),Evidence=(bool[])evidence.Clone(),
+            Reputation=(int[])reputation.Clone(),Party=Party
+        };
+        public static RealmCampaign RestoreState(RealmCampaignSave save,bool enlisted=true)
+        {
+            if(save==null||save.Version!=1||save.Briefing==null||save.Briefing.Length!=4||save.Fragments==null||save.Fragments.Length!=4||
+                save.Evidence==null||save.Evidence.Length!=4||save.Reputation==null||save.Reputation.Length!=4||!Enum.IsDefined(typeof(SenateParty),save.Party))return null;
+            int parts=0;
+            for(int i=0;i<4;i++)
+            {
+                if(save.Reputation[i]<-100||save.Reputation[i]>100||save.Fragments[i]&&!save.Briefing[i]||
+                    !enlisted&&(save.Briefing[i]||save.Fragments[i]||save.Evidence[i]||save.Reputation[i]!=0))return null;
+                if(save.Fragments[i])parts++;
+            }
+            if(save.Party!=SenateParty.None&&parts!=4)return null;
+            var result=new RealmCampaign{Party=save.Party};
+            Array.Copy(save.Briefing,result.briefing,4);Array.Copy(save.Fragments,result.fragments,4);
+            Array.Copy(save.Evidence,result.evidence,4);Array.Copy(save.Reputation,result.reputation,4);
+            return result;
         }
         public string Quest(Kingdom k)=>SealComplete?(Party==SenateParty.None?"Дело Сената: выбери партию":"Дело Сената: партия выбрана"):!Briefed(k)?"Поручение: "+RealmLore.Mission(k):!HasFragment(k)?"В данж: "+RealmLore.Dungeon(k):"Фрагмент найден · Печать "+Parts+"/4";
     }

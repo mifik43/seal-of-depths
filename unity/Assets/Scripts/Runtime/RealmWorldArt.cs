@@ -155,21 +155,7 @@ namespace SealUnity
 
         static void Pavilion(Transform parent,Vector3 at,float radius,DemoPalette p,Material roof,Material baseMat)
         {
-            var n=Geometry.Group("Open imperial rotunda",parent,at).transform;
-            // Unity cylinders use a capsule primitive collider, which cannot represent
-            // a low broad stair. Use a shallow box for the walkable portion.
-            Geometry.Part("Walkable rotunda podium",PrimitiveType.Cylinder,n,V(0,.11f,0),V(radius*2,.11f,radius*2),baseMat);
-            Boundary(n,V(0,.11f,0),V(radius*1.7f,.22f,radius*1.7f));
-            for(int i=0;i<6;i++)
-            {
-                float a=i*Mathf.PI/3;
-                var pos=V(radius*.79f*Mathf.Cos(a),.35f,radius*.79f*Mathf.Sin(a));
-                Column(n,pos,3.2f,.23f,p.ivory,p.imperialGold);
-                Boundary(n,pos+V(0,1.6f,0),V(.62f,3.2f,.62f));
-            }
-            Profile("Rotunda entablature",n,V(0,3.55f,0),p.ivory,36,
-                new Vector2(radius*.85f,0),new Vector2(radius,.14f),new Vector2(radius,.28f),new Vector2(radius*.91f,.38f));
-            Dome(n,V(0,3.9f,0),radius*.97f,radius*1.12f,roof,p.imperialGold,p.imperialGold);
+            ImperialArchitecture.Pavilion(parent,at,p,radius,roof,baseMat);
         }
 
         static void SkyIsland(Transform parent,Vector3 pos,float r,DemoPalette p,bool tower)
@@ -214,7 +200,7 @@ namespace SealUnity
         {
             var rig=Geometry.Group("Winged inhabitant of the celestial capital",r,at).transform;
             rig.localRotation=Quaternion.Euler(0,at.x>0?-90:90,0);
-            var avatar=RealmVisualAvatar.Build(rig,p,noble);
+            var avatar=RealmVisualAvatar.Build(rig,p,noble,noble?RealmVisualAvatar.Style.Veteran:RealmVisualAvatar.Style.Scholar);
             var idle=rig.gameObject.AddComponent<GuideIdle>();idle.avatar=avatar;
             RealmWings.Create(rig,p,noble);
             var c=rig.gameObject.AddComponent<CapsuleCollider>();c.center=V(0,.91f,0);c.radius=.32f;c.height=1.82f;
@@ -238,22 +224,7 @@ namespace SealUnity
 
         static void WaterTower(Transform parent,Vector3 at,DemoPalette p,float scale)
         {
-            var n=Geometry.Group("Submerged domed palatial hall",parent,at).transform;
-            float radius=2.4f*scale;
-            var hull=Profile("Round stone hull",n,Vector3.zero,p.imperialTeal,32,
-                new Vector2(radius*.92f,0),new Vector2(radius,.23f),
-                new Vector2(radius*.86f,.5f),new Vector2(radius*.82f,3.25f*scale),
-                new Vector2(radius,3.53f*scale),new Vector2(radius,3.72f*scale));
-            // Cylindrical hall is solid; walkable paths pass around all sides.
-            hull.AddComponent<MeshCollider>().sharedMesh=hull.GetComponent<MeshFilter>().sharedMesh;
-            for(int i=0;i<6;i++)
-            {
-                var bay=Geometry.Group("Marine arched window bay",n,Vector3.zero).transform;
-                bay.localRotation=Quaternion.Euler(0,i*60,0);
-                Window(bay,V(0,.79f,-radius*.84f),.9f*scale,1.35f*scale,p.windowBlue,p.ivory);
-            }
-            Dome(n,V(0,3.72f*scale,0),radius,2.35f*scale,p.windowBlue,p.imperialGold,p.imperialGold);
-            Geometry.Ball("Pearlescent beacon",n,V(0,6.15f*scale,0),V(.58f,.58f,.58f)*scale,p.glow);
+            ImperialArchitecture.MarineTower(parent,at,p,scale);
         }
 
         static void BuildWater(Transform r,DemoPalette p)
@@ -276,21 +247,7 @@ namespace SealUnity
 
         static void FortressTower(Transform r,Vector3 at,DemoPalette p,float radius,float height)
         {
-            var n=Geometry.Group("Massive deep-kingdom watchtower",r,at).transform;
-            var hull=Profile("Buttressed cylindrical basalt tower",n,Vector3.zero,p.slate,28,
-                new Vector2(radius*1.13f,0),new Vector2(radius*1.13f,.38f),
-                new Vector2(radius*.94f,.74f),new Vector2(radius*.78f,height*.55f),
-                new Vector2(radius*.83f,height-.48f),new Vector2(radius*1.12f,height-.27f),
-                new Vector2(radius*1.12f,height));
-            hull.AddComponent<MeshCollider>().sharedMesh=hull.GetComponent<MeshFilter>().sharedMesh;
-            for(int i=0;i<6;i++)
-            {
-                float a=i*Mathf.PI/3;
-                Geometry.Box("Battlement merlon",n,V(Mathf.Cos(a)*radius*.97f,height+.38f,Mathf.Sin(a)*radius*.97f),V(.54f,.80f,.63f),p.wall,false,V(0,-a*Mathf.Rad2Deg,0));
-            }
-            Window(n,V(0,height*.43f,-radius*.84f),.76f,1.35f,p.glow,p.imperialGold);
-            Profile("Gilded iron roof band",n,V(0,height-.32f,0),p.imperialGold,28,
-                new Vector2(radius*1.13f,0),new Vector2(radius*1.13f,.11f));
+            ImperialArchitecture.FortressTower(r,at,p,radius,height);
         }
 
         static void BuildUnderground(Transform r,DemoPalette p)
@@ -298,15 +255,11 @@ namespace SealUnity
             // No overhead ceiling slab: the tactical camera remains clear.
             // Scenic rock spurs suggest the chamber walls without blocking
             // player travel or casting vast full-screen foreground silhouettes.
-            var n=Geometry.Group("Obsidian citadel facade",r,V(0,0,24)).transform;
-            Geometry.Box("Deep fortress masonry front",n,V(0,3.15f,0),V(14.5f,6.3f,4.4f),p.slate,true);
+            ImperialArchitecture.Citadel(r,V(0,0,24),p);
             foreach(int side in new[]{-1,1})
             {
                 FortressTower(r,V(side*9.8f,0,23),p,2.25f,7.1f);
                 FortressTower(r,V(side*13.8f,0,-9),p,1.8f,5.1f);
-                Geometry.Box("Sloped armoured buttress",n,V(side*5.2f,2.0f,-2.4f),V(1.4f,4.4f,.9f),p.wall,false,V(0,0,side*9));
-                Column(n,V(side*3.1f,0,-2.48f),4.8f,.42f,p.wall,p.imperialGold);
-                Window(n,V(side*4.9f,3.4f,-2.24f),.92f,1.45f,p.glow,p.imperialGold);
                 for(int i=0;i<4;i++)
                 {
                     var at=V(side*(18+i%2*4),0,-19+i*12);
@@ -315,10 +268,7 @@ namespace SealUnity
                         new Vector2(.34f,0),new Vector2(.49f,.31f),new Vector2(.29f,1.45f),new Vector2(.02f,2.1f+i*.2f));
                 }
             }
-            Geometry.Box("Fortified closed throne gate",n,V(0,2.05f,-2.25f),V(4.4f,4.1f,.21f),p.dark);
-            Geometry.MeshObject("Gilded rounded fortress arch",n,V(0,2.85f,-2.42f),
-                ImperialArt.ArchTrim(2.42f,.38f,.36f),p.imperialGold);
-            Geometry.Box("Iron threshold",n,V(0,.16f,-2.63f),V(5.2f,.32f,.85f),p.wall,true);
+
         }
     }
 }

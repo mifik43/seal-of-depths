@@ -1,0 +1,91 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json;
+using SealUnity;
+class Program
+{
+ static int checks,failures;
+ static void Check(bool ok,string msg){checks++;if(!ok){failures++;Console.Error.WriteLine("FAIL: "+msg);}}
+ static JsonSerializerOptions Opt=new JsonSerializerOptions{IncludeFields=true};
+ static T Copy<T>(T value)=>JsonSerializer.Deserialize<T>(JsonSerializer.Serialize(value,Opt),Opt);
+ static string Sig<T>(T value)=>JsonSerializer.Serialize(value,Opt);
+ static DemoProgress Hero(Kingdom origin=Kingdom.Sky,RealmClass cls=RealmClass.Healer){
+  var p=new DemoProgress();int b=RealmRules.Bonus(origin,cls);
+  Check(p.Choose(new RealmCharacter(origin,cls,new[]{b,0,0,0}))&&p.Enlist(origin),"create/enlist fixture "+origin+" "+cls);
+  return p;
+ }
+ static void Main(){
+  Check(new DemoProgress().ExportState()==null&&DemoProgress.RestoreState(null)==null,"empty slot distinct");
+  var p=Hero();p.Reward(470,5000);p.TrainStrength();p.TrainStrength();
+  p.Accept();p.OpenChest();p.Complete();p.FrontierKill();p.FrontierKill();p.RecoverAmber();p.DeliverAmber();
+  Check(p.BuyWings(WingKind.Heavy),"actual upgraded wing fixture");
+  p.BuyPotion();p.Hurt(17);p.SpendMana(13);
+  var e=new RealmEconomy();
+  Check(p.LearnCraft(RealmProfession.Smith,e,"gurt",Kingdom.Earth),"learn persistent profession");
+  p.Inventory["leather"]=12;
+  Check(p.CraftItem("leather_armor",out var result)&&result.Customized,"craft persistent gear");
+  Check(p.ApplyItem("leather_armor"),"equip armor");
+  p.Inventory["sword"]=1;p.ApplyItem("sword");
+  p.Inventory["crystal"]=20;p.Inventory["herbs"]=20;
+  Check(p.CraftEnchant("sword",CraftElement.Ward),"persistent weapon rune");
+  p.Crafting.WearGear("sword",p.Inventory,6);
+  p.Inventory["feathers"]=20;p.Inventory["cloth"]=20;p.Inventory["glass"]=20;p.Inventory["salt"]=20;
+  Check(p.UpgradeWing()&&p.UpgradeAir(),"actual air/wings upgrades");
+  Check(p.CraftBuyTool(CraftTool.Hatchet)&&p.Crafting.RegisterNode("test:wood","wood")&&p.Crafting.TryGather("test:wood",100,p.Inventory,out _),"persistent tool and node cooldown");
+  var save=Copy(p.ExportState());
+  var r=DemoProgress.RestoreState(save);
+  Check(r!=null,"JSON public fields roundtrip");
+  if(r!=null){
+   Check(Sig(r.ExportState())==Sig(save),"full state roundtrip exactly");
+   Check(r.Level==p.Level&&r.Xp==p.Xp&&r.SkillPoints==p.SkillPoints&&r.Strength==p.Strength&&r.Gold==p.Gold,"exact progression");
+   Check(r.Character.Origin==p.Character.Origin&&r.Character.Class==p.Character.Class&&r.Character.Strength==p.Character.Strength&&r.Character.Intellect==p.Character.Intellect&&r.Character.Wings==WingKind.Heavy,"immutable stats and wings");
+   Check(r.Hp==p.Hp&&r.Mana==p.Mana&&r.Potions==p.Potions,"exact health/mana/potions");
+   Check(r.Crafting.Gear("sword",r.Inventory).Element==CraftElement.Ward&&r.Crafting.Gear("sword",r.Inventory).Durability==94&&r.Crafting.AirLevel==1&&r.Crafting.WingGear(WingKind.Heavy).Upgrade==1,"rune, wear, air and wing progress");
+   Check(!r.Crafting.TryGather("test:wood",189,r.Inventory,out _)&&r.Crafting.GetNode("test:wood").ReadyAt==190,"regrowth not duplicated after reload");
+   int coins=r.Gold;
+   Check(!r.Enlist(r.Character.Origin)&&!r.Accept()&&!r.OpenChest()&&!r.Complete()&&!r.RecoverAmber()&&!r.DeliverAmber()&&r.Gold==coins,"legacy quest and enlist rewards cannot replay");
+   r.Inventory["wood"]=99;r.Hurt(1);r.Crafting.WearGear("sword",r.Inventory,1);
+   Check(p.Inventory["wood"]!=99&&p.Hp!=r.Hp&&p.Crafting.Gear("sword",p.Inventory).Durability==94,"restored object independent from original");
+   save.Inventory[0].Count=99;Check(r.Inventory[save.Inventory[0].Item]!=99||save.Inventory[0].Item=="wood","DTO arrays not aliased to live hero");
+  }
+  var slots=new DemoProgressSave[4];
+  for(int i=0;i<4;i++){var h=Hero((Kingdom)i,(RealmClass)i);h.Reward(100*(i+1),30*(i+1));slots[i]=Copy(h.ExportState());}
+  var loaded=slots.Select(DemoProgress.RestoreState).ToArray();
+  Check(loaded.All(h=>h!=null)&&loaded.Select(h=>h.Character.Origin).Distinct().Count()==4,"four independent slot records reconstruct");
+  loaded[0].Inventory["wood"]=44;Check(loaded.Skip(1).All(h=>h.Inventory["wood"]==3),"no slot inventory aliasing");
+  string before=Sig(p.ExportState());
+  Action<Action<DemoProgressSave>,string> bad=(mut,msg)=>{var d=Copy(p.ExportState());mut(d);Check(DemoProgress.RestoreState(d)==null,msg);Check(Sig(p.ExportState())==before,"failed restore keeps original "+msg);};
+  bad(d=>d.Version=99,"unknown schema");bad(d=>d.Distributed=new[]{1,2,3},"bad allocation count");bad(d=>d.Distributed=new[]{11,0,0,0},"bad allocation value");
+  bad(d=>d.Wings=(WingKind)99,"bad wing enum");bad(d=>d.Wings=WingKind.None,"Sky cannot restore absent native wings");
+  bad(d=>d.Gold=-1,"negative gold");bad(d=>d.Xp=80+d.Level*20,"level rollover XP invalid");bad(d=>d.SkillPoints+=1,"unearned skill point");bad(d=>d.Strength=1,"invalid stat train increment");
+  bad(d=>d.Hp=999999,"HP overflow");bad(d=>d.Mana=-1,"mana negative");bad(d=>d.BasePotions=100,"potions overflow");
+  bad(d=>d.SealFound=false,"completed without relic");bad(d=>d.FrontierKills=0,"amber without scouts");
+  bad(d=>d.Inventory[0].Count=100,"inventory cap");bad(d=>d.Inventory[0].Item="not_catalog","unknown inventory");bad(d=>d.Inventory[1].Item=d.Inventory[0].Item,"duplicate inventory item");
+  bad(d=>d.EquippedWeapon="wood","wrong equipped item type");bad(d=>d.EquippedArmor="iron_armor","equipped absent inventory");
+  bad(d=>d.Crafting.Tools[0].Durability=1000,"forged tool durability");
+  var dead=Hero();dead.Hurt(99999);Check(DemoProgress.RestoreState(dead.ExportState()).Defeated,"death state roundtrip without free heal");
+  var cap=Hero();cap.Reward(int.MaxValue,int.MaxValue);Check(cap.Level==DemoProgress.MaxLevel&&cap.Gold==RealmEconomy.MaxGold&&DemoProgress.RestoreState(cap.ExportState())!=null,"extreme reward bounded before save");
+  var campaign=new RealmCampaign();
+  foreach(Kingdom k in Enum.GetValues(typeof(Kingdom))){Check(campaign.Accept(k,true)&&campaign.Discover(k,true)&&campaign.Recover(k,true),"campaign fixture "+k);}
+  Check(campaign.ChooseParty(SenateParty.ReturnEmperor),"select party");
+  var cs=Copy(campaign.ExportState());var cr=RealmCampaign.RestoreState(cs,true);
+  Check(cr!=null&&Sig(cr.ExportState())==Sig(cs)&&cr.Parts==4&&cr.Party==SenateParty.ReturnEmperor,"campaign exact JSON roundtrip");
+  Check(!cr.Accept(Kingdom.Earth,true)&&!cr.Discover(Kingdom.Earth,true)&&!cr.Recover(Kingdom.Earth,true)&&!cr.ChooseParty(SenateParty.Victory),"campaign milestones cannot repeat");
+  cs=Copy(campaign.ExportState());cs.Briefing[0]=false;Check(RealmCampaign.RestoreState(cs)==null,"fragment without briefing denied");
+  cs=Copy(campaign.ExportState());cs.Fragments[0]=false;Check(RealmCampaign.RestoreState(cs)==null,"party without complete seal denied");
+  cs=Copy(campaign.ExportState());cs.Reputation[0]=101;Check(RealmCampaign.RestoreState(cs)==null,"rep bound");
+  Check(RealmCampaign.RestoreState(campaign.ExportState(),false)==null,"nonenlisted cannot possess campaign");
+  campaign.AdjustReputation(Kingdom.Earth,int.MaxValue);Check(campaign.Reputation(Kingdom.Earth)==100,"rep overflow safely clamped");
+  var errands=new TownErrands();var bag=new Dictionary<string,int>{{"salt",20}};
+  Check(errands.Talk(0,0,bag)==1&&errands.Talk(0,0,bag)==2&&bag["salt"]==18,"town actual material costs");
+  Check(errands.Talk(1,1,bag)==1,"ongoing town quest");
+  var ts=Copy(errands.ExportState());var tr=TownErrands.RestoreState(ts);
+  Check(tr!=null&&Sig(tr.ExportState())==Sig(ts)&&tr.Status(1,1)==1&&tr.Reputation(0)==3,"town exact saved progress");
+  Check(tr.Talk(0,0,bag)==4&&bag["salt"]==18,"completed town quest can't reissue reward");
+  ts=Copy(errands.ExportState());ts.State[7]=2;Check(TownErrands.RestoreState(ts)==null,"unoccupied NPC state denied");
+  ts=Copy(errands.ExportState());ts.Reputation[0]=9;Check(TownErrands.RestoreState(ts)==null,"unearned reputation rejected");
+  ts=Copy(errands.ExportState());ts.State[0]=4;Check(TownErrands.RestoreState(ts)==null,"transient dialogue status not saved");
+  Console.WriteLine($"REALM SAVE DOMAIN {checks-failures}/{checks} passed ({failures} failed)");Environment.ExitCode=failures==0?0:1;
+ }
+}

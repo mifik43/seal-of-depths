@@ -124,7 +124,7 @@ namespace SealUnity
             RealmDungeonArt.Build(root.transform,p,k);
             CapitalGate(root.transform,V(0,0,-16),k,DemoInteraction.ToCapital,"Вернуться: "+RealmRules.Capital(k));
             var relic=Geometry.Group("Fragment reliquary",root.transform,V(0,0,15.2f));
-            Geometry.MeshObject("Four-realms seal altar",relic.transform,Vector3.zero,Geometry.Lathe("Sculpted seal base",new[]{new Vector2(.74f,0),new Vector2(.56f,.2f),new Vector2(.33f,.4f),new Vector2(.34f,.85f),new Vector2(.65f,1.05f)},32),p.imperialGold);
+            ImperialArchitecture.Waystone(relic.transform,Vector3.zero,p,1.48f,1.05f);
             GameObject gem=ImperialFrontier.Crystal(relic.transform,V(0,1.05f,0),.65f,p);
             var item=DemoInteractable.Bind(relic,DemoInteraction.RealmRelic,"Фрагмент Печати Четырёх",V(0,1,0),V(1.6f,2,1.6f));item.targetRealm=k;item.loot=gem;
             if(k==Kingdom.Water)for(int j=0;j<5;j++)AirStation(root.transform,V(2.6f,0,-12+j*6.5f));
@@ -143,7 +143,7 @@ namespace SealUnity
                 var resident=RealmTowns.Resident(index,i);int side=i%2==0?-1:1;
                 var n=Geometry.Group(resident.Name,root.transform,V(side*2.25f,0,-10+(i/2)*6));
                 var rig=Geometry.Group("Resident rig",n.transform,Vector3.zero).transform;
-                var avatar=RealmVisualAvatar.Build(rig,p,kingdom==Kingdom.Underground||i%3==0);
+                var avatar=RealmVisualAvatar.Build(rig,p,kingdom==Kingdom.Underground||i%3==0,RealmVisualAvatar.ResidentStyle(index,i));
                 if(kingdom==Kingdom.Sky)RealmWings.Create(rig,p,i==0);
                 var idle=n.AddComponent<GuideIdle>();idle.rig=rig;idle.avatar=avatar;
                 var item=DemoInteractable.Bind(n,DemoInteraction.TownErrand,resident.Name+" · "+resident.Role,V(0,1,0),V(.95f,2.1f,1.05f));
@@ -156,21 +156,21 @@ namespace SealUnity
         void BuildTemple(Transform root,Vector3 at,Kingdom kingdom)
         {
             var n=Geometry.Group("Храм возрождения",root,at);
-            Geometry.MeshObject("Carved sacred pedestal",n.transform,Vector3.zero,Geometry.Lathe("Temple shrine",new[]{new Vector2(.9f,0),new Vector2(.72f,.24f),new Vector2(.4f,.55f),new Vector2(.4f,1.1f),new Vector2(.8f,1.3f)},36),p.ivory);
+            ImperialArchitecture.Waystone(n.transform,Vector3.zero,p,1.80f,1.30f);
             ImperialFrontier.Crystal(n.transform,V(0,1.3f,0),.75f,p);
             DemoInteractable.Bind(n,DemoInteraction.Temple,"Храм царства · восстановление",V(0,1,0),V(2,2.4f,2));
         }
         void AirStation(Transform root,Vector3 at)
         {
             var n=Geometry.Group("Breathing sanctuary",root,at);
-            Geometry.MeshObject("Air stand",n.transform,Vector3.zero,Geometry.Lathe("Air fountain",new[]{new Vector2(.39f,0),new Vector2(.28f,.22f),new Vector2(.18f,.72f),new Vector2(.32f,.92f)},20),p.ivory);
+            ImperialArchitecture.Waystone(n.transform,Vector3.zero,p,.78f,.92f);
             Geometry.Ball("Glowing air pearl",n.transform,V(0,1.21f,0),V(.50f,.53f,.50f),p.glow);
             DemoInteractable.Bind(n,DemoInteraction.AirPocket,"Источник воздуха",V(0,1,0),V(1.6f,2,1.6f));
         }
         void Recruiter(Transform root,Vector3 at,Kingdom kingdom)
         {
             var n=Geometry.Group("Realm recruiter",root,at);var rig=Geometry.Group("Recruiter's body",n.transform,Vector3.zero).transform;
-            var avatar=RealmVisualAvatar.Build(rig,p,kingdom==Kingdom.Underground);
+            var avatar=RealmVisualAvatar.Build(rig,p,kingdom==Kingdom.Underground,kingdom==Kingdom.Water||kingdom==Kingdom.Sky?RealmVisualAvatar.Style.Scholar:RealmVisualAvatar.Style.Veteran);
             var idle=n.AddComponent<GuideIdle>();idle.rig=rig;idle.avatar=avatar;
             if(kingdom==Kingdom.Sky)RealmWings.Create(rig,p,false);
             var item=DemoInteractable.Bind(n,DemoInteraction.Recruit,RealmLore.Recruiter(kingdom)+" · "+RealmLore.RecruiterRank(kingdom),V(0,1,0),V(.9f,2.1f,.8f));item.targetRealm=kingdom;
@@ -179,7 +179,7 @@ namespace SealUnity
         GameObject CapitalGate(Transform root,Vector3 at,Kingdom kingdom,DemoInteraction action,string caption)
         {
             var n=Geometry.Group("Realm travel · "+caption,root,at);
-            Geometry.MeshObject("Portal sculpted pedestal",n.transform,Vector3.zero,Geometry.Lathe("Waystone",new[]{new Vector2(.75f,0),new Vector2(.61f,.22f),new Vector2(.35f,.48f),new Vector2(.28f,1.46f),new Vector2(.53f,1.64f)},32),p.ivory);
+            ImperialArchitecture.Waystone(n.transform,Vector3.zero,p,1.50f,1.64f);
             var gem=ImperialFrontier.Crystal(n.transform,V(0,1.64f,0),.78f,p);
             var item=DemoInteractable.Bind(n,action,caption,V(0,1,0),V(1.9f,2.2f,1.9f));item.targetRealm=kingdom;return n;
         }
@@ -317,7 +317,7 @@ namespace SealUnity
         {
             var n=Geometry.Group("Arina | guide",root,pos);
             var body=Geometry.Group("Humanoid rig",n.transform,Vector3.zero).transform;
-            var avatar=RealmVisualAvatar.Build(body,p,false);
+            var avatar=RealmVisualAvatar.Build(body,p,false,RealmVisualAvatar.Style.Scholar);
             var npc=n.AddComponent<GuideIdle>();npc.rig=body;npc.avatar=avatar;
             DemoInteractable.Bind(n,DemoInteraction.Guide,"Арина · поговорить",V(0,1,0),V(.80f,2.1f,.70f));
             var col=n.AddComponent<CapsuleCollider>();col.center=V(0,.88f,0);col.height=1.76f;col.radius=.31f;
@@ -346,27 +346,16 @@ namespace SealUnity
             // Real carved chest with independent back hinge and visible treasure.
             var chest=Geometry.Group("Moonstone chest",root,V(0,0,8.1f));
             var chestBody=chest.AddComponent<BoxCollider>();chestBody.center=V(0,.37f,0);chestBody.size=V(1.12f,.74f,.75f);
-            Geometry.Box("Oak chest floor",chest.transform,V(0,.08f,0),V(1.12f,.16f,.74f),p.oak);
-            foreach(float x in new[]{-.51f,.51f})Geometry.Box("Oak side",chest.transform,V(x,.39f,0),V(.11f,.61f,.74f),p.oak);
-            foreach(float z in new[]{-.33f,.33f})Geometry.Box("Oak front/back",chest.transform,V(0,.39f,z),V(1.04f,.61f,.11f),p.oak);
-            Geometry.Box("Velvet lining",chest.transform,V(0,.17f,0),V(.87f,.035f,.52f),p.cloth);
-            foreach(float x in new[]{-.49f,.49f})Geometry.Box("Iron side strap",chest.transform,V(x,.43f,0),V(.12f,.76f,.77f),p.brass);
-            var lid=Geometry.Group("Hinged curved lid",chest.transform,V(0,.72f,.36f));
-            // Curved profile transverse to hinge, approximated with short planks.
-            for(int i=0;i<9;i++){
-                float a=Mathf.PI*i/8f;
-                Geometry.Box("Curved lid plank",lid.transform,V(0,Mathf.Sin(a)*.25f,-.36f+Mathf.Cos(a)*.36f),V(1.14f,.085f,.155f),p.oak,false,V(a*Mathf.Rad2Deg-90,0,0));
-            }
-            Geometry.Box("Lock",chest.transform,V(0,.56f,-.40f),V(.20f,.19f,.06f),p.brass);
+            var lid=ImperialArchitecture.Chest(chest,p,1.12f,.72f,.72f);
             var loot=Geometry.Ball("Rune seal",chest.transform,V(0,.26f,0),V(.30f,.13f,.30f),p.glow);
             var interaction=DemoInteractable.Bind(chest,DemoInteraction.Chest,"Реликварий · открыть",V(0,.50f,0),V(1.42f,1.18f,1.04f));
-            interaction.lid=lid.transform;interaction.loot=loot;
+            interaction.lid=lid;interaction.loot=loot;
             // Return marker stands in front of an actual stone portal geometry.
             var exit=Geometry.Group("Return portal",root,V(0,0,-10.65f));
             for(int i=-1;i<=1;i++)Geometry.Box("Return seal",exit.transform,V(i*.50f,1.60f,-.05f),V(.36f,.42f,.10f),p.glow);
             DemoInteractable.Bind(exit,DemoInteraction.ToTown,"Вернуться в Речную Гавань",V(0,1.0f,.11f),V(2.5f,2.0f,.55f));
             var altar=Geometry.Group("Ancient altar",root,V(-4,0,7.8f)).transform;
-            Geometry.MeshObject("Carved pedestal",altar,Vector3.zero,Geometry.Lathe("Altar",new[]{new Vector2(.84f,0),new Vector2(.68f,.18f),new Vector2(.42f,.47f),new Vector2(.45f,.94f),new Vector2(.82f,1.12f)},24),p.wall);
+            ImperialArchitecture.Waystone(altar,Vector3.zero,p,1.68f,1.12f);
             Geometry.Ball("Ritual stone",altar,V(0,1.35f,0),V(.64f,.30f,.52f),p.glow);
             DemoInteractable.Bind(altar.gameObject,DemoInteraction.Heal,"Алтарь · благословение",V(0,.8f,0),V(1.7f,1.6f,1.7f));
             var light=Geometry.Group("Lunar altar glow",altar,V(0,1.6f,0)).AddComponent<Light>();

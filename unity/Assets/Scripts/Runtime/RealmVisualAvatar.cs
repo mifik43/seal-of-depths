@@ -27,7 +27,8 @@ namespace SealUnity
         enum B { Pelvis, Spine, Neck, Head, LArm, LElbow, LHand, RArm, RElbow, RHand, LHip, LKnee, LFoot, RHip, RKnee, RFoot, LTail, RTail }
         enum M { Coat, Trousers, Leather, Gold, Steel, Ivory, Dark, Accent, Skin }
         Transform[] bones;
-        static readonly Mesh[] cachedBodies = new Mesh[2];
+        public enum Style { Adventurer, Veteran, Scholar, Artisan }
+        static readonly Mesh[] cachedBodies = new Mesh[8];
         static readonly Dictionary<int, Material[]> cachedMaterials = new Dictionary<int, Material[]>();
         static Texture2D weave;
 
@@ -41,7 +42,24 @@ namespace SealUnity
         }
         static float Ease(float a,float b,float y)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,y));
 
-        public static RealmVisualAvatar Build(Transform parent,DemoPalette p,bool armored)
+        // Authored fictional town residents with feminine names use the
+        // unbearded portrait variants. They still vary in face and clothing.
+        public static Style ResidentStyle(int town,int index)
+        {
+            int[] clean={18,82,2,69,10,85,24,164};
+            int variant=(town+index)%4;
+            if(town>=0&&town<clean.Length&&(clean[town]&(1<<index))!=0)
+                return (variant&1)==0?Style.Adventurer:Style.Scholar;
+            return (Style)variant;
+        }
+        public static Style MarketStyle(string name,Style preferred)
+        {
+            foreach(var resident in new[]{"Марфа","Лира","Нахара","Рута","Селена","Ксения","Марта","Нева","Веста"})
+                if(name==resident)return (resident[0]%2)==0?Style.Adventurer:Style.Scholar;
+            return preferred;
+        }
+
+        public static RealmVisualAvatar Build(Transform parent,DemoPalette p,bool armored,Style style=Style.Adventurer)
         {
             if(p==null)throw new ArgumentNullException(nameof(p));
             var obj=Geometry.Group("Tailored imperial avatar",parent,Vector3.zero);
@@ -49,11 +67,11 @@ namespace SealUnity
             avatar.MakeBones();
             var skin=Geometry.Group("Continuous weighted garment and limbs",obj.transform,Vector3.zero);
             var renderer=skin.AddComponent<SkinnedMeshRenderer>();
-            int slot=armored?1:0;
+            int slot=(int)style*2+(armored?1:0);
             if(!cachedBodies[slot])
-                cachedBodies[slot]=avatar.MakeBody(armored);
+                cachedBodies[slot]=avatar.MakeBody(armored,style);
             renderer.sharedMesh=cachedBodies[slot];
-            renderer.sharedMaterials=Materials(p,armored);
+            renderer.sharedMaterials=Materials(p,armored,style);
             renderer.bones=avatar.bones;
             renderer.rootBone=obj.transform;
             // Keep normal animation bounds stable when a sleeve/coat swings.
@@ -68,7 +86,10 @@ namespace SealUnity
 
             // Small derived mobile head from the same existing CC0 anatomy;
             // older projects can still use their configured original prefab.
-            var headPrefab=Resources.Load<GameObject>("Models/realm_avatar_head");
+            var headPrefab=Resources.Load<GameObject>("Models/realm_portrait_"+style.ToString().ToLowerInvariant());
+            if(headPrefab) avatar.AttachPortrait(headPrefab,p,style);
+            else {
+            headPrefab=Resources.Load<GameObject>("Models/realm_avatar_head");
             if(!headPrefab)headPrefab=p.headPrefab;
             if(headPrefab)
             {
@@ -87,8 +108,52 @@ namespace SealUnity
                 var fallbackMats=new Material[mesh.subMeshCount];for(int i=0;i<fallbackMats.Length;i++)fallbackMats[i]=p.skin;
                 fallback.GetComponent<Renderer>().sharedMaterials=fallbackMats;
             }
+            }
             avatar.Pose(0,0,false,false);
             return avatar;
+        }
+
+        static readonly Dictionary<string,Material> portraits=new Dictionary<string,Material>();
+        static Material PortraitMaterial(DemoPalette p,Style style,string role)
+        {
+            string key=p.GetInstanceID()+":"+style+":"+role;
+            if(portraits.TryGetValue(key,out var old)&&old)return old;
+            int i=(int)style;
+            Color[] skins={new Color(.74f,.50f,.36f),new Color(.64f,.43f,.31f),new Color(.82f,.62f,.48f),new Color(.54f,.34f,.23f)};
+            Color[] hairs={new Color(.18f,.09f,.052f),new Color(.47f,.44f,.40f),new Color(.32f,.11f,.07f),new Color(.12f,.09f,.06f)};
+            Color[] eyes={new Color(.27f,.41f,.19f),new Color(.28f,.47f,.52f),new Color(.47f,.29f,.13f),new Color(.37f,.25f,.12f)};
+            Color tint=skins[i];float smooth=.24f;
+            if(role.Contains("Lip")){tint=new Color(tint.r*.81f,tint.g*.64f,tint.b*.62f);smooth=.37f;}
+            else if(role.Contains("Lid"))tint*=.85f;
+            else if(role.Contains("Hair"))tint=hairs[i];
+            else if(role.Contains("Strand"))tint=hairs[i]*1.3f;
+            else if(role.Contains("Sclera")){tint=new Color(.83f,.80f,.73f);smooth=.62f;}
+            else if(role.Contains("Iris")){tint=eyes[i];smooth=.65f;}
+            else if(role.Contains("Pupil")){tint=new Color(.01f,.009f,.008f);smooth=.70f;}
+            tint.a=1;
+            var m=new Material(p.windowBlue){name=role+" "+style,enableInstancing=true};
+            m.SetColor("_BaseColor",tint);m.SetFloat("_Smoothness",smooth);m.SetFloat("_Metallic",0);
+            portraits[key]=m;return m;
+        }
+        void AttachPortrait(GameObject prefab,DemoPalette p,Style style)
+        {
+            var holder=Geometry.Group("Detailed imperial portrait",Head,Vector3.zero);
+            var model=Instantiate(prefab,holder.transform,false);
+            var renderers=model.GetComponentsInChildren<Renderer>();
+            if(renderers.Length==0){Destroy(holder);return;}
+            // Same orientation as original MakeHuman fixture. Anchor sole of
+            // neck, preserving head height and weapon mounting transforms.
+            var b=renderers[0].bounds;
+            foreach(var r in renderers){b.Encapsulate(r.bounds);var mats=r.sharedMaterials;
+                for(int j=0;j<mats.Length;j++){
+                    string raw=mats[j]?mats[j].name:"PortraitSkin";string role="PortraitSkin";
+                    foreach(string part in new[]{"Lip","Lid","Hair","Strand","Sclera","Iris","Pupil"})if(raw.Contains("Portrait"+part)){role="Portrait"+part;break;}
+                    mats[j]=PortraitMaterial(p,style,role);
+                }r.sharedMaterials=mats;}
+            model.transform.localScale*=.332f/Mathf.Max(.001f,b.size.y);
+            b=renderers[0].bounds;foreach(var r in renderers)b.Encapsulate(r.bounds);
+            model.transform.position+=new Vector3(holder.transform.position.x-b.center.x,holder.transform.position.y-b.min.y,holder.transform.position.z-b.center.z);
+            holder.transform.localRotation=Quaternion.Euler(0,180,0);
         }
 
         Transform Bone(B id,Transform parent,Vector3 local)
@@ -119,9 +184,9 @@ namespace SealUnity
             Bone(B.RTail,pelvis,V(.12f,-.035f,-.03f));
         }
 
-        static Material[] Materials(DemoPalette p,bool armored)
+        static Material[] Materials(DemoPalette p,bool armored,Style style)
         {
-            int id=unchecked(p.GetInstanceID()*2+(armored?1:0));
+            int id=unchecked(p.GetInstanceID()*8+(int)style*2+(armored?1:0));
             if(cachedMaterials.TryGetValue(id,out var old)&&old[0])return old;
             if(!weave)
             {
@@ -140,21 +205,26 @@ namespace SealUnity
             }
             Material cloth(Material basis,Color tint,string name)
             {
-                var result=new Material(basis){name=name,enableInstancing=true};
+                // Keep the actual PBR cloth normal/roughness from 0.10 for
+                // every color variant; tint must not inherit plaster normals.
+                var result=new Material(p.uniformBlue){name=name,enableInstancing=true};
                 tint.a=1;
                 result.SetColor("_BaseColor",tint);
-                result.SetTexture("_BaseMap",weave);
-                result.SetTextureScale("_BaseMap",UV(2,2));
+                if(result.HasProperty("_DetailAlbedoMap")&&result.HasProperty("_DetailAlbedoMapScale")){
+                    result.SetTexture("_DetailAlbedoMap",weave);
+                    result.SetTextureScale("_DetailAlbedoMap",UV(4,4));
+                    result.SetFloat("_DetailAlbedoMapScale",.28f);result.EnableKeyword("_DETAIL_SCALED");
+                }
                 return result;
             }
-            var coat=armored?p.imperialRed:p.uniformBlue;
+            var coat=armored?p.imperialRed:style==Style.Scholar?p.imperialTeal:style==Style.Artisan?p.leather:style==Style.Veteran?p.imperialRed:p.uniformBlue;
             Color wool=coat.GetColor("_BaseColor");
-            var lining=armored?p.uniformBlue:p.imperialRed;
+            var lining=armored?p.uniformBlue:style==Style.Scholar?p.imperialGold:style==Style.Artisan?p.imperialTeal:p.imperialRed;
             Color liningColor=lining.GetColor("_BaseColor");
             var materials=new[]{
                 cloth(coat,wool,"Tailored wool"),cloth(p.uniformBlue,wool*.48f,"Dark woven trousers"),
                 p.leather,p.imperialGold,p.steel,p.ivory,p.dark,
-                cloth(lining,liningColor*.77f,"Velvet facing and lining"),p.skin
+                cloth(lining,liningColor*.77f,"Velvet facing and lining"),PortraitMaterial(p,style,"PortraitSkin")
             };
             cachedMaterials[id]=materials;return materials;
         }
@@ -244,7 +314,7 @@ namespace SealUnity
             }
         }
 
-        Mesh MakeBody(bool armored)
+        Mesh MakeBody(bool armored,Style style)
         {
             var d=new Draft();
             BoneWeight Torso(float y)=>Blend(B.Pelvis,B.Spine,Ease(.87f,1.12f,y));
@@ -302,15 +372,26 @@ namespace SealUnity
                 d.Disc(M.Gold,V(0,1.265f,.162f),.043f,.052f,.009f,Torso(1.265f),12);
                 d.Disc(M.Accent,V(0,1.265f,.174f),.024f,.035f,.008f,Torso(1.265f),10);
             }
-            // A sculpted swept-up hair shape with varying lower hairline.
-            // Ridges and side locks are continuous meshes, not a sphere hat.
-            d.Profile(M.Dark,new[]{R(1.655f,.105f,.109f,0,-.010f),R(1.705f,.110f,.115f,0,-.010f),R(1.753f,.105f,.111f,.005f,-.011f),R(1.791f,.079f,.093f,.007f,-.008f),R(1.815f,.046f,.059f,.009f,-.003f),R(1.822f,.005f,.006f,.009f,0)},18,_=>Weight(B.Head),.044f,-Mathf.PI,Mathf.PI,false,.084f,true);
-            foreach(int side in new[]{-1,1})
+            // Occupation-specific costume geometry over weighted fabric.
+            if(style==Style.Artisan)
             {
-                d.Profile(M.Dark,new[]{R(1.626f,.007f,.012f,side*.091f,.017f),R(1.659f,.020f,.020f,side*.097f,.015f),R(1.716f,.022f,.028f,side*.092f,.008f),R(1.753f,.013f,.019f,side*.078f,-.006f)},8,_=>Weight(B.Head),.04f);
-                // Small eye surfaces seated into the CC0 head's eye sockets.
-                d.Disc(M.Ivory,V(side*.038f,1.650f,.083f),.015f,.0073f,.003f,Weight(B.Head),8);
-                d.Disc(M.Dark,V(side*.038f,1.650f,.088f),.006f,.006f,.002f,Weight(B.Head),6);
+                // Heavy curved leather smith/apothecary apron, stitched edges.
+                d.Profile(M.Leather,new[]{R(.49f,.252f,.192f,0,.011f),R(.68f,.257f,.185f,0,.011f),R(.86f,.240f,.166f,0,.009f),R(1.05f,.163f,.127f,0,.010f),R(1.22f,.140f,.147f,0,.010f)},12,Torso,.018f,-.89f,.89f);
+                foreach(int side in new[]{-1,1})d.Ribbon(M.Gold,new[]{V(side*.175f,.53f,.148f),V(side*.179f,.75f,.146f),V(side*.105f,1.05f,.113f),V(side*.091f,1.24f,.122f)},new[]{.006f,.006f,.005f,.005f},Torso,Vector3.right);
+            }
+            else if(style==Style.Scholar)
+            {
+                // Asymmetrical embroidered stole over velvet facing.
+                var path=new[]{V(-.151f,.57f,.155f),V(-.13f,.87f,.167f),V(-.09f,1.05f,.135f),V(-.045f,1.22f,.151f),V(.11f,1.38f,.111f),V(.08f,1.45f,.085f)};
+                d.Ribbon(M.Ivory,path,new[]{.068f,.065f,.061f,.053f,.048f,.031f},Torso,Vector3.right);
+                for(int i=0;i<4;i++)d.Disc(M.Gold,V(-.14f+i*.009f,.62f+i*.09f,.179f),.018f,.012f,.004f,Torso(.62f+i*.09f),8);
+            }
+            else if(style==Style.Veteran)
+            {
+                // Woven ceremonial sash loops across fitted torso.
+                d.Profile(M.Accent,new[]{R(.868f,.222f,.161f),R(.89f,.234f,.162f),R(.923f,.19f,.142f)},18,Torso,.035f);
+                d.Profile(M.Gold,new[]{R(.89f,.237f,.166f),R(.899f,.235f,.165f)},18,Torso,.035f);
+                for(int i=0;i<3;i++)d.Disc(M.Gold,V(-.093f+i*.043f,1.31f,.149f),.013f,.024f,.005f,Torso(1.31f),8);
             }
             Matrix4x4[] bind=new Matrix4x4[bones.Length];
             for(int i=0;i<bones.Length;i++)bind[i]=bones[i].worldToLocalMatrix*transform.localToWorldMatrix;

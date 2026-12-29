@@ -18,6 +18,7 @@ namespace SealUnity
         public bool Opened { get; private set; }
         float openAngle;
         public void OpenLid() { if (Opened) return; Opened=true; }
+        public void RestoreOpened(){Opened=true;openAngle=108;if(lid)lid.localRotation=Quaternion.Euler(openAngle,0,0);if(loot)loot.SetActive(false);}
         void Update()
         {
             if (!lid || !Opened) return;

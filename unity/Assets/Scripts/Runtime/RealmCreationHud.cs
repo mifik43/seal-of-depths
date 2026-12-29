@@ -1,82 +1,104 @@
 using UnityEngine;
+using System;
+using System.Collections.Generic;
 
 namespace SealUnity
 {
-    // One screen, no scroll or overlapping hero controls; each choice remains
-    // accessible on a small landscape phone. Tap and desktop test share hitboxes.
+    // Guided creation with separate compact steps and explicit selection.
+    // The same drawn hitboxes drive touch and mouse; no hidden scroll area.
     public sealed class RealmCreationHud:MonoBehaviour
     {
         public DemoBootstrap Game;
         Kingdom realm=Kingdom.Earth;
         RealmClass cls=RealmClass.Warrior;
         int[] points=new int[4];
-        bool lore=true;
+        int step;
+        float nextTap;
+        string heroName;
+        TouchScreenKeyboard keyboard;
         GUIStyle title,label,button;
+        readonly List<KeyValuePair<Rect,Action>> taps=new List<KeyValuePair<Rect,Action>>();
         Rect Safe=>Screen.safeArea.width>0?Screen.safeArea:new Rect(0,0,Screen.width,Screen.height);
         float Scale=>DemoHud.LayoutScale(Safe.width,Safe.height,true);
         float W=>Safe.width/Scale;
         float H=>Safe.height/Scale;
         int Left=>RealmRules.Bonus(realm,cls)-points[0]-points[1]-points[2]-points[3];
-        Rect RealmRect(int i)=>new Rect(10,H*.295f+i*47,W*.27f-14,43);
-        Rect ClassRect(int i)=>new Rect(W*.285f+(i%2)*(W*.146f),H*.295f+(i/2)*47,W*.14f-2,43);
-        Rect MinusRect(int i)=>new Rect(W*.78f,H*.295f+i*47,43,43);
-        Rect PlusRect(int i)=>new Rect(W-51,H*.295f+i*47,43,43);
-        Rect Start=>new Rect(W*.28f,H-53,W*.44f,45);
-        Rect Exit=>new Rect(W-92,5,84,43);
-        Rect Intro=>new Rect(W*.26f,H-68,W*.48f,52);
-        void Change(Kingdom k,RealmClass c){if(realm==k&&cls==c)return;realm=k;cls=c;points=new int[4];}
-        void Click(Vector2 p)
-        {
-            if(Exit.Contains(p)){Game.MainMenu.Show();return;}
-            if(lore){if(Intro.Contains(p))lore=false;return;}
-            for(int i=0;i<4;i++)if(RealmRect(i).Contains(p)){Change((Kingdom)i,cls);return;}
-            for(int i=0;i<7;i++)if(ClassRect(i).Contains(p)){Change(realm,(RealmClass)i);return;}
-            for(int i=0;i<4;i++){
-                if(MinusRect(i).Contains(p)){if(points[i]>0)points[i]--;return;}
-                if(PlusRect(i).Contains(p)){if(Left>0)points[i]++;return;}
-            }
-            if(Start.Contains(p)&&Left==0)Game.CreateCharacter(new RealmCharacter(realm,cls,points));
-        }
+        int Primary()=>cls==RealmClass.Mage||cls==RealmClass.Healer||cls==RealmClass.Shaman?2:cls==RealmClass.Archer?3:cls==RealmClass.Duelist?1:0;
+        int Secondary()=>cls==RealmClass.Archer?1:cls==RealmClass.Mage||cls==RealmClass.Healer||cls==RealmClass.Shaman?3:cls==RealmClass.Duelist?3:1;
+        void Allocate(){int remain=Mathf.Max(0,Left);int first=(remain*6+5)/10;points[Primary()]+=first;points[Secondary()]+=remain-first;}
+        void Change(Kingdom k,RealmClass c){if(realm==k&&cls==c)return;realm=k;cls=c;points=new int[4];Allocate();}
+        void Next(int n){step=n;nextTap=Time.unscaledTime+.15f;}
+        public void ResetDraft(){realm=Kingdom.Earth;cls=RealmClass.Warrior;points=new int[4];Allocate();step=0;heroName=null;}
         void Update()
         {
-            if(Game==null||!Game.CreationOpen||Game.MainMenu!=null&&Game.MainMenu.InputBlocked)return;
-            foreach(Touch t in Input.touches)
-                if(t.phase==TouchPhase.Began)Click(new Vector2((t.position.x-Safe.x)/Scale,(Safe.yMax-t.position.y)/Scale));
-            if(!Game.Hero.TouchMode&&Input.GetMouseButtonDown(0))Click(new Vector2((Input.mousePosition.x-Safe.x)/Scale,(Safe.yMax-Input.mousePosition.y)/Scale));
+            if(Game==null||!Game.CreationOpen||!RealmCharacterSlots.ValidSlot(Game.ActiveSlot)||Game.MainMenu!=null&&Game.MainMenu.InputBlocked)return;
+            if(keyboard!=null){heroName=keyboard.text;if(keyboard.status!=TouchScreenKeyboard.Status.Visible){heroName=RealmCharacterSlots.CleanName(heroName,Game.ActiveSlot);keyboard=null;}return;}
+            if(Time.unscaledTime<nextTap)return;
+            void Click(Vector2 raw){
+                var point=new Vector2((raw.x-Safe.x)/Scale,(Safe.yMax-raw.y)/Scale);
+                foreach(var item in taps.ToArray())if(item.Key.Contains(point)){item.Value();return;}
+            }
+            foreach(Touch t in Input.touches)if(t.phase==TouchPhase.Began){Click(t.position);return;}
+            if(!Game.Hero.TouchMode&&Input.GetMouseButtonDown(0))Click(Input.mousePosition);
+        }
+        public static Rect ClassCard(float width,float height,int index)
+        {
+            const float margin=12;int columns=width>=600?4:2;
+            float cardWidth=(width-2*margin-6*(columns-1))/columns;
+            int rows=(7+columns-1)/columns;float h=Mathf.Min(70,(height-160)/rows-5);
+            return new Rect(margin+(index%columns)*(cardWidth+6),55+(index/columns)*(h+5),cardWidth,h);
         }
         void Styles()
         {
-            title=new GUIStyle(GUI.skin.label){fontSize=22,fontStyle=FontStyle.Bold,alignment=TextAnchor.MiddleCenter,wordWrap=true};
-            title.normal.textColor=new Color(.97f,.81f,.46f);
-            label=new GUIStyle(GUI.skin.label){fontSize=16,wordWrap=true};label.normal.textColor=Color.white;
+            title=new GUIStyle(GUI.skin.label){fontSize=22,fontStyle=FontStyle.Bold,alignment=TextAnchor.MiddleCenter,wordWrap=true};title.normal.textColor=new Color(.97f,.81f,.46f);
+            label=new GUIStyle(GUI.skin.label){fontSize=15,wordWrap=true};label.normal.textColor=Color.white;
             button=new GUIStyle(GUI.skin.box){fontSize=15,fontStyle=FontStyle.Bold,alignment=TextAnchor.MiddleCenter,wordWrap=true};button.normal.textColor=Color.white;
         }
-        void Box(Rect r,string value,bool selected=false)
+        void Btn(Rect r,string value,Action action,bool selected=false)
         {
             var c=GUI.backgroundColor;GUI.backgroundColor=selected?new Color(.83f,.65f,.30f):new Color(.18f,.31f,.43f);
             GUI.Box(r,value,button);GUI.backgroundColor=c;
+            if(action!=null&&Event.current.type==EventType.Repaint)taps.Add(new KeyValuePair<Rect,Action>(r,action));
         }
         void OnGUI()
         {
-            if(Game==null||!Game.CreationOpen||Game.MainMenu!=null&&Game.MainMenu.InputBlocked)return;
-            if(title==null)Styles();
+            if(Game==null||!Game.CreationOpen||!RealmCharacterSlots.ValidSlot(Game.ActiveSlot)||Game.MainMenu!=null&&Game.MainMenu.InputBlocked)return;
+            if(title==null)Styles();if(heroName==null)heroName=RealmCharacterSlots.CleanName(null,Game.ActiveSlot);
+            if(Event.current.type==EventType.Repaint)taps.Clear();
             var old=GUI.matrix;GUI.matrix=Matrix4x4.TRS(new Vector3(Safe.x,Screen.height-Safe.yMax,0),Quaternion.identity,new Vector3(Scale,Scale,1))*old;
             var color=GUI.color;GUI.color=new Color(.025f,.055f,.095f,.965f);GUI.DrawTexture(new Rect(0,0,W,H),Texture2D.whiteTexture);GUI.color=color;
-            GUI.Label(new Rect(0,8,W-98,34),lore?"ПЕЧАТЬ ЧЕТЫРЁХ ЦАРСТВ · ВЕК ПЕРЕМИРИЯ":"ПРОИСХОЖДЕНИЕ И ПРИЗВАНИЕ",title);
-            Box(Exit,"Меню");
-            if(lore){
-                GUI.Label(new Rect(W*.10f,H*.20f,W*.80f,H*.55f),RealmLore.Prologue,label);
-                Box(Intro,"СОЗДАТЬ ГЕРОЯ",true);
+            string[] headings={"ВЕК ПЕРЕМИРИЯ","1/3 · ВЫБЕРИ ЦАРСТВО","2/3 · ВЫБЕРИ КЛАСС","3/3 · ИМЯ И ХАРАКТЕРИСТИКИ"};
+            GUI.Label(new Rect(8,7,W-102,38),headings[step],title);Btn(new Rect(W-88,6,80,40),"Меню",()=>Game.MainMenu.Show());
+            float margin=12, rowWidth=W-margin*2, bottom=H-54;
+            if(step==0){
+                GUI.Label(new Rect(W*.08f,58,W*.84f,H-125),RealmLore.Prologue,label);
+                Btn(new Rect(W*.26f,bottom,W*.48f,45),"СОЗДАТЬ ГЕРОЯ",()=>Next(1),true);
+            }else if(step==1){
+                float card=(rowWidth-8)*.5f,y=55,h=Mathf.Min(79,(H-147)*.5f);
+                for(int i=0;i<4;i++){int index=i;Kingdom k=(Kingdom)i;
+                    Btn(new Rect(margin+(i%2)*(card+8),y+(i/2)*(h+5),card,h),RealmRules.Name(k)+"\n"+RealmRules.Capital(k),()=>Change((Kingdom)index,cls),realm==k);}
+                GUI.Label(new Rect(margin,y+2*(h+5)+4,rowWidth,48),"Выбрано: "+RealmRules.Name(realm)+" · "+RealmRules.Traits(realm),label);
+                Btn(new Rect(margin,bottom,104,45),"Назад",()=>Next(0));Btn(new Rect(W-180,bottom,168,45),"ДАЛЕЕ",()=>Next(2),true);
+            }else if(step==2){
+                int columns=W>=600?4:2;float width=(rowWidth-6*(columns-1))/columns;
+                int rows=(7+columns-1)/columns;float h=Mathf.Min(70,(H-160)/rows-5);
+                for(int i=0;i<7;i++){int index=i;RealmClass c=(RealmClass)i;
+                    Btn(ClassCard(W,H,i),RealmRules.ClassName(c)+(RealmRules.Native(realm,c)?"\n+10 очков":""),()=>Change(realm,(RealmClass)index),cls==c);}
+                GUI.Label(new Rect(margin,60+rows*(h+5),rowWidth,66),"Выбран: "+RealmRules.ClassName(cls)+". "+RealmRules.Specialty(cls)+(RealmRules.Native(realm,cls)?" · +10 очков":" · без стартового бонуса"),label);
+                Btn(new Rect(margin,bottom,104,45),"Назад",()=>Next(1));Btn(new Rect(W-180,bottom,168,45),"ДАЛЕЕ",()=>Next(3),true);
             }else{
-                GUI.Label(new Rect(10,43,W-20,58),RealmRules.Capital(realm)+" · "+RealmRules.Traits(realm)+"\n"+RealmRules.Specialty(cls)+(RealmRules.Native(realm,cls)?" · родное призвание +10":" · свободное призвание, без бонуса"),label);
-                for(int i=0;i<4;i++)Box(RealmRect(i),RealmRules.Name((Kingdom)i),realm==(Kingdom)i);
-                for(int i=0;i<7;i++)Box(ClassRect(i),RealmRules.ClassName((RealmClass)i)+(RealmRules.Native(realm,(RealmClass)i)?" +":""),cls==(RealmClass)i);
+                GUI.Label(new Rect(margin,50,rowWidth,35),RealmRules.Name(realm)+" · "+RealmRules.ClassName(cls)+" · свободных очков: "+Left,label);
+                if(Game.Hero.TouchMode)Btn(new Rect(margin,85,rowWidth,42),"Имя: "+heroName,()=>{if(TouchScreenKeyboard.isSupported)keyboard=TouchScreenKeyboard.Open(heroName,TouchScreenKeyboardType.Default,false,false,false,false,"Имя героя");});
+                else heroName=GUI.TextField(new Rect(margin,85,rowWidth,42),heroName,24);
                 string[] names={"Сила","Ловкость","Интеллект","Зоркость"};
-                for(int i=0;i<4;i++){
-                    var r=PlusRect(i);GUI.Label(new Rect(W*.59f,r.y,W*.185f,43),names[i]+"\n"+(RealmRules.BaseStat+RealmRules.ClassStatBonus(cls,i)+points[i]),label);
-                    Box(MinusRect(i),"−");Box(r,"+",Left>0);
-                }
-                Box(Start,Left==0?"НАЧАТЬ В "+RealmRules.Capital(realm).ToUpperInvariant():"Распредели ещё "+Left,Left==0);
+                float cw=(rowWidth-18)/4;
+                for(int i=0;i<4;i++){int stat=i;float x=margin+i*(cw+6),y=135;
+                    GUI.Label(new Rect(x,y,cw,44),names[i]+"\n"+(RealmRules.BaseStat+RealmRules.ClassStatBonus(cls,i)+points[i]),label);
+                    Btn(new Rect(x,y+47,cw*.47f,42),"−",points[i]>0?()=>points[stat]--:(Action)null);
+                    Btn(new Rect(x+cw*.53f,y+47,cw*.47f,42),"+",Left>0?()=>points[stat]++:(Action)null,Left>0);}
+                Btn(new Rect(margin,234,rowWidth,42),"Рекомендованное распределение",()=>{points=new int[4];Allocate();});
+                Btn(new Rect(margin,bottom,104,45),"Назад",()=>Next(2));
+                Btn(new Rect(W-280,bottom,268,45),Left==0?"НАЧАТЬ ИГРУ":"НАЧАТЬ · ОСТАТОК АВТО",()=>{Allocate();Game.CreateCharacter(new RealmCharacter(realm,cls,points),heroName);},true);
             }
             GUI.matrix=old;
         }
