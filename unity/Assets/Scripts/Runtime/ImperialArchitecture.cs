@@ -75,8 +75,8 @@ namespace SealUnity
             lod.SetLODs(new[]{new LOD(.19f,near),new LOD(.014f,far)});lod.RecalculateBounds();
             return root;
         }
-        static void Box(Transform root,Vector3 center,Vector3 size)
-        { var b=Geometry.Group("Independent grounded building collision",root,center).AddComponent<BoxCollider>();b.size=size; }
+        static void Box(GameObject root,Vector3 center,Vector3 size)
+        { var b=Geometry.Group("Independent grounded building collision",root.transform,center).AddComponent<BoxCollider>();b.size=size; }
 
         public static void Residence(Transform parent,Vector3 at,bool tall,int type,DemoPalette p)
         {
