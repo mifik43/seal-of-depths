@@ -107,5 +107,12 @@ for symbol in ["ToggleTravel","RefillAir","Air-Time.deltaTime","Swimming","Flyin
     check(symbol in hero,f"movement and survival integration {symbol}")
 for symbol in ["DrawAtlas","HudAction.Travel","Game.Hero.MaxAir"]:
     check(symbol in hud,f"new mobile interface {symbol}")
+campaign=(root/"Assets/Scripts/Runtime/RealmCampaign.cs").read_text()
+for symbol in ["Светомир I","Крон-Чернобог","Провал Короля","Небесная Кузня","Затонувший Сенат","Крон-Литейня","Иван Береслав","Сирин","Айгуль Приливная","Кром","SealComplete","Recover(","Discover("]:
+    check(symbol in campaign,f"campaign canon and progression {symbol}")
+for name in ["RealmDungeonArt.cs","RealmRegionArt.cs"]:
+    check((root/"Assets/Scripts/Runtime"/name).exists(),f"authored expansion asset {name}")
+for symbol in ["PrepareArea","IsRealmDungeon","RealmRelic","Campaign.Recover","RealmLore.Recruiter","RealmLore.Evidence","ZoneOffset"]:
+    check(symbol in boot,f"campaign runtime wiring {symbol}")
 print(f"STRUCTURE CHECKS: {checks}/{checks} passed; C# syntax parser={'tree-sitter' if parser else 'basic braces only'}")
 print("Unity semantic compilation, Editor tests, player build and GPU rendering NOT executed.")

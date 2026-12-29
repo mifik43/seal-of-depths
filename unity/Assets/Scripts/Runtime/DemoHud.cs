@@ -140,8 +140,8 @@ namespace SealUnity
         {
             var r=MiniMap;Box(r);
             var position=Game.Hero.transform.position;
-            float offset=Game.IsCapital?400+((int)Game.Area-(int)DemoArea.EarthCapital)*100:Game.Area==DemoArea.Ruins?100:Game.Area==DemoArea.Forest?200:Game.Area==DemoArea.Vault?300:0;
-            float span=Game.IsCapital?66:Game.Area==DemoArea.Town?70:Game.Area==DemoArea.Forest?44:Game.Area==DemoArea.Vault?36:24;
+            float offset=Game.ZoneOffset;
+            float span=Game.IsCapital?66:Game.IsRegion?48:Game.IsRealmDungeon?36:Game.Area==DemoArea.Town?70:Game.Area==DemoArea.Forest?44:Game.Area==DemoArea.Vault?36:24;
             Vector2 Point(Vector3 at)=>new Vector2(r.center.x+(at.x-offset)/span*(r.width-12),r.center.y-at.z/span*(r.height-12));
             Fill(new Rect(r.x+5,r.y+5,r.width-10,r.height-10),new Color(.14f,.26f,.31f,.8f));
             var lane=new Rect(r.center.x-7,r.y+7,14,r.height-14);Fill(lane,new Color(.61f,.54f,.39f,.8f));
@@ -226,7 +226,7 @@ namespace SealUnity
             if(Game.Hero.NearEnemy){
                 var e=Game.Hero.NearEnemy;
                 var enemyRect=new Rect(w*.5f-105,84,210,41);Box(enemyRect);
-                GUI.Label(new Rect(enemyRect.x+3,enemyRect.y+1,enemyRect.width-6,20),e.Title+(e.WindingUp?"  !!":""),hint);
+                GUI.Label(new Rect(enemyRect.x+3,enemyRect.y+1,enemyRect.width-6,20),e.Title+(e.Armoured?" · БРОНЯ":e.WindingUp?"  !!":""),hint);
                 Bar(new Rect(enemyRect.x+6,enemyRect.y+23,enemyRect.width-12,19),e.Hp,e.MaxHp,new Color(.73f,.16f,.23f),e.Hp+"/"+e.MaxHp);
             }
             if(!Game.Hero.Tactical)GUI.Label(new Rect(w*.5f-14,h*.5f-14,28,28),"+",hint);
@@ -260,25 +260,21 @@ namespace SealUnity
         void DrawAtlas(float w,float h,bool touch)
         {
             Fill(new Rect(0,0,w,h),new Color(.035f,.055f,.08f,.96f));
-            GUI.Label(new Rect(10,8,w-125,35),"АТЛАС ЧЕТЫРЁХ ЦАРСТВ",title);
+            GUI.Label(new Rect(10,8,w-125,35),"АТЛАС · ПЕЧАТЬ "+Game.Campaign.Parts+"/4",title);
             Btn(MapClose,"Закрыть",HudAction.Map,new Color(.40f,.35f,.3f),touch);
             float cardWidth=(w-60)/4;float y=64;
             for(int i=0;i<4;i++){
-                var k=(Kingdom)i;var r=new Rect(12+i*(cardWidth+12),y,cardWidth,90);Box(r);
+                var k=(Kingdom)i;float x=12+i*(cardWidth+12);
+                Rect r=new Rect(x,y,cardWidth,67);Box(r);
                 GUI.Label(new Rect(r.x+5,r.y+4,r.width-10,23),RealmRules.Name(k),hint);
-                GUI.Label(new Rect(r.x+5,r.y+30,r.width-10,45),RealmRules.Capital(k)+(Game.Area==(DemoArea)((int)DemoArea.EarthCapital+i)?" · здесь":""),small);
-                Fill(new Rect(r.center.x-2,r.yMax,4,16),new Color(.75f,.57f,.30f));
+                GUI.Label(new Rect(r.x+5,r.y+27,r.width-10,38),RealmRules.Capital(k)+(Game.IsCapital&&Game.LocalRealm==k?" · здесь":""),small);
+                Fill(new Rect(r.center.x-2,r.yMax,4,10),new Color(.75f,.57f,.30f));
+                Rect outer=new Rect(x,142,cardWidth,54);Box(outer);GUI.Label(new Rect(x+5,146,cardWidth-10,46),RealmLore.Region(i+1)+(Game.Campaign.HasEvidence(k)?" ✓":""),small);
+                Rect dungeon=new Rect(x,202,cardWidth,63);Box(dungeon);
+                GUI.Label(new Rect(x+5,206,cardWidth-10,55),RealmLore.Dungeon(k)+(Game.Campaign.HasFragment(k)?" ✓":Game.Campaign.Briefed(k)?" · открыт":" · приказ"),small);
             }
-            Fill(new Rect(20+cardWidth*.5f,170,w-40-cardWidth,3),new Color(.75f,.57f,.30f));
-            var hub=new Rect(w*.35f,181,w*.30f,46);Box(hub);GUI.Label(hub,"Речная Гавань",hint);
-            float widths=(w-50)/3;
-            string[] nodes={"Лунные руины","Берёзовая слобода","Янтарная обитель"};
-            for(int i=0;i<3;i++){
-                Rect n=new Rect(10+i*(widths+12),245,widths,48);Box(n);
-                bool unlocked=i==0?Game.Progress.Accepted:i==1?Game.Progress.Completed:Game.Progress.VaultUnlocked;
-                GUI.Label(n,nodes[i]+(unlocked?"":" · закрыто"),small);
-            }
-            GUI.Label(new Rect(10,h-48,w-20,40),"Переходы через путевые камни. Это схема восьми доступных зон, не бесшовная карта.",small);
+            GUI.Label(new Rect(12,271,w-24,24),"Перекрёсток Вербовщиков · Речная Гавань · Берёзовая слобода",small);
+            GUI.Label(new Rect(12,h-50,w-24,44),"Путевые камни соединяют зоны. Речной маршрут и прежние руины сохранены. Акты III–IV в разработке.",small);
         }
         void OnDestroy(){if(bg)Destroy(bg);if(ring)Destroy(ring);if(orb)Destroy(orb);foreach(var t in icons)if(t)Destroy(t);foreach(var t in cooldownRings)if(t)Destroy(t);}
     }

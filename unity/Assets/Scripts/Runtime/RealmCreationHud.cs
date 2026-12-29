@@ -60,9 +60,9 @@ namespace SealUnity
             if(title==null)Styles();
             var old=GUI.matrix;GUI.matrix=Matrix4x4.TRS(new Vector3(Safe.x,Screen.height-Safe.yMax,0),Quaternion.identity,new Vector3(Scale,Scale,1))*old;
             var color=GUI.color;GUI.color=new Color(.025f,.055f,.095f,.965f);GUI.DrawTexture(new Rect(0,0,W,H),Texture2D.whiteTexture);GUI.color=color;
-            GUI.Label(new Rect(0,8,W,34),lore?"ПЕЧАТЬ ГЛУБИН · ВЕК ПЕРЕМИРИЯ":"ПРОИСХОЖДЕНИЕ И ПРИЗВАНИЕ",title);
+            GUI.Label(new Rect(0,8,W,34),lore?"ПЕЧАТЬ ЧЕТЫРЁХ ЦАРСТВ · ВЕК ПЕРЕМИРИЯ":"ПРОИСХОЖДЕНИЕ И ПРИЗВАНИЕ",title);
             if(lore){
-                GUI.Label(new Rect(W*.10f,H*.20f,W*.80f,H*.55f),"Много веков назад исчез король Земного царства. Царь Подземного царства попытался покорить опустевший престол; война охватила Небо, Воды и Глубины. Когда иссякли армии, четыре царства заключили перемирие. Теперь они снова собирают войска. Ты можешь родиться в любой столице и выбрать любое призвание. Судьба пропавшего короля остаётся тайной.",label);
+                GUI.Label(new Rect(W*.10f,H*.20f,W*.80f,H*.55f),RealmLore.Prologue,label);
                 Box(Intro,"СОЗДАТЬ ГЕРОЯ",true);
             }else{
                 GUI.Label(new Rect(10,43,W-20,58),RealmRules.Capital(realm)+" · "+RealmRules.Traits(realm)+"\n"+RealmRules.Specialty(cls)+(RealmRules.Native(realm,cls)?" · родное призвание +10":" · свободное призвание, без бонуса"),label);
@@ -73,7 +73,7 @@ namespace SealUnity
                     var r=PlusRect(i);GUI.Label(new Rect(W*.59f,r.y,W*.185f,43),names[i]+"\n"+(RealmRules.BaseStat+RealmRules.ClassStatBonus(cls,i)+points[i]),label);
                     Box(MinusRect(i),"−");Box(r,"+",Left>0);
                 }
-                Box(Start,Left==0?"НАЧАТЬ В "+RealmRules.Capital(realm).ToUpperInvariant():"Распредели ещё "+Left,Left==0);
+                Box(Start,Left==0?"НА ПЕРЕКРЁСТОК":"Распредели ещё "+Left,Left==0);
             }
             GUI.matrix=old;
         }

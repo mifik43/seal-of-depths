@@ -1,11 +1,12 @@
 using UnityEngine;
 namespace SealUnity
 {
-    public enum DemoInteraction { Guide, Chest, ToRuins, ToTown, Heal, ToForest, ToVault, VaultChest, ToCapital, WingMerchant, AirPocket, Recruit }
+    public enum DemoInteraction { Guide, Chest, ToRuins, ToTown, Heal, ToForest, ToVault, VaultChest, ToCapital, WingMerchant, AirPocket, Recruit, ToRegion, ToRealmDungeon, RealmRelic, Evidence }
     public sealed class DemoInteractable : MonoBehaviour
     {
         public DemoInteraction action;
         public Kingdom targetRealm;
+        public int regionIndex;
         public WingKind offeredWing;
         [SerializeField] public string caption;
         public Transform lid;

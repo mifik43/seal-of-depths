@@ -13,6 +13,8 @@ namespace SealUnity
         public GameObject Forest {get;private set;}
         public GameObject Vault {get;private set;}
         public GameObject[] Capitals {get;}=new GameObject[4];
+        public GameObject[] Regions {get;}=new GameObject[5];
+        public GameObject[] RealmDungeons {get;}=new GameObject[4];
         public Light Sun {get;private set;}
         public static readonly Vector3 TownSpawn = new Vector3(0,0.12f,-12.5f);
         public static readonly Vector3 RuinSpawn = new Vector3(100,0.12f,-8.5f);
@@ -56,6 +58,11 @@ namespace SealUnity
                 int i=(int)k;var capital=Geometry.Group(RealmRules.Capital(k),parent,V(400+i*100,0,0));Capitals[i]=capital;
                 RealmWorldArt.Build(capital.transform,p,i);
                 Recruiter(capital.transform,V(2.4f,0,2.0f),k);
+                var dungeon=CapitalGate(capital.transform,V(-2.3f,0,8),k,DemoInteraction.ToRealmDungeon,RealmLore.Dungeon(k));
+                var region=CapitalGate(capital.transform,V(2.3f,0,8),k,DemoInteraction.ToRegion,RealmLore.Region(i+1));
+                region.GetComponent<DemoInteractable>().regionIndex=i+1;
+                var crossroads=CapitalGate(capital.transform,V(-2.3f,0,16),k,DemoInteraction.ToRegion,RealmLore.Region(0));
+                crossroads.GetComponent<DemoInteractable>().regionIndex=0;
                 var exit=CapitalGate(capital.transform,V(0,0,16),k,DemoInteraction.ToTown,"Путь в Речную Гавань");
                 if(k==Kingdom.Water){
                     var air=Geometry.Group("Воздушный источник",capital.transform,V(2.3f,0,-8));
@@ -76,6 +83,48 @@ namespace SealUnity
                 }
             capital.SetActive(false);
         }
+        public void EnsureRegion(int i)
+        {
+            if(i<0||i>4)throw new System.ArgumentOutOfRangeException(nameof(i));if(Regions[i])return;
+            var region=Geometry.Group(RealmLore.Region(i),Town.transform.parent,V(800+i*100,0,0));Regions[i]=region;
+            RealmRegionArt.Build(region.transform,p,i);
+            if(i==0){
+                for(int j=0;j<4;j++){
+                    var k=(Kingdom)j;float x=j<2?-2.25f:2.25f;float z=-4+(j%2)*6;
+                    Recruiter(region.transform,V(x,0,z),k);
+                    CapitalGate(region.transform,V((j-1.5f)*4.8f,0,16),k,DemoInteraction.ToCapital,RealmRules.Capital(k));
+                }
+            }else{
+                var k=(Kingdom)(i-1);
+                CapitalGate(region.transform,V(0,0,-16),k,DemoInteraction.ToCapital,RealmRules.Capital(k));
+                var clue=Geometry.Group("Witness evidence",region.transform,V(0,0,15));
+                Geometry.MeshObject("Carved witness lectern",clue.transform,Vector3.zero,Geometry.Lathe("Evidence pedestal",new[]{new Vector2(.48f,0),new Vector2(.35f,.2f),new Vector2(.22f,.45f),new Vector2(.31f,1.08f),new Vector2(.52f,1.21f)},28),p.wall);
+                ImperialFrontier.Crystal(clue.transform,V(0,1.21f,0),.55f,p);
+                var item=DemoInteractable.Bind(clue,DemoInteraction.Evidence,RealmLore.FieldMission(k),V(0,1,0),V(1.6f,2,1.6f));item.targetRealm=k;
+                if(k==Kingdom.Water)for(int j=0;j<4;j++)AirStation(region.transform,V(2.5f,0,-12+j*8));
+            }
+            region.SetActive(false);
+        }
+        public void EnsureRealmDungeon(Kingdom k)
+        {
+            if(RealmDungeons[(int)k])return;
+            var root=Geometry.Group(RealmLore.Dungeon(k),Town.transform.parent,V(1300+(int)k*100,0,0));RealmDungeons[(int)k]=root;
+            RealmDungeonArt.Build(root.transform,p,k);
+            CapitalGate(root.transform,V(0,0,-16),k,DemoInteraction.ToCapital,"Вернуться: "+RealmRules.Capital(k));
+            var relic=Geometry.Group("Fragment reliquary",root.transform,V(0,0,15.2f));
+            Geometry.MeshObject("Four-realms seal altar",relic.transform,Vector3.zero,Geometry.Lathe("Sculpted seal base",new[]{new Vector2(.74f,0),new Vector2(.56f,.2f),new Vector2(.33f,.4f),new Vector2(.34f,.85f),new Vector2(.65f,1.05f)},32),p.imperialGold);
+            GameObject gem=ImperialFrontier.Crystal(relic.transform,V(0,1.05f,0),.65f,p);
+            var item=DemoInteractable.Bind(relic,DemoInteraction.RealmRelic,"Фрагмент Печати Четырёх",V(0,1,0),V(1.6f,2,1.6f));item.targetRealm=k;item.loot=gem;
+            if(k==Kingdom.Water)for(int j=0;j<5;j++)AirStation(root.transform,V(2.6f,0,-12+j*6.5f));
+            root.SetActive(false);
+        }
+        void AirStation(Transform root,Vector3 at)
+        {
+            var n=Geometry.Group("Breathing sanctuary",root,at);
+            Geometry.MeshObject("Air stand",n.transform,Vector3.zero,Geometry.Lathe("Air fountain",new[]{new Vector2(.39f,0),new Vector2(.28f,.22f),new Vector2(.18f,.72f),new Vector2(.32f,.92f)},20),p.ivory);
+            Geometry.Ball("Glowing air pearl",n.transform,V(0,1.21f,0),V(.50f,.53f,.50f),p.glow);
+            DemoInteractable.Bind(n,DemoInteraction.AirPocket,"Источник воздуха",V(0,1,0),V(1.6f,2,1.6f));
+        }
         void Recruiter(Transform root,Vector3 at,Kingdom kingdom)
         {
             var n=Geometry.Group("Realm recruiter",root,at);var rig=Geometry.Group("Recruiter's body",n.transform,Vector3.zero).transform;
@@ -92,7 +141,7 @@ namespace SealUnity
                 if(side<0)idle.left=arm;else idle.right=arm;
             }
             if(kingdom==Kingdom.Sky)RealmWings.Create(rig,p,false);
-            var item=DemoInteractable.Bind(n,DemoInteraction.Recruit,"Вербовщик · "+RealmRules.Name(kingdom),V(0,1,0),V(.9f,2.1f,.8f));item.targetRealm=kingdom;
+            var item=DemoInteractable.Bind(n,DemoInteraction.Recruit,RealmLore.Recruiter(kingdom)+" · "+RealmLore.RecruiterRank(kingdom),V(0,1,0),V(.9f,2.1f,.8f));item.targetRealm=kingdom;
             var col=n.AddComponent<CapsuleCollider>();col.radius=.30f;col.center=V(0,.9f,0);col.height=1.8f;
         }
         GameObject CapitalGate(Transform root,Vector3 at,Kingdom kingdom,DemoInteraction action,string caption)

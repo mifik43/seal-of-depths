@@ -120,6 +120,18 @@ namespace SealUnity.Tests
             Assert.IsFalse(p.Enlist(Kingdom.Earth));Assert.IsTrue(p.Enlist(Kingdom.Water));Assert.IsFalse(p.Enlist(Kingdom.Water));
             Assert.AreEqual(15,p.Gold);Assert.AreEqual(10,p.Xp);
         }
+        [Test] public void CrownCampaignNeedsEnlistmentOrderAndGuardian()
+        {
+            var c=new RealmCampaign();
+            foreach(Kingdom k in System.Enum.GetValues(typeof(Kingdom))){
+                Assert.IsFalse(c.Accept(k,false));Assert.IsFalse(c.Recover(k,true));
+                Assert.IsTrue(c.Accept(k,true));Assert.IsFalse(c.Accept(k,true));Assert.IsFalse(c.Recover(k,false));
+                Assert.IsTrue(c.Recover(k,true));Assert.IsFalse(c.Recover(k,true));
+                Assert.IsTrue(c.Discover(k,true));Assert.IsFalse(c.Discover(k,true));
+                Assert.AreEqual(35,c.Reputation(k));
+            }
+            Assert.AreEqual(4,c.Parts);Assert.IsTrue(c.SealComplete);
+        }
         [Test] public void RoofIsRealGable()
         {
             var mesh=Geometry.Gable(6,5,2);
