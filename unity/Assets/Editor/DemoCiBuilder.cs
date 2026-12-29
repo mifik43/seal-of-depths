@@ -185,8 +185,17 @@ namespace SealUnity.Editor
             var p=Resources.Load<DemoPalette>("Generated/DemoPalette");var root=new GameObject("Forge-native validation");
             try{
                 foreach(var key in new[]{"saber","bow","hammer","staff","shield","helmet","anvil","glove"}){
+                    var prefab=Resources.Load<GameObject>("Models/forge_"+key);
+                    if(!prefab)throw new InvalidOperationException("Forge FBX missing "+key);
+                    var imported=prefab.GetComponentsInChildren<MeshRenderer>();
+                    if(imported.Length!=1||imported[0].sharedMaterials.Length<2)
+                        throw new InvalidOperationException("Forge mesh/material slot import "+key);
+                    foreach(var material in imported[0].sharedMaterials)
+                        if(!material||!material.name.Contains("Forge_"))throw new InvalidOperationException("Forge semantic material import "+key);
                     var n=RealmForgeArt.Build(key,root.transform,Vector3.zero,p);
-                    if(n.GetComponentsInChildren<MeshRenderer>().Length!=1)throw new InvalidOperationException("Forge mesh import "+key);
+                    var actual=n.GetComponentsInChildren<MeshRenderer>();
+                    if(actual.Length!=1||actual[0].sharedMaterials.Length!=imported[0].sharedMaterials.Length)
+                        throw new InvalidOperationException("Forge runtime material binding "+key);
                 }
                 foreach(var art in new[]{"health","mana","sword","bow","orb","plate","compass","sun","herbs","ore","crystal","jewel","cloth","staff"}){
                     var image=Resources.Load<Texture2D>("Textures/ui_item_"+art);

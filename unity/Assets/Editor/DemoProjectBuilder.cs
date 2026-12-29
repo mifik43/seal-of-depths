@@ -98,9 +98,11 @@ namespace SealUnity.Editor
             foreach(var path in Directory.GetFiles(Models,"*.fbx")){
                 var assetPath=path.Replace('\\','/');
                 var imp=AssetImporter.GetAtPath(assetPath) as ModelImporter;
-                // Portraits use eight semantic FBX material slots (eyes,
-                // skin, hair etc.). Other native models map by mesh names.
-                var mode=Path.GetFileName(assetPath).StartsWith("realm_portrait_")?
+                // Keep semantic FBX material slot names for portraits and
+                // forged equipment (polished steel, bronze, leather, etc.).
+                // Architecture and scans instead map mesh names to materials.
+                string filename=Path.GetFileName(assetPath);
+                var mode=filename.StartsWith("realm_portrait_")||filename.StartsWith("forge_")?
                     ModelImporterMaterialImportMode.ImportStandard:ModelImporterMaterialImportMode.None;
                 if(imp!=null&&imp.materialImportMode!=mode){
                     imp.materialImportMode=mode;imp.SaveAndReimport();
