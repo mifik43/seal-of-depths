@@ -7,7 +7,7 @@ namespace SealUnity
     public sealed class DemoHud : MonoBehaviour
     {
         public DemoBootstrap Game;
-        GUIStyle panel,title,body,small,hint,button,micro,nav,contextStyle,chatPreview,chatText;
+        GUIStyle panel,title,body,small,hint,button,micro,nav,contextStyle,chatPreview,chatText,talentLabelTall,talentLabelWide,talentLabelCompact,talentTitleTall,talentTitleWide,talentTextTall,talentTextWide,talentReqTall,talentReqWide,talentActionTall,talentActionWide;
         Texture2D bg,ring,orb,mapDisk,mapBase;
         readonly RealmDialogueJournal journal=new RealmDialogueJournal();
         bool chatExpanded,chatHidden;int chatIndex,chatTab,chatPage,journalSlot=int.MinValue;
@@ -159,15 +159,11 @@ namespace SealUnity
                 default:return new Rect(width-215,height-72,56,56);
             }
         }
-        public static Rect TalentNodeRect(float width,float height,int node){
-            float tree=width*.69f, size=height>width?66:54;
-            float x=18+(node%4+.5f)*(tree-35)/4-size*.5f;
-            float y=61+(node/4)*(height>width?105:82);
-            return new Rect(x,y,size,size);
-        }
-        Rect TalentNode(int i)=>TalentNodeRect(W,H,i);
-        Rect LearnButton=>new Rect(W*.70f,H-60,W*.30f-12,46);
-        Rect TalentClose=>new Rect(W-96,8,88,44);
+        public static Rect TalentNodeRect(float width,float height,int node)=>new RealmTalentLayout(width,height).Icon(node);
+        public static Rect TalentCardRect(float width,float height,int node)=>new RealmTalentLayout(width,height).Card(node);
+        RealmTalentLayout TalentLayout=>new RealmTalentLayout(W,H);
+        Rect LearnButton=>TalentLayout.Learn;
+        Rect TalentClose=>TalentLayout.Close;
         void CreateStyles()
         {
             bg=new Texture2D(1,1,TextureFormat.RGBA32,false);
@@ -208,6 +204,11 @@ namespace SealUnity
             nav=new GUIStyle(hint){fontSize=13};
             contextStyle=new GUIStyle(hint){fontSize=14,wordWrap=true};chatPreview=new GUIStyle(small){fontSize=13,clipping=TextClipping.Clip};chatText=new GUIStyle(body){fontSize=18,wordWrap=true};
             button=new GUIStyle(GUI.skin.button){fontSize=18,fontStyle=FontStyle.Bold,wordWrap=true,alignment=TextAnchor.MiddleCenter};
+            talentLabelTall=new GUIStyle(micro){fontSize=19,wordWrap=true};talentLabelWide=new GUIStyle(micro){fontSize=13,wordWrap=true};talentLabelCompact=new GUIStyle(talentLabelTall){fontSize=18};
+            talentTitleTall=new GUIStyle(title){fontSize=24,wordWrap=true};talentTitleWide=new GUIStyle(title){fontSize=19,wordWrap=true};
+            talentTextTall=new GUIStyle(body){fontSize=20};talentTextWide=new GUIStyle(body){fontSize=16};
+            talentReqTall=new GUIStyle(small){fontSize=18};talentReqWide=new GUIStyle(small){fontSize=14};
+            talentActionTall=new GUIStyle(hint){fontSize=21,wordWrap=true};talentActionWide=new GUIStyle(hint){fontSize=17,wordWrap=true};
             button.normal.textColor=Color.white;
         }
         static Texture2D Texture(string name,System.Func<float,float,Color> paint)
@@ -424,7 +425,7 @@ namespace SealUnity
             if(menu){
                 if(TalentClose.Contains(p))return HudAction.Menu;
                 if(LearnButton.Contains(p))return HudAction.LearnTalent;
-                for(int i=0;i<DemoProgress.TalentCount;i++)if(CircleContains(TalentNode(i),p))return (HudAction)((int)HudAction.Talent0+i);
+                int node=TalentLayout.Hit(p);if(node>=0)return (HudAction)((int)HudAction.Talent0+node);
                 return HudAction.Blocked;
             }
             if(CircleContains(MenuButton,p))return HudAction.MainMenu;
@@ -612,34 +613,41 @@ namespace SealUnity
             Btn(ChatPrev,"Раньше",HudAction.ChatOlder,new Color(.58f,.78f,.88f),touch);
             Btn(ChatNext,"Дальше",HudAction.ChatNewer,new Color(.58f,.78f,.88f),touch);
         }
+        static readonly Color[] TalentColors={new Color(.86f,.36f,.25f),new Color(.34f,.65f,.85f),new Color(.61f,.41f,.93f),new Color(.33f,.80f,.53f)};
+        static readonly string[] TalentArts={"sword","plate","orb","compass"};
+        static readonly int[] TalentIcons={1,3,2,4};
+        void TalentButton(Rect r,string text,HudAction action,Color tint,bool touch,GUIStyle style){
+            var old=GUI.color;GUI.color=tint;GUI.DrawTexture(r,navBg);GUI.color=old;GUI.Label(r,text,style);
+            if(!touch&&GUI.Button(r,GUIContent.none,GUIStyle.none))Dispatch(action);
+        }
         void DrawTalents(float w,float h,bool touch){
             Fill(new Rect(0,0,w,h),new Color(.025f,.045f,.085f,.98f));
-            var p=Game.Progress;GUI.Label(new Rect(12,7,w-120,28),Game.ActiveName+" · "+RealmRules.ClassName(p.Character.Class)+" · Навыки",title);
-            GUI.Label(new Rect(12,36,w*.68f,22),"Свободно: "+p.SkillPoints+"  ·  Ур. "+p.Level+"  ·  Сила "+(p.Strength+p.Character.Strength),small);
-            Btn(TalentClose,"Назад",HudAction.Menu,new Color(.75f,.89f,1),touch);
-            Color[] branch={new Color(.86f,.36f,.25f),new Color(.34f,.65f,.85f),new Color(.61f,.41f,.93f),new Color(.33f,.80f,.53f)};
-            for(int i=4;i<DemoProgress.TalentCount;i++){
-                var a=TalentNode(i-4);var b=TalentNode(i);
-                Fill(new Rect(a.center.x-2,a.yMax+15,4,Mathf.Max(1,b.yMin-a.yMax-15)),p.TalentRank(i-4)>0?branch[i%4]:new Color(.25f,.30f,.38f));
-            }
+            var p=Game.Progress;var l=new RealmTalentLayout(w,h);var label=l.LargeTargets?talentLabelTall:talentLabelWide;
+            var heading=l.LargeTargets?talentTitleTall:talentTitleWide;var text=l.LargeTargets?talentTextTall:talentTextWide;
+            var req=l.LargeTargets?talentReqTall:talentReqWide;var action=l.LargeTargets?talentActionTall:talentActionWide;
+            GUI.Label(l.Header,(l.LargeTargets?"Навыки · ":Game.ActiveName+" · Навыки · ")+RealmRules.ClassName(p.Character.Class),heading);
+            GUI.Label(l.Subtitle,"Свободно: "+p.SkillPoints+" · Ур. "+p.Level+" · Сила "+(p.Strength+p.Character.Strength),req);
+            TalentButton(l.Close,"Назад",HudAction.Menu,new Color(.25f,.40f,.51f),touch,action);
+            for(int i=4;i<DemoProgress.TalentCount;i++)Fill(l.Connector(i),p.TalentRank(i-4)>0?TalentColors[i%4]:new Color(.25f,.30f,.38f));
             for(int i=0;i<DemoProgress.TalentCount;i++){
-                var r=TalentNode(i);bool learned=p.TalentRank(i)>0,available=p.CanLearnTalent(i);var c=GUI.color;
-                GUI.color=learned||available?branch[i%4]:new Color(.26f,.31f,.42f,.72f);GUI.DrawTexture(r,orb);GUI.color=Color.white;GUI.DrawTexture(r,ring);
-                if(selectedTalent==i)GUI.DrawTexture(r,cooldownRings[12]);
-                var art=IconArt(new[]{"sword","plate","orb","compass"}[i%4]);
-                GUI.DrawTexture(new Rect(r.x+8,r.y+3,r.width-16,r.height-19),art?art:icons[new[]{1,3,2,4}[i%4]],ScaleMode.ScaleToFit,true);
+                var card=l.Card(i);var r=l.Icon(i);bool learned=p.TalentRank(i)>0,available=p.CanLearnTalent(i),selected=i==selectedTalent;var c=GUI.color;
+                Fill(card,selected?new Color(.21f,.30f,.38f):new Color(.09f,.14f,.22f));
+                Fill(new Rect(card.x,card.y,card.width,selected?3:2),selected?new Color(.98f,.77f,.35f):TalentColors[i%4]);
+                GUI.color=learned||available?TalentColors[i%4]:new Color(.26f,.31f,.42f,.72f);GUI.DrawTexture(r,orb);GUI.color=Color.white;GUI.DrawTexture(r,ring);
+                if(selected)GUI.DrawTexture(r,cooldownRings[12]);
+                var art=IconArt(TalentArts[i%4]);
+                GUI.DrawTexture(new Rect(r.x+r.width*.16f,r.y+r.height*.07f,r.width*.68f,r.height*.65f),art?art:icons[TalentIcons[i%4]],ScaleMode.ScaleToFit,true);
                 if(!learned&&!available)GUI.DrawTexture(r,shade);
-                GUI.Label(new Rect(r.x,r.y+r.height*.60f,r.width,r.height*.37f),learned?p.TalentRank(i).ToString():available?"+":"×",micro);
-                GUI.Label(new Rect(r.center.x-48,r.yMax,96,17),DemoProgress.TalentNames[i],micro);GUI.color=c;
-                if(!touch&&GUI.Button(r,GUIContent.none,GUIStyle.none))selectedTalent=i;
+                GUI.Label(new Rect(r.x,r.y+r.height*.59f,r.width,r.height*.39f),learned?p.TalentRank(i).ToString():available?"+":"×",label);
+                GUI.Label(l.Label(i),l.LabelText(i,DemoProgress.TalentNames[i]),l.LabelSizeFor(i)==18?talentLabelCompact:label);GUI.color=c;
+                if(!touch&&GUI.Button(card,GUIContent.none,GUIStyle.none))selectedTalent=i;
             }
-            float x=w*.70f,rw=w-x-12;var detail=new Rect(x,62,rw,h-132);
-            Box(detail);int sel=selectedTalent;
-            GUI.Label(new Rect(x+8,68,rw-16,40),DemoProgress.TalentNames[sel],title);
-            GUI.Label(new Rect(x+8,110,rw-16,65),DemoProgress.TalentEffects[sel]+" за ранг\nРанг: "+p.TalentRank(sel),body);
+            Box(l.Detail);int sel=selectedTalent;
+            GUI.Label(l.Name,l.DetailNameText(sel,DemoProgress.TalentNames[sel]),heading);
+            GUI.Label(l.Effect,DemoProgress.TalentEffects[sel]+" за ранг\nРанг: "+p.TalentRank(sel)+" / "+DemoProgress.TalentCap(sel),text);
             string requirement=p.CanLearnTalent(sel)?"Можно изучить · 1 очко":p.SkillPoints==0?"Нужно очко навыка":p.Level<DemoProgress.TalentLevel(sel)?"Нужен уровень "+DemoProgress.TalentLevel(sel):sel>=4&&p.TalentRank(sel-4)==0?"Сначала: "+DemoProgress.TalentNames[sel-4]:"Максимальный ранг";
-            GUI.Label(new Rect(x+8,180,rw-16,73),requirement,small);
-            Btn(LearnButton,p.CanLearnTalent(sel)?"Изучить · 1":"Недоступно",HudAction.LearnTalent,p.CanLearnTalent(sel)?new Color(.99f,.81f,.42f):new Color(.45f,.52f,.62f,.9f),touch);
+            GUI.Label(l.Requirement,requirement,req);
+            TalentButton(l.Learn,p.CanLearnTalent(sel)?"Изучить · 1":"Недоступно",HudAction.LearnTalent,p.CanLearnTalent(sel)?new Color(.34f,.48f,.25f):new Color(.22f,.26f,.32f),touch,action);
         }
         void DrawProvinceAtlas(float w,float h,bool touch){
             Fill(new Rect(0,0,w,h),new Color(.025f,.055f,.07f,.98f));

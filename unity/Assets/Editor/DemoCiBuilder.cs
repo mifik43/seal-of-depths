@@ -161,6 +161,27 @@ namespace SealUnity.Editor
             Debug.Log("Character save smoke: 4 local slots, JSON domain restore, backup recovery, all 7 mobile class cards.");
         }
 
+        static void VerifyTalentCards(float w,float h,float scale)
+        {
+            var talents=new RealmTalentLayout(w,h);
+            bool In(Rect outer,Rect inner)=>inner.xMin>=outer.xMin-.001f&&inner.yMin>=outer.yMin-.001f&&inner.xMax<=outer.xMax+.001f&&inner.yMax<=outer.yMax+.001f;
+            var safe=new Rect(0,0,w,h);
+            if(!In(safe,talents.Tree)||!In(safe,talents.Detail)||talents.Tree.Overlaps(talents.Detail)||!In(safe,talents.Close)||talents.Learn.height*scale<40||talents.Close.height*scale<40)
+                throw new InvalidOperationException("Talent tree / details / primary actions out of safe area.");
+            foreach(var field in new[]{talents.Name,talents.Effect,talents.Requirement,talents.Learn})if(!In(talents.Detail,field))
+                throw new InvalidOperationException("Talent details clipped.");
+            if(talents.Name.Overlaps(talents.Effect)||talents.Effect.Overlaps(talents.Requirement)||talents.Requirement.Overlaps(talents.Learn)||talents.LabelSize*scale<10)
+                throw new InvalidOperationException("Talent details/labels unreadable.");
+            if(talents.Label(9).width<talents.LabelSize*8.6f&&!talents.LabelText(9,DemoProgress.TalentNames[9]).Contains("\n"))
+                throw new InvalidOperationException("Long talent name does not wrap inside a narrow card.");
+            for(int i=0;i<DemoProgress.TalentCount;i++){
+                var a=talents.Card(i);var icon=talents.Icon(i);var label=talents.Label(i);
+                if(a.width*scale<40||a.height*scale<40||!In(talents.Tree,a)||!In(a,icon)||!In(a,label)||icon.Overlaps(label)||talents.Hit(icon.center)!=i||talents.Hit(label.center)!=i)
+                    throw new InvalidOperationException("Talent card tap target / visible label mismatch.");
+                for(int j=0;j<i;j++)if(a.Overlaps(talents.Card(j)))throw new InvalidOperationException("Talent cells overlap.");
+            }
+        }
+
         static void VerifyMobileWorldAndTalents()
         {
             foreach(var dim in new[]{new Vector2(640,360),new Vector2(844,390),new Vector2(2048,942),new Vector2(390,844),new Vector2(360,640)}){
@@ -199,12 +220,13 @@ namespace SealUnity.Editor
                     }
 
                 }
-                for(int i=0;i<DemoProgress.TalentCount;i++){
-                    var a=DemoHud.TalentNodeRect(w,h,i);
-                    if(a.width*scale<30||a.xMin<0||a.yMin<54||a.xMax>w*.70f||a.yMax>h-35)throw new InvalidOperationException("Circular talent layout failed.");
-                    for(int j=0;j<i;j++)if(a.Overlaps(DemoHud.TalentNodeRect(w,h,j)))throw new InvalidOperationException("Circular talent overlap.");
-                }
+                VerifyTalentCards(w,h,scale);
                 RealmInventorySmoke.VerifyLayout(w,h,scale);
+            }
+            // Narrow notched safe areas and foldable near-square screens:
+            // only the talent overlay is exercised, independent of world HUD.
+            foreach(var dim in new[]{new Vector2(344,786),new Vector2(760,352),new Vector2(620,730),new Vector2(390,640),new Vector2(400,400),new Vector2(1920,1080)}){
+                float scale=DemoHud.LayoutScale(dim.x,dim.y,true);VerifyTalentCards(dim.x/scale,dim.y/scale,scale);
             }
             if(DemoHud.ShowAction(4,false)||DemoHud.ShowAction(3,false)||!DemoHud.ShowAction(4,true)||!DemoHud.ShowAction(1,false)||DemoHud.ShowAction(0,true))
                 throw new InvalidOperationException("Combat-only action visibility failed.");
@@ -393,7 +415,7 @@ namespace SealUnity.Editor
 
             string output;
             BuildOptions options = BuildOptions.None;
-            PlayerSettings.bundleVersion = "0.21.0";
+            PlayerSettings.bundleVersion = "0.22.0";
             if (target == BuildTarget.Android)
             {
                 // Unique demo app ID: installing this must not overwrite
@@ -403,7 +425,7 @@ namespace SealUnity.Editor
                 PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
                 PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
                 PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevelAuto;
-                PlayerSettings.Android.bundleVersionCode = 21;
+                PlayerSettings.Android.bundleVersionCode = 22;
                 PlayerSettings.Android.useCustomKeystore = false;
                 EditorUserBuildSettings.buildAppBundle = false;
                 PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
