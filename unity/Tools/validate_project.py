@@ -76,7 +76,7 @@ check("- target: Android" in workflow and "- target: WebGL" not in workflow,"And
 frontier=(root/"Assets/Scripts/Runtime/ImperialFrontier.cs").read_text()
 for symbol in ["Forest(","Vault(","ToForest","ToVault","VaultChest","Crystal(","Birch("]:
     check(symbol in frontier,f"frontier geometry/interaction {symbol}")
-for symbol in ["DemoArea.Forest","DemoArea.Vault","VaultUnlocked","RecoverAmber","FrontierKill","ShowSlash"]:
+for symbol in ["DemoArea.Forest","DemoArea.Vault","VaultUnlocked","RecoverAmber","FrontierKill","RealmCombatVisuals.For"]:
     check(symbol in boot,f"frontier progression wiring {symbol}")
 hero=(root/"Assets/Scripts/Runtime/FirstPersonHero.cs").read_text()
 for symbol in ["SetTactical","ApplyCamera","AimOrigin","attackFinger","moveFinger","lookFinger","OverlapSphere"]:

@@ -154,21 +154,7 @@ namespace SealUnity
         }
         public static void GardenTree(Transform root,DemoPalette p,Vector3 at,int seed,float h)
         {
-            var random=new System.Random(seed);
-            var n=Geometry.Group("Layered botanical garden tree",root,at).transform;
-            Geometry.MeshObject("Tapered weathered trunk",n,Vector3.zero,Geometry.Lathe("Real tree trunk",new[]{new Vector2(.16f,0),new Vector2(.12f,.4f),new Vector2(.07f,h*.70f),new Vector2(.015f,h)},14),p.bark);
-            var v=new List<Vector3>();var u=new List<Vector2>();var t=new List<int>();
-            for(int i=0;i<7;i++){
-                float a=i*2.399963f;Vector3 start=V(0,h*.42f,0),end=V(Mathf.Cos(a)*h*.25f,h*(.64f+(i%3)*.10f),Mathf.Sin(a)*h*.25f);
-                var branch=Geometry.Cylinder("Natural branching bough",n,(start+end)*.5f,.037f,(end-start).magnitude,p.bark);
-                branch.transform.localRotation=Quaternion.FromToRotation(Vector3.up,end-start);
-                for(int j=0;j<8;j++){
-                    float b=R(random,0,Mathf.PI*2);Vector3 center=end+V(R(random,-.38f,.38f),R(random,-.16f,.48f),R(random,-.38f,.38f));
-                    Vector3 side=V(Mathf.Cos(b),0,Mathf.Sin(b))*h*.19f,rise=V(0,h*.18f,0);
-                    Geometry.Quad(v,u,t,center-side-rise,center-side+rise,center+side+rise,center+side-rise,Vector2.one);
-                }
-            }
-            Geometry.MeshObject("Layered botanical canopy",n,Vector3.zero,Geometry.Make("Detailed garden foliage",v,u,t),p.leaf);
+            RealmLandscapeArt.Tree(root,p,at,seed,h);
         }
         static void Banner(Transform root,DemoPalette p,Vector3 at,bool sky)
         {

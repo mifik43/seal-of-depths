@@ -474,22 +474,6 @@ namespace SealUnity
             var trail=n.AddComponent<TrailRenderer>();trail.sharedMaterial=palette.pale;trail.startWidth=.045f;trail.endWidth=.006f;trail.time=.13f;
             float age=0;while(age<.25f&&n){age+=Time.deltaTime;n.transform.position=Vector3.Lerp(start,end,Mathf.Clamp01(age/.25f));yield return null;}if(n)Destroy(n,.12f);
         }
-        System.Collections.IEnumerator ShowSlash(Vector3 origin,Vector3 direction)
-        {
-            // Short curved gold sweep, real 3D geometry with no screen-space overlay.
-            var v=new List<Vector3>();var u=new List<Vector2>();var tri=new List<int>();
-            for(int i=0;i<20;i++){
-                float a=(-72+i*144f/20)*Mathf.Deg2Rad,b=(-72+(i+1)*144f/20)*Mathf.Deg2Rad;
-                Vector3 A(float angle,float r)=>new Vector3(Mathf.Sin(angle)*r,.06f*Mathf.Cos(angle),Mathf.Cos(angle)*r);
-                Geometry.Quad(v,u,tri,A(a,.97f),A(a,1.14f),A(b,1.14f),A(b,.97f),Vector2.one);
-            }
-            var mesh=Geometry.Make("Original crescent slash",v,u,tri);
-            var arc=Geometry.MeshObject("Sabre sweep",transform,origin,mesh,palette.glow);
-            direction.y=0;arc.transform.rotation=Quaternion.LookRotation(direction.sqrMagnitude>.001f?direction:Vector3.forward)*Quaternion.Euler(0,0,-12);
-            float elapsed=0;
-            while(elapsed<.19f&&arc){elapsed+=Time.deltaTime;arc.transform.localScale=Vector3.one*Mathf.Lerp(.6f,1.5f,elapsed/.19f);yield return null;}
-            if(arc)Destroy(arc);Destroy(mesh);
-        }
         public bool ClearSight(Vector3 from,Vector3 to,Transform source,Transform target)
         {
             var diff=to-from;
@@ -561,13 +545,12 @@ namespace SealUnity
         public void Attack(bool magic,DemoEnemy preselected=null)
         {
             var ch=Progress.Character;bool ranged=magic||ch?.Class==RealmClass.Archer;
-            if(magic&&ch?.Class==RealmClass.Healer){Progress.Heal(25+ch.Intellect*3+Progress.MagicTalentDamage);Message="Исцеляющий свет.";return;}
+            if(magic&&ch?.Class==RealmClass.Healer){Progress.Heal(25+ch.Intellect*3+Progress.MagicTalentDamage);if(Application.isPlaying&&isActiveAndEnabled)RealmCombatVisuals.For(transform).Heal(Hero.transform.position);Message="Исцеляющий свет.";return;}
             if(!InCombatZone){Message="Мирная зона.";return;}
             float range=RealmCombatReach.AttackRange(ch.Class,magic);
             var e=preselected&&CanTargetEnemy(preselected,range,true,Hero.LockedEnemy==preselected)?preselected:FindEnemy(range,true);
             if(!e){Message=AttackFailure(range);return;}
             if(Hero.Tactical||Hero.TouchMode&&Hero.LockedEnemy==e)Hero.Face(e.CombatPoint(Hero.AimOrigin));
-            if(!ranged&&Application.isPlaying&&isActiveAndEnabled)StartCoroutine(ShowSlash(Hero.transform.position+Vector3.up*1.05f,e.transform.position-Hero.transform.position));
             if(ranged&&Application.isPlaying&&isActiveAndEnabled){var start=Hero.AimOrigin+Hero.transform.forward*.45f;var end=e.CombatPoint(start);StartCoroutine(magic?ShowMagic(start,end):ShowArrow(start,end));}
             int damage=(magic?31:24)+Progress.Strength+Progress.Level*2+Progress.EquipmentAttack;
             damage+=magic?Progress.MagicTalentDamage:Progress.PhysicalTalentDamage;
@@ -583,6 +566,7 @@ namespace SealUnity
             damage=Mathf.Max(1,Mathf.RoundToInt((damage+rune.BonusDamage)*modifier*(critical?1.5f:1f)));
             if(rune.Heal>0)Progress.Heal(rune.Heal);if(rune.SlowSeconds>0)e.SlowFor(rune.SlowSeconds);
             Progress.Crafting.WearGear(Progress.EquippedWeapon,Progress.Inventory);int dealt=e.Hit(damage);if(!e.Dead)Message=(critical?"Критический удар: ":magic?"Рунный удар: ":"Удар: ")+dealt+" урона."+(e.Armoured?" Броня поглотила часть.":"");
+            if(dealt>0&&Application.isPlaying&&isActiveAndEnabled)RealmCombatVisuals.For(transform).Strike(Hero.transform.position+Vector3.up*1.05f,e.CombatPoint(Hero.AimOrigin),element,ranged,magic,critical);
             Hud.ShowDamage(e.transform.position+Vector3.up*(e.Boss?2.45f:1.9f),dealt);
         }
         public void EnemyStrike(int damage)

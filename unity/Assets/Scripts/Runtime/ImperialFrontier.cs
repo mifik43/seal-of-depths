@@ -62,25 +62,10 @@ namespace SealUnity
         {float mask=Mathf.SmoothStep(0,1,Mathf.InverseLerp(2.5f,12,Mathf.Abs(x)));return mask*(.35f+.35f*Mathf.Sin(x*.37f+z*.13f)+.22f*Mathf.Cos(z*.32f));}
         static void Birch(Transform root,Vector3 at,float h,DemoPalette p,System.Random rng)
         {
-            var n=Geometry.Group("Birch silhouette",root,at).transform;
-            Geometry.MeshObject("Pale curved trunk",n,Vector3.zero,Geometry.Lathe("Birch trunk",new[]{new Vector2(.23f,0),new Vector2(.19f,.6f),new Vector2(.13f,h*.65f),new Vector2(.03f,h)},20),p.ivory);
-            // Real branching boughs and thick layered cutout foliage.
-            for(int i=0;i<7;i++){
-                float a=i*2.399f;var end=V(Mathf.Cos(a)*h*.26f,h*(.65f+(i%3)*.10f),Mathf.Sin(a)*h*.26f);
-                var start=V(0,h*.45f,0);var branch=Geometry.Cylinder("Birch bough",n,(end+start)*.5f,.055f,(end-start).magnitude,p.ivory);
-                branch.transform.localRotation=Quaternion.FromToRotation(Vector3.up,end-start);
-            }
-            var v=new List<Vector3>();var u=new List<Vector2>();var t=new List<int>();
-            for(int i=0;i<48;i++){
-                float a=(float)rng.NextDouble()*Mathf.PI*2;
-                float r=h*(.1f+(float)rng.NextDouble()*.24f);
-                var center=V(Mathf.Cos(a)*r,h*(.62f+(float)rng.NextDouble()*.4f),Mathf.Sin(a)*r);
-                Vector3 side=V(Mathf.Cos(a),0,Mathf.Sin(a))*h*.20f;
-                Vector3 rise=V(0,h*.18f,0);
-                Geometry.Quad(v,u,t,center-side-rise,center-side+rise,center+side+rise,center+side-rise,Vector2.one);
-            }
-            Geometry.MeshObject("Birch crown",n,Vector3.zero,Geometry.Make("Batched leaf clusters",v,u,t),p.leaf);
-            var cap=n.gameObject.AddComponent<CapsuleCollider>();cap.radius=.23f;cap.center=V(0,h*.25f,0);cap.height=h*.5f;
+            var n=RealmLandscapeArt.Tree(root,p,at,rng.Next(),h,"birch");
+            // Same original physical trunk capsule. New twig/canopy visuals
+            // have no gameplay or camera colliders.
+            var cap=n.AddComponent<CapsuleCollider>();cap.radius=.23f;cap.center=V(0,h*.25f,0);cap.height=h*.5f;
         }
         public static GameObject Crystal(Transform root,Vector3 at,float height,DemoPalette p)
         {

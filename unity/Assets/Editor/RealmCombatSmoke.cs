@@ -8,7 +8,22 @@ namespace SealUnity.Editor
     {
         static void Set(object obj,string name,object value)=>obj.GetType().GetProperty(name,BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic).SetValue(obj,value);
         static void Check(bool good,string message){if(!good)throw new InvalidOperationException("Native combat smoke: "+message);}
+        static void VerifyInk(){
+            var meshes=new[]{RealmCombatVisuals.Ribbon(false),RealmCombatVisuals.Ribbon(true),RealmCombatVisuals.SparkBurst()};
+            try{
+                Check(Resources.Load<Shader>("Shaders/CombatInk")!=null,"combat ink shader packaged");
+                Check(RealmCombatVisuals.Capacity==12,"bounded mobile effect pool");
+                foreach(var mesh in meshes){
+                    Check(mesh.vertexCount>60&&mesh.vertexCount<=120&&mesh.triangles.Length<=480,"compact shared effect mesh");
+                    bool transparent=false,bright=false;foreach(var col in mesh.colors){transparent|=col.a==0;bright|=col.a>.9f;}
+                    Check(transparent&&bright,"soft faded edges and bright centers");
+                    foreach(var vertex in mesh.vertices)Check(vertex.sqrMagnitude<4,"world effect mesh cannot enclose camera");
+                }
+                Check(RealmCombatVisuals.Element(DamageKind.Fire)!=RealmCombatVisuals.Element(DamageKind.Water),"element palette differentiates fire and frost");
+            }finally{foreach(var mesh in meshes)UnityEngine.Object.DestroyImmediate(mesh);}
+        }
         public static void Verify(){
+            VerifyInk();
             var gameRoot=new GameObject("Combat smoke host");gameRoot.SetActive(false);
             var game=gameRoot.AddComponent<DemoBootstrap>();
             var world=new GameObject("Combat geometry smoke");world.transform.position=new Vector3(7000,2,7000);

@@ -8,14 +8,14 @@ namespace SealUnity
     // at a site boundary. The old gate actions remain optional shortcuts.
     public sealed class RealmSeamlessWorld:MonoBehaviour
     {
-        sealed class Tile {public GameObject root,detail;public Mesh ground,road;public MeshCollider collider;}
+        sealed class Tile {public GameObject root,detail;public Mesh ground,road,meadow;public MeshCollider collider;}
         readonly Dictionary<Vector2Int,Tile> tiles=new Dictionary<Vector2Int,Tile>();
         readonly List<Vector2Int> detach=new List<Vector2Int>(),pending=new List<Vector2Int>();
         readonly Dictionary<Light,bool> suppressed=new Dictionary<Light,bool>();
         readonly Dictionary<int,DemoEnemy> wildlife=new Dictionary<int,DemoEnemy>();
         static readonly float[] PatrolX={515,645,775,1035,1165,1295,1425,1555,1648,1855};
         DemoBootstrap game;DemoPalette palette;GameObject root;Light sun;
-        GameObject[] treeTemplates;readonly List<Mesh> ownedTreeMeshes=new List<Mesh>();
+        GameObject[] treeTemplates;
         int lastX=int.MinValue,lastZ=int.MinValue,lastQuality=-1;
         public GameObject Root=>root;
         public bool Active=>root&&root.activeSelf;
@@ -35,32 +35,11 @@ namespace SealUnity
             Edge(new Vector3(RealmOpenWorldLayout.MaxX-RealmOpenWorldLayout.OriginX-.5f,14,0),new Vector3(1,38,depth));
             Edge(new Vector3(mid,14,RealmOpenWorldLayout.MinZ+.5f),new Vector3(length,38,1));
             Edge(new Vector3(mid,14,RealmOpenWorldLayout.MaxZ-.5f),new Vector3(length,38,1));
-            // Shared authored tree geometry. Each live tree has two mesh renderers;
-            // geometry is generated once, not every time a chunk streams back in.
-            var templates=Geometry.Group("Shared tree templates",root.transform,Vector3.zero);treeTemplates=new GameObject[3];
-            for(int i=0;i<treeTemplates.Length;i++){
-                var template=Geometry.Group("Forest silhouette "+i,templates.transform,Vector3.zero);
-                var draft=Geometry.Group("Original canopy shaping",templates.transform,Vector3.zero);
-                RealmEnvironmentArt.GardenTree(draft.transform,p,Vector3.zero,1357+i*83,3.8f+i*.65f);
-                var wood=new List<CombineInstance>();var leaves=new List<CombineInstance>();
-                foreach(var f in draft.GetComponentsInChildren<MeshFilter>()){
-                    var r=f.GetComponent<MeshRenderer>();if(!r||!f.sharedMesh)continue;
-                    Mesh source=f.sharedMesh;
-                    // Do not depend on built-in primitive CPU-readability in
-                    // IL2CPP players. Branch lathe is explicitly readable.
-                    if(f.gameObject.name=="Natural branching bough"){
-                        source=Geometry.Lathe("Readable tapered bough",new[]{new Vector2(.48f,-1),new Vector2(.34f,1)},12);
-                        ownedTreeMeshes.Add(source);
-                    }
-                    var record=new CombineInstance{mesh=source,transform=template.transform.worldToLocalMatrix*f.transform.localToWorldMatrix};
-                    if(r.sharedMaterial==p.leaf)leaves.Add(record);else wood.Add(record);
-                    if(f.gameObject.name=="Tapered weathered trunk"||f.gameObject.name=="Layered botanical canopy")ownedTreeMeshes.Add(f.sharedMesh);
-                }
-                Mesh Merge(List<CombineInstance> parts,string name){var m=new Mesh{name=name};m.CombineMeshes(parts.ToArray(),true,true);ownedTreeMeshes.Add(m);return m;}
-                Geometry.MeshObject("Combined trunk and branches",template.transform,Vector3.zero,Merge(wood,"Shared woodland trunk"),p.bark);
-                Geometry.MeshObject("Combined foliage",template.transform,Vector3.zero,Merge(leaves,"Shared woodland canopy"),p.leaf);
-                draft.SetActive(false);Destroy(draft);treeTemplates[i]=template;
-            }
+            // Imported shared FBX geometry; two real canopy/trunk detail tiers,
+            // no per-chunk mesh synthesis or CombineMeshes allocations.
+            var templates=Geometry.Group("Shared woodland asset templates",root.transform,Vector3.zero);treeTemplates=new GameObject[3];
+            string[] kind={"birch","spruce","linden"};float[] height={5.7f,6.4f,5.25f};
+            for(int i=0;i<treeTemplates.Length;i++)treeTemplates[i]=RealmLandscapeArt.Tree(templates.transform,p,Vector3.zero,i,height[i],kind[i]);
             templates.SetActive(false);root.SetActive(false);
         }
         public void Begin(){
@@ -74,7 +53,7 @@ namespace SealUnity
             foreach(var pair in tiles)Dispose(pair.Value);tiles.Clear();pending.Clear();root.SetActive(false);
             lastX=lastZ=int.MinValue;
         }
-        void Dispose(Tile t){if(t.root){t.root.SetActive(false);Destroy(t.root);}if(t.ground)Destroy(t.ground);if(t.road)Destroy(t.road);}
+        void Dispose(Tile t){if(t.root){t.root.SetActive(false);Destroy(t.root);}if(t.ground)Destroy(t.ground);if(t.road)Destroy(t.road);if(t.meadow)Destroy(t.meadow);}
         public static Mesh TerrainMesh(int ix,int iz){
             float centerX=(ix+.5f)*RealmOpenWorldLayout.Cell,centerZ=(iz+.5f)*RealmOpenWorldLayout.Cell;
             var mesh=Geometry.Terrain(RealmOpenWorldLayout.Cell,RealmOpenWorldLayout.Cell,21,21,(x,z)=>RealmOpenWorldLayout.Height(centerX+x,centerZ+z),.23f);
@@ -92,7 +71,7 @@ namespace SealUnity
             float size=RealmOpenWorldLayout.Cell,cx=(ix+.5f)*size,cz=(iz+.5f)*size;
             var t=new Tile();t.root=Geometry.Group("Terrain cell "+ix+" "+iz,root.transform,new Vector3(cx-RealmOpenWorldLayout.OriginX,0,cz));
             t.detail=Geometry.Group("Near tile details",t.root.transform,Vector3.zero);
-            t.ground=TerrainMesh(ix,iz);var floor=Geometry.MeshObject("Seamless terrain collision",t.root.transform,Vector3.zero,t.ground,palette.forest,true);
+            t.ground=TerrainMesh(ix,iz);var floor=Geometry.MeshObject("Seamless terrain collision",t.root.transform,Vector3.zero,t.ground,RealmLandscapeArt.Ground(palette),true);
             t.collider=floor.GetComponent<MeshCollider>();
             float lo=Mathf.Max(cz-size/2,-RealmOpenWorldLayout.RoadHalf),hi=Mathf.Min(cz+size/2,RealmOpenWorldLayout.RoadHalf);
             if(hi>lo){float mid=(lo+hi)*.5f;
@@ -101,18 +80,22 @@ namespace SealUnity
                 Geometry.MeshObject("Continuous imperial road",t.root.transform,new Vector3(0,0,mid-cz),t.road,palette.trail);
             }
             var random=new System.Random(unchecked(ix*73856093^iz*19349663^17013));
-            int trees=RealmEnvironmentArt.Quality==0?1:3;
-            for(int i=0;i<trees+2;i++){
+            // Identical physical placements at every graphics setting. Trees
+            // never crowd the approach, the original quest/resource positions,
+            // or another trunk. Maximum six per tile, 150 resident trees.
+            foreach(var point in RealmLandscapeArt.TreePositions(ix,iz)){
+                float x=point.x,z=point.y;var pos=new Vector3(x-cx,RealmOpenWorldLayout.Height(x,z),z-cz);
+                var tree=Instantiate(treeTemplates[random.Next(treeTemplates.Length)],t.root.transform,false);tree.transform.localPosition=pos;
+                tree.transform.localRotation=Quaternion.Euler(0,random.Next(360),0);tree.transform.localScale=Vector3.one*Mathf.Lerp(.82f,1.18f,(float)random.NextDouble());tree.SetActive(true);
+                var trunk=tree.AddComponent<CapsuleCollider>();trunk.radius=.21f;trunk.height=1.9f;trunk.center=Vector3.up*.95f;
+            }
+            for(int i=0;i<2;i++){
                 float x=cx+Mathf.Lerp(-25,25,(float)random.NextDouble()),z=cz+Mathf.Lerp(-25,25,(float)random.NextDouble());
                 if(Mathf.Abs(z)<7.5f||RealmOpenWorldLayout.NearSite(x,z,4))continue;
-                var pos=new Vector3(x-cx,RealmOpenWorldLayout.Height(x,z),z-cz);
-                if(i<trees){
-                    var tree=Instantiate(treeTemplates[random.Next(treeTemplates.Length)],t.root.transform,false);tree.transform.localPosition=pos;
-                    tree.transform.localRotation=Quaternion.Euler(0,random.Next(360),0);tree.transform.localScale=Vector3.one*Mathf.Lerp(.78f,1.35f,(float)random.NextDouble());
-                    tree.SetActive(true);
-                    var trunk=tree.AddComponent<CapsuleCollider>();trunk.radius=.21f;trunk.height=1.9f;trunk.center=Vector3.up*.95f;
-                }else Geometry.Scan("Natural weathered rock",palette.rockPrefab,t.detail.transform,pos,Mathf.Lerp(.6f,1.2f,(float)random.NextDouble()),palette.rockScan);
+                Geometry.Scan("Natural weathered rock",palette.rockPrefab,t.detail.transform,new Vector3(x-cx,RealmOpenWorldLayout.Height(x,z),z-cz),Mathf.Lerp(.6f,1.2f,(float)random.NextDouble()),palette.rockScan);
             }
+            t.meadow=RealmLandscapeArt.Meadow(ix,iz,RealmEnvironmentArt.Quality);
+            if(palette.natureDetail){var patch=Geometry.MeshObject("Near-field living meadow",t.detail.transform,Vector3.zero,t.meadow,palette.natureDetail);patch.GetComponent<Renderer>().shadowCastingMode=ShadowCastingMode.Off;}
             // Stable gathering IDs for roadside meadows and ore. No duplicate
             // rewards on unload/reload; PlayerCrafting retains cooldowns.
             if(iz==0||iz==-1){
@@ -176,6 +159,6 @@ namespace SealUnity
             var area=RealmOpenWorldLayout.AreaAt(p.x,p.z,game.Area);
             if(area!=game.Area)game.StreamedVisit(area);
         }
-        void OnDestroy(){foreach(var mesh in ownedTreeMeshes)if(mesh)Destroy(mesh);foreach(var t in tiles.Values)Dispose(t);}
+        void OnDestroy(){foreach(var t in tiles.Values)Dispose(t);}
     }
 }
