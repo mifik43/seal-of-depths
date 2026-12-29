@@ -354,7 +354,7 @@ namespace SealUnity
             for(int i=0;i<8;i++)
             {
                 int side=i%2==0?-1:1;float z=-18+(i/2)*9.1f;
-                Coral(r,V(side*(8.1f+(i%3)*1.65f),0,z),.85f+(i%3)*.18f,i%2==0?p.imperialRose:p.roofTeal,i);
+                Coral(r,V(side*(8.1f+(i%3)*1.65f),0,z),p,.85f+(i%3)*.18f,i%2==0?p.imperialRose:p.roofTeal,i);
             }
             foreach(int sign in new[]{-1,1})
             {
@@ -368,7 +368,7 @@ namespace SealUnity
                     Column(c,Vector3.zero,1.2f+i*.67f,.25f,p.wall,p.roofTeal);
                 }
                 Geometry.Ball("Reef stone",r,V(sign*20.8f,.8f,6.2f),V(3.1f,1.6f,2.2f),p.rockScan);
-                Coral(r,V(sign*20,0,17),1.6f,p.imperialRed,sign);
+                Coral(r,V(sign*20,0,17),p,1.6f,p.imperialRed,sign);
             }
         }
 

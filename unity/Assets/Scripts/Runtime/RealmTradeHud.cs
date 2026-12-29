@@ -115,7 +115,7 @@ namespace SealUnity
             Btn(new Rect(W*.51f,47,W*.27f,45),"Общий рынок",ShowOnline);
             GUI.Label(new Rect(W*.79f,55,W*.20f,36),"◈ "+Game.Progress.Gold,text);
             var stock=selling?Game.Progress.Inventory.Where(x=>x.Value>0).ToArray():npc.Stock.Where(x=>x.Value>0).ToArray();
-            List(stock.Select(x=>NameOf(x.Key)+" ×"+x.Value).ToArray,k=>{selected=stock[k].Key;qty=1;});
+            List(stock.Select(x=>NameOf(x.Key)+" ×"+x.Value).ToArray(),k=>{selected=stock[k].Key;qty=1;});
             float x0=W*.52f,rw=W-x0-12;
             GUI.Label(new Rect(x0,102,rw,45),npc.Name+" · "+npc.Specialty+" · навык "+npc.Skill,title);
             GUI.Label(new Rect(x0,146,rw,49),npc.Research+" · "+npc.LastEvent,text);
@@ -137,13 +137,13 @@ namespace SealUnity
         void DrawOnline()
         {
             if(!Client.Connected){
-                float x=W*.12f,rw=W*.76f;
-                Field(new Rect(x,62,rw,48),"HTTPS сервера",endpoint,v=>endpoint=v);
-                Field(new Rect(x,116,rw,48),"Логин",username,v=>username=v);
-                Field(new Rect(x,170,rw,48),"Пароль",password,v=>password=v,true);
-                Btn(new Rect(x,226,rw*.48f,48),"Войти",()=>{Client.Connect(endpoint,username,password,false);password="";},true);
-                Btn(new Rect(x+rw*.52f,226,rw*.48f,48),"Регистрация",()=>{Client.Connect(endpoint,username,password,true);password="";});
-                GUI.Label(new Rect(x,280,rw,60),Client.Status,text);return;
+                float x=W*.12f,loginWidth=W*.76f;
+                Field(new Rect(x,62,loginWidth,48),"HTTPS сервера",endpoint,v=>endpoint=v);
+                Field(new Rect(x,116,loginWidth,48),"Логин",username,v=>username=v);
+                Field(new Rect(x,170,loginWidth,48),"Пароль",password,v=>password=v,true);
+                Btn(new Rect(x,226,loginWidth*.48f,48),"Войти",()=>{Client.Connect(endpoint,username,password,false);password="";},true);
+                Btn(new Rect(x+loginWidth*.52f,226,loginWidth*.48f,48),"Регистрация",()=>{Client.Connect(endpoint,username,password,true);password="";});
+                GUI.Label(new Rect(x,280,loginWidth,60),Client.Status,text);return;
             }
             string[] tabs={"Лоты","Выставить","Обмен","Предложить","Лавки","Цены","Мир"};
             float tw=(W-20)/tabs.Length;
