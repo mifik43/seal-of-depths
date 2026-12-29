@@ -455,5 +455,26 @@ namespace SealUnity
             bones[(int)B.LTail].localRotation=Quaternion.Euler(flying?-18:Mathf.Min(0,-s)*.34f,0,s*.11f);
             bones[(int)B.RTail].localRotation=Quaternion.Euler(flying?-18:Mathf.Min(0,s)*.34f,0,s*-.11f);
         }
+        // A separate blended upper-body pose for each weapon class. At the
+        // start and end of an attack the ordinary gait is fully restored.
+        public void PoseClassAttack(RealmClass cls,float progress,bool guarding,bool flying){
+            if(bones==null||guarding||flying||progress<=0)return;
+            float t=Mathf.Clamp01(progress),weight=Mathf.Sin(t*Mathf.PI);
+            Quaternion Blend(Transform b,Vector3 e)=>Quaternion.Slerp(b.localRotation,Quaternion.Euler(e),weight);
+            if(cls==RealmClass.Archer){
+                RightArm.localRotation=Blend(RightArm,new Vector3(-69,-19,-25));
+                LeftArm.localRotation=Blend(LeftArm,new Vector3(-58,42,18));
+                var elbow=bones[(int)B.LElbow];elbow.localRotation=Blend(elbow,new Vector3(-88,-18,0));
+                var draw=bones[(int)B.RElbow];draw.localRotation=Blend(draw,new Vector3(-23,0,0));
+            }else if(cls==RealmClass.Mage||cls==RealmClass.Healer||cls==RealmClass.Shaman){
+                RightArm.localRotation=Blend(RightArm,new Vector3(-88,9,-15));
+                LeftArm.localRotation=Blend(LeftArm,new Vector3(-59,0,42));
+                var elbow=bones[(int)B.RElbow];elbow.localRotation=Blend(elbow,new Vector3(-35,0,0));
+            }else if(cls==RealmClass.Tank){
+                RightArm.localRotation=Blend(RightArm,new Vector3(Mathf.Lerp(-135,-55,Mathf.SmoothStep(0,1,t)),0,-28));
+                LeftArm.localRotation=Blend(LeftArm,new Vector3(-70,24,25));
+                var spine=bones[(int)B.Spine];spine.localRotation=Blend(spine,new Vector3(-12,Mathf.Sin(t*Mathf.PI*2)*16,0));
+            }
+        }
     }
 }

@@ -26,7 +26,7 @@ namespace SealUnity
                 Geometry.Terrain(7f,Depth-.5f,6,25,(x,z)=>0f,.65f),road);
             Geometry.MeshObject("Side routes",root,V(0,.029f,0),
                 Geometry.Terrain(Width-.6f,4.6f,25,6,(x,z)=>0f,.64f),road);
-            foreach(int sign in new[]{-1,1})
+            if(region!=AshSteppe)foreach(int sign in new[]{-1,1})
             {
                 Boundary(root,V(sign*Width/2,12,0),V(.7f,30,Depth));
                 Boundary(root,V(0,12,sign*Depth/2),V(Width,30,.7f));
@@ -44,7 +44,7 @@ namespace SealUnity
                 case CoralCathedrals: BuildCoral(root,p);break;
                 case RootMines: BuildRoots(root,p);break;
             }
-            RealmEnvironmentArt.Decorate(root,p,Mathf.Max(0,region-1),Width,Depth,1100+region,false);
+            RealmEnvironmentArt.Decorate(root,p,Mathf.Max(0,region-1),Width,Depth,1100+region,false,region==AshSteppe);
         }
 
         static void Boundary(Transform parent,Vector3 center,Vector3 size)

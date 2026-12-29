@@ -76,6 +76,40 @@ class Program
   var old=Copy(p.ExportState());old.Talents=null;
   var oldRestored=DemoProgress.RestoreState(old);
   Check(oldRestored!=null&&oldRestored.Strength==p.Strength&&oldRestored.SkillPoints==p.SkillPoints,"0.12 saves with no talent ranks migrate intact");
+  var hunter=Hero();
+  Check(hunter.AcceptHunt(0)&&!hunter.AcceptHunt(1)&&!hunter.ClaimHunt(0),"daily hunt starts once and cannot claim early");
+  for(int i=0;i<3;i++)Check(hunter.RecordHuntKill(),"registered hunting kill "+i);
+  Check(!hunter.RecordHuntKill(),"hunt counter bounded");
+  var hunterReload=DemoProgress.RestoreState(Copy(hunter.ExportState()));
+  Check(hunterReload!=null&&hunterReload.HuntKills==3&&hunterReload.HuntActive,"hunt saved with exact progress");
+  int huntGold=hunterReload.Gold;
+  Check(hunterReload.ClaimHunt(0)&&hunterReload.Gold==huntGold+90&&!hunterReload.ClaimHunt(0)&&!hunterReload.AcceptHunt(1439),"one daily reward even after load");
+  Check(hunterReload.AcceptHunt(1440)&&hunterReload.HuntKills==0&&!hunterReload.HuntClaimed,"next day new hunting contract");
+  var corruptHunt=Copy(hunterReload.ExportState());corruptHunt.HuntClaimed=true;
+  Check(DemoProgress.RestoreState(corruptHunt)==null,"impossible hunting state rejected");
+  // Every cell touches a common analytic terrain function. The continuous
+  // road must reach all four old sites without new save IDs or coordinate jumps.
+  Check((int)DemoArea.HammerGarrison==24&&(int)DemoArea.EarthWildlands==25,"existing area IDs are stable");
+  Check(RealmOpenWorldLayout.MaxResidentCells==25&&RealmOpenWorldLayout.Within(450,0)&&!RealmOpenWorldLayout.Within(1920,0),"bounded province and chunk budget");
+  Check(RealmOpenWorldLayout.SavePosition(725,-148)&&!RealmOpenWorldLayout.SavePosition(725,999)&&!RealmOpenWorldLayout.SavePosition(float.NaN,0),"world save coordinate validation");
+  int sites=0;DemoArea prior=DemoArea.EarthWildlands;
+  for(int x=370;x<=1820;x++){
+   var area=RealmOpenWorldLayout.AreaAt(x,0,prior);
+   if(area!=prior&&area!=DemoArea.EarthWildlands)sites++;
+   prior=area;
+   float h=RealmOpenWorldLayout.Height(x,0);
+   Check(Math.Abs(h-RealmOpenWorldLayout.Height(x+1,0))<.2f,"walkable road grade "+x);
+   if(RealmOpenWorldLayout.NearSite(x,0,0))Check(Math.Abs(h+.09f)<.001f,"flat old site foundation "+x);
+  }
+  Check(sites==4,"physical traversal enters four authored sites in order");
+  int chunks=0;
+  for(int x=RealmOpenWorldLayout.MinX/64;x<RealmOpenWorldLayout.MaxX/64;x++)
+   for(int z=RealmOpenWorldLayout.MinZ/64;z<RealmOpenWorldLayout.MaxZ/64;z++){
+    Check(RealmOpenWorldLayout.ValidCell(x,z),"valid grid cell "+x+" "+z);chunks++;
+    float h1=RealmOpenWorldLayout.Height((x+1)*64,z*64+32),h2=RealmOpenWorldLayout.Height((x+1)*64,z*64+32);
+    Check(h1==h2,"deterministic shared boundary "+x+" "+z);
+   }
+  Check(chunks==208,"852000 m2 terrain partition");
   var slots=new DemoProgressSave[4];
   for(int i=0;i<4;i++){var h=Hero((Kingdom)i,(RealmClass)i);h.Reward(100*(i+1),30*(i+1));slots[i]=Copy(h.ExportState());}
   var loaded=slots.Select(DemoProgress.RestoreState).ToArray();

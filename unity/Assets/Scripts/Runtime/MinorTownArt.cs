@@ -26,8 +26,10 @@ namespace SealUnity
             Geometry.MeshObject("Cross promenade",root,V(0,.026f,1),
                 Geometry.Terrain(Width-1,4,23,6,(x,z)=>0,.62f),road);
             foreach(int s in new[]{-1,1}){
-                Boundary(root,V(s*19,12,0),V(.60f,28,42));
-                Boundary(root,V(0,12,s*21),V(38,28,.60f));
+                if(realm!=0){
+                    Boundary(root,V(s*19,12,0),V(.60f,28,42));
+                    Boundary(root,V(0,12,s*21),V(38,28,.60f));
+                }
                 ImperialArt.LanternPost(root,V(s*4.15f,0,-13),p);
                 ImperialArt.LanternPost(root,V(s*4.15f,0,13),p);
             }
@@ -57,7 +59,7 @@ namespace SealUnity
                 case 6: OreBorough(root,p);break;
                 case 7: HammerGarrison(root,p);break;
             }
-            RealmEnvironmentArt.Decorate(root,p,realm,Width,Depth,1200+town,false);
+            RealmEnvironmentArt.Decorate(root,p,realm,Width,Depth,1200+town,false,realm==0);
         }
 
         static void Boundary(Transform r,Vector3 at,Vector3 size)

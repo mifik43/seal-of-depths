@@ -15,6 +15,7 @@ namespace SealUnity
         public GameObject[] Capitals {get;}=new GameObject[4];
         public GameObject[] Regions {get;}=new GameObject[5];
         public GameObject[] RealmDungeons {get;}=new GameObject[4];
+        public GameObject[] RealmDungeonGates {get;}=new GameObject[4];
         public GameObject[] MinorTowns {get;}=new GameObject[8];
         public Light Sun {get;private set;}
         public static readonly Vector3 TownSpawn = new Vector3(0,0.12f,-12.5f);
@@ -60,6 +61,7 @@ namespace SealUnity
                 RealmWorldArt.Build(capital.transform,p,i);
                 Recruiter(capital.transform,V(2.4f,0,2.0f),k);
                 BuildTemple(capital.transform,V(1.8f,0,-23),k);
+                if(k==Kingdom.Earth)BuildHuntBoard(capital.transform,V(-3.25f,0,-22.4f));
                 if(k==Kingdom.Earth)for(int faction=1;faction<=3;faction++){
                     var n=Geometry.Group("Senate emissary",capital.transform,V(-2.2f,0,-12+faction*3.5f));
                     Geometry.Ball("Seal of political party",n.transform,V(0,1.2f,0),V(.53f,.53f,.25f),p.imperialGold);
@@ -121,13 +123,20 @@ namespace SealUnity
         {
             if(RealmDungeons[(int)k])return;
             var root=Geometry.Group(RealmLore.Dungeon(k),Town.transform.parent,V(1300+(int)k*100,0,0));RealmDungeons[(int)k]=root;
-            RealmDungeonArt.Build(root.transform,p,k);
-            CapitalGate(root.transform,V(0,0,-16),k,DemoInteraction.ToCapital,"Вернуться: "+RealmRules.Capital(k));
-            var relic=Geometry.Group("Fragment reliquary",root.transform,V(0,0,15.2f));
+            RealmDungeonGates[(int)k]=RealmDungeonArt.Build(root.transform,p,k);
+            var layout=new RealmDungeonLayout(k);
+            CapitalGate(root.transform,RealmDungeonLayout.Exit,k,DemoInteraction.ToCapital,"Вернуться: "+RealmRules.Capital(k));
+            var relic=Geometry.Group("Fragment reliquary",root.transform,RealmDungeonLayout.Relic);
             ImperialArchitecture.Waystone(relic.transform,Vector3.zero,p,1.48f,1.05f);
             GameObject gem=ImperialFrontier.Crystal(relic.transform,V(0,1.05f,0),.65f,p);
             var item=DemoInteractable.Bind(relic,DemoInteraction.RealmRelic,"Фрагмент Печати Четырёх",V(0,1,0),V(1.6f,2,1.6f));item.targetRealm=k;item.loot=gem;
-            if(k==Kingdom.Water)for(int j=0;j<5;j++)AirStation(root.transform,V(2.6f,0,-12+j*6.5f));
+            foreach(var at in layout.RestStations){
+                var shrine=Geometry.Group("Labyrinth sanctuary",root.transform,at);
+                ImperialArchitecture.Waystone(shrine.transform,Vector3.zero,p,.84f,.92f);
+                Geometry.Ball("Blessing jewel",shrine.transform,V(0,1.15f,0),V(.42f,.42f,.42f),p.glow);
+                DemoInteractable.Bind(shrine,DemoInteraction.Heal,"Святилище · восстановление",V(0,1,0),V(1.6f,2,1.6f));
+            }
+            if(k==Kingdom.Water)foreach(var at in layout.AirStations)AirStation(root.transform,at);
             root.SetActive(false);
         }
         public void EnsureMinorTown(int index)
@@ -150,8 +159,15 @@ namespace SealUnity
                 item.townIndex=index;item.npcIndex=i;
                 var collider=n.AddComponent<CapsuleCollider>();collider.radius=.3f;collider.center=V(0,.9f,0);collider.height=1.8f;
             }
+            if(kingdom==Kingdom.Earth)BuildHuntBoard(root.transform,V(-3.25f,0,-14));
             if(kingdom==Kingdom.Water){AirStation(root.transform,V(2.3f,0,-14));AirStation(root.transform,V(-2.3f,0,14));}
             root.SetActive(false);
+        }
+        void BuildHuntBoard(Transform root,Vector3 at){
+            var n=Geometry.Group("Имперский охотничий приказ",root,at);
+            ImperialArchitecture.Waystone(n.transform,Vector3.zero,p,.94f,.99f);
+            Geometry.MeshObject("Bronze hunt seal",n.transform,V(0,1.05f,.19f),ImperialArt.Sabre(),p.imperialGold).transform.localScale=Vector3.one*.30f;
+            DemoInteractable.Bind(n,DemoInteraction.HuntingBoard,"Приказы охотникам · земли империи",V(0,.8f,0),V(1.45f,1.8f,1.35f));
         }
         void BuildTemple(Transform root,Vector3 at,Kingdom kingdom)
         {

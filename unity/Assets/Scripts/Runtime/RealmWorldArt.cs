@@ -29,7 +29,7 @@ namespace SealUnity
             // Real colliders preserve the authored traversable footprint and
             // allow the flight mechanic to operate above ground without falling
             // into the unrendered exterior. These are deliberately invisible.
-            foreach (int side in new []{-1,1})
+            if(realm!=Earth)foreach (int side in new []{-1,1})
             {
                 Boundary(root,V(side*Width/2,12,0),V(.7f,30,Depth));
                 Boundary(root,V(0,12,side*Depth/2),V(Width,30,.7f));
@@ -46,7 +46,7 @@ namespace SealUnity
                 case Water: BuildWater(root,p); break;
                 case Underground: BuildUnderground(root,p); break;
             }
-            RealmEnvironmentArt.Decorate(root,p,realm,Width,Depth,1000+realm,true);
+            RealmEnvironmentArt.Decorate(root,p,realm,Width,Depth,1000+realm,true,realm==Earth);
         }
 
         static void Boundary(Transform parent, Vector3 center, Vector3 size)

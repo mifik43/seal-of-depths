@@ -76,11 +76,11 @@ namespace SealUnity
             var renderer=detail.GetComponent<Renderer>();renderer.shadowCastingMode=ShadowCastingMode.Off;
             if(extra){var toggle=detail.AddComponent<RealmDetailDensity>();toggle.Target=renderer;toggle.Refresh();}
         }
-        public static void Decorate(Transform root,DemoPalette p,int realm,float width,float depth,int seed,bool capital)
+        public static void Decorate(Transform root,DemoPalette p,int realm,float width,float depth,int seed,bool capital,bool connected=false)
         {
             if(p.natureDetail==null||p.cliffPrefab==null)return;
             var decor=Geometry.Group("Scenic environment",root,Vector3.zero).transform;
-            if(realm!=1){
+            if(realm!=1&&!connected){
                 // Soft horizon behind the original boundary, with a lowered
                 // center so it cannot cover any gameplay surface or road.
                 Func<float,float,float> relief=(x,z)=>{
@@ -111,7 +111,7 @@ namespace SealUnity
                 }
                 // Outside the invisible boundary: silhouettes add depth
                 // without obstructing the existing movement grid.
-                if(realm!=1)for(int j=0;j<3;j++){
+                if(realm!=1&&!connected)for(int j=0;j<3;j++){
                     var cliff=Geometry.Scan("Weathered background cliff",p.cliffPrefab,decor,V(side*(width*.5f+6+j*4),-1f,-depth*.32f+j*depth*.34f),R(random,6.8f,12.5f),p.cliffScan);
                     cliff.transform.localRotation=Quaternion.Euler(0,side*90+R(random,-25,25),0);
                 }

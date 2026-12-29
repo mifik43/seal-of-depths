@@ -86,6 +86,11 @@ namespace SealUnity
                 RenderSettings.fogColor=Color.Lerp(new Color(.12f,.18f,.31f),fog,day);
                 if(sky&&sky.HasProperty("_Exposure"))sky.SetFloat("_Exposure",sunExposure*Mathf.Lerp(.27f,1,day));
             }
+            if(visual&&game.Stream&&game.Stream.Active&&game.Hero){
+                var pos=game.Hero.transform.position;
+                var anchor=new Vector3((RealmOpenWorldLayout.CellIndex(pos.x)+.5f)*RealmOpenWorldLayout.Cell-RealmOpenWorldLayout.OriginX,0,(RealmOpenWorldLayout.CellIndex(pos.z)+.5f)*RealmOpenWorldLayout.Cell);
+                visual.transform.localPosition=Vector3.MoveTowards(visual.transform.localPosition,anchor,Time.deltaTime*12);
+            }
             float phase=Time.time*(water?.27f:.19f);
             int budget=RealmEnvironmentArt.Quality==0?3:6;
             for(int i=0;i<bodies.Count;i++){

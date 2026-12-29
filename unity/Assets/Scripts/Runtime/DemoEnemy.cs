@@ -10,6 +10,17 @@ namespace SealUnity
         public int MaxHp {get;private set;}
         public int Hp {get;private set;}
         public bool Boss {get;private set;}
+        public bool EliteGuard {get;private set;}
+        public void PreserveDungeonSavePosition(Vector3 legacyPosition)
+        {
+            SaveId=System.FormattableString.Invariant($"{Mathf.RoundToInt(transform.parent.position.x*100)}:{Mathf.RoundToInt(legacyPosition.x*100)}:{Mathf.RoundToInt(legacyPosition.z*100)}");
+        }
+        public void ConfigureDungeonGuard(string title,bool elite)
+        {
+            if(Boss)return;
+            Title=title;EliteGuard=elite;
+            if(elite)Hp=MaxHp=Mathf.Max(MaxHp,118);
+        }
         public Kingdom? RealmBoss {get;private set;}
         public bool Armoured=>RealmBoss==Kingdom.Underground&&armour>0;
         float armour,armourCycle=3,slow;
@@ -20,11 +31,11 @@ namespace SealUnity
         DemoBootstrap game;
         CharacterController body;
         Transform rig;
-        RealmVisualAvatar avatar;RealmFaunaArt.Rig fauna;
+        RealmVisualAvatar avatar;RealmFaunaArt.Rig fauna;RealmMonsterArt.Rig monster;
         string species;
         GameObject warning;
         Vector3 home;
-        float age,windup,cooldown,stagger,fall,gravity,stridePhase,walkBlend,strikePose;
+        float age,windup,cooldown,stagger,fall,gravity,stridePhase,walkBlend,strikePose,nextReplan;Vector3 waypoint;
         public static DemoEnemy Create(DemoBootstrap game,DemoPalette p,Transform zone,Vector3 position,bool boss,bool amber=false,Kingdom? realmBoss=null,string species=null)
         {
             var n=Geometry.Group(boss?"Moonstone guardian":"Crypt sentinel",zone,position);
@@ -35,7 +46,7 @@ namespace SealUnity
             if(boss)e.rig.localScale=Vector3.one*(realmBoss.HasValue?1.45f:amber?1.38f:1.25f);
             var r=e.rig;
             e.species=species;
-            if(species!=null){
+            if(species!=null&&!RealmMonsterArt.Recognized(species)){
                 GameObject prefab=species=="wolf"?p.wolfPrefab:species=="ram"?p.ramPrefab:p.dragonPrefab;
                 Material skin=species=="wolf"?p.wolfSkin:species=="ram"?p.ramSkin:p.dragonSkin;
                 e.fauna=RealmFaunaArt.Build(r,species,prefab,skin);
@@ -47,6 +58,10 @@ namespace SealUnity
                 }
             }
             if(e.fauna==null){
+                e.monster=RealmMonsterArt.Build(r,p,RealmMonsterArt.Kind(boss,amber,realmBoss,species));
+                if(e.monster!=null&&realmBoss==Kingdom.Sky)RealmWings.Create(r,p,true).Flying=true;
+            }
+            if(e.fauna==null&&e.monster==null){
             e.avatar=RealmVisualAvatar.Build(r,p,true,RealmVisualAvatar.Style.Veteran);
             RealmForgeArt.Build("helmet",e.avatar.Head,Vector3.zero,p);
             if(realmBoss==Kingdom.Sky)RealmWings.Create(r,p,true).Flying=true;
@@ -71,6 +86,13 @@ namespace SealUnity
                 Geometry.Lathe("Ground attack warning",new[]{new Vector2(1.95f,0),new Vector2(1.95f,.035f),new Vector2(1.78f,.035f),new Vector2(1.78f,0)},48),p.glow);
             e.warning.SetActive(false);
             return e;
+        }
+        public Vector3 HomePosition=>home;
+        public bool WildPredator=>species=="wolf";
+        public void RespawnAtHome(){
+            if(Boss||!Dead)return;
+            body.enabled=false;transform.position=home;fall=gravity=strikePose=0;rig.localRotation=Quaternion.identity;
+            Hp=MaxHp;Aggro=false;windup=cooldown=stagger=0;body.enabled=true;if(warning)warning.SetActive(false);
         }
         // Restoration is not combat; no XP, coins, sounds or reward callbacks.
         public void RestoreHealth(int health)
@@ -97,9 +119,13 @@ namespace SealUnity
             bool night=game.Atmosphere&&game.Atmosphere.IsNight&&species!="ram"&&!Boss;
             float distance=delta.magnitude;float reach=species=="dragon"?2.9f:RealmBoss==Kingdom.Earth?3.2f:RealmBoss==Kingdom.Water?2.8f:2.25f;bool visible=distance<(night?10.8f:9f)&&game.ClearSight(transform.position+Vector3.up*(body.height*.69f),hero.AimOrigin,transform,hero.transform);
             if(visible&&species!="ram")Aggro=true;
-            if(distance>15){Aggro=false;windup=0;}
+            if(distance>15||Boss&&RealmBoss.HasValue&&game.IsRealmDungeon&&hero.transform.position.z<RealmDungeonLayout.EndOfMaze){Aggro=false;windup=0;}
             bool chasing=Aggro&&!game.Progress.Defeated;
             Vector3 goal=chasing?hero.transform.position:home+new Vector3(Mathf.Sin(age*.6f)*1.3f,0,Mathf.Cos(age*.6f)*.8f);
+            if(chasing&&game.IsRealmDungeon&&!Boss&&!visible){
+                if(age>=nextReplan||Vector3.Distance(transform.position,waypoint)<.8f){waypoint=game.DungeonWaypoint(transform.position,goal);nextReplan=age+.45f;}
+                goal=waypoint;
+            }else nextReplan=0;
             Vector3 direction=goal-transform.position;direction.y=0;
             if(direction.sqrMagnitude>.04f)transform.rotation=Quaternion.RotateTowards(transform.rotation,Quaternion.LookRotation(direction),dt*250);
             float walk=0;
@@ -107,13 +133,13 @@ namespace SealUnity
                 windup-=dt;
                 if(windup<=0){
                     if(chasing&&distance<reach&&altitude<(RealmBoss==Kingdom.Water?3.5f:2.0f)&&game.ClearSight(transform.position+Vector3.up*(body.height*.69f),hero.AimOrigin,transform,hero.transform)){
-                        int strike=RealmBoss.HasValue?(RealmBoss==Kingdom.Sky?19:RealmBoss==Kingdom.Underground?29:23):Boss?24:species=="dragon"?21:species=="ram"?10:12;
+                        int strike=RealmBoss.HasValue?(RealmBoss==Kingdom.Sky?19:RealmBoss==Kingdom.Underground?29:23):Boss?24:EliteGuard?19:species=="dragon"?21:species=="ram"?10:12;
                         game.EnemyStrike(night?Mathf.CeilToInt(strike*1.15f):strike);
                     }
                     if(!gameObject.activeInHierarchy)return;
-                    cooldown=RealmBoss==Kingdom.Sky?.78f:Boss?1.15f:1.45f;
+                    cooldown=RealmBoss==Kingdom.Sky?.78f:Boss||EliteGuard?1.15f:1.45f;
                 }
-            }else if(chasing&&distance<reach-.38f&&altitude<(RealmBoss==Kingdom.Water?3.5f:2.0f)&&cooldown<=0&&visible){windup=RealmBoss==Kingdom.Sky?.46f:RealmBoss==Kingdom.Earth?1.1f:Boss?.8f:.62f;}
+            }else if(chasing&&distance<reach-.38f&&altitude<(RealmBoss==Kingdom.Water?3.5f:2.0f)&&cooldown<=0&&visible){windup=RealmBoss==Kingdom.Sky?.46f:RealmBoss==Kingdom.Earth?1.1f:Boss||EliteGuard?.8f:.62f;}
             else if(stagger<=0&&direction.magnitude>(chasing?1.5f:.25f)){walk=chasing?(Boss?2.1f:2.5f):.7f;}
             if(body.isGrounded&&gravity<0)gravity=-1.5f;gravity=Mathf.Max(-15,gravity-18*dt);
             if(night&&chasing)walk*=1.1f;if(slow>0)walk*=.55f;
@@ -126,6 +152,7 @@ namespace SealUnity
             float desired=windup>0?-105:cooldown>(Boss?.92f:1.22f)?64:-stride*.48f;
             strikePose=Mathf.Lerp(strikePose,desired,1-Mathf.Exp(-dt*(windup>0?9:18)));
             if(fauna!=null)fauna.Pose(age,walkBlend,windup>0?Mathf.Clamp01(1-windup):cooldown>1.0f?.8f:0,stridePhase,Aggro);
+            else if(monster!=null)monster.Pose(age,stridePhase,walkBlend,strikePose,windup>0,Aggro);
             else if(avatar){
                 avatar.Pose(stride,0,false,false);
                 avatar.RightArm.localRotation=Quaternion.Euler(strikePose,0,-8);

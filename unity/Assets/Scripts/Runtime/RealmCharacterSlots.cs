@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace SealUnity
 {
-    [Serializable] public sealed class RealmEnemySlot {public string id;public int hp;}
+    [Serializable] public sealed class RealmEnemySlot {public string id;public int hp;public long readyAt;}
     [Serializable] public sealed class RealmCorpseSlot {public int area;public float x,z;public string[] keys;public int[] counts;}
     [Serializable] public sealed class RealmCharacterSlotSave
     {
@@ -47,19 +47,20 @@ namespace SealUnity
         {
             if(s==null||s.schema!=1||s.slot!=slot||s.progress==null||s.campaign==null||s.errands==null||s.economy==null)return false;
             if(!Enum.IsDefined(typeof(DemoArea),s.area)||!Enum.IsDefined(typeof(Kingdom),s.realm)||!Enum.IsDefined(typeof(RealmClass),s.heroClass)||s.level<1||s.level>10000)return false;
-            if(!(s.utc>0&&Finite(s.x)&&Finite(s.z)&&Finite(s.yaw)&&Mathf.Abs(s.x)<=45&&Mathf.Abs(s.z)<=45&&s.enemies!=null&&s.enemies.Length<=512&&s.corpses!=null&&s.corpses.Length<=256))return false;
+            if(!(s.utc>0&&Finite(s.x)&&Finite(s.z)&&Finite(s.yaw)&&(s.area==(int)DemoArea.EarthWildlands?RealmOpenWorldLayout.SavePosition(s.x,s.z):Mathf.Abs(s.x)<=45&&Mathf.Abs(s.z)<=45)&&s.enemies!=null&&s.enemies.Length<=512&&s.corpses!=null&&s.corpses.Length<=256))return false;
             var ids=new HashSet<string>(StringComparer.Ordinal);
-            foreach(var e in s.enemies)if(e==null||string.IsNullOrEmpty(e.id)||e.id.Length>48||e.hp<0||e.hp>5000||!ids.Add(e.id))return false;
+            foreach(var e in s.enemies)if(e==null||string.IsNullOrEmpty(e.id)||e.id.Length>48||e.hp<0||e.hp>5000||e.readyAt<0||e.readyAt>1000000120L||e.hp>0&&e.readyAt!=0||!ids.Add(e.id))return false;
             foreach(var bag in s.corpses)if(!ValidCorpse(bag))return false;
             var progress=DemoProgress.RestoreState(s.progress);
             if(progress==null||s.level!=progress.Level||s.realm!=(int)progress.Character.Origin||s.heroClass!=(int)progress.Character.Class)return false;
             var world=RealmEconomy.RestoreState(s.economy);
-            return world!=null&&progress.Crafting.LastMinute<=world.GameMinutes&&
+            if(world!=null)foreach(var e in s.enemies)if(e.readyAt>world.GameMinutes+120)return false;
+            return world!=null&&progress.Crafting.LastMinute<=world.GameMinutes&&progress.HuntDay<=world.GameMinutes/1440&&
                 RealmCampaign.RestoreState(s.campaign,progress.Enlisted)!=null&&TownErrands.RestoreState(s.errands)!=null;
         }
         public static bool ValidCorpse(RealmCorpseSlot bag)
         {
-            if(bag==null||!Enum.IsDefined(typeof(DemoArea),bag.area)||!Finite(bag.x)||!Finite(bag.z)||Mathf.Abs(bag.x)>44||Mathf.Abs(bag.z)>44||
+            if(bag==null||!Enum.IsDefined(typeof(DemoArea),bag.area)||!Finite(bag.x)||!Finite(bag.z)||(bag.area==(int)DemoArea.EarthWildlands?!RealmOpenWorldLayout.SavePosition(bag.x,bag.z):Mathf.Abs(bag.x)>44||Mathf.Abs(bag.z)>44)||
                 bag.keys==null||bag.counts==null||bag.keys.Length==0||bag.keys.Length!=bag.counts.Length||bag.keys.Length>RealmEconomy.Catalog.Count)return false;
             var distinct=new HashSet<string>();
             for(int i=0;i<bag.keys.Length;i++){
@@ -149,6 +150,16 @@ namespace SealUnity
                     }
                     if(!found)throw new InvalidOperationException("Character backup recovery failed.");
                 }
+                var traveller=Make(0,RealmClass.Warrior,RealmRules.Bonus(Kingdom.Earth,RealmClass.Warrior));
+                traveller.area=(int)DemoArea.EarthWildlands;traveller.x=725;traveller.z=-148;traveller.enemies[0].readyAt=120;
+                if(!WriteIn(traveller,folder))throw new InvalidOperationException("Wilderness coordinates rejected.");
+                var route=Read(PathFor(0,folder),0);
+                if(route==null||route.x!=725||route.z!=-148||route.area!=(int)DemoArea.EarthWildlands||route.enemies[0].readyAt!=120)throw new InvalidOperationException("Wilderness coordinates did not persist.");
+                traveller.enemies[0].hp=1;
+                if(WriteIn(traveller,folder))throw new InvalidOperationException("Living creature has invalid respawn deadline.");
+                traveller.enemies[0].hp=0;traveller.z=900;
+                if(WriteIn(traveller,folder))throw new InvalidOperationException("Invalid outside-province position accepted.");
+
             }finally{if(Directory.Exists(folder))Directory.Delete(folder,true);}
         }
 

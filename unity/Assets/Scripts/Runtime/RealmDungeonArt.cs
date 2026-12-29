@@ -8,14 +8,17 @@ namespace SealUnity
     // The game owns encounters, traversal, relics and breath/flight mechanics.
     public static class RealmDungeonArt
     {
-        public const float Width=24f, Depth=36f;
-        public static readonly Vector3 Spawn=new Vector3(0,.12f,-13);
-        public static readonly Vector3 Boss=new Vector3(0,0,10);
-        public static readonly Vector3 Relic=new Vector3(0,0,15);
+        public const float Width=RealmDungeonLayout.Width, Depth=RealmDungeonLayout.Depth;
+        public static readonly Vector3 Spawn=RealmDungeonLayout.Spawn;
+        public static readonly Vector3 Boss=RealmDungeonLayout.Boss;
+        public static readonly Vector3 Relic=RealmDungeonLayout.Relic;
         static Vector3 V(float x,float y,float z)=>new Vector3(x,y,z);
 
-        public static void Build(Transform root,DemoPalette p,Kingdom realm)
+        // Returns the final seal barrier so gameplay may open it only after
+        // all 16 labyrinth guardians have been defeated. Decorative walls stay.
+        public static GameObject Build(Transform root,DemoPalette p,Kingdom realm)
         {
+            var layout=new RealmDungeonLayout(realm);
             Material floor,wall,trim;
             switch(realm){
                 case Kingdom.Earth: floor=p.cobble;wall=p.wall;trim=p.imperialRose;break;
@@ -24,28 +27,124 @@ namespace SealUnity
                 case Kingdom.Underground: floor=p.slate;wall=p.rockScan;trim=p.steel;break;
                 default:throw new ArgumentOutOfRangeException(nameof(realm));
             }
-            Geometry.MeshObject("Walkable dungeon slab",root,Vector3.zero,
-                Geometry.Terrain(Width,Depth,25,37,(x,z)=>0,.70f),floor,true);
-            Geometry.MeshObject("Processional path",root,V(0,.025f,0),
-                Geometry.Terrain(6,Depth-.8f,7,37,(x,z)=>0,.56f),realm==Kingdom.Sky?p.ivory:p.cobble);
-            // A physical, low parapet prevents leaving the authored dungeon.
-            // No overhead roof or opaque ceiling can obstruct the tactical camera.
-            foreach(int s in new[]{-1,1}){
-                Geometry.Box("Perimeter masonry",root,V(s*11.72f,.89f,0),V(.56f,1.78f,35.9f),wall,true);
-                Geometry.Box("End wall",root,V(0,.89f,s*17.73f),V(23.95f,1.78f,.54f),wall,true);
-                Geometry.Box("Parapet moulding",root,V(s*11.72f,1.76f,0),V(.79f,.18f,35.65f),trim);
+            Geometry.MeshObject("Deep walkable dungeon foundation",root,Vector3.zero,
+                Geometry.Terrain(Width,Depth,31,61,(x,z)=>0,.70f),floor,true);
+            foreach(int side in new[]{-1,1}){
+                MazeWall(root,V(side*19.72f,0,0),.56f,79.8f,wall,trim,realm,true);
+                MazeWall(root,V(0,0,side*39.73f),39.95f,.54f,wall,trim,realm,true);
             }
-            foreach(float z in new[]{-6f,3f}) Partition(root,z,p,wall,trim);
-            // All floor ornamentation is a render-only, thin raised mosaic.
-            // It never changes the collision surface or consumes traversal space.
-            ArenaSeal(root,V(0,.039f,10f),p,trim);
+            for(int y=0;y<RealmDungeonLayout.Rows;y++)for(int x=0;x<RealmDungeonLayout.Columns;x++){
+                var cell=new Vector2Int(x,y);var c=RealmDungeonLayout.Center(cell);
+                // Closed east/north links are the actual room dividers.
+                // Open links have a full-width clear interior for combat.
+                if(x<RealmDungeonLayout.Columns-1&&!layout.IsOpen(cell,cell+Vector2Int.right))
+                    MazeWall(root,c+V(4,0,0),.54f,8.05f,wall,trim,realm,false);
+                if(y<RealmDungeonLayout.Rows-1&&!layout.IsOpen(cell,cell+Vector2Int.up))
+                    MazeWall(root,c+V(0,0,4),8.05f,.54f,wall,trim,realm,false);
+            }
+            // Northern boss hall is inaccessible until the guardians are
+            // defeated. The side wings span the entire width to prevent bypass.
+            foreach(int side in new[]{-1,1})
+                MazeWall(root,V(side*11.57f,0,RealmDungeonLayout.EndOfMaze),16.85f,.74f,wall,trim,realm,true);
+            ImperialArchitecture.Portal(root,V(0,0,RealmDungeonLayout.EndOfMaze),p,7.7f,realm==Kingdom.Water?6.6f:4.4f,wall,trim);
+            var barrier=Geometry.Group("Final seal barrier",root,V(0,0,RealmDungeonLayout.EndOfMaze));
+            float panelHeight=realm==Kingdom.Water?5.55f:2.96f;
+            Geometry.Box("Sealed monumental gate",barrier.transform,V(0,panelHeight/2,0),V(6.32f,panelHeight,.46f),wall);
+            for(int i=0;i<9;i++)
+                Geometry.Box("Forged seal-gate rib",barrier.transform,V(-2.87f+i*.72f,panelHeight/2,-.27f),V(.11f,panelHeight-.14f,.12f),p.imperialGold);
+            Geometry.Box("Gold horizontal lock plate",barrier.transform,V(0,1.28f,-.33f),V(6.15f,.30f,.16f),p.imperialGold);
+            Geometry.Ball("Crown fragment lock",barrier.transform,V(0,1.28f,-.46f),V(.70f,.70f,.24f),p.glow);
+            // Underwater characters can swim above a low decorative wall.
+            // A tall invisible collision layer prevents skipping maze links.
+            float gateHeight=realm==Kingdom.Water?5.7f:3.2f;
+            ColliderBox(barrier.transform,V(0,gateHeight/2,0),V(6.4f,gateHeight,.72f));
+            ArenaSeal(root,V(0,.039f,RealmDungeonLayout.Boss.z),p,trim);
+            MakeRoomArt(root,p,realm,layout);
             switch(realm){
                 case Kingdom.Earth: BuildKingSink(root,p);break;
                 case Kingdom.Sky: BuildSkyForge(root,p);break;
                 case Kingdom.Water: BuildSenate(root,p);break;
                 case Kingdom.Underground: BuildFoundry(root,p);break;
             }
-            RealmEnvironmentArt.Dungeon(root,p,(int)realm);
+            DepthLighting(root,p,realm);
+            return barrier;
+        }
+
+        static void MazeWall(Transform root,Vector3 at,float width,float depth,Material wall,Material trim,Kingdom realm,bool perimeter)
+        {
+            float h=realm==Kingdom.Water?5.55f:perimeter?2.45f:2.16f;float collisionH=h;
+            var n=Geometry.Group(perimeter?"Grounded cavern parapet":"Solid labyrinth partition",root,at).transform;
+            Geometry.Box("Weathered wall face",n,V(0,h*.5f,0),V(width,h,depth),wall);
+            Geometry.Box("Chiseled wall coping",n,V(0,h-.06f,0),V(width+.14f,.22f,depth+.14f),trim);
+            // The collision footprint matches the rendered partition; its
+            // vertical extension exists solely to respect underwater traversal.
+            ColliderBox(n,V(0,collisionH*.5f,0),V(width,collisionH,depth));
+        }
+
+        static void MakeRoomArt(Transform root,DemoPalette p,Kingdom realm,RealmDungeonLayout layout)
+        {
+            // Reserve centre and two diagonal corners for combat, rest and
+            // breathing stations. Motifs at the other corners are walkable.
+            for(int i=0;i<layout.MainPath.Count;i++){
+                var c=RealmDungeonLayout.Center(layout.MainPath[i]);
+                if(i%3==0){
+                    Material badge=realm==Kingdom.Earth?p.imperialRose:realm==Kingdom.Sky?p.roofTeal:realm==Kingdom.Water?p.windowBlue:p.steel;
+                    Geometry.MeshObject("Worn ceremonial route mosaic",root,c+V(0,.034f,0),
+                        RibbonRing(1.02f,.13f,24,4),badge);
+                }
+                if(i%2!=0)continue;
+                DecorateCorner(root,c+V(2.72f,0,-2.72f),p,realm,i);
+            }
+            for(int i=0;i<layout.BranchCells.Count;i++){
+                var c=RealmDungeonLayout.Center(layout.BranchCells[i]);
+                if(i%2==0)DecorateCorner(root,c+V(-2.72f,0,2.72f),p,realm,i);
+            }
+        }
+
+        static void DecorateCorner(Transform r,Vector3 at,DemoPalette p,Kingdom realm,int motif)
+        {
+            if(realm==Kingdom.Earth){
+                if(motif%3==0)Pillar(r,at,1.9f,.23f,p.ivory,p.imperialGold);
+                else Lantern(r,at,p,p.wall);
+            }else if(realm==Kingdom.Sky){
+                Profile("Jade bell pedestal",r,at,p.ivory,16,
+                    new Vector2(.42f,0),new Vector2(.30f,.18f),new Vector2(.16f,.66f),new Vector2(.35f,.86f));
+                Geometry.Ball("Aerial route pearl",r,at+V(0,1.08f,0),V(.39f,.39f,.39f),p.glow);
+            }else if(realm==Kingdom.Water)Coral(r,at,p,motif%3==0);
+            else{
+                Profile("Faceted ember mineral",r,at,p.imperialGold,7,
+                    new Vector2(.31f,0),new Vector2(.39f,.28f),new Vector2(.25f,.76f),new Vector2(.02f,1.16f));
+                Geometry.Ball("Warm forge jewel",r,at+V(.34f,.15f,.31f),V(.24f,.27f,.24f),p.glow);
+            }
+        }
+
+        static void DepthLighting(Transform r,DemoPalette p,Kingdom realm)
+        {
+            var n=Geometry.Group("Soft directional dungeon illumination",r,Vector3.zero);
+            n.transform.localRotation=Quaternion.Euler(55,-38,0);
+            var light=n.AddComponent<Light>();light.type=LightType.Directional;
+            light.color=realm==Kingdom.Water?new Color(.39f,.72f,.91f):realm==Kingdom.Sky?new Color(.83f,.92f,1):new Color(1,.83f,.67f);
+            light.intensity=realm==Kingdom.Underground?.92f:1.04f;light.shadows=LightShadows.Hard;
+            // Keep realtime light count bounded independently of maze size.
+            foreach(int side in new[]{-1,1}){
+                var l=Geometry.Group("Boss chamber ambient glow",r,V(side*8f,2.6f,RealmDungeonLayout.Boss.z)).AddComponent<Light>();
+                l.type=LightType.Point;l.color=realm==Kingdom.Water?new Color(.17f,.71f,.91f):new Color(1,.56f,.25f);
+                l.intensity=1.30f;l.range=8f;l.shadows=LightShadows.None;
+            }
+            if(realm==Kingdom.Water&&p.causticOverlay){
+                var overlay=Geometry.MeshObject("Moving seabed light across the full labyrinth",r,V(0,.047f,0),
+                    Geometry.Terrain(Width-.25f,Depth-.25f,3,3,(x,z)=>0,.5f),p.causticOverlay);
+                overlay.GetComponent<Renderer>().shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+            if(realm!=Kingdom.Sky&&p.cliffPrefab)
+                foreach(int side in new[]{-1,1})for(int i=0;i<5;i++){
+                    var cliff=Geometry.Scan("Distant natural cavern profile",p.cliffPrefab,r,V(side*26.0f,-.35f,-32+i*16),7.3f,p.cliffScan);
+                    cliff.transform.localRotation=Quaternion.Euler(0,side*90+i*7,0);
+                    foreach(var renderer in cliff.GetComponentsInChildren<Renderer>(true)){
+                        var detail=renderer.gameObject.AddComponent<RealmDetailDensity>();detail.Target=renderer;
+                        renderer.enabled=RealmEnvironmentArt.Quality==2;
+                    }
+                }
         }
 
         static GameObject Profile(string name,Transform root,Vector3 pos,Material mat,int sides,params Vector2[] rows)
@@ -65,18 +164,6 @@ namespace SealUnity
             Geometry.Cylinder("Pier crown",root,at+V(0,h,0),radius*1.38f,.12f,trim);
             Geometry.Cylinder("Pier plinth",root,at+V(0,.10f,0),radius*1.40f,.09f,trim);
             ColliderBox(root,at+V(0,h*.5f,0),V(radius*2.35f,h,radius*2.35f));
-        }
-
-        static void Partition(Transform root,float z,DemoPalette p,Material wall,Material trim)
-        {
-            // Centre opening from x=-3.48 to +3.48. Even the widest ornament
-            // remains outside x±3 and does not interfere with enemy wayfinding.
-            foreach(int s in new[]{-1,1}){
-                Geometry.Box("Dividing chamber wing",root,V(s*7.7f,.77f,z),V(7.98f,1.54f,.66f),wall,true);
-                Geometry.Box("Partition cornice",root,V(s*7.7f,1.53f,z),V(8.13f,.19f,.86f),trim);
-                ColliderBox(root,V(s*4.04f,1.325f,z),V(.89f,2.65f,.89f));
-            }
-            ImperialArchitecture.Portal(root,V(0,0,z),p,8.68f,4.40f,wall,trim);
         }
 
         static Mesh RibbonRing(float radius,float width,int segments,int pieces=1)
@@ -118,32 +205,19 @@ namespace SealUnity
 
         static void BuildKingSink(Transform r,DemoPalette p)
         {
-            // Collapsed royal gallery: tapered marble columns and broken
-            // vault ribs frame the path without closing the dungeon overhead.
-            foreach(int s in new[]{-1,1}){
-                for(int i=0;i<3;i++){
-                    float z=-13+i*5.1f;
-                    Pillar(r,V(s*8.7f,0,z),2.1f+i*.29f,.42f,p.wall,p.imperialGold);
-                    Lantern(r,V(s*5.7f,0,z+1.25f),p,p.ivory);
-                }
-                var ruin=Geometry.Group("Ruin of the royal arcade",r,V(s*9.15f,0,10.6f)).transform;
-                Pillar(ruin,V(-1.5f,0,0),3.05f,.39f,p.ivory,p.imperialGold);
-                Pillar(ruin,V(1.5f,0,0),3.05f,.39f,p.ivory,p.imperialGold);
-                Geometry.MeshObject("Fallen royal arcade crown",ruin,V(0,3.0f,0),
-                    ImperialArt.ArchTrim(1.84f,.30f,.39f),p.ivory);
-                Geometry.Scan("Weathered royal palace rubble",p.rockPrefab,r,V(s*8.4f,0,-1.62f),1.25f,p.rockScan,true);
-                var fall=Profile("Fallen fluted column segment",r,V(s*9.1f,.4f,5.75f),p.ivory,16,
-                    new Vector2(.45f,0),new Vector2(.40f,.18f),new Vector2(.35f,1.65f),
-                    new Vector2(.42f,1.80f));
-                fall.transform.localRotation=Quaternion.Euler(0,0,s*78);
-                fall.AddComponent<MeshCollider>().sharedMesh=fall.GetComponent<MeshFilter>().sharedMesh;
-                // Gold/rose imperial tomb plaques on the rear corners.
-                Geometry.Box("Broken memorial stele",r,V(s*7.9f,1.1f,16.75f),V(2.0f,2.2f,.43f),p.imperialRose,true);
-                Geometry.Box("Gilded memorial inset",r,V(s*7.9f,1.3f,16.50f),V(1.55f,1.5f,.07f),p.imperialGold);
+            // Ruined royal throne crypt on both flanks of the boss arena.
+            foreach(int side in new[]{-1,1}){
+                var n=Geometry.Group("Ruined royal gallery",r,V(side*10.1f,0,31)).transform;
+                Pillar(n,V(-1.6f,0,0),3.12f,.41f,p.ivory,p.imperialGold);
+                Pillar(n,V(1.6f,0,0),3.12f,.41f,p.ivory,p.imperialGold);
+                ImperialArchitecture.Portal(n,V(0,0,0),p,4.10f,4.20f,p.wall,p.imperialGold);
+                Lantern(r,V(side*7.2f,0,27.8f),p,p.ivory);
+                Geometry.Scan("Weathered throne gallery rubble",p.rockPrefab,r,V(side*14.5f,0,34.4f),1.25f,p.rockScan,true);
+                Geometry.Box("Broken memorial stele",r,V(side*7.9f,1.1f,39.12f),V(2.0f,2.2f,.43f),p.imperialRose,true);
+                Geometry.Box("Gilded memorial inset",r,V(side*7.9f,1.3f,38.85f),V(1.55f,1.5f,.07f),p.imperialGold);
             }
-            // Royal crest backdrop stands behind, never in front of relic spot.
-            Geometry.Box("Sealed throne-wall niche",r,V(0,1.30f,17.42f),V(4.65f,2.60f,.18f),p.imperialRose);
-            Geometry.MeshObject("Regent's broken gilded arch",r,V(0,1.65f,17.28f),
+            Geometry.Box("Lost regent throne-wall niche",r,V(0,1.30f,39.34f),V(4.65f,2.60f,.18f),p.imperialRose);
+            Geometry.MeshObject("Regent's broken gilded arch",r,V(0,1.65f,39.2f),
                 ImperialArt.ArchTrim(2.05f,.28f,.24f),p.imperialGold);
         }
 
@@ -195,18 +269,12 @@ namespace SealUnity
 
         static void BuildSkyForge(Transform r,DemoPalette p)
         {
-            foreach(int s in new[]{-1,1}){
-                SkyPavilion(r,V(s*8.3f,0,-10.65f),p);
-                SkyPavilion(r,V(s*8.8f,0,12.1f),p);
-                foreach(float z in new[]{-2.7f,6.35f}){
-                    var n=Geometry.Group("Flight beacon brazier",r,V(s*6.8f,0,z)).transform;
-                    Lantern(n,Vector3.zero,p,p.ivory);
-                    Geometry.MeshObject("Luminous aerial sigil",n,V(0,.04f,0),RibbonRing(.72f,.11f,28),p.imperialGold);
-                }
-                // Outside the colliding parapet, suspended rocks silhouette
-                // the open air without risking navigation.
-                foreach(float z in new[]{-14f,1f,14f})
-                    Profile("Suspended floating shard",r,V(s*13.8f,-3.0f,z),p.rockScan,12,
+            foreach(int side in new[]{-1,1}){
+                SkyPavilion(r,V(side*9.5f,0,29.4f),p);
+                SkyPavilion(r,V(side*14.0f,0,36.1f),p);
+                Lantern(r,V(side*6.4f,0,34.9f),p,p.ivory);
+                foreach(float z in new[]{-31f,-13f,5f,23f,37f})
+                    Profile("Suspended floating shard",r,V(side*23.3f,-3.0f,z),p.rockScan,12,
                         new Vector2(.03f,0),new Vector2(.78f,1.3f),new Vector2(1.4f,2.6f),
                         new Vector2(1.22f,3.35f),new Vector2(.10f,3.7f));
             }
@@ -236,14 +304,14 @@ namespace SealUnity
 
         static void BuildSenate(Transform r,DemoPalette p)
         {
-            foreach(int s in new[]{-1,1}){
-                for(int i=0;i<4;i++){
-                    var at=V(s*8.5f,0,-13+i*8.8f);
+            foreach(int side in new[]{-1,1}){
+                for(int i=0;i<3;i++){
+                    var at=V(side*(9f+i*3.2f),0,26.8f+i*4.2f);
                     Pillar(r,at,2.55f,.45f,p.imperialTeal,p.imperialGold);
-                    Coral(r,at+V(s*1.15f,0,.9f),p,(i%2)==0);
+                    Coral(r,at+V(side*1.15f,0,.9f),p,(i%2)==0);
                 }
-                for(int i=0;i<4;i++) SenateBench(r,V(s*(6.40f+(i%2)*2.5f),0,6.4f+(i/2)*3.3f),s*(30+i*10),p);
-                var n=Geometry.Group("Collapsed domed senate shrine",r,V(s*8.9f,0,15.2f)).transform;
+                for(int i=0;i<4;i++)SenateBench(r,V(side*(7.1f+(i%2)*2.5f),0,29.4f+(i/2)*3.3f),side*(30+i*10),p);
+                var n=Geometry.Group("Collapsed domed senate shrine",r,V(side*9.2f,0,37.4f)).transform;
                 Profile("Circular antique foundation",n,Vector3.zero,p.wall,24,
                     new Vector2(1.26f,0),new Vector2(1.26f,.18f),new Vector2(.96f,.32f),new Vector2(.94f,1.35f));
                 Profile("Blue curved ceremonial dome",n,V(0,1.35f,0),p.windowBlue,28,
@@ -271,24 +339,20 @@ namespace SealUnity
 
         static void BuildFoundry(Transform r,DemoPalette p)
         {
-            foreach(int s in new[]{-1,1}){
-                Furnace(r,V(s*8.75f,0,-11.25f),p);
-                Furnace(r,V(s*8.50f,0,12.65f),p);
-                // Side trenches are visual ember channels, not a navigation
-                // trap; actual harmful mechanics belong to the encounter code.
-                foreach(float z in new[]{-2.3f,6.3f}){
-                    Geometry.Box("Ember channel",r,V(s*10.15f,.04f,z),V(1.15f,.045f,4.0f),p.glow);
+            foreach(int side in new[]{-1,1}){
+                Furnace(r,V(side*9.3f,0,28.6f),p);
+                Furnace(r,V(side*13.8f,0,36.2f),p);
+                foreach(float z in new[]{28.2f,34.3f}){
+                    Geometry.Box("Luminous side ember channel",r,V(side*17.1f,.04f,z),V(1.15f,.045f,4.0f),p.glow);
                     foreach(float x in new[]{-.68f,.68f})
-                        Geometry.Box("Iron channel curb",r,V(s*10.15f+x,.13f,z),V(.15f,.24f,4.12f),p.steel);
-                    var n=Geometry.Group("Heavy smithing station",r,V(s*7.0f,0,z)).transform;
+                        Geometry.Box("Iron channel curb",r,V(side*17.1f+x,.13f,z),V(.15f,.24f,4.12f),p.steel);
+                    var n=Geometry.Group("Heavy smithing station",r,V(side*6.9f,0,z)).transform;
                     Profile("Granite anvil footing",n,Vector3.zero,p.wall,16,
                         new Vector2(.78f,0),new Vector2(.78f,.18f),new Vector2(.57f,.34f),new Vector2(.52f,.83f));
                     Geometry.Box("Forged steel anvil block",n,V(0,.98f,0),V(1.35f,.33f,.71f),p.steel,true);
                     Geometry.Box("Anvil horn",n,V(.76f,1.02f,0),V(.40f,.22f,.41f),p.steel,false,V(0,0,17));
                     ColliderBox(n,V(0,.46f,0),V(1.25f,.92f,1.25f));
                 }
-                Geometry.Box("Inlaid foundry rail",r,V(s*2.95f,.045f,-9.6f),V(.10f,.04f,9.3f),p.steel);
-                Geometry.Box("Terminating rail",r,V(s*2.95f,.045f,-1.45f),V(.10f,.04f,5.45f),p.steel);
             }
         }
     }

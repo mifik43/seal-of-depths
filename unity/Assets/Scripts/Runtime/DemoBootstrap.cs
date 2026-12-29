@@ -7,7 +7,6 @@ using UnityEngine.Rendering.Universal;
 
 namespace SealUnity
 {
-    public enum DemoArea { Town, Ruins, Forest, Vault, EarthCapital, SkyCapital, WaterCapital, UndergroundCapital, Crossroads, AshSteppe, SkyFragments, CoralCathedrals, RootMines, EarthDungeon, SkyDungeon, WaterDungeon, UndergroundDungeon, SaltFord, HoneyOutpost, WindHarbor, CloudGardens, PearlTown, SaltCupolas, OreTown, HammerGarrison }
     public sealed class DemoBootstrap : MonoBehaviour
     {
         [SerializeField] DemoPalette palette;
@@ -22,6 +21,7 @@ namespace SealUnity
         bool loadingSlot;float characterSaveElapsed;
         RealmCreationHud creator;
         readonly Dictionary<string,int> savedEnemyHealth=new Dictionary<string,int>();
+        readonly Dictionary<string,long> wildRespawn=new Dictionary<string,long>(StringComparer.Ordinal);
         readonly HashSet<DemoEnemy> restoredActors=new HashSet<DemoEnemy>();
         readonly List<RealmCorpseSlot> pendingCorpses=new List<RealmCorpseSlot>();
         readonly Dictionary<DemoInteractable,DemoArea> corpseAreas=new Dictionary<DemoInteractable,DemoArea>();
@@ -113,6 +113,8 @@ namespace SealUnity
             return new Dictionary<string,int>{{"ash",3},{"leather",2}};
         }
         readonly DemoEnemy[] realmGuardians=new DemoEnemy[4];
+        readonly List<DemoEnemy>[] realmDungeonGuards={new List<DemoEnemy>(),new List<DemoEnemy>(),new List<DemoEnemy>(),new List<DemoEnemy>()};
+        readonly RealmDungeonLayout[] dungeonLayouts=new RealmDungeonLayout[4];
         public FirstPersonHero Hero {get;private set;}
         public DemoWorld SceneWorld {get;private set;}
         public RealmLivingAtmosphere Atmosphere{get;private set;}
@@ -122,18 +124,20 @@ namespace SealUnity
         readonly HashSet<DemoEnemy> frontierEnemies=new HashSet<DemoEnemy>();
         float blessingReady;
         public DemoArea Area {get;private set;}
+        public RealmSeamlessWorld Stream{get;private set;}
+        public bool IsEarthWildland=>Area==DemoArea.EarthWildlands;
         public bool InRuins=>Area==DemoArea.Ruins;
-        public bool InCombatZone=>Area==DemoArea.Ruins||Area==DemoArea.Forest||Area==DemoArea.Vault||IsRealmDungeon||IsOuter;
+        public bool InCombatZone=>Area==DemoArea.Ruins||Area==DemoArea.Forest||Area==DemoArea.Vault||IsRealmDungeon||IsOuter||IsEarthWildland;
         public bool IsCapital=>(int)Area>=(int)DemoArea.EarthCapital&&(int)Area<=(int)DemoArea.UndergroundCapital;
         public bool IsRegion=>(int)Area>=(int)DemoArea.Crossroads&&(int)Area<=(int)DemoArea.RootMines;
         public bool IsOuter=>IsRegion&&Area!=DemoArea.Crossroads;
         public bool IsRealmDungeon=>(int)Area>=(int)DemoArea.EarthDungeon&&(int)Area<=(int)DemoArea.UndergroundDungeon;
         public bool IsMinorTown=>(int)Area>=(int)DemoArea.SaltFord&&(int)Area<=(int)DemoArea.HammerGarrison;
         public int CurrentTown=>IsMinorTown?(int)Area-(int)DemoArea.SaltFord:-1;
-        public Kingdom LocalRealm=>IsMinorTown?RealmTowns.Realm(CurrentTown):IsCapital?(Kingdom)((int)Area-(int)DemoArea.EarthCapital):IsRealmDungeon?(Kingdom)((int)Area-(int)DemoArea.EarthDungeon):IsOuter?(Kingdom)((int)Area-(int)DemoArea.AshSteppe):(Progress.Character?.Origin??Kingdom.Earth);
-        public float ZoneOffset=>IsMinorTown?1700+CurrentTown*100:IsCapital?400+(int)LocalRealm*100:IsRegion?800+((int)Area-(int)DemoArea.Crossroads)*100:IsRealmDungeon?1300+(int)LocalRealm*100:Area==DemoArea.Ruins?100:Area==DemoArea.Forest?200:Area==DemoArea.Vault?300:0;
+        public Kingdom LocalRealm=>IsEarthWildland?Kingdom.Earth:IsMinorTown?RealmTowns.Realm(CurrentTown):IsCapital?(Kingdom)((int)Area-(int)DemoArea.EarthCapital):IsRealmDungeon?(Kingdom)((int)Area-(int)DemoArea.EarthDungeon):IsOuter?(Kingdom)((int)Area-(int)DemoArea.AshSteppe):(Progress.Character?.Origin??Kingdom.Earth);
+        public float ZoneOffset=>IsEarthWildland?RealmOpenWorldLayout.OriginX:IsMinorTown?1700+CurrentTown*100:IsCapital?400+(int)LocalRealm*100:IsRegion?800+((int)Area-(int)DemoArea.Crossroads)*100:IsRealmDungeon?1300+(int)LocalRealm*100:Area==DemoArea.Ruins?100:Area==DemoArea.Forest?200:Area==DemoArea.Vault?300:0;
         public bool InWater=>Area==DemoArea.WaterCapital||Area==DemoArea.CoralCathedrals||Area==DemoArea.WaterDungeon||(IsMinorTown&&LocalRealm==Kingdom.Water);
-        public bool CanFlyHere=>Area==DemoArea.Town||Area==DemoArea.Forest||Area==DemoArea.EarthCapital||Area==DemoArea.SkyCapital||Area==DemoArea.SkyFragments||Area==DemoArea.Crossroads||Area==DemoArea.AshSteppe||(IsMinorTown&&(LocalRealm==Kingdom.Earth||LocalRealm==Kingdom.Sky));
+        public bool CanFlyHere=>IsEarthWildland||Area==DemoArea.Town||Area==DemoArea.Forest||Area==DemoArea.EarthCapital||Area==DemoArea.SkyCapital||Area==DemoArea.SkyFragments||Area==DemoArea.Crossroads||Area==DemoArea.AshSteppe||(IsMinorTown&&(LocalRealm==Kingdom.Earth||LocalRealm==Kingdom.Sky));
         public bool CreationOpen=>Progress.Character==null;
         public void CreateCharacter(RealmCharacter c,string name=null)
         {
@@ -161,6 +165,7 @@ namespace SealUnity
         }
         GameObject ActiveRoot()
         {
+            if(IsEarthWildland)return Stream?.Root;
             if(IsMinorTown)return SceneWorld.MinorTowns[CurrentTown];
             if(IsCapital)return SceneWorld.Capitals[(int)LocalRealm];
             if(IsRegion)return SceneWorld.Regions[(int)Area-(int)DemoArea.Crossroads];
@@ -175,6 +180,7 @@ namespace SealUnity
             if(root&&bag.Count>0){
                 var pos=Hero.transform.position;pos.y=.12f;
                 if(Area==DemoArea.Forest)pos.y=ImperialFrontier.Height(pos.x-200,pos.z)+.12f;
+                if(IsEarthWildland)pos.y=Stream.FloorAt(pos.x,pos.z)+.12f;
                 var corpse=Geometry.Group("Satchel of the fallen hero",root.transform,root.transform.InverseTransformPoint(pos));
                 Geometry.Ball("Fallen adventurer's satchel",corpse.transform,new Vector3(0,.15f,0),new Vector3(.65f,.30f,.44f),palette.leather);
                 var marker=DemoInteractable.Bind(corpse,DemoInteraction.Corpse,"Вернуть снаряжение с места гибели",new Vector3(0,.45f,0),new Vector3(1.6f,1.3f,1.6f));corpses[marker]=bag;corpseAreas[marker]=Area;
@@ -185,33 +191,105 @@ namespace SealUnity
         }
         void PrepareArea(DemoArea area)
         {
-            if(IsMinorTown){bool first=!SceneWorld.MinorTowns[CurrentTown];SceneWorld.EnsureMinorTown(CurrentTown);if(first)SpawnResources(SceneWorld.MinorTowns[CurrentTown].transform,(int)Area,LocalRealm);return;}
-            if(IsCapital){bool first=!SceneWorld.Capitals[(int)LocalRealm];SceneWorld.EnsureCapital(LocalRealm);if(first)SpawnMarkets(LocalRealm);return;}
-            if(IsRegion){
-                int i=(int)Area-(int)DemoArea.Crossroads;
+            if((int)area>=(int)DemoArea.SaltFord&&(int)area<=(int)DemoArea.HammerGarrison){
+                int town=(int)area-(int)DemoArea.SaltFord;bool first=!SceneWorld.MinorTowns[town];
+                SceneWorld.EnsureMinorTown(town);if(first)SpawnResources(SceneWorld.MinorTowns[town].transform,(int)area,RealmTowns.Realm(town));return;
+            }
+            if((int)area>=(int)DemoArea.EarthCapital&&(int)area<=(int)DemoArea.UndergroundCapital){
+                var realm=(Kingdom)((int)area-(int)DemoArea.EarthCapital);bool first=!SceneWorld.Capitals[(int)realm];
+                SceneWorld.EnsureCapital(realm);if(first)SpawnMarkets(realm);return;
+            }
+            if((int)area>=(int)DemoArea.Crossroads&&(int)area<=(int)DemoArea.RootMines){
+                int i=(int)area-(int)DemoArea.Crossroads;
                 bool first=!SceneWorld.Regions[i];SceneWorld.EnsureRegion(i);
                 if(first&&i>0){
-                    var root=SceneWorld.Regions[i].transform;SpawnResources(root,(int)Area,LocalRealm);
-                    RealmTownActor.AddRoadWorkers(root,this,palette,LocalRealm);
-                    enemies.Add(DemoEnemy.Create(this,palette,root,new Vector3(-2,0,-1),false,species:LocalRealm==Kingdom.Earth?"wolf":LocalRealm==Kingdom.Sky?"dragon":null));
-                    enemies.Add(DemoEnemy.Create(this,palette,root,new Vector3(2,0,9),false,species:LocalRealm==Kingdom.Earth?"ram":null));
+                    var realm=(Kingdom)(i-1);var root=SceneWorld.Regions[i].transform;SpawnResources(root,(int)area,realm);
+                    RealmTownActor.AddRoadWorkers(root,this,palette,realm);
+                    enemies.Add(DemoEnemy.Create(this,palette,root,new Vector3(-2,0,-1),false,species:realm==Kingdom.Earth?"wolf":realm==Kingdom.Sky?"dragon":null));
+                    enemies.Add(DemoEnemy.Create(this,palette,root,new Vector3(2,0,9),false,species:realm==Kingdom.Earth?"ram":null));
                 }
             }
-            if(IsRealmDungeon){
-                int i=(int)LocalRealm;SceneWorld.EnsureRealmDungeon(LocalRealm);
+            if((int)area>=(int)DemoArea.EarthDungeon&&(int)area<=(int)DemoArea.UndergroundDungeon){
+                int i=(int)area-(int)DemoArea.EarthDungeon;var realm=(Kingdom)i;SceneWorld.EnsureRealmDungeon(realm);
                 if(!realmGuardians[i]){
                     var root=SceneWorld.RealmDungeons[i].transform;
-                    enemies.Add(DemoEnemy.Create(this,palette,root,new Vector3(-1.6f,0,-9),false));
-                    enemies.Add(DemoEnemy.Create(this,palette,root,new Vector3(2,0,0),false));
-                    realmGuardians[i]=DemoEnemy.Create(this,palette,root,new Vector3(0,0,10),true,false,LocalRealm);
+                    var layout=dungeonLayouts[i]=new RealmDungeonLayout(realm);
+                    string model=realm==Kingdom.Earth?"sentinel":realm==Kingdom.Sky?"moon":realm==Kingdom.Water?"tide":"ember";
+                    foreach(var plan in layout.Guards){
+                        var e=DemoEnemy.Create(this,palette,root,plan.Position,false,species:model);
+                        if(plan.LegacyIdPosition.HasValue)e.PreserveDungeonSavePosition(plan.LegacyIdPosition.Value);
+                        e.ConfigureDungeonGuard(DungeonGuardTitle(realm,plan.Elite,plan.Ordinal),plan.Elite);
+                        realmDungeonGuards[i].Add(e);enemies.Add(e);
+                    }
+                    realmGuardians[i]=DemoEnemy.Create(this,palette,root,RealmDungeonLayout.Boss,true,false,realm);
+                    realmGuardians[i].PreserveDungeonSavePosition(RealmDungeonLayout.BossLegacyId);
                     enemies.Add(realmGuardians[i]);
                 }
             }
         }
-        public string AreaName=>IsMinorTown?RealmTowns.Names[CurrentTown]:IsCapital?RealmRules.Capital(LocalRealm):IsRegion?RealmLore.Region((int)Area-(int)DemoArea.Crossroads):IsRealmDungeon?RealmLore.Dungeon(LocalRealm):Area==DemoArea.Ruins?"Лунные руины":Area==DemoArea.Forest?"Берёзовая слобода":Area==DemoArea.Vault?"Янтарная обитель":"Речная Гавань";
-        public string QuestText=>IsMinorTown?"Местные жители · репутация "+Errands.Reputation(CurrentTown):Area==DemoArea.Crossroads?"Присяга: "+RealmLore.Recruiter(Progress.Character?.Origin??Kingdom.Earth):
-            IsCapital||IsRealmDungeon?Campaign.Quest(LocalRealm):
+        // Streaming preloads nearby authored locations without changing hero,
+        // campaign, position, clock, or the currently selected logical area.
+        public GameObject StreamedSite(DemoArea area,bool enable){
+            if(!RealmOpenWorldLayout.Supports(area)||area==DemoArea.EarthWildlands)return null;
+            if(enable)PrepareArea(area);
+            GameObject zone=area==DemoArea.EarthCapital?SceneWorld.Capitals[0]:area==DemoArea.AshSteppe?SceneWorld.Regions[1]:SceneWorld.MinorTowns[area==DemoArea.SaltFord?0:1];
+            if(zone&&zone.activeSelf!=enable)zone.SetActive(enable);
+            if(zone&&enable){if(area!=DemoArea.AshSteppe)RealmTownActor.BindGuides(zone.transform,this,false);RestoreEnemies();}
+            return zone;
+        }
+        public void RegisterWildEnemy(DemoEnemy enemy){
+            if(enemy&&!enemies.Contains(enemy)){enemies.Add(enemy);RestoreEnemies();}
+        }
+        public void CheckWildRespawn(DemoEnemy enemy){
+            if(!enemy||!enemy.Dead||!Stream||!Stream.IsWildAnimal(enemy)||!wildRespawn.TryGetValue(enemy.SaveId,out long ready)||Economy.GameMinutes<ready)return;
+            if(Vector3.Distance(Hero.transform.position,enemy.HomePosition)<28)return;
+            wildRespawn.Remove(enemy.SaveId);enemy.RespawnAtHome();SaveCharacter();
+        }
+        public void StreamedVisit(DemoArea area){
+            if(Stream==null||!Stream.Active||!Progress.Enlisted||!RealmOpenWorldLayout.Supports(area)||Area==area)return;
+            Area=area;if(area!=DemoArea.EarthWildlands)StreamedSite(area,true);
+            RestoreAreaObjects();RestoreCorpses();Message=AreaName;SaveCharacter();
+        }
+        static string DungeonGuardTitle(Kingdom k,bool elite,int ordinal)
+        {
+            if(k==Kingdom.Earth)return elite?"Гвардеец Регента":ordinal%2==0?"Проклятый часовой":"Страж забытой канцелярии";
+            if(k==Kingdom.Sky)return elite?"Крылатый караульный":ordinal%2==0?"Небесный страж":"Слуга Звонаря";
+            if(k==Kingdom.Water)return elite?"Сенатский глубинник":ordinal%2==0?"Утопленный часовой":"Страж жемчужной печати";
+            return elite?"Тяжёлый страж Литейни":ordinal%2==0?"Проклятый литейщик":"Рудный караульный";
+        }
+        public Vector3 DungeonWaypoint(Vector3 from,Vector3 target){
+            if(!IsRealmDungeon||dungeonLayouts[(int)LocalRealm]==null)return target;
+            var offset=new Vector3(ZoneOffset,0,0);
+            return dungeonLayouts[(int)LocalRealm].PursuitWaypoint(from-offset,target-offset)+offset;
+        }
+        public int DungeonGuardsRemaining(Kingdom k)
+        {
+            int remaining=0;foreach(var guard in realmDungeonGuards[(int)k])if(guard&&!guard.Dead)remaining++;
+            return remaining;
+        }
+        bool DungeonGateReady(Kingdom k)=>RealmDungeonLayout.GateReady(realmGuardians[(int)k]!=null,DungeonGuardsRemaining(k));
+        string DungeonObjective(Kingdom k)
+        {
+            if(Campaign.HasFragment(k))return "Фрагмент найден · вернись к выходу";
+            int remaining=DungeonGuardsRemaining(k);
+            if(remaining>0)return "Лабиринт · осталось стражей: "+remaining+" / "+realmDungeonGuards[(int)k].Count;
+            return realmGuardians[(int)k]&&realmGuardians[(int)k].Dead?"Забери северный фрагмент":"Врата открыты · одолей "+RealmLore.Boss(k);
+        }
+        void SyncDungeonGate(Kingdom k)
+        {
+            int i=(int)k;bool open=DungeonGateReady(k);var gate=SceneWorld.RealmDungeonGates[i];
+            if(gate&&gate.activeSelf==open){gate.SetActive(!open);if(Hud)Hud.InvalidateMap();}
+            var boss=realmGuardians[i];if(boss&&boss.gameObject.activeSelf!=open)boss.gameObject.SetActive(open);
+        }
+        public string AreaName=>IsEarthWildland?"Земные просторы":IsMinorTown?RealmTowns.Names[CurrentTown]:IsCapital?RealmRules.Capital(LocalRealm):IsRegion?RealmLore.Region((int)Area-(int)DemoArea.Crossroads):IsRealmDungeon?RealmLore.Dungeon(LocalRealm):Area==DemoArea.Ruins?"Лунные руины":Area==DemoArea.Forest?"Берёзовая слобода":Area==DemoArea.Vault?"Янтарная обитель":"Речная Гавань";
+        public string QuestText=>IsEarthWildland?RoadCaption():IsMinorTown?"Местные жители · репутация "+Errands.Reputation(CurrentTown):Area==DemoArea.Crossroads?"Присяга: "+RealmLore.Recruiter(Progress.Character?.Origin??Kingdom.Earth):
+            IsRealmDungeon?DungeonObjective(LocalRealm):IsCapital?Campaign.Quest(LocalRealm):
             IsOuter?RealmLore.FieldMission(LocalRealm)+(Campaign.HasEvidence(LocalRealm)?" · выполнено":""):Progress.Completed?Progress.FrontierQuest:Progress.Quest;
+        string RoadCaption(){
+            if(!Hero)return "Имперские дороги";
+            var p=Hero.transform.position;var site=RealmOpenWorldLayout.Nearest(p.x,p.z);
+            return Progress.HuntActive?"Охота: "+Progress.HuntKills+"/"+DemoProgress.HuntGoal+" · "+site.Name:site.Name+" · "+Mathf.RoundToInt(site.Distance(p.x,p.z))+" м";
+        }
         public string Message {get;private set;}="Добро пожаловать в Речную Гавань.";
         public string QualityName => quality==0?"Экономный":quality==1?"Сбалансированный":"Высокий";
         int quality=2;
@@ -268,6 +346,12 @@ namespace SealUnity
                 case DemoInteraction.Corpse:
                     if(corpses.TryGetValue(item,out var bag)&&Progress.GrantMaterials(bag)){corpses.Remove(item);corpseAreas.Remove(item);Destroy(item.gameObject);Message="Вещи возвращены."; }else Message="Рюкзак переполнен.";
                     break;
+                case DemoInteraction.HuntingBoard:
+                    if(LocalRealm!=Kingdom.Earth||!IsCapital&&!IsMinorTown||!Progress.Enlisted)return;
+                    if(Progress.ClaimHunt(Economy.GameMinutes))Message="Приказ исполнен · 140 XP, 90 монет. Следующий приказ завтра.";
+                    else if(Progress.AcceptHunt(Economy.GameMinutes))Message="Охота начата: найди трёх волков в Земных просторах. Вернись к приказу.";
+                    else Message=Progress.HuntActive?"Волки: "+Progress.HuntKills+"/"+DemoProgress.HuntGoal+". После охоты вернись к приказу.":"Сегодня приказ уже исполнен.";
+                    SaveCharacter();break;
                 case DemoInteraction.Temple:
                     Progress.Restore();Hero.RefillAir();Message="Храм восстановил силы.";break;
                 case DemoInteraction.SenateChoice:
@@ -318,10 +402,11 @@ namespace SealUnity
                 case DemoInteraction.ToRealmDungeon:
                     if(!IsCapital||LocalRealm!=item.targetRealm)return;
                     if(!Campaign.Briefed(item.targetRealm)){Message="Сначала получи приказ у "+RealmLore.Recruiter(item.targetRealm);return;}
-                    Enter(DungeonArea(item.targetRealm));Message=RealmLore.Dungeon(item.targetRealm)+" · "+RealmLore.BossMechanic(item.targetRealm);break;
+                    Enter(DungeonArea(item.targetRealm));Message=RealmLore.Dungeon(item.targetRealm)+" · "+DungeonObjective(item.targetRealm);break;
                 case DemoInteraction.RealmRelic:
                     if(!IsRealmDungeon||LocalRealm!=item.targetRealm)return;
                     var boss=realmGuardians[(int)item.targetRealm];
+                    if(!DungeonGateReady(item.targetRealm)){Message="Сначала одолей всех стражей лабиринта: "+DungeonGuardsRemaining(item.targetRealm);return;}
                     if(!Campaign.Recover(item.targetRealm,boss&&boss.Dead)){Message=boss&&boss.Dead?"Фрагмент уже взят.":"Печать охраняет "+RealmLore.Boss(item.targetRealm);return;}
                     if(item.loot)item.loot.SetActive(false);Progress.Reward(125,75);Progress.GrantMaterials(RealmReward(item.targetRealm));
                     Message=Campaign.SealComplete?"Дело №1: Печать собрана и подтверждает право на власть. Светомира предали; он обещал вернуться. След ведёт в Сенат.":"Часть Печати найдена: "+Campaign.Parts+"/4.";break;
@@ -481,19 +566,28 @@ namespace SealUnity
         public void EnemyDefeated(DemoEnemy e)
         {
             int before=Progress.Level;
-            Progress.Reward(e==amberGuardian?180:e.Boss?100:45,e==amberGuardian?55:e.Boss?30:14);
+            Progress.Reward(e==amberGuardian?180:e.Boss?100:e.EliteGuard?70:45,e==amberGuardian?55:e.Boss?30:e.EliteGuard?24:14);
             if(frontierEnemies.Contains(e))Progress.FrontierKill();
-            Message=e.Title+" повержен. "+(Progress.Level>before?"НОВЫЙ УРОВЕНЬ! Открой «Герой».":"Опыт и монеты получены.");SaveCharacter();
+            if(Stream&&Stream.IsWildAnimal(e)){
+                wildRespawn[e.SaveId]=Math.Min(1000000120L,Economy.GameMinutes+120);
+                if(e.WildPredator)Progress.RecordHuntKill();
+            }
+            Message=e.Title+" повержен. "+(Progress.Level>before?"НОВЫЙ УРОВЕНЬ! Открой «Навыки».":"Опыт и монеты получены.");
+            if(IsRealmDungeon&&realmDungeonGuards[(int)LocalRealm].Contains(e)){SyncDungeonGate(LocalRealm);Message+=" · "+DungeonObjective(LocalRealm);if(DungeonGateReady(LocalRealm))Message+=" · "+RealmLore.BossMechanic(LocalRealm);}
+            SaveCharacter();
         }
         public void ResetLocation()
         {
-            Vector3 at=IsMinorTown?new Vector3(ZoneOffset,.12f,-14):IsCapital?new Vector3(ZoneOffset,.12f,-10):IsRegion||IsRealmDungeon?new Vector3(ZoneOffset,.12f,-13):
+            Vector3 at=IsEarthWildland?new Vector3(450,RealmOpenWorldLayout.Height(450,0)+.16f,0):IsMinorTown?new Vector3(ZoneOffset,.12f,-14):IsCapital?new Vector3(ZoneOffset,.12f,-10):IsRealmDungeon?RealmDungeonLayout.Spawn+new Vector3(ZoneOffset,0,0):IsRegion?new Vector3(ZoneOffset,.12f,-13):
                 Area==DemoArea.Vault?DemoWorld.VaultSpawn:Area==DemoArea.Forest?DemoWorld.ForestSpawn:Area==DemoArea.Ruins?DemoWorld.RuinSpawn:DemoWorld.TownSpawn;
             Hero.Teleport(at,0);
         }
         void Enter(DemoArea area)
         {
             if(Atmosphere)Atmosphere.Exit();else Atmosphere=gameObject.AddComponent<RealmLivingAtmosphere>();
+            if(Stream)Stream.End();
+            bool seamless=RealmOpenWorldLayout.Supports(area)&&Progress.Enlisted;
+            if(seamless&&!Stream){Stream=gameObject.AddComponent<RealmSeamlessWorld>();Stream.Initialize(this,palette);}
             Area=area;
             SceneWorld.Town.SetActive(area==DemoArea.Town);SceneWorld.Ruins.SetActive(area==DemoArea.Ruins);
             SceneWorld.Forest.SetActive(area==DemoArea.Forest);SceneWorld.Vault.SetActive(area==DemoArea.Vault);
@@ -532,12 +626,19 @@ namespace SealUnity
                 RenderSettings.ambientSkyColor=new Color(.34f,.31f,.40f);RenderSettings.fogColor=new Color(.12f,.10f,.15f);RenderSettings.fogDensity=.018f;
             }
             RefreshSceneLights();RenderSettings.fogMode=FogMode.ExponentialSquared;SceneWorld.SetTactical(Hero.Tactical);Physics.SyncTransforms();ResetLocation();
-            RestoreEnemies();RestoreAreaObjects();RestoreCorpses();
+            if(seamless)Stream.Begin();
+            RestoreEnemies();
+            if(IsRealmDungeon){
+                if(Campaign.HasFragment(LocalRealm))foreach(var guard in realmDungeonGuards[(int)LocalRealm])if(guard&&!guard.Dead)guard.RestoreHealth(0);
+                SyncDungeonGate(LocalRealm);Physics.SyncTransforms();
+            }
+            RestoreAreaObjects();RestoreCorpses();
             bool openSky=!ruins&&!InWater&&area!=DemoArea.UndergroundCapital&&area!=DemoArea.RootMines&&!(IsMinorTown&&LocalRealm==Kingdom.Underground);
-            Atmosphere.Enter(this,palette,ActiveRoot().transform,openSky,InWater&&!IsRealmDungeon);
+            Atmosphere.Enter(this,palette,seamless?Stream.Root.transform:ActiveRoot().transform,openSky,InWater&&!IsRealmDungeon);
         }
         void RefreshSceneLights()
         {
+            if(Stream&&Stream.Active){Stream.RefreshLight(quality);return;}
             Light main=null;
             foreach(var l in GetComponentsInChildren<Light>(false))if(l.type==LightType.Directional){
                 if(!main||l.intensity>main.intensity)main=l;
@@ -553,7 +654,7 @@ namespace SealUnity
                 var enemiesToSave=new Dictionary<string,int>(savedEnemyHealth,StringComparer.Ordinal);
                 foreach(var e in enemies)if(e&&!string.IsNullOrEmpty(e.SaveId))enemiesToSave[e.SaveId]=e.Hp;
                 var enemyRecords=new List<RealmEnemySlot>();
-                foreach(var e in enemiesToSave)enemyRecords.Add(new RealmEnemySlot{id=e.Key,hp=e.Value});
+                foreach(var e in enemiesToSave)enemyRecords.Add(new RealmEnemySlot{id=e.Key,hp=e.Value,readyAt=e.Value==0&&wildRespawn.TryGetValue(e.Key,out long ready)?ready:0});
                 var bags=new List<RealmCorpseSlot>(pendingCorpses);
                 foreach(var entry in corpses){
                     var marker=entry.Key;if(!marker||!corpseAreas.TryGetValue(marker,out var area))continue;
@@ -564,7 +665,7 @@ namespace SealUnity
                 var pos=Hero.transform.position;var character=Progress.Character;
                 var data=new RealmCharacterSlotSave{slot=ActiveSlot,name=RealmCharacterSlots.CleanName(ActiveName,ActiveSlot),
                     area=(int)Area,realm=(int)character.Origin,heroClass=(int)character.Class,level=Progress.Level,
-                    utc=DateTimeOffset.UtcNow.ToUnixTimeSeconds(),x=Mathf.Clamp(pos.x-ZoneOffset,-45,45),z=Mathf.Clamp(pos.z,-45,45),
+                    utc=DateTimeOffset.UtcNow.ToUnixTimeSeconds(),x=IsEarthWildland?pos.x-ZoneOffset:Mathf.Clamp(pos.x-ZoneOffset,-45,45),z=IsEarthWildland?pos.z:Mathf.Clamp(pos.z,-45,45),
                     yaw=Hero.transform.eulerAngles.y,offlineRemainder=offlineRemainder,
                     progress=Progress.ExportState(),campaign=Campaign.ExportState(),errands=Errands.ExportState(),economy=Economy.ExportState(),
                     enemies=enemyRecords.ToArray(),corpses=bags.ToArray()};
@@ -581,12 +682,12 @@ namespace SealUnity
                     var campaign=progress==null?null:RealmCampaign.RestoreState(save.campaign,progress.Enlisted);
                     var errands=TownErrands.RestoreState(save.errands);
                     var economy=RealmEconomy.RestoreState(save.economy);
-                    if(progress==null||campaign==null||errands==null||economy==null||progress.Crafting.LastMinute>economy.GameMinutes||
+                    if(progress==null||campaign==null||errands==null||economy==null||progress.Crafting.LastMinute>economy.GameMinutes||progress.HuntDay>economy.GameMinutes/1440||
                         save.level!=progress.Level||save.realm!=(int)progress.Character.Origin||save.heroClass!=(int)progress.Character.Class)continue;
-                    var registry=new Dictionary<string,int>(StringComparer.Ordinal);bool invalid=false;
+                    var registry=new Dictionary<string,int>(StringComparer.Ordinal);var respawns=new Dictionary<string,long>(StringComparer.Ordinal);bool invalid=false;
                     foreach(var enemy in save.enemies){
-                        if(enemy==null||string.IsNullOrEmpty(enemy.id)||enemy.id.Length>48||enemy.hp<0||enemy.hp>5000||registry.ContainsKey(enemy.id)){invalid=true;break;}
-                        registry.Add(enemy.id,enemy.hp);
+                        if(enemy==null||string.IsNullOrEmpty(enemy.id)||enemy.id.Length>48||enemy.hp<0||enemy.hp>5000||enemy.readyAt<0||enemy.readyAt>economy.GameMinutes+120||enemy.hp>0&&enemy.readyAt!=0||registry.ContainsKey(enemy.id)){invalid=true;break;}
+                        registry.Add(enemy.id,enemy.hp);if(enemy.readyAt>0)respawns.Add(enemy.id,enemy.readyAt);
                     }
                     if(invalid)continue;
                     var bagRecords=new List<RealmCorpseSlot>();
@@ -598,11 +699,12 @@ namespace SealUnity
                     ActiveSlot=slot;ActiveName=RealmCharacterSlots.CleanName(save.name,slot);offlineRemainder=Mathf.Clamp(save.offlineRemainder,0,999);
                     AdvanceIdle(DateTimeOffset.UtcNow.ToUnixTimeSeconds()-save.utc);
                     savedEnemyHealth.Clear();foreach(var enemy in registry)savedEnemyHealth.Add(enemy.Key,enemy.Value);
+                    wildRespawn.Clear();foreach(var enemy in respawns)wildRespawn.Add(enemy.Key,enemy.Value);
                     restoredActors.Clear();pendingCorpses.Clear();pendingCorpses.AddRange(bagRecords);
                     Hero.ApplyCharacter(progress.Character);
                     var area=(DemoArea)save.area;
                     if(progress.Defeated){progress.Restore();area=CapitalArea(progress.Character.Origin);}
-                    if(area==DemoArea.Forest&&!progress.Completed||area==DemoArea.Vault&&!progress.VaultUnlocked)
+                    if(area==DemoArea.Forest&&!progress.Completed||area==DemoArea.Vault&&!progress.VaultUnlocked||area==DemoArea.EarthWildlands&&!progress.Enlisted)
                         area=CapitalArea(progress.Character.Origin);
                     Enter(area);
                     if((int)area==save.area)TryRestorePosition(save.x,save.z,save.yaw);
@@ -614,17 +716,21 @@ namespace SealUnity
             }
             loadingSlot=false;return false;
         }
-        float Ground(float x,float z)=>Area==DemoArea.Town?DemoWorld.Height(x,z):Area==DemoArea.Forest?ImperialFrontier.Height(x,z):0;
+        float Ground(float x,float z)=>IsEarthWildland?Stream.FloorAt(RealmOpenWorldLayout.OriginX+x,z):Area==DemoArea.Town?DemoWorld.Height(x,z):Area==DemoArea.Forest?ImperialFrontier.Height(x,z):0;
         void TryRestorePosition(float x,float z,float yaw)
         {
-            float halfX=IsCapital?32: IsMinorTown?18:IsRegion?23:IsRealmDungeon?11:Area==DemoArea.Town?34:Area==DemoArea.Ruins?7:Area==DemoArea.Forest?18:11;
-            float halfZ=IsCapital?30:IsMinorTown?20:IsRegion?22:IsRealmDungeon?17:Area==DemoArea.Town?30:Area==DemoArea.Ruins?11:Area==DemoArea.Forest?18:17;
-            if(Mathf.Abs(x)>halfX||Mathf.Abs(z)>halfZ)return;
+            float halfX=IsCapital?32: IsMinorTown?18:IsRegion?23:IsRealmDungeon?19.2f:Area==DemoArea.Town?34:Area==DemoArea.Ruins?7:Area==DemoArea.Forest?18:11;
+            float halfZ=IsCapital?30:IsMinorTown?20:IsRegion?22:IsRealmDungeon?39.2f:Area==DemoArea.Town?30:Area==DemoArea.Ruins?11:Area==DemoArea.Forest?18:17;
+            if(IsEarthWildland){
+                if(!RealmOpenWorldLayout.SavePosition(x,z))return;
+                Stream.SyncAt(new Vector3(ZoneOffset+x,0,z),true);
+            }else if(Mathf.Abs(x)>halfX||Mathf.Abs(z)>halfZ||IsRealmDungeon&&z>=RealmDungeonLayout.EndOfMaze&&!DungeonGateReady(LocalRealm))return;
             var at=new Vector3(ZoneOffset+x,Ground(x,z)+.12f,z);
             var controller=Hero.Body;controller.enabled=false;Physics.SyncTransforms();
             bool blocked=Physics.CheckCapsule(at+Vector3.up*.39f,at+Vector3.up*1.41f,.29f,~0,QueryTriggerInteraction.Ignore);
             controller.enabled=true;
             if(!blocked)Hero.Teleport(at,yaw);
+            else if(IsEarthWildland)Stream.SyncAt(Hero.transform.position,true);
         }
         void RestoreEnemies()
         {
@@ -649,7 +755,13 @@ namespace SealUnity
             for(int i=pendingCorpses.Count-1;i>=0;i--){
                 var record=pendingCorpses[i];if(record.area!=(int)Area)continue;
                 var bag=new Dictionary<string,int>();for(int j=0;j<record.keys.Length;j++)bag.Add(record.keys[j],record.counts[j]);
-                var n=Geometry.Group("Satchel of the fallen hero",root.transform,new Vector3(record.x,Ground(record.x,record.z)+.12f,record.z));
+                var loc=new Vector3(record.x,Ground(record.x,record.z)+.12f,record.z);
+                if(IsRealmDungeon){
+                    Physics.SyncTransforms();var world=loc+new Vector3(ZoneOffset,0,0);
+                    if(record.z>=RealmDungeonLayout.EndOfMaze&&!DungeonGateReady(LocalRealm)||Physics.CheckCapsule(world+Vector3.up*.39f,world+Vector3.up*1.41f,.29f,~0,QueryTriggerInteraction.Ignore))
+                        loc=RealmDungeonLayout.SafeGround(record.x,record.z,DungeonGateReady(LocalRealm))+Vector3.up*.12f;
+                }
+                var n=Geometry.Group("Satchel of the fallen hero",root.transform,loc);
                 Geometry.Ball("Fallen adventurer's satchel",n.transform,new Vector3(0,.15f,0),new Vector3(.65f,.30f,.44f),palette.leather);
                 var marker=DemoInteractable.Bind(n,DemoInteraction.Corpse,"Вернуть снаряжение с места гибели",new Vector3(0,.45f,0),new Vector3(1.6f,1.3f,1.6f));
                 corpses.Add(marker,bag);corpseAreas.Add(marker,Area);pendingCorpses.RemoveAt(i);

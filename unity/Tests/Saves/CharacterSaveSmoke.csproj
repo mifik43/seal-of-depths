@@ -5,4 +5,6 @@
 <Compile Include="../../Assets/Scripts/Runtime/DemoProgress.cs" Link="DemoProgress.cs"/>
 <Compile Include="../../Assets/Scripts/Runtime/RealmCampaign.cs" Link="RealmCampaign.cs"/>
 <Compile Include="../../Assets/Scripts/Runtime/RealmTowns.cs" Link="RealmTowns.cs"/>
+<Compile Include="../../Assets/Scripts/Runtime/DemoArea.cs" Link="DemoArea.cs"/>
+<Compile Include="../../Assets/Scripts/Runtime/RealmOpenWorldLayout.cs" Link="RealmOpenWorldLayout.cs"/>
 </ItemGroup></Project>

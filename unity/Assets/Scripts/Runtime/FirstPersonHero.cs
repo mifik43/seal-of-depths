@@ -35,9 +35,9 @@ namespace SealUnity
         int ascendFinger=-1,descendFinger=-1;
         public bool CanAdjustHeight=>Game.Progress.Character!=null&&(Game.InWater?RealmRules.CanSwim(Game.Progress.Character.Origin):Game.CanFlyHere&&Game.Progress.Crafting.WingLift(Game.Progress.Character.Origin,Game.Progress.Character.Wings)>0);
         public string HeightCaption=>Game.InWater?"Глубина "+Mathf.Max(0,4.2f-transform.position.y).ToString("0.0")+" м":"Высота "+Mathf.Max(0,transform.position.y).ToString("0.0")+" м";
-        float FloorHeight()=>Game.Area==DemoArea.Forest?ImperialFrontier.Height(transform.position.x-200,transform.position.z):Game.Area==DemoArea.Town?DemoWorld.Height(transform.position.x,transform.position.z):0;
+        float FloorHeight()=>Game.IsEarthWildland?Game.Stream.FloorAt(transform.position.x,transform.position.z):Game.Area==DemoArea.Forest?ImperialFrontier.Height(transform.position.x-200,transform.position.z):Game.Area==DemoArea.Town?DemoWorld.Height(transform.position.x,transform.position.z):0;
         float MaxFlightHeight=>Game.Area==DemoArea.Town||Game.Area==DemoArea.Forest?3f:Game.IsMinorTown?5f:12f;
-        public void ClearInput(){moveFinger=lookFinger=attackFinger=ascendFinger=descendFinger=-1;moveVector=Vector2.zero;lookTravel=0;}
+        public void ClearInput(){moveFinger=lookFinger=attackFinger=ascendFinger=descendFinger=-1;moveVector=Vector2.zero;lookTravel=0;horizontalVelocity=Vector3.zero;}
         void VerticalCommand(int direction,float step)
         {
             if(direction==0||!CanAdjustHeight)return;
@@ -88,7 +88,8 @@ namespace SealUnity
             foreach(var r in fullRig.GetComponentsInChildren<Renderer>())r.shadowCastingMode=Tactical?UnityEngine.Rendering.ShadowCastingMode.On:UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
             RefillAir();
         }
-        float gait,orbit;
+        float gait,orbit,targetOrbit,cameraDistance=-1,smoothFocusY,focusVelocity,walkBlend,swingDuration=.35f;
+        Vector3 horizontalVelocity;Quaternion attackFacing;bool faceAttack;
         readonly RaycastHit[] cameraHits=new RaycastHit[32];
         public DemoInteractable Target {get;private set;}
         public DemoEnemy NearEnemy {get;private set;}
@@ -144,7 +145,7 @@ namespace SealUnity
         public void ToggleCamera()=>SetTactical(!Tactical,true);
         void SetTactical(bool value,bool persist)
         {
-            Tactical=value;
+            Tactical=value;cameraDistance=-1;smoothFocusY=transform.position.y+.62f;focusVelocity=0;targetOrbit=orbit;
             if(persist)PlayerPrefs.SetInt("seal_camera_mode",value?1:0);
             foreach(var r in fullRig.GetComponentsInChildren<Renderer>())r.shadowCastingMode=value?UnityEngine.Rendering.ShadowCastingMode.On:UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
             weapon.gameObject.SetActive(!value);
@@ -155,15 +156,21 @@ namespace SealUnity
         {
             if(Tactical){
                 var offset=Quaternion.Euler(0,orbit,0)*new Vector3(0,8.9f,-5.7f);
-                var focus=transform.position+Vector3.up*.62f;
+                float y=transform.position.y+.62f;
+                if(cameraDistance<0||Mathf.Abs(smoothFocusY-y)>2)smoothFocusY=y;
+                else smoothFocusY=Mathf.SmoothDamp(smoothFocusY,y,ref focusVelocity,.09f);
+                var focus=new Vector3(transform.position.x,smoothFocusY,transform.position.z);
                 var desired=transform.position+offset;var delta=desired-focus;
                 float distance=delta.magnitude;
                 int count=Physics.SphereCastNonAlloc(focus,.22f,delta.normalized,cameraHits,distance,~0,QueryTriggerInteraction.Ignore);
                 for(int i=0;i<count;i++){var hit=cameraHits[i];
                     if(hit.collider.transform.IsChildOf(transform)||hit.collider.GetComponentInParent<DemoEnemy>()||hit.collider.GetComponentInParent<DemoInteractable>())continue;
-                    distance=Mathf.Min(distance,Mathf.Max(1.4f,hit.distance-.22f));
+                    distance=Mathf.Min(distance,Mathf.Max(.30f,hit.distance-.12f));
                 }
-                Eyes.transform.position=focus+delta.normalized*distance;
+                // Move inward immediately to avoid walls; ease outward so
+                // the view does not snap while passing successive columns.
+                cameraDistance=cameraDistance<0||distance<cameraDistance?distance:Mathf.MoveTowards(cameraDistance,distance,Time.deltaTime*9);
+                Eyes.transform.position=focus+delta.normalized*cameraDistance;
                 Eyes.transform.rotation=Quaternion.LookRotation(focus-Eyes.transform.position,Vector3.up);
                 Eyes.fieldOfView=57;
             }else{
@@ -172,11 +179,11 @@ namespace SealUnity
                 Eyes.fieldOfView=73;
             }
         }
-        public void Face(Vector3 target){var d=target-transform.position;d.y=0;if(d.sqrMagnitude>.001f)transform.rotation=Quaternion.LookRotation(d);}
+        public void Face(Vector3 target){var d=target-transform.position;d.y=0;if(d.sqrMagnitude>.001f){attackFacing=Quaternion.LookRotation(d);faceAttack=true;}}
         public void Teleport(Vector3 at,float yaw)
         {
             Body.enabled=false;transform.SetPositionAndRotation(at,Quaternion.Euler(0,yaw,0));Body.enabled=true;
-            vertical=0;speed=0;guard=dodge=0;Flying=Swimming=landing=false;RefillAir();Pitch=0;ClearInput();NearEnemy=LockedEnemy=null;ApplyCamera();Target=null;
+            vertical=0;speed=0;walkBlend=0;faceAttack=false;cameraDistance=-1;smoothFocusY=at.y+.62f;guard=dodge=0;Flying=Swimming=landing=false;RefillAir();Pitch=0;ClearInput();NearEnemy=LockedEnemy=null;ApplyCamera();Target=null;
         }
         void Update()
         {
@@ -210,7 +217,7 @@ namespace SealUnity
                 if(Input.GetKeyDown(KeyCode.Space))Dodge();
                 if(Input.GetKeyDown(KeyCode.H))Game.Drink();
             }else{movement=Vector2.zero;look=Vector2.zero;usePressed=false;ClearInput();}
-            if(Tactical)orbit+=look.x;
+            if(Tactical){targetOrbit+=look.x;orbit=Mathf.LerpAngle(orbit,targetOrbit,1-Mathf.Exp(-Time.deltaTime*15));}
             else{transform.Rotate(0,look.x,0);Pitch=Mathf.Clamp(Pitch-look.y,-82,82);}
 
             movement=Vector2.ClampMagnitude(movement,1);
@@ -226,7 +233,7 @@ namespace SealUnity
                 flightWear+=Time.deltaTime;if(flightWear>15){flightWear=0;craft.WearWings(w);}
                 if(Stamina<=0||craft.WingLift(Game.Progress.Character.Origin,w)<=0){Flying=false;vertical=0;Game.SetMessage("Крылья устали. Посадка.");}
             }else Stamina=Mathf.Clamp(Stamina+Time.deltaTime*(Running?-19f:13f),0,100);
-            speed=Mathf.MoveTowards(speed,wanted*movement.magnitude,Time.deltaTime*14f);
+            float dt=Mathf.Min(Time.deltaTime,.08f);
             if(Body.isGrounded&&vertical<0)vertical=-1.8f;
             vertical=Mathf.Max(-30,vertical-18f*Time.deltaTime);
             if(!Game.CanFlyHere)Flying=false;
@@ -235,22 +242,33 @@ namespace SealUnity
             if(!Game.InWater)Swimming=false;
             if(wings)wings.Flying=Flying;
             Vector3 direction=Tactical?Quaternion.Euler(0,orbit,0)*new Vector3(movement.x,0,movement.y):transform.right*movement.x+transform.forward*movement.y;
-            if(Tactical&&direction.sqrMagnitude>.01f&&!Dodging&&swing<=0)transform.rotation=Quaternion.RotateTowards(transform.rotation,Quaternion.LookRotation(direction),Time.deltaTime*650);
-            var horizontal=direction.normalized*speed;
-            Body.Move(((Dodging?dodgeDirection*7.5f:horizontal)+Vector3.up*vertical)*Time.deltaTime);
+            if(Tactical&&!Dodging){
+                if(faceAttack&&swing>0)transform.rotation=Quaternion.RotateTowards(transform.rotation,attackFacing,dt*900);
+                else {faceAttack=false;if(direction.sqrMagnitude>.01f)transform.rotation=Quaternion.RotateTowards(transform.rotation,Quaternion.LookRotation(direction),dt*540);}
+            }
+            var destination=direction.normalized*wanted*movement.magnitude;
+            horizontalVelocity=Vector3.MoveTowards(horizontalVelocity,destination,dt*(movement.sqrMagnitude>.01f?16:21));
+            if(Dodging)horizontalVelocity=Vector3.zero;
+            var before=transform.position;
+            Body.Move(((Dodging?dodgeDirection*7.5f:horizontalVelocity)+Vector3.up*vertical)*dt);
+            var travelled=transform.position-before;travelled.y=0;
+            speed=travelled.magnitude/Mathf.Max(.001f,dt);
             if(transform.position.y<-9)Game.ResetLocation();
             if(Game.InWater&&transform.position.y<4.2f){
                 Air=Mathf.Max(0,Air-Time.deltaTime);
                 airWear+=Time.deltaTime;if(airWear>25){airWear=0;Game.Progress.Crafting.WearAirGear();Air=Mathf.Min(Air,MaxAir);}
                 if(Air<=0){airTick+=Time.deltaTime;if(airTick>1){airTick=0;Game.Drown();}}
             }else RefillAir();
-            swing=Mathf.Max(0,swing-Time.deltaTime);
-            weapon.localRotation=RealmForgeArt.ViewPose(Game.Progress.Character.Class,swing>0?1-swing/.35f:0,Guarding,Time.time);
-            if(movement.sqrMagnitude>.01f&&Body.isGrounded)weapon.localPosition=new Vector3(.43f,-.41f+Mathf.Sin(Time.time*(Running?12:8))*.018f,.76f);
-            else weapon.localPosition=new Vector3(.43f,-.41f,.76f);
-            gait+=Time.deltaTime*(Running?12:8);
-            float stride=Mathf.Sin(gait)*Mathf.Clamp01(speed/3)*30;
-            avatar.Pose(stride,swing>0?1-swing/.35f:0,Guarding,Flying||Swimming);
+            swing=Mathf.Max(0,swing-Time.deltaTime);float attack=swing>0?1-swing/swingDuration:0;
+            var cls=Game.Progress.Character.Class;
+            weapon.localRotation=RealmForgeArt.ViewPose(cls,attack,Guarding,Time.time);
+            walkBlend=Mathf.MoveTowards(walkBlend,Mathf.Clamp01(speed/3.3f),dt*5);
+            gait+=dt*Mathf.Lerp(0,Running?12:8,walkBlend);
+            var wantedWeapon=new Vector3(.43f,-.41f+(Body.isGrounded?Mathf.Sin(gait)*.018f*walkBlend:0),.76f);
+            weapon.localPosition=Vector3.Lerp(weapon.localPosition,wantedWeapon,1-Mathf.Exp(-dt*15));
+            float stride=Mathf.Sin(gait)*walkBlend*30;
+            avatar.Pose(stride,attack,Guarding,Flying||Swimming);
+            avatar.PoseClassAttack(cls,attack,Guarding,Flying||Swimming);
             ApplyCamera();
             UpdateTarget();if(LockedEnemy&&(!LockedEnemy.gameObject.activeInHierarchy||LockedEnemy.Dead||Vector3.Distance(transform.position,LockedEnemy.transform.position)>12))LockedEnemy=null;NearEnemy=LockedEnemy?LockedEnemy:Game.FindEnemy(8f,false);
             if(usePressed)UseTarget();
@@ -323,7 +341,9 @@ namespace SealUnity
             if(!magic&&Stamina<cost)return;
             if(magic&&!Game.Progress.SpendMana(12)){Game.SetMessage("Мало маны.");return;}
             if(!magic)Stamina=Mathf.Max(0,Stamina-cost);
-            attackCooldown=RealmCombatRules.AttackCooldown(Game.Progress.Character.Agility,Game.Progress.Character.Class==RealmClass.Duelist,magic)*Game.Progress.TalentAttackScale;lastCooldown=attackCooldown;swing=.35f;guard=0;
+            attackCooldown=RealmCombatRules.AttackCooldown(Game.Progress.Character.Agility,Game.Progress.Character.Class==RealmClass.Duelist,magic)*Game.Progress.TalentAttackScale;lastCooldown=attackCooldown;var cls=Game.Progress.Character.Class;
+            swingDuration=Mathf.Min(attackCooldown*.95f,cls==RealmClass.Tank?.48f:cls==RealmClass.Duelist?.27f:cls==RealmClass.Mage||cls==RealmClass.Healer||cls==RealmClass.Shaman?.44f:.36f);
+            swing=swingDuration;guard=0;
             Game.Attack(magic);
         }
         public void Guard(){if(Stamina>=8&&!Dodging){Stamina-=8;guard=1.5f;}}

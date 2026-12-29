@@ -102,7 +102,7 @@ namespace SealUnity.Editor
                 // forged equipment (polished steel, bronze, leather, etc.).
                 // Architecture and scans instead map mesh names to materials.
                 string filename=Path.GetFileName(assetPath);
-                var mode=filename.StartsWith("realm_portrait_")||filename.StartsWith("forge_")?
+                var mode=filename.StartsWith("realm_portrait_")||filename.StartsWith("forge_")||filename.StartsWith("guardian_")?
                     ModelImporterMaterialImportMode.ImportStandard:ModelImporterMaterialImportMode.None;
                 if(imp!=null&&imp.materialImportMode!=mode){
                     imp.materialImportMode=mode;imp.SaveAndReimport();
@@ -284,6 +284,7 @@ namespace SealUnity.Editor
             p.causticOverlay=MaterialAsset("Underwater refracted light","Seal of Depths/Seafloor Caustics");
             p.wolfSkin=Pbr("fauna_wolf","#ffffff");p.ramSkin=Pbr("fauna_ram","#ffffff");p.dragonSkin=Pbr("fauna_dragon","#ffffff");
             p.wolfPrefab=FaunaModel("fauna_wolf");p.ramPrefab=FaunaModel("fauna_ram");p.dragonPrefab=FaunaModel("fauna_dragon");
+            foreach(string kind in new[]{"sentinel","moon","ember","tide"})FaunaModel("guardian_"+kind);
             p.stumpPrefab=Model("tree_stump_01");p.doorPrefab=Model("large_castle_door");p.headPrefab=Model("character_head");
             p.rockPrefab=Model("rock_07");p.barrelPrefab=Model("wine_barrel_01");p.cratePrefab=Model("wooden_crate_01");p.statuePrefab=Model("gothic_statue");
             p.steel=Flat("Steel","#aab8c2",.82f,.62f);p.brass=Flat("Bronze","#ae914f",.67f,.42f);

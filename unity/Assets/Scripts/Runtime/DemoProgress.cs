@@ -13,6 +13,7 @@ namespace SealUnity
         public RealmClass Class;
         public int[] Distributed;
         public int[] Talents; // optional on 0.12 saves
+        public bool HuntActive,HuntClaimed;public long HuntDay;public int HuntKills;
         public WingKind Wings;
         public bool Enlisted,Accepted,SealFound,Completed,AmberFound,AmberDelivered;
         public int FrontierKills,Gold,Level,Xp,SkillPoints,Strength,Hp,Mana,BasePotions;
@@ -74,6 +75,22 @@ namespace SealUnity
         }
         public bool GrantMaterials(Dictionary<string,int> stock)
         {int gold=Gold;if(!RealmEconomy.TryGrantReward(Inventory,ref gold,stock,0))return false;Gold=gold;return true;}
+        public bool HuntActive{get;private set;}
+        public bool HuntClaimed{get;private set;}
+        public long HuntDay{get;private set;}
+        public int HuntKills{get;private set;}
+        public const int HuntGoal=3;
+        public bool AcceptHunt(long minutes){
+            if(Character==null||!Enlisted||minutes<0||minutes>1000000000||HuntActive||HuntClaimed&&minutes/1440<=HuntDay)return false;
+            HuntDay=minutes/1440;HuntActive=true;HuntClaimed=false;HuntKills=0;return true;
+        }
+        public bool RecordHuntKill(){
+            if(!HuntActive||HuntKills>=HuntGoal)return false;HuntKills++;return true;
+        }
+        public bool ClaimHunt(long minutes){
+            if(!HuntActive||HuntKills!=HuntGoal||HuntClaimed||minutes<0||minutes>1000000000||minutes/1440<HuntDay)return false;
+            HuntDay=minutes/1440;HuntActive=false;HuntClaimed=true;Reward(140,90);return true;
+        }
         public bool Enlisted {get;private set;}
         public bool Enlist(Kingdom k){if(Character==null||k!=Character.Origin||Enlisted)return false;Enlisted=true;Reward(10,15);return true;}
         public bool Choose(RealmCharacter c){if(c==null||Character!=null)return false;Character=c;Crafting.SyncWing(c.Wings);GrantMaterials(new Dictionary<string,int>{{"leather",3},{"wood",3},{"herbs",3}});Restore();return true;}
@@ -177,6 +194,7 @@ namespace SealUnity
             return new DemoProgressSave
             {
                 Origin=Character.Origin,Class=Character.Class,Distributed=distributed,Wings=Character.Wings,Talents=(int[])talents.Clone(),
+                HuntActive=HuntActive,HuntClaimed=HuntClaimed,HuntDay=HuntDay,HuntKills=HuntKills,
                 Enlisted=Enlisted,Accepted=Accepted,SealFound=SealFound,Completed=Completed,
                 AmberFound=AmberFound,AmberDelivered=AmberDelivered,FrontierKills=FrontierKills,
                 Gold=Gold,Level=Level,Xp=Xp,SkillPoints=SkillPoints,Strength=Strength,Hp=Hp,Mana=Mana,BasePotions=basePotions,
@@ -195,6 +213,9 @@ namespace SealUnity
                 !Enum.IsDefined(typeof(WingKind),save.Wings)||save.Gold<0||save.Gold>RealmEconomy.MaxGold||
                 save.Level<1||save.Level>MaxLevel||save.Xp<0||save.Xp>=80+save.Level*20||
                 save.SkillPoints<0||save.SkillPoints>=save.Level||save.Strength<0||save.Strength%2!=0||
+                save.HuntDay<0||save.HuntDay>694444||save.HuntKills<0||save.HuntKills>HuntGoal||
+                save.HuntActive&&save.HuntClaimed||save.HuntClaimed&&save.HuntKills!=HuntGoal||!save.HuntActive&&!save.HuntClaimed&&(save.HuntDay!=0||save.HuntKills!=0)||
+                (save.HuntActive||save.HuntClaimed)&&!save.Enlisted||
                 save.FrontierKills<0||save.FrontierKills>2||save.BasePotions<0||save.BasePotions>MaxBasePotions||
                 save.SealFound&&!save.Accepted||save.Completed&&!save.SealFound||
                 save.FrontierKills>0&&!save.Completed||save.AmberFound&&(!save.Completed||save.FrontierKills<2)||
@@ -227,6 +248,7 @@ namespace SealUnity
             var crafting=PlayerCrafting.RestoreState(save.Crafting,result.Inventory,hero.Wings);
             if(crafting==null)return null;
             result.Crafting=crafting;
+            result.HuntActive=save.HuntActive;result.HuntClaimed=save.HuntClaimed;result.HuntDay=save.HuntDay;result.HuntKills=save.HuntKills;
             result.Enlisted=save.Enlisted;result.Accepted=save.Accepted;result.SealFound=save.SealFound;
             result.Completed=save.Completed;result.FrontierKills=save.FrontierKills;
             result.AmberFound=save.AmberFound;result.AmberDelivered=save.AmberDelivered;

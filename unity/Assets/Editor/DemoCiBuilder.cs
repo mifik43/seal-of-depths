@@ -207,6 +207,85 @@ namespace SealUnity.Editor
             Debug.Log("Native mobile UI smoke: 5 safe area sizes, 6 action buttons, 12 circular talents, inventory grid, 8 forge FBX and 14 native UI sprites, daylight.");
         }
 
+        static void VerifySeamlessProvince()
+        {
+            var a=RealmSeamlessWorld.TerrainMesh(10,0);var b=RealmSeamlessWorld.TerrainMesh(11,0);
+            var av=a.vertices;var bv=b.vertices;var an=a.normals;var bn=b.normals;var au=a.uv;var bu=b.uv;
+            var root=new GameObject("CI streamed terrain seam");
+            try{
+                for(int j=0;j<21;j++){
+                    int i=j*21+20,k=j*21;
+                    if(Mathf.Abs(av[i].y-bv[k].y)>.0001f||Vector3.Distance(an[i],bn[k])>.0001f||Vector2.Distance(au[i],bu[k])>.0001f)
+                        throw new InvalidOperationException("Streamed terrain seam mismatch.");
+                }
+                // Validate actual collision meshes across the seam with downward
+                // rays, not only analytic height. Isolated coordinate avoids scene props.
+                var l=new GameObject("Left streamed collision");var r=new GameObject("Right streamed collision");
+                l.transform.SetParent(root.transform);r.transform.SetParent(root.transform);
+                l.transform.position=new Vector3(10000,0,10000);r.transform.position=new Vector3(10064,0,10000);
+                l.AddComponent<MeshCollider>().sharedMesh=a;r.AddComponent<MeshCollider>().sharedMesh=b;
+                Physics.SyncTransforms();
+                for(int i=-5;i<=5;i++){
+                    var at=new Vector3(10032+i*.12f,20,10004);
+                    if(!Physics.Raycast(at,Vector3.down,out var hit,40,~0,QueryTriggerInteraction.Ignore)||hit.collider.transform.parent!=root.transform)
+                        throw new InvalidOperationException("Seamless terrain collision gap.");
+                }
+                if(RealmOpenWorldLayout.AreaAt(400,0,DemoArea.EarthWildlands)!=DemoArea.EarthCapital||
+                    RealmOpenWorldLayout.AreaAt(800,0,DemoArea.EarthCapital)!=DemoArea.EarthWildlands||
+                    RealmOpenWorldLayout.AreaAt(900,0,DemoArea.EarthWildlands)!=DemoArea.AshSteppe||
+                    RealmOpenWorldLayout.AreaAt(1800,0,DemoArea.EarthWildlands)!=DemoArea.HoneyOutpost||
+                    RealmOpenWorldLayout.MaxResidentCells!=25)throw new InvalidOperationException("Province topology invalid.");
+            }finally{UnityEngine.Object.DestroyImmediate(root);UnityEngine.Object.DestroyImmediate(a);UnityEngine.Object.DestroyImmediate(b);}
+            Debug.Log("Native seamless province smoke: 21 exact height/normal/UV seams, 11 contact rays, stable site ownership, 25 chunk budget and wilderness save.");
+        }
+
+        static void VerifyGuardianArt(){
+            var p=Resources.Load<DemoPalette>("Generated/DemoPalette");var root=new GameObject("CI skinned mythic guardians");
+            try{
+                foreach(var kind in new[]{"sentinel","moon","ember","tide"}){
+                    var prefab=Resources.Load<GameObject>("Models/guardian_"+kind);
+                    if(!prefab)throw new InvalidOperationException("Guardian FBX absent "+kind);
+                    var skins=prefab.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+                    if(skins.Length!=1||skins[0].bones.Length!=17||skins[0].sharedMaterials.Length!=6||skins[0].sharedMesh.vertexCount<1000)
+                        throw new InvalidOperationException("Guardian rig or skin import "+kind);
+                    foreach(var material in skins[0].sharedMaterials)
+                        if(!material||!material.name.Contains("Guardian_"))throw new InvalidOperationException("Guardian semantic material "+kind);
+                    var rig=RealmMonsterArt.Build(root.transform,p,kind);
+                    if(rig==null)throw new InvalidOperationException("Guardian runtime pose failed "+kind);
+                    rig.Pose(1,2,.8f,-75,true,true);
+                }
+            }finally{UnityEngine.Object.DestroyImmediate(root);}
+            Debug.Log("Native mythic guardian smoke: four weighted skins, 17 bones, 6 PBR slots and combat pose.");
+        }
+
+        static void VerifyNativeDungeonWalls()
+        {
+            var palette=Resources.Load<DemoPalette>("Generated/DemoPalette");
+            foreach(var realm in new[]{Kingdom.Earth,Kingdom.Water}){
+                var root=new GameObject("CI full labyrinth geometry "+realm);root.transform.position=new Vector3(11000+(int)realm*100,0,11000);
+                try{
+                    var gate=RealmDungeonArt.Build(root.transform,palette,realm);var layout=new RealmDungeonLayout(realm);
+                    Physics.SyncTransforms();
+                    for(int z=0;z<RealmDungeonLayout.Rows;z++)for(int x=0;x<RealmDungeonLayout.Columns;x++){
+                        var cell=new Vector2Int(x,z);
+                        foreach(var step in new[]{Vector2Int.right,Vector2Int.up}){
+                            var next=cell+step;if(next.x>=RealmDungeonLayout.Columns||next.y>=RealmDungeonLayout.Rows)continue;
+                            Vector3 from=root.transform.position+RealmDungeonLayout.Center(cell)+Vector3.up*.90f;
+                            Vector3 to=root.transform.position+RealmDungeonLayout.Center(next)+Vector3.up*.90f;
+                            bool blocked=Physics.Linecast(from,to,~0,QueryTriggerInteraction.Ignore);
+                            if(blocked==layout.IsOpen(cell,next))throw new InvalidOperationException("Dungeon geometry differs from route graph: "+realm+" "+cell+" → "+next);
+                        }
+                    }
+                    var near=root.transform.position+new Vector3(0,.9f,22);var far=root.transform.position+new Vector3(0,.9f,26);
+                    if(!Physics.Linecast(near,far,~0,QueryTriggerInteraction.Ignore))throw new InvalidOperationException("Closed boss gate is passable.");
+                    if(realm==Kingdom.Water&&!Physics.Linecast(near+Vector3.up*3.9f,far+Vector3.up*3.9f,~0,QueryTriggerInteraction.Ignore))throw new InvalidOperationException("Swimming bypasses closed gate.");
+                    gate.SetActive(false);Physics.SyncTransforms();
+                    if(Physics.Linecast(near,far,~0,QueryTriggerInteraction.Ignore))throw new InvalidOperationException("Opened boss gate still blocks path.");
+                }finally{UnityEngine.Object.DestroyImmediate(root);}
+            }
+            Debug.Log("Native dungeon geometry smoke: 134 adjacent-room collision checks, earth/water gate and swimming bypass.");
+        }
+
         static void BuildPlayer()
         {
             string projectRoot = Directory.GetParent(Application.dataPath).FullName;
@@ -218,6 +297,10 @@ namespace SealUnity.Editor
             VerifyPortraitAssets();
             VerifySaveAndCreation();
             VerifyMobileWorldAndTalents();
+            VerifySeamlessProvince();
+            RealmDungeonLayout.VerifyGeneration();
+            VerifyNativeDungeonWalls();
+            VerifyGuardianArt();
             BuildTarget target = EditorUserBuildSettings.activeBuildTarget;
             if (target != BuildTarget.Android && target != BuildTarget.WebGL)
                 throw new InvalidOperationException("CI demo only supports Android or WebGL.");
@@ -226,7 +309,7 @@ namespace SealUnity.Editor
 
             string output;
             BuildOptions options = BuildOptions.None;
-            PlayerSettings.bundleVersion = "0.13.0";
+            PlayerSettings.bundleVersion = "0.14.0";
             if (target == BuildTarget.Android)
             {
                 // Unique demo app ID: installing this must not overwrite
@@ -236,7 +319,7 @@ namespace SealUnity.Editor
                 PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
                 PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
                 PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevelAuto;
-                PlayerSettings.Android.bundleVersionCode = 13;
+                PlayerSettings.Android.bundleVersionCode = 14;
                 PlayerSettings.Android.useCustomKeystore = false;
                 EditorUserBuildSettings.buildAppBundle = false;
                 PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;

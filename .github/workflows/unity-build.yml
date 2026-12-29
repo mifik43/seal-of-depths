@@ -90,6 +90,8 @@ jobs:
           blender -b --python-exit-code 1 --python unity/Tools/build_imperial_architecture.py
           blender -b --python-exit-code 1 --python unity/Tools/build_forge_equipment.py
           blender -b --python-exit-code 1 --python unity/Tools/validate_forge_equipment.py
+          blender -b --python-exit-code 1 --python unity/Tools/build_realm_monsters.py
+          blender -b --python-exit-code 1 --python unity/Tools/validate_realm_monsters.py
           /usr/bin/python3 unity/Tools/validate_project.py
           df -h .
 
