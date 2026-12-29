@@ -27,6 +27,15 @@ namespace SealUnity.Editor
             foreach(var dims in new[]{new Vector2(640,360),new Vector2(844,390),new Vector2(2048,942),new Vector2(390,844),new Vector2(360,640),new Vector2(320,568),new Vector2(344,786),new Vector2(760,352),new Vector2(400,400),new Vector2(1920,1080)}){float scale=DemoHud.LayoutScale(dims.x,dims.y,true);VerifyLayout(dims.x/scale,dims.y/scale,scale);}
             var painted=new Rect(0,0,390,844);
             Check(RealmInventoryLayout.TapMapMatches(painted,painted,true)&&!RealmInventoryLayout.TapMapMatches(painted,painted,false)&&!RealmInventoryLayout.TapMapMatches(painted,new Rect(0,0,844,390),true)&&!RealmInventoryLayout.TapMapMatches(painted,new Rect(24,0,366,844),true),"stale orientation/notch or unopened touch map rejected");
+            // Inventory, trade, craft and title menu all consume the same
+            // map policy. A callback captured before repaint must not replay.
+            var hits=new System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<Rect,Action>>();
+            bool ready=true;int calls=0;
+            hits.Add(new System.Collections.Generic.KeyValuePair<Rect,Action>(new Rect(0,0,50,50),()=>calls++));
+            Check(!RealmInventoryLayout.TryConsumeTap(painted,new Rect(0,0,844,390),ref ready,hits,new Vector2(10,10))&&calls==0&&ready,"market/craft/menu stale repaint does not trigger");
+            Check(!RealmInventoryLayout.TryConsumeTap(painted,painted,ref ready,hits,new Vector2(55,55))&&calls==0&&ready,"outside tap does not consume map");
+            Check(RealmInventoryLayout.TryConsumeTap(painted,painted,ref ready,hits,new Vector2(10,10))&&calls==1&&!ready&&hits.Count==0,"current map dispatch exactly once and invalidate");
+            Check(!RealmInventoryLayout.TryConsumeTap(painted,painted,ref ready,hits,new Vector2(10,10))&&calls==1,"consumed map cannot replay callback");
             foreach(var item in RealmEconomy.Catalog.Values){Check(!string.IsNullOrWhiteSpace(RealmInventoryLayout.TileName(item.Id,item.Name)),"caption "+item.Id);var t=Resources.Load<Texture2D>("Textures/ui_item_"+RealmInventoryArt.Key(item.Id));Check(t&&t.width>=64&&t.height>=64,"sprite "+item.Id);}
             // Actual opening entry point. Inactive object avoids DemoBootstrap
             // Awake (world creation), just as a narrow UI/editor test should.

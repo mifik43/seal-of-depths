@@ -71,13 +71,15 @@ namespace SealUnity
             float size=RealmOpenWorldLayout.Cell,cx=(ix+.5f)*size,cz=(iz+.5f)*size;
             var t=new Tile();t.root=Geometry.Group("Terrain cell "+ix+" "+iz,root.transform,new Vector3(cx-RealmOpenWorldLayout.OriginX,0,cz));
             t.detail=Geometry.Group("Near tile details",t.root.transform,Vector3.zero);
-            t.ground=TerrainMesh(ix,iz);var floor=Geometry.MeshObject("Seamless terrain collision",t.root.transform,Vector3.zero,t.ground,RealmLandscapeArt.Ground(palette),true);
+            t.ground=TerrainMesh(ix,iz);var ground=RealmLandscapeArt.Ground(palette);var floor=Geometry.MeshObject("Seamless terrain collision",t.root.transform,Vector3.zero,t.ground,ground,true);
             t.collider=floor.GetComponent<MeshCollider>();
+            // Supported URP material paints road and meadow in one pass on
+            // the unchanged collision mesh. Retain a geometry fallback only
+            // for unsupported graphics devices, fitted to that same mesh.
             float lo=Mathf.Max(cz-size/2,-RealmOpenWorldLayout.RoadHalf),hi=Mathf.Min(cz+size/2,RealmOpenWorldLayout.RoadHalf);
-            if(hi>lo){float mid=(lo+hi)*.5f;
-                t.road=Geometry.Terrain(size,hi-lo,21,3,(x,z)=>RealmOpenWorldLayout.Height(cx+x,mid+z)+.06f,.36f);
-                var uv=t.road.uv;for(int u=0;u<uv.Length;u++)uv[u]+=new Vector2(cx*.36f,mid*.36f);t.road.uv=uv;
-                Geometry.MeshObject("Continuous imperial road",t.root.transform,new Vector3(0,0,mid-cz),t.road,palette.trail);
+            if(hi>lo&&!RealmRoadArt.IntegratedRoad(ground)){
+                t.road=RealmRoadArt.FallbackRoad(t.ground,cx,cz);
+                if(t.road.vertexCount>0)Geometry.MeshObject("Draped imperial road fallback",t.root.transform,Vector3.zero,t.road,palette.trail);
             }
             var random=new System.Random(unchecked(ix*73856093^iz*19349663^17013));
             // Identical physical placements at every graphics setting. Trees

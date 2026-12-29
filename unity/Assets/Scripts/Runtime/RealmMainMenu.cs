@@ -15,14 +15,17 @@ namespace SealUnity
         float blockedUntil,menuTapAfter;
         public bool InputBlocked=>Open||Time.unscaledTime<blockedUntil;
         GUIStyle title,text,button;
+        Rect tapSafe;bool tapReady;
         readonly List<KeyValuePair<Rect,Action>> taps=new List<KeyValuePair<Rect,Action>>();
-        Rect Safe=>Screen.safeArea.width>0?Screen.safeArea:new Rect(0,0,Screen.width,Screen.height);
+        Rect Safe=>Screen.safeArea.width>0&&Screen.safeArea.height>0?Screen.safeArea:new Rect(0,0,Screen.width,Screen.height);
         float Scale=>DemoHud.LayoutScale(Safe.width,Safe.height,true);
         float W=>Safe.width/Scale;float H=>Safe.height/Scale;
         void Refresh(){for(int i=0;i<slots.Length;i++)slots[i]=RealmCharacterSlots.Summary(i);}
-        void Page(int value){page=value;menuTapAfter=Time.unscaledTime+.15f;}
+        void InvalidateTapMap(){taps.Clear();tapReady=false;}
+        void Page(int value){InvalidateTapMap();page=value;menuTapAfter=Time.unscaledTime+.15f;}
         public void Show()
         {
+            InvalidateTapMap();
             Game.Hud.ClosePanels();if(Game.TradeHud.Open)Game.TradeHud.Close();if(Game.CraftHud.Open)Game.CraftHud.Close();
             Game.Hero.ClearInput();
             notice=Game.CreationOpen||Game.SaveCharacter()?"":"Сохранение не удалось. Не закрывай игру, повтори сохранение.";
@@ -31,7 +34,7 @@ namespace SealUnity
         public void ShowSlots(string error="")
         {Show();notice=error;Page(1);}
         public void Continue()
-        {Open=false;page=0;blockedUntil=Time.unscaledTime+.28f;Time.timeScale=1;}
+        {InvalidateTapMap();Open=false;page=0;blockedUntil=Time.unscaledTime+.28f;Time.timeScale=1;}
         int LastSlot()
         {
             int last=PlayerPrefs.GetInt("seal_last_character",-1);
@@ -68,9 +71,10 @@ namespace SealUnity
                 }
             }
             if(!Open||!Game.Hero.TouchMode||Time.unscaledTime<menuTapAfter)return;
+            Rect safe=Safe;float scale=Scale;
             foreach(Touch t in Input.touches)if(t.phase==TouchPhase.Began){
-                var pos=new Vector2((t.position.x-Safe.x)/Scale,(Safe.yMax-t.position.y)/Scale);
-                foreach(var hit in taps.ToArray())if(hit.Key.Contains(pos)){hit.Value();return;}
+                var pos=new Vector2((t.position.x-safe.x)/scale,(safe.yMax-t.position.y)/scale);
+                if(RealmInventoryLayout.TryConsumeTap(tapSafe,safe,ref tapReady,taps,pos))return;
             }
         }
         void Styles()
@@ -89,7 +93,7 @@ namespace SealUnity
         void OnGUI()
         {
             if(!Open||Game==null)return;if(title==null)Styles();
-            if(Event.current.type==EventType.Repaint)taps.Clear();
+            if(Event.current.type==EventType.Repaint){taps.Clear();tapSafe=Safe;tapReady=true;}
             var old=GUI.matrix;GUI.matrix=Matrix4x4.TRS(new Vector3(Safe.x,Screen.height-Safe.yMax,0),Quaternion.identity,new Vector3(Scale,Scale,1))*old;
             var col=GUI.color;GUI.color=new Color(.025f,.045f,.075f,.96f);GUI.DrawTexture(new Rect(0,0,W,H),Texture2D.whiteTexture);GUI.color=col;
             GUI.Label(new Rect(12,6,W-24,38),page==1?"МОИ ПЕРСОНАЖИ":page==4?"УПРАВЛЕНИЕ И КАМЕРА":"ПЕЧАТЬ ЧЕТЫРЁХ ЦАРСТВ",title);
@@ -143,6 +147,8 @@ namespace SealUnity
             }
             GUI.matrix=old;
         }
-        void OnDestroy(){if(Open)Time.timeScale=1;}
+        void OnDisable(){InvalidateTapMap();}
+        void OnApplicationPause(bool paused){if(paused)InvalidateTapMap();}
+        void OnDestroy(){InvalidateTapMap();if(Open)Time.timeScale=1;}
     }
 }

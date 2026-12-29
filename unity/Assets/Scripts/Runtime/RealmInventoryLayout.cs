@@ -1,4 +1,6 @@
 using UnityEngine;
+using System;
+using System.Collections.Generic;
 namespace SealUnity
 {
     // Real inventory layout. Coordinates are safe-area logical units, not
@@ -95,6 +97,19 @@ namespace SealUnity
             case "seal_fragment":return "Часть\nпечати";default:return name??"—";
         }}
         public static bool TapMapMatches(Rect painted,Rect current,bool ready)=>ready&&painted.Equals(current);
+        // Consume a painted map at most once: callbacks may change page, buy,
+        // open a keyboard, close or reopen the overlay.
+        public static bool TryConsumeTap(Rect painted,Rect current,ref bool ready,List<KeyValuePair<Rect,Action>> taps,Vector2 logical)
+        {
+            if(!TapMapMatches(painted,current,ready))return false;
+            for(int i=0;i<taps.Count;i++){
+                var hit=taps[i];
+                if(!hit.Key.Contains(logical))continue;
+                ready=false;taps.Clear();
+                hit.Value();return true;
+            }
+            return false;
+        }
         public Rect Filter(int i){float gap=4;float w=(Filters.width-gap*(FilterColumns-1))/FilterColumns;return new Rect(Filters.x+(i%FilterColumns)*(w+gap),Filters.y+(i/FilterColumns)*(Touch+gap),w,Touch);}
         public Rect Cell(int i)=>new Rect(Grid.x+(i%Columns)*CellSize,Grid.y+(i/Columns)*CellSize,CellSize-4,CellSize-4);
         public Rect Slot(int i){float w=Slots.width/3;return new Rect(Slots.x+i*w,Slots.y,w-3,Slots.height);}

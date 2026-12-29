@@ -22,7 +22,7 @@ namespace SealUnity
         GUIStyle cellName,cellCount,inventorySmall,inventoryHeading,inventoryButton,inventoryItemTitle,inventoryCondition;
         readonly GUIContent itemTitleContent=new GUIContent(),itemConditionContent=new GUIContent();
         float fittedTitleWidth,fittedConditionWidth;int fittedTitleBase,fittedTitleFont,fittedConditionBase,fittedConditionFont;
-        Rect inventoryTapSafe;bool inventoryTapReady;
+        Rect tapSafe;bool tapReady;
         RealmInventoryPreview preview;DemoPalette inventoryPalette;float nextPreviewSync;
         public RealmInventoryPreview InventoryPreview=>preview;
         static readonly string[] InventoryFilters={"Все","Надето","Оружие","Броня","Припасы","Ресурсы"};
@@ -35,32 +35,33 @@ namespace SealUnity
         float Scale=>DemoHud.LayoutScale(Safe.width,Safe.height,true);
         float W=>Safe.width/Scale;float H=>Safe.height/Scale;
         int Num(string s,int min,int max){return int.TryParse(s,out int n)?Mathf.Clamp(n,min,max):min;}
-        public void ShowLocal(string id){ReleasePreview();taps.Clear();inventoryTapReady=false;Open=true;inventoryOnly=false;online=false;npcId=id;selected=null;selling=false;page=0;qty=1;}
-        public void ShowOnline(){ReleasePreview();taps.Clear();inventoryTapReady=false;Open=true;inventoryOnly=false;online=true;tab=0;page=0;selected=null;if(string.IsNullOrEmpty(endpoint))endpoint=PlayerPrefs.GetString("realm_market_endpoint","");}
-        public void ShowInventory(){taps.Clear();inventoryTapReady=false;Open=true;online=false;inventoryOnly=true;page=0;inventoryFilter=0;selected=null;RefreshInventoryPreview();}
+        public void ShowLocal(string id){ReleasePreview();InvalidateTapMap();Open=true;inventoryOnly=false;online=false;npcId=id;selected=null;selling=false;page=0;qty=1;}
+        public void ShowOnline(){ReleasePreview();InvalidateTapMap();Open=true;inventoryOnly=false;online=true;tab=0;page=0;selected=null;if(string.IsNullOrEmpty(endpoint))endpoint=PlayerPrefs.GetString("realm_market_endpoint","");}
+        public void ShowInventory(){InvalidateTapMap();Open=true;online=false;inventoryOnly=true;page=0;inventoryFilter=0;selected=null;RefreshInventoryPreview();}
         public void RefreshInventoryPreview(){if(!Open||!inventoryOnly||Game==null)return;if(preview==null)preview=new RealmInventoryPreview();if(!inventoryPalette)inventoryPalette=Resources.Load<DemoPalette>("Generated/DemoPalette");preview.Sync(Game.Progress,inventoryPalette);}
+        void InvalidateTapMap(){taps.Clear();tapReady=false;}
         void ReleasePreview(){if(preview!=null){preview.Dispose();preview=null;}}
-        void OnDisable(){ReleasePreview();}
-        void OnDestroy(){ReleasePreview();}
-        void OnApplicationPause(bool paused){if(paused)ReleasePreview();}
-        public void Close(){ReleasePreview();taps.Clear();inventoryTapReady=false;Open=false;blockedUntil=Time.unscaledTime+.25f;password="";if(keyboard!=null)keyboard.active=false;keyboard=null;keyboardResult=null;}
+        void OnDisable(){InvalidateTapMap();ReleasePreview();}
+        void OnDestroy(){InvalidateTapMap();ReleasePreview();}
+        void OnApplicationPause(bool paused){if(paused){InvalidateTapMap();ReleasePreview();}}
+        public void Close(){ReleasePreview();InvalidateTapMap();Open=false;blockedUntil=Time.unscaledTime+.25f;password="";if(keyboard!=null)keyboard.active=false;keyboard=null;keyboardResult=null;}
         void Update()
         {
             if(!Open)return;
             if(inventoryOnly){if(Time.unscaledTime>=nextPreviewSync){nextPreviewSync=Time.unscaledTime+.20f;RefreshInventoryPreview();}if(preview!=null)preview.Tick(Time.unscaledDeltaTime);}
             if(keyboard!=null){
-                if(keyboard.status==TouchScreenKeyboard.Status.Done){keyboardResult?.Invoke(keyboard.text);keyboard=null;keyboardResult=null;}
-                else if(keyboard.status==TouchScreenKeyboard.Status.Canceled||keyboard.status==TouchScreenKeyboard.Status.LostFocus){keyboard=null;keyboardResult=null;}
+                if(keyboard.status==TouchScreenKeyboard.Status.Done){InvalidateTapMap();keyboardResult?.Invoke(keyboard.text);keyboard=null;keyboardResult=null;}
+                else if(keyboard.status==TouchScreenKeyboard.Status.Canceled||keyboard.status==TouchScreenKeyboard.Status.LostFocus){InvalidateTapMap();keyboard=null;keyboardResult=null;}
                 return;
             }
             if(!Game.Hero.TouchMode)return;
-            // A rotation/safe-area change between repaint and input must not
-            // dispatch a stale old-layout slot or equipment action.
-            if(inventoryOnly&&!RealmInventoryLayout.TapMapMatches(inventoryTapSafe,Safe,inventoryTapReady))return;
+            // A rotation or safe-area change must not invoke a control from
+            // the old inventory, local trade or authenticated market view.
+            Rect safe=Safe;float scale=Scale;
             foreach(Touch t in Input.touches){
                 if(t.phase!=TouchPhase.Began)continue;
-                var p=new Vector2((t.position.x-Safe.x)/Scale,(Safe.yMax-t.position.y)/Scale);
-                foreach(var hit in taps.ToArray())if(hit.Key.Contains(p)){hit.Value();return;}
+                var p=new Vector2((t.position.x-safe.x)/scale,(safe.yMax-t.position.y)/scale);
+                if(RealmInventoryLayout.TryConsumeTap(tapSafe,safe,ref tapReady,taps,p))return;
             }
         }
         void Styles()
@@ -110,7 +111,7 @@ namespace SealUnity
         void OnGUI()
         {
             if(!Open||Game==null)return;if(title==null)Styles();
-            if(Event.current.type==EventType.Repaint){taps.Clear();if(inventoryOnly){inventoryTapSafe=Safe;inventoryTapReady=true;}}
+            if(Event.current.type==EventType.Repaint){taps.Clear();tapSafe=Safe;tapReady=true;}
             var old=GUI.matrix;GUI.matrix=Matrix4x4.TRS(new Vector3(Safe.x,Screen.height-Safe.yMax,0),Quaternion.identity,new Vector3(Scale,Scale,1))*old;
             var col=GUI.color;GUI.color=new Color(.025f,.045f,.075f,.975f);GUI.DrawTexture(new Rect(0,0,W,H),Texture2D.whiteTexture);GUI.color=col;
             if(inventoryOnly){

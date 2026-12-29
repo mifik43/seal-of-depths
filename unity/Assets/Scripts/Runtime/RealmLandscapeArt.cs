@@ -79,7 +79,7 @@ namespace SealUnity
             var shader=Resources.Load<Shader>("Shaders/ProvinceGround");if(!shader||SystemInfo.graphicsDeviceType!=GraphicsDeviceType.Null&&!shader.isSupported)return p.forest;
             var m=new Material(shader){name="Imperial meadow and worn roadside",enableInstancing=true};
             m.SetTexture("_GrassMap",p.forest.GetTexture("_BaseMap"));m.SetTexture("_SoilMap",p.trail.GetTexture("_BaseMap"));m.SetTexture("_GrassNormal",p.forest.GetTexture("_BumpMap"));m.SetTexture("_SoilNormal",p.trail.GetTexture("_BumpMap"));
-            m.SetColor("_GrassTint",p.forest.GetColor("_BaseColor"));m.SetColor("_SoilTint",p.trail.GetColor("_BaseColor"));Grounds[key]=m;return m;
+            m.SetColor("_GrassTint",p.forest.GetColor("_BaseColor"));m.SetColor("_SoilTint",p.trail.GetColor("_BaseColor"));m.SetFloat("_RoadHalf",RealmOpenWorldLayout.RoadHalf);Grounds[key]=m;return m;
         }
         // A fixed physical tree layout per tile, independent of graphics.
         public static List<Vector2> TreePositions(int ix,int iz){

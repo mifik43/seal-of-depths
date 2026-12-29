@@ -24,6 +24,6 @@ for key in ('birch','spruce','linden'):
 tex=bpy.data.images.load(str(ROOT/'unity/Assets/Resources/Textures/landscape_birch_albedo.png'));check(tuple(tex.size)==(512,512),'original mobile birch texture')
 runtime=ROOT/'unity/Assets/Scripts/Runtime';art=(runtime/'RealmLandscapeArt.cs').read_text();stream=(runtime/'RealmSeamlessWorld.cs').read_text();shader=(ROOT/'unity/Assets/Resources/Shaders/ProvinceGround.shader').read_text()
 for marker in ('LODGroup','TreePositions','NearSite(x,z,7)','Mathf.Abs(z)<9.2f','Meadow(','RealmCanopyClearance','camera.GetComponentInParent<FirstPersonHero>()','renderer.sharedMaterials=materials'):check(marker in art,'runtime '+marker)
-for marker in ('RealmLandscapeArt.Tree(templates.transform','RealmLandscapeArt.Ground(palette)','RealmLandscapeArt.TreePositions(ix,iz)','RealmLandscapeArt.Meadow(ix,iz','if(t.meadow)Destroy(t.meadow)'):check(marker in stream,'actual streamed route '+marker)
-for marker in ('_GrassNormal','_SoilNormal','smoothstep(3.2,9.0','GetMainLight','MixFog','TransformWorldToShadowCoord'):check(marker in shader,'real material shader '+marker)
+for marker in ('RealmLandscapeArt.Tree(templates.transform','RealmLandscapeArt.Ground(palette)','RealmLandscapeArt.TreePositions(ix,iz)','RealmLandscapeArt.Meadow(ix,iz','if(t.meadow)Destroy(t.meadow)','!RealmRoadArt.IntegratedRoad(ground)','RealmRoadArt.FallbackRoad(t.ground,cx,cz)'):check(marker in stream,'actual streamed route '+marker)
+for marker in ('_GrassNormal','_SoilNormal','smoothstep(_RoadHalf-.55,_RoadHalf+1.35','GetMainLight','MixFog','TransformWorldToShadowCoord'):check(marker in shader,'real material shader '+marker)
 print(count,'actual woodland geometry and route wiring checks passed')

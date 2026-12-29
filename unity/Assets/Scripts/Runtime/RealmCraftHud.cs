@@ -17,14 +17,18 @@ namespace SealUnity
         int tab,page;
         CraftTool tool;
         CraftElement element=CraftElement.Fire;
+        Rect tapSafe;bool tapReady;
         readonly List<KeyValuePair<Rect,Action>> taps=new List<KeyValuePair<Rect,Action>>();
         GUIStyle title,text,button;
-        Rect Safe=>Screen.safeArea.width>0?Screen.safeArea:new Rect(0,0,Screen.width,Screen.height);
+        Rect Safe=>Screen.safeArea.width>0&&Screen.safeArea.height>0?Screen.safeArea:new Rect(0,0,Screen.width,Screen.height);
         float Scale=>DemoHud.LayoutScale(Safe.width,Safe.height,true);
         float W=>Safe.width/Scale;float H=>Safe.height/Scale;
         PlayerCrafting Craft=>Game.Progress.Crafting;
-        public void Show(string id){npcId=id;tab=0;page=0;selected=null;Open=true;}
-        public void Close(){Open=false;blockedUntil=Time.unscaledTime+.25f;}
+        public void Show(string id){InvalidateTapMap();npcId=id;tab=0;page=0;selected=null;Open=true;}
+        public void Close(){InvalidateTapMap();Open=false;blockedUntil=Time.unscaledTime+.25f;}
+        void InvalidateTapMap(){taps.Clear();tapReady=false;}
+        void OnDisable(){InvalidateTapMap();}
+        void OnApplicationPause(bool paused){if(paused)InvalidateTapMap();}
         public static string ToolName(CraftTool t)=>t==CraftTool.Hatchet?"Топор":t==CraftTool.Pickaxe?"Кирка":t==CraftTool.Knife?"Нож":t==CraftTool.Shears?"Ножницы":t==CraftTool.Sickle?"Серп":t==CraftTool.Net?"Сеть":t==CraftTool.Shovel?"Лопата":"Руки";
         public static string ProfessionName(RealmProfession p)=>p==RealmProfession.Smith?"Кузнец":p==RealmProfession.Tailor?"Швея":p==RealmProfession.Healer?"Лекарь":p==RealmProfession.Leatherworker?"Кожевник":p==RealmProfession.Carpenter?"Плотник":p==RealmProfession.Jeweler?"Ювелир":p==RealmProfession.Alchemist?"Алхимик":p==RealmProfession.Weaponsmith?"Оружейник":p==RealmProfession.Baker?"Пекарь":p==RealmProfession.Mason?"Каменщик":p==RealmProfession.Shipwright?"Корабел":p==RealmProfession.Glassblower?"Стеклодув":"Торговец";
         public static string QualityName(CraftQuality q)=>q==CraftQuality.Strong?"Крепкое":q==CraftQuality.Rare?"Редкое":q==CraftQuality.Crown?"Кронское":q==CraftQuality.Sky?"Небесное":"Обычное";
@@ -35,9 +39,10 @@ namespace SealUnity
         void Update()
         {
             if(!Open||!Game.Hero.TouchMode)return;
+            Rect safe=Safe;float scale=Scale;
             foreach(Touch t in Input.touches)if(t.phase==TouchPhase.Began){
-                var pos=new Vector2((t.position.x-Safe.x)/Scale,(Safe.yMax-t.position.y)/Scale);
-                foreach(var hit in taps.ToArray())if(hit.Key.Contains(pos)){hit.Value();return;}
+                var pos=new Vector2((t.position.x-safe.x)/scale,(safe.yMax-t.position.y)/scale);
+                if(RealmInventoryLayout.TryConsumeTap(tapSafe,safe,ref tapReady,taps,pos))return;
             }
         }
         void Styles()
@@ -63,7 +68,7 @@ namespace SealUnity
         void OnGUI()
         {
             if(!Open||Game==null)return;if(title==null)Styles();
-            if(Event.current.type==EventType.Repaint)taps.Clear();
+            if(Event.current.type==EventType.Repaint){taps.Clear();tapSafe=Safe;tapReady=true;}
             var old=GUI.matrix;GUI.matrix=Matrix4x4.TRS(new Vector3(Safe.x,Screen.height-Safe.yMax,0),Quaternion.identity,new Vector3(Scale,Scale,1))*old;
             var col=GUI.color;GUI.color=new Color(.025f,.045f,.075f,.975f);GUI.DrawTexture(new Rect(0,0,W,H),Texture2D.whiteTexture);GUI.color=col;
             GUI.Label(new Rect(12,8,W-108,32),"МАСТЕРСКАЯ  ·  ◈ "+Game.Progress.Gold,title);Btn(new Rect(W-92,5,84,43),"Закрыть",Close);

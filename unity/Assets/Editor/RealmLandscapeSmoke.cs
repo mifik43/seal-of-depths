@@ -51,7 +51,31 @@ namespace SealUnity.Editor
                 }
                 var fallback=RealmLandscapeArt.FallbackTree(root.transform,p,Vector3.zero,5.7f,"birch");var another=RealmLandscapeArt.FallbackTree(root.transform,p,Vector3.right,5.7f,"birch");
                 var f1=fallback.GetComponentsInChildren<MeshFilter>();var f2=another.GetComponentsInChildren<MeshFilter>();Check(f1.Length==2&&f2.Length==2&&f1[0].sharedMesh==f2[0].sharedMesh&&f1[1].sharedMesh==f2[1].sharedMesh,"fallback reuses shared geometry");
-                Check(RealmLandscapeArt.Ground(p).shader.name=="Seal of Depths/Province Ground","native world-space ground shader");
+                var material=RealmLandscapeArt.Ground(p);
+                Check(RealmRoadArt.IntegratedRoad(material)&&Mathf.Abs(material.GetFloat("_RoadHalf")-RealmOpenWorldLayout.RoadHalf)<.001f,"native single-surface road shader");
+                Check(!RealmRoadArt.IntegratedRoad(p.forest),"unsupported shader uses fitted fallback");
+                // Actual runtime collision mesh remains unchanged. Fallback
+                // triangles are verified against the mesh collider, not the
+                // analytic terrain function which originally caused floating rims.
+                foreach(int iz in new[]{-1,0}){
+                    int ix=10;float cx=(ix+.5f)*RealmOpenWorldLayout.Cell,cz=(iz+.5f)*RealmOpenWorldLayout.Cell;
+                    var g=RealmSeamlessWorld.TerrainMesh(ix,iz);var floor=Geometry.MeshObject("Native fitted road probe",root.transform,Vector3.zero,g,p.forest,true);
+                    var hits=floor.GetComponent<MeshCollider>();var original=g.vertices;var road=RealmRoadArt.FallbackRoad(g,cx,cz);
+                    try{
+                        Physics.SyncTransforms();Check(g.vertexCount==441&&road.vertexCount>0&&road.vertexCount<=480,"fallback budget");
+                        var unchanged=g.vertices;for(int u=0;u<original.Length;u++)Check(unchanged[u]==original[u],"walkable terrain unchanged");
+                        foreach(var v in road.vertices){
+                            Check(Mathf.Abs(v.z+cz)<=RealmOpenWorldLayout.RoadHalf+.001f,"fallback stays within road strip");
+                            // MeshCollider.Raycast can miss a shared edge by
+                            // floating point epsilon; verify all triangle centroids below.
+                        }
+                        var rv=road.vertices;var rt=road.triangles;float area=0;
+                        for(int i=0;i<rt.Length;i+=3){var a=rv[rt[i]];var b=rv[rt[i+1]];var c=rv[rt[i+2]];var at=(a+b+c)/3;area+=Vector3.Cross(b-a,c-a).y*.5f;
+                            Check(hits.Raycast(new Ray(at+Vector3.up*2,Vector3.down),out var hit,4)&&Mathf.Abs(at.y-hit.point.y-RealmRoadArt.FallbackLift)<.001f,"fallback exactly draped above native collider");
+                        }
+                        Check(Mathf.Abs(area-RealmOpenWorldLayout.Cell*RealmOpenWorldLayout.RoadHalf)<.05f,"fallback covers full half-road without overlap");
+                    }finally{UnityEngine.Object.DestroyImmediate(floor);UnityEngine.Object.DestroyImmediate(g);UnityEngine.Object.DestroyImmediate(road);}
+                }
                 for(int ix=6;ix<=14;ix++)for(int iz=-1;iz<=0;iz++){
                     var a=RealmLandscapeArt.TreePositions(ix,iz);var b=RealmLandscapeArt.TreePositions(ix,iz);Check(a.Count<=6&&a.Count==b.Count,"stable bounded tree placements");
                     for(int i=0;i<a.Count;i++){Check(a[i]==b[i]&&Mathf.Abs(a[i].y)>=9.2f&&!RealmOpenWorldLayout.NearSite(a[i].x,a[i].y,7),"clear capital/steppe approach");for(int j=0;j<i;j++)Check(Vector2.Distance(a[i],a[j])>=4.999f,"trunk spacing");}
