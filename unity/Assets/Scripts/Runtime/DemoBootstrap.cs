@@ -115,6 +115,7 @@ namespace SealUnity
         readonly DemoEnemy[] realmGuardians=new DemoEnemy[4];
         public FirstPersonHero Hero {get;private set;}
         public DemoWorld SceneWorld {get;private set;}
+        public RealmLivingAtmosphere Atmosphere{get;private set;}
         public DemoHud Hud {get;private set;}
         readonly List<DemoEnemy> enemies=new List<DemoEnemy>();
         DemoEnemy guardian,amberGuardian;
@@ -191,6 +192,7 @@ namespace SealUnity
                 bool first=!SceneWorld.Regions[i];SceneWorld.EnsureRegion(i);
                 if(first&&i>0){
                     var root=SceneWorld.Regions[i].transform;SpawnResources(root,(int)Area,LocalRealm);
+                    RealmTownActor.AddRoadWorkers(root,this,palette,LocalRealm);
                     enemies.Add(DemoEnemy.Create(this,palette,root,new Vector3(-2,0,-1),false,species:LocalRealm==Kingdom.Earth?"wolf":LocalRealm==Kingdom.Sky?"dragon":null));
                     enemies.Add(DemoEnemy.Create(this,palette,root,new Vector3(2,0,9),false,species:LocalRealm==Kingdom.Earth?"ram":null));
                 }
@@ -366,6 +368,7 @@ namespace SealUnity
         }
         public void SetMessage(string text)=>Message=text;
         public void Drink(){Message=Progress.DrinkPotion()?"Зелье выпито: здоровье восстановлено.":"Зелье сейчас не нужно или закончилось.";SaveCharacter();}
+        public void LearnTalent(int node){Message=Progress.LearnTalent(node)?DemoProgress.TalentNames[node]+" · "+DemoProgress.TalentEffects[node]:"Навык пока недоступен.";SaveCharacter();}
         public void Train(){Message=Progress.TrainStrength()?"Сила увеличена на 2.":"Нет свободных очков навыка.";SaveCharacter();}
         public void BuyPotion(){Message=InCombatZone?"Торговля доступна в городе.":Progress.BuyPotion()?"Куплено лечебное зелье.":"Не хватает 12 монет.";SaveCharacter();}
         System.Collections.IEnumerator ShowMagic(Vector3 start,Vector3 end)
@@ -424,6 +427,12 @@ namespace SealUnity
         public DemoEnemy FindEnemy(float range,bool aiming)
         {
             if(!InCombatZone||!Hero)return null;
+            var locked=Hero.LockedEnemy;
+            if(aiming&&Hero.Tactical&&locked&&!locked.Dead&&locked.gameObject.activeInHierarchy){
+                var p=locked.transform.position+Vector3.up*(locked.Boss?1.5f:1.15f);
+                if(Vector3.Distance(Hero.AimOrigin,p)<=range&&ClearSight(Hero.AimOrigin,p,Hero.transform,locked.transform))return locked;
+                return null; // A deliberate target must not redirect to a different enemy.
+            }
             DemoEnemy nearest=null;float best=range;
             foreach(var e in enemies){
                 if(!e||e.Dead||!e.gameObject.activeInHierarchy)continue;
@@ -438,15 +447,16 @@ namespace SealUnity
         public void Attack(bool magic)
         {
             var ch=Progress.Character;bool ranged=magic||ch?.Class==RealmClass.Archer;
-            if(magic&&ch?.Class==RealmClass.Healer){Progress.Heal(25+ch.Intellect*3);Message="Исцеляющий свет.";return;}
+            if(magic&&ch?.Class==RealmClass.Healer){Progress.Heal(25+ch.Intellect*3+Progress.MagicTalentDamage);Message="Исцеляющий свет.";return;}
             var e=FindEnemy(ranged?(ch?.Class==RealmClass.Archer?10f:9f):2.9f,true);
             if(!e){Message=magic?"Заклинание ушло в пустоту.":"Замах: противник вне досягаемости.";return;}
             if(Hero.Tactical)Hero.Face(e.transform.position);
             if(!ranged)StartCoroutine(ShowSlash(Hero.transform.position+Vector3.up*1.05f,e.transform.position-Hero.transform.position));
             if(ranged){var start=Hero.AimOrigin+Hero.transform.forward*.45f;var end=e.transform.position+Vector3.up*1.3f;StartCoroutine(magic?ShowMagic(start,end):ShowArrow(start,end));}
             int damage=(magic?31:24)+Progress.Strength+Progress.Level*2+Progress.EquipmentAttack;
+            damage+=magic?Progress.MagicTalentDamage:Progress.PhysicalTalentDamage;
             if(ch!=null)damage+=magic?(ch.Intellect+(ch.Class==RealmClass.Mage?8:ch.Class==RealmClass.Shaman?4:0)):ch.Class==RealmClass.Archer?ch.Awareness+ch.Agility/2:ch.Class==RealmClass.Duelist?ch.Agility:ch.Strength;
-            bool critical=UnityEngine.Random.value<Mathf.Min(.22f,.03f+(ch.Awareness-5)*.012f);
+            bool critical=UnityEngine.Random.value<Mathf.Min(.32f,.03f+(ch.Awareness-5)*.012f+Progress.TalentCritical);
             var rune=Progress.Crafting.RuneEffect(Progress.EquippedWeapon,Progress.Inventory,true,critical);
             var element=RealmCombatRules.DefaultDamage(ch.Class,magic);
             if(rune.Element==CraftElement.Fire)element=DamageKind.Fire;
@@ -462,7 +472,7 @@ namespace SealUnity
         public void EnemyStrike(int damage)
         {
             if(Hero.Dodging){Message="Уворот!";return;}
-            damage=Mathf.Max(1,damage-Progress.EquipmentDefense);Progress.Crafting.WearGear(Progress.EquippedArmor,Progress.Inventory);
+            damage=Mathf.Max(1,damage-Progress.EquipmentDefense-Progress.TalentDefense);Progress.Crafting.WearGear(Progress.EquippedArmor,Progress.Inventory);
             if(Hero.Guarding)damage=Mathf.Max(1,damage/4);
             if(Progress.Character?.Class==RealmClass.Tank)damage=Mathf.Max(1,damage*3/4);
             Progress.Hurt(damage);Message="Получено "+damage+" урона"+(Hero.Guarding?" (блок).":".");
@@ -483,6 +493,7 @@ namespace SealUnity
         }
         void Enter(DemoArea area)
         {
+            if(Atmosphere)Atmosphere.Exit();else Atmosphere=gameObject.AddComponent<RealmLivingAtmosphere>();
             Area=area;
             SceneWorld.Town.SetActive(area==DemoArea.Town);SceneWorld.Ruins.SetActive(area==DemoArea.Ruins);
             SceneWorld.Forest.SetActive(area==DemoArea.Forest);SceneWorld.Vault.SetActive(area==DemoArea.Vault);
@@ -494,6 +505,7 @@ namespace SealUnity
             if(IsMinorTown)SceneWorld.MinorTowns[CurrentTown].SetActive(true);
             if(IsRegion)SceneWorld.Regions[(int)area-(int)DemoArea.Crossroads].SetActive(true);
             if(IsRealmDungeon)SceneWorld.RealmDungeons[(int)LocalRealm].SetActive(true);
+            if(IsCapital||IsMinorTown||area==DemoArea.Town||area==DemoArea.Crossroads)RealmTownActor.BindGuides(ActiveRoot().transform,this,area==DemoArea.Town);
             bool ruins=area==DemoArea.Ruins||area==DemoArea.Vault||IsRealmDungeon;
             RenderSettings.ambientMode=AmbientMode.Trilight;
             if(ruins){
@@ -521,6 +533,8 @@ namespace SealUnity
             }
             RefreshSceneLights();RenderSettings.fogMode=FogMode.ExponentialSquared;SceneWorld.SetTactical(Hero.Tactical);Physics.SyncTransforms();ResetLocation();
             RestoreEnemies();RestoreAreaObjects();RestoreCorpses();
+            bool openSky=!ruins&&!InWater&&area!=DemoArea.UndergroundCapital&&area!=DemoArea.RootMines&&!(IsMinorTown&&LocalRealm==Kingdom.Underground);
+            Atmosphere.Enter(this,palette,ActiveRoot().transform,openSky,InWater&&!IsRealmDungeon);
         }
         void RefreshSceneLights()
         {

@@ -57,3 +57,19 @@ rough=Image.open(src/"roughness-cloth.webp").convert("L").resize(fabric.size)
 ao=Image.new("L",fabric.size,240);metal=Image.new("L",fabric.size,0)
 pack(Image.merge("RGB",(ao,rough,metal)),"fabric")
 print("Repacked",len(list(out.glob("*.png"))),"Unity textures")
+
+# Reuse original project inventory artwork, not third-party screenshots.
+# Each asset is cropped from the existing transparent 0.21 atlases, so
+# Unity's mobile HUD and item cells share the same visual language.
+web=Path(__file__).resolve().parents[2]/"web"
+for atlas,cols,rows,names in [
+    ("items",3,3,["health","mana","herbs","ore","sword","armor","crystal","jewel","gold"]),
+    ("equipment",4,4,["hammer","axe","waraxe","staff","bow","orb","plate","robe","hide","vest","medal","amulet","compass","sun","elixir","arcane"]),
+    ("remedies",3,1,["tonic","cloth","cleanse"]),
+]:
+    image=Image.open(web/f"dungeon-{atlas}-v1.webp").convert("RGBA")
+    for idx,name in enumerate(names):
+        x=idx%cols;y=idx//cols
+        cell=image.crop((x*image.width//cols,y*image.height//rows,(x+1)*image.width//cols,(y+1)*image.height//rows))
+        cell.thumbnail((128,128),Image.Resampling.LANCZOS)
+        cell.save(out/f"ui_item_{name}.png",optimize=True)

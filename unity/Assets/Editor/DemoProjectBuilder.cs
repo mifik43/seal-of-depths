@@ -75,16 +75,19 @@ namespace SealUnity.Editor
                 if(importer==null)throw new InvalidOperationException("Texture did not import: "+assetPath);
                 bool normal=assetPath.EndsWith("_normal.png");
                 bool data=assetPath.EndsWith("_metal.png")||assetPath.EndsWith("_ao.png");
+                bool ui=assetPath.Contains("/ui_item_");
                 bool changed=false;
                 var type=normal?TextureImporterType.NormalMap:TextureImporterType.Default;
                 if(importer.textureType!=type){importer.textureType=type;changed=true;}
                 if(importer.textureShape!=TextureImporterShape.Texture2D){importer.textureShape=TextureImporterShape.Texture2D;changed=true;}
                 if(importer.sRGBTexture== (normal||data)){importer.sRGBTexture=!(normal||data);changed=true;}
-                if(!importer.mipmapEnabled){importer.mipmapEnabled=true;changed=true;}
-                if(importer.wrapMode!=TextureWrapMode.Repeat){importer.wrapMode=TextureWrapMode.Repeat;changed=true;}
+                if(importer.mipmapEnabled==ui){importer.mipmapEnabled=!ui;changed=true;}
+                if(ui&&!importer.alphaIsTransparency){importer.alphaIsTransparency=true;changed=true;}
+                var wrap=ui?TextureWrapMode.Clamp:TextureWrapMode.Repeat;
+                if(importer.wrapMode!=wrap){importer.wrapMode=wrap;changed=true;}
                 if(importer.filterMode!=FilterMode.Trilinear){importer.filterMode=FilterMode.Trilinear;changed=true;}
                 if(importer.anisoLevel!=4){importer.anisoLevel=4;changed=true;}
-                int max=assetPath.EndsWith("sky_day.png")?2048:1024;
+                int max=ui?128:assetPath.EndsWith("sky_day.png")?2048:1024;
                 if(importer.maxTextureSize!=max){importer.maxTextureSize=max;changed=true;}
                 if(importer.textureCompression!=TextureImporterCompression.CompressedHQ){importer.textureCompression=TextureImporterCompression.CompressedHQ;changed=true;}
                 if(changed){

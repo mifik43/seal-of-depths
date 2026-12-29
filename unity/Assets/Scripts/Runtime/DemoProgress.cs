@@ -12,6 +12,7 @@ namespace SealUnity
         public Kingdom Origin;
         public RealmClass Class;
         public int[] Distributed;
+        public int[] Talents; // optional on 0.12 saves
         public WingKind Wings;
         public bool Enlisted,Accepted,SealFound,Completed,AmberFound,AmberDelivered;
         public int FrontierKills,Gold,Level,Xp,SkillPoints,Strength,Hp,Mana,BasePotions;
@@ -97,9 +98,29 @@ namespace SealUnity
         public int XpGoal => 80+Level*20;
         public int SkillPoints { get; private set; }
         public int Strength { get; private set; }=0;
-        public int MaxHp => 100+(Level-1)*15+(Character!=null&&Character.Class==RealmClass.Tank?35:0);
+        public const int TalentCount=12;
+        readonly int[] talents=new int[TalentCount];
+        public static readonly string[] TalentNames={"Мощь","Стойкость","Разум","Ловкость","Оружейник","Доспех","Чародей","Точность","Берсерк","Несокрушимый","Архимаг","Вихрь"};
+        public static readonly string[] TalentEffects={"+3 физ. урона","+12 здоровья","+8 маны","−1 сила на уворот","+4 физ. урона","+2 защиты","+5 маг. урона","+2% крит. шанс","+5 физ. урона","+20 здоровья","+7 маг. урона","−3% задержки атаки"};
+        public int TalentRank(int i)=>i>=0&&i<TalentCount?talents[i]:0;
+        public static int TalentCap(int i)=>i<4?MaxLevel-1:5;
+        public static int TalentLevel(int i)=>i<4?1:i<8?3:7;
+        public bool CanLearnTalent(int i)=>Character!=null&&i>=0&&i<TalentCount&&SkillPoints>0&&Level>=TalentLevel(i)&&talents[i]<TalentCap(i)&&(i<4||talents[i-4]>0);
+        public bool LearnTalent(int i){
+            if(!CanLearnTalent(i))return false;
+            int hp=MaxHp,mp=MaxMana;talents[i]++;SkillPoints--;
+            if(!Defeated)Hp+=MaxHp-hp;Mana+=MaxMana-mp;return true;
+        }
+        public int PhysicalTalentDamage=>talents[0]*3+talents[4]*4+talents[8]*5;
+        public int MagicTalentDamage=>talents[6]*5+talents[10]*7;
+        public int TalentDefense=>talents[5]*2;
+        public float TalentCritical=>talents[7]*.02f;
+        public float TalentAttackScale=>1-talents[11]*.03f;
+        public float TalentDodgeDiscount=>Math.Min(6,talents[3]);
+
+        public int MaxHp => 100+(Level-1)*15+(Character!=null&&Character.Class==RealmClass.Tank?35:0)+talents[1]*12+talents[9]*20;
         public int Hp { get; private set; }=100;
-        public int MaxMana => 60+(Level-1)*5+(Character!=null?(Character.Intellect-5)*3:0);
+        public int MaxMana => 60+(Level-1)*5+(Character!=null?(Character.Intellect-5)*3:0)+talents[2]*8;
         public int Mana { get; private set; }=60;
         int basePotions=3;
         public int Potions=>basePotions+(Inventory.TryGetValue("healing_potion",out int n)?n:0);
@@ -155,7 +176,7 @@ namespace SealUnity
             crafting.Gear=crafting.Gear.Where(g=>Inventory.TryGetValue(g.Id,out int n)&&n>0).ToArray();
             return new DemoProgressSave
             {
-                Origin=Character.Origin,Class=Character.Class,Distributed=distributed,Wings=Character.Wings,
+                Origin=Character.Origin,Class=Character.Class,Distributed=distributed,Wings=Character.Wings,Talents=(int[])talents.Clone(),
                 Enlisted=Enlisted,Accepted=Accepted,SealFound=SealFound,Completed=Completed,
                 AmberFound=AmberFound,AmberDelivered=AmberDelivered,FrontierKills=FrontierKills,
                 Gold=Gold,Level=Level,Xp=Xp,SkillPoints=SkillPoints,Strength=Strength,Hp=Hp,Mana=Mana,BasePotions=basePotions,
@@ -174,7 +195,6 @@ namespace SealUnity
                 !Enum.IsDefined(typeof(WingKind),save.Wings)||save.Gold<0||save.Gold>RealmEconomy.MaxGold||
                 save.Level<1||save.Level>MaxLevel||save.Xp<0||save.Xp>=80+save.Level*20||
                 save.SkillPoints<0||save.SkillPoints>=save.Level||save.Strength<0||save.Strength%2!=0||
-                (long)save.SkillPoints+save.Strength/2!=save.Level-1||
                 save.FrontierKills<0||save.FrontierKills>2||save.BasePotions<0||save.BasePotions>MaxBasePotions||
                 save.SealFound&&!save.Accepted||save.Completed&&!save.SealFound||
                 save.FrontierKills>0&&!save.Completed||save.AmberFound&&(!save.Completed||save.FrontierKills<2)||
@@ -185,6 +205,14 @@ namespace SealUnity
             catch(ArgumentException){return null;}
             if(save.Wings!=hero.Wings&&(save.Wings==WingKind.None||!hero.Equip(save.Wings)))return null;
             var result=new DemoProgress{Character=hero,Level=save.Level};
+            var ranks=save.Talents??new int[TalentCount];
+            if(ranks.Length!=TalentCount)return null;
+            long spent=save.Strength/2L+save.SkillPoints;
+            for(int i=0;i<TalentCount;i++){
+                if(ranks[i]<0||ranks[i]>TalentCap(i)||ranks[i]>0&&(save.Level<TalentLevel(i)||i>=4&&ranks[i-4]==0))return null;
+                spent+=ranks[i];result.talents[i]=ranks[i];
+            }
+            if(spent!=save.Level-1)return null;
             if(save.Hp<0||save.Hp>result.MaxHp||save.Mana<0||save.Mana>result.MaxMana)return null;
             foreach(var entry in save.Inventory)
             {

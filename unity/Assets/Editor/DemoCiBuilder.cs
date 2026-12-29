@@ -161,6 +161,43 @@ namespace SealUnity.Editor
             Debug.Log("Character save smoke: 4 local slots, JSON domain restore, backup recovery, all 7 mobile class cards.");
         }
 
+        static void VerifyMobileWorldAndTalents()
+        {
+            foreach(var dim in new[]{new Vector2(640,360),new Vector2(844,390),new Vector2(2048,942),new Vector2(390,844),new Vector2(360,640)}){
+                float scale=DemoHud.LayoutScale(dim.x,dim.y,true),w=dim.x/scale,h=dim.y/scale;
+                var stats=DemoHud.StatsRect(w,h);
+                for(int i=0;i<6;i++){
+                    var a=DemoHud.ActionRect(w,h,i);
+                    if(a.width*scale<40||a.xMin<0||a.yMin<0||a.xMax>w||a.yMax>h||a.Overlaps(stats))
+                        throw new InvalidOperationException("Mobile combat target or status overlaps.");
+                    for(int j=0;j<i;j++)if(a.Overlaps(DemoHud.ActionRect(w,h,j)))throw new InvalidOperationException("Combat buttons overlap.");
+                }
+                for(int i=0;i<DemoProgress.TalentCount;i++){
+                    var a=DemoHud.TalentNodeRect(w,h,i);
+                    if(a.width*scale<30||a.xMin<0||a.yMin<54||a.xMax>w*.70f||a.yMax>h-35)throw new InvalidOperationException("Circular talent layout failed.");
+                    for(int j=0;j<i;j++)if(a.Overlaps(DemoHud.TalentNodeRect(w,h,j)))throw new InvalidOperationException("Circular talent overlap.");
+                }
+                for(int i=0;i<(w>=760?5:4)*2;i++){
+                    var a=RealmTradeHud.InventoryCell(w,h,i);
+                    if(a.width*scale<38||a.xMax>w*.58f||a.yMax>h-53)throw new InvalidOperationException("Inventory cell outside safe area.");
+                }
+            }
+            var p=Resources.Load<DemoPalette>("Generated/DemoPalette");var root=new GameObject("Forge-native validation");
+            try{
+                foreach(var key in new[]{"saber","bow","hammer","staff","shield","helmet","anvil","glove"}){
+                    var n=RealmForgeArt.Build(key,root.transform,Vector3.zero,p);
+                    if(n.GetComponentsInChildren<MeshRenderer>().Length!=1)throw new InvalidOperationException("Forge mesh import "+key);
+                }
+                foreach(var art in new[]{"health","mana","sword","bow","orb","plate","compass","sun","herbs","ore","crystal","jewel","cloth","staff"}){
+                    var image=Resources.Load<Texture2D>("Textures/ui_item_"+art);
+                    if(!image||image.width<64||image.height<64)throw new InvalidOperationException("Missing UI artwork "+art);
+                }
+                if(RealmLivingAtmosphere.Daylight(0)<.95f||RealmLivingAtmosphere.Daylight(16*60)>.05f||RealmLivingAtmosphere.ClockMinute(0)!=480)
+                    throw new InvalidOperationException("World daylight phase mismatch.");
+            }finally{UnityEngine.Object.DestroyImmediate(root);}
+            Debug.Log("Native mobile UI smoke: 5 safe area sizes, 6 action buttons, 12 circular talents, inventory grid, 8 forge FBX and 14 native UI sprites, daylight.");
+        }
+
         static void BuildPlayer()
         {
             string projectRoot = Directory.GetParent(Application.dataPath).FullName;
@@ -171,6 +208,7 @@ namespace SealUnity.Editor
             VerifyLandmarkAssets();
             VerifyPortraitAssets();
             VerifySaveAndCreation();
+            VerifyMobileWorldAndTalents();
             BuildTarget target = EditorUserBuildSettings.activeBuildTarget;
             if (target != BuildTarget.Android && target != BuildTarget.WebGL)
                 throw new InvalidOperationException("CI demo only supports Android or WebGL.");
@@ -179,7 +217,7 @@ namespace SealUnity.Editor
 
             string output;
             BuildOptions options = BuildOptions.None;
-            PlayerSettings.bundleVersion = "0.12.0";
+            PlayerSettings.bundleVersion = "0.13.0";
             if (target == BuildTarget.Android)
             {
                 // Unique demo app ID: installing this must not overwrite
@@ -189,7 +227,7 @@ namespace SealUnity.Editor
                 PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
                 PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
                 PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevelAuto;
-                PlayerSettings.Android.bundleVersionCode = 12;
+                PlayerSettings.Android.bundleVersionCode = 13;
                 PlayerSettings.Android.useCustomKeystore = false;
                 EditorUserBuildSettings.buildAppBundle = false;
                 PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;

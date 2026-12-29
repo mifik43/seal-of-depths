@@ -49,6 +49,33 @@ class Program
    Check(p.Inventory["wood"]!=99&&p.Hp!=r.Hp&&p.Crafting.Gear("sword",p.Inventory).Durability==94,"restored object independent from original");
    save.Inventory[0].Count=99;Check(r.Inventory[save.Inventory[0].Item]!=99||save.Inventory[0].Item=="wood","DTO arrays not aliased to live hero");
   }
+  var talents=Hero(Kingdom.Earth,RealmClass.Mage);
+  Check(!talents.LearnTalent(-1)&&!talents.LearnTalent(1)&&!talents.LearnTalent(12),"invalid and unearned circular talent rejected");
+  talents.Reward(1300,0);
+  Check(!talents.LearnTalent(6),"advanced magic requires parent");
+  int oldMana=talents.MaxMana,oldHp=talents.MaxHp,oldPoints=talents.SkillPoints;
+  Check(talents.LearnTalent(2)&&talents.MaxMana==oldMana+8,"focus adds actual max mana");
+  Check(talents.LearnTalent(6)&&talents.MagicTalentDamage==5,"magic talent applies actual damage");
+  Check(talents.LearnTalent(1)&&talents.MaxHp==oldHp+12&&talents.SkillPoints==oldPoints-3,"health and point conservation");
+  Check(talents.LearnTalent(0)&&talents.PhysicalTalentDamage==3,"physical talent actual damage");
+  var talentSave=Copy(talents.ExportState());
+  var talentRestored=DemoProgress.RestoreState(talentSave);
+  Check(talentRestored!=null&&Sig(talentRestored.ExportState())==Sig(talentSave),"talent JSON round-trip, exact ranks and HP/MP");
+  talentSave.Talents[2]=0;talentSave.SkillPoints++;
+  Check(DemoProgress.RestoreState(talentSave)==null,"no forged child without parent");
+  talentSave=Copy(talents.ExportState());talentSave.Talents[0]++;
+  Check(DemoProgress.RestoreState(talentSave)==null,"no forged rank without earned point");
+  var all=Hero(Kingdom.Water,RealmClass.Shaman);
+  all.Reward(200,0);Check(!all.LearnTalent(8),"tier three level gate");
+  all.Reward(250000,0);
+  for(int i=0;i<DemoProgress.TalentCount;i++)Check(all.LearnTalent(i),"learn all circular nodes "+i);
+  Check(all.TalentDefense==2&&Math.Abs(all.TalentCritical-.02f)<.001f&&Math.Abs(all.TalentAttackScale-.97f)<.001f&&all.TalentDodgeDiscount==1&&all.MagicTalentDamage==12&&all.PhysicalTalentDamage==12,"all four branches actual aggregated effects");
+  for(int i=0;i<4;i++)Check(all.LearnTalent(11),"upgrade edge to limit");
+  Check(!all.LearnTalent(11),"advanced node rank cap");
+  Check(DemoProgress.RestoreState(all.ExportState())!=null,"all branches save");
+  var old=Copy(p.ExportState());old.Talents=null;
+  var oldRestored=DemoProgress.RestoreState(old);
+  Check(oldRestored!=null&&oldRestored.Strength==p.Strength&&oldRestored.SkillPoints==p.SkillPoints,"0.12 saves with no talent ranks migrate intact");
   var slots=new DemoProgressSave[4];
   for(int i=0;i<4;i++){var h=Hero((Kingdom)i,(RealmClass)i);h.Reward(100*(i+1),30*(i+1));slots[i]=Copy(h.ExportState());}
   var loaded=slots.Select(DemoProgress.RestoreState).ToArray();
