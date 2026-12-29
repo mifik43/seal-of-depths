@@ -1,10 +1,10 @@
 {
-  "versionCode": 28,
-  "versionName": "0.28.0",
+  "versionCode": 29,
+  "versionName": "0.29.0",
   "packageName": "com.sealofdepths.unitydemo",
-  "apkUrl": "https://github.com/mifik43/seal-of-depths/releases/download/mobile-v28/SealOfDepths-Unity-0.28.0.apk",
-  "sha256": "f331d96f9d663348f5c984e78e315e2ab02eaf37cb5b387eb23b7774a9e0c86e",
-  "sizeBytes": 80730885,
+  "apkUrl": "https://github.com/mifik43/seal-of-depths/releases/download/mobile-v29/SealOfDepths-Unity-0.29.0.apk",
+  "sha256": "955418b6d712a9f901d77dba677dc7877e82e46240c91df0f4afae1655c4d5d9",
+  "sizeBytes": 80734981,
   "certSha256": "7235f2348af8a7fbd778e397799122cb0bd6f857d0d4c2283133aaa642c28b7e",
-  "commit": "9e5d7610fa7bbf9bb0f78087dfdd08af3d79d921"
+  "commit": "3d20d4808e61c9ea6d206a80f989f0b59079dd2b"
 }
