@@ -141,7 +141,7 @@ namespace SealUnity
                     // last-good backup recovery, without any real player files.
                     hero.name="Обновлённый "+slot;
                     if(!WriteIn(hero,folder))throw new InvalidOperationException("Character slot replacement failed.");
-                    File.WriteAllText(PathFor(slot,folder),"{broken json");
+                    File.WriteAllText(PathFor(slot,folder),"invalid character save");
                     bool found=false;foreach(var loaded in CandidatesIn(slot,folder)){
                         if(loaded.name!="Тест "+slot||loaded.enemies[0].hp!=0||loaded.heroClass!=slot)
                             throw new InvalidOperationException("Wrong character or duplicate enemy state restored.");
