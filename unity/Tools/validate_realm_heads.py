@@ -31,6 +31,23 @@ for style in ('adventurer','veteran','scholar','artisan'):
         check(bool(pts),style+' '+label+' mesh nonempty')
         distances=[skin.find_nearest(v[i])[3] for i in pts]
         check(max(distances)<maxdist,style+' '+label+' rigid head attachment distances '+str(max(distances)))
+    # Verify an actual imported FBX blendshape, rather than a shader/overlay.
+    shapes=o.data.shape_keys;check(shapes is not None,style+' native eyelid morph')
+    keys=shapes.key_blocks;check('Blink' in keys,style+' named blink channel')
+    basis=keys[0];blink=keys['Blink'];moved={i for i in range(len(v)) if (blink.data[i].co-basis.data[i].co).length>1e-6}
+    eye={i for f in o.data.polygons if any(role in mats[f.material_index] for role in ('PortraitSclera','PortraitIris','PortraitPupil')) for i in f.vertices}
+    lid={i for f in o.data.polygons if 'PortraitLid' in mats[f.material_index] for i in f.vertices}
+    cap={i for i in moved if i not in eye|lid}
+    check(eye<=moved and len(cap)==78,style+' only eye, rim and lid membrane move')
+    check(all(.150<v[i].z<.170 and .019<abs(v[i].x)<.061 for i in cap),style+' membrane remains inside eye region')
+    check(len(moved)==258,style+' expected morph budget '+str(len(moved)))
+    for side in (-1,1):
+        pts=[i for i in eye if side*v[i].x>0];closed=[o.matrix_world@blink.data[i].co for i in pts]
+        height=max(v[i].z for i in pts)-min(v[i].z for i in pts)
+        shut=max(p.z for p in closed)-min(p.z for p in closed)
+        check(shut<height*.20,style+' closed eyes height reduced by 80%')
+        check(all((p-o.matrix_world@basis.data[i].co).length<.034 for p,i in zip(closed,pts)),style+' bounded deformation')
+    check(blink.value==0,style+' default eyes open')
     print(style,'FBX reimport',tris,'triangles',len(mats),'material slots','height',round(hi[2]-lo[2],4))
 # Static backwards API check in addition to geometric reimport.
 cs=(ROOT/'unity/Assets/Scripts/Runtime/RealmVisualAvatar.cs').read_text()

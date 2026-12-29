@@ -27,6 +27,16 @@ namespace SealUnity
         enum B { Pelvis, Spine, Neck, Head, LArm, LElbow, LHand, RArm, RElbow, RHand, LHip, LKnee, LFoot, RHip, RKnee, RFoot, LTail, RTail }
         enum M { Coat, Trousers, Leather, Gold, Steel, Ivory, Dark, Accent, Skin }
         Transform[] bones;
+        SkinnedMeshRenderer portraitBlink;int blinkIndex=-1;float lastBlink;
+        public SkinnedMeshRenderer PortraitBlinkRenderer=>portraitBlink;
+        public int PortraitBlinkIndex=>blinkIndex;
+        public void UpdatePortrait(float time,uint identity)
+        {
+            if(!portraitBlink||blinkIndex<0)return;
+            float value=RealmMotion.Blink(time,identity)*100;
+            if(Mathf.Abs(value-lastBlink)<.001f)return;
+            portraitBlink.SetBlendShapeWeight(blinkIndex,value);lastBlink=value;
+        }
         public enum Style { Adventurer, Veteran, Scholar, Artisan }
         static readonly Mesh[] cachedBodies = new Mesh[8];
         Style bodyStyle;
@@ -151,7 +161,14 @@ namespace SealUnity
                     string raw=mats[j]?mats[j].name:"PortraitSkin";string role="PortraitSkin";
                     foreach(string part in new[]{"Lip","Lid","Hair","Strand","Sclera","Iris","Pupil"})if(raw.Contains("Portrait"+part)){role="Portrait"+part;break;}
                     mats[j]=PortraitMaterial(p,style,role);
-                }r.sharedMaterials=mats;}
+                }r.sharedMaterials=mats;
+                if(r is SkinnedMeshRenderer face&&face.sharedMesh){
+                    for(int i=0;i<face.sharedMesh.blendShapeCount;i++){
+                        string shape=face.sharedMesh.GetBlendShapeName(i);
+                        if(shape=="Blink"||shape.EndsWith(".Blink",StringComparison.Ordinal)){portraitBlink=face;blinkIndex=i;break;}
+                    }
+                }
+            }
             model.transform.localScale*=HeadHeight/Mathf.Max(.001f,b.size.y);
             b=renderers[0].bounds;foreach(var r in renderers)b.Encapsulate(r.bounds);
             model.transform.position+=new Vector3(holder.transform.position.x-b.center.x,holder.transform.position.y-b.min.y,holder.transform.position.z-b.center.z);
@@ -569,7 +586,7 @@ namespace SealUnity
         }
         public void PoseResident(float time,uint identity,float phase,float walk,RealmMotion.Activity activity,float gesture,float speed=-1)
         {
-            PoseLocomotion(time,phase,walk,false,0,false,false,speed);
+            PoseLocomotion(time,phase,walk,false,0,false,false,speed);UpdatePortrait(time,identity);
             float idle=1-Mathf.Clamp01(walk),w=Mathf.Clamp01(gesture)*idle;
             var basePose=RealmMotion.Idle(time,identity,activity==RealmMotion.Activity.Rest);
             ApplyGesture(basePose,idle*.96f);

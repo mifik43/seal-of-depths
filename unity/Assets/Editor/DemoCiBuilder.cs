@@ -129,7 +129,7 @@ namespace SealUnity.Editor
                 foreach(RealmVisualAvatar.Style style in System.Enum.GetValues(typeof(RealmVisualAvatar.Style))){
                     var face=Resources.Load<GameObject>("Models/realm_portrait_"+style.ToString().ToLowerInvariant());
                     if(!face)throw new InvalidOperationException("Missing native portrait "+style);
-                    var renderers=face.GetComponentsInChildren<MeshRenderer>(true);
+                    var renderers=face.GetComponentsInChildren<SkinnedMeshRenderer>(true);
                     if(renderers.Length!=1)throw new InvalidOperationException("Portrait renderer budget "+style);
                     foreach(var role in new[]{"Skin","Lip","Hair","Strand","Sclera","Iris","Pupil"}){
                         bool present=false;
@@ -140,6 +140,14 @@ namespace SealUnity.Editor
                     if(actor.BodyRenderer.bones.Length!=18||!actor.RightHand||!actor.LeftHand||!actor.Head)
                         throw new InvalidOperationException("Portrait/rig mounting broken "+style);
                     actor.Pose(28,.4f,true,false);
+                    if(!actor.PortraitBlinkRenderer||actor.PortraitBlinkIndex<0)throw new InvalidOperationException("Missing portrait eyelid blendshape "+style);
+                    float max=0;
+                    for(int i=0;i<600;i++){
+                        actor.PoseResident(i*.01f,87,0,0,RealmMotion.Activity.Talk,1);
+                        max=Mathf.Max(max,actor.PortraitBlinkRenderer.GetBlendShapeWeight(actor.PortraitBlinkIndex));
+                    }
+                    if(max<95)throw new InvalidOperationException("Portrait eye closure failed "+style);
+
                 }
                 Debug.Log("Native portrait/rig smoke: 4 styles, 18 bones, skin/eye/hair slots, wrists and combat pose.");
             }finally{UnityEngine.Object.DestroyImmediate(root);}
@@ -432,7 +440,7 @@ namespace SealUnity.Editor
 
             string output;
             BuildOptions options = BuildOptions.None;
-            PlayerSettings.bundleVersion = "0.25.0";
+            PlayerSettings.bundleVersion = "0.26.0";
             if (target == BuildTarget.Android)
             {
                 // Unique demo app ID: installing this must not overwrite
@@ -442,7 +450,7 @@ namespace SealUnity.Editor
                 PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
                 PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
                 PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevelAuto;
-                PlayerSettings.Android.bundleVersionCode = 25;
+                PlayerSettings.Android.bundleVersionCode = 26;
                 PlayerSettings.Android.useCustomKeystore = false;
                 EditorUserBuildSettings.buildAppBundle = false;
                 PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;

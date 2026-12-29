@@ -71,7 +71,7 @@ def make(style,index):
         if abs(c.x)<.035 and .071<c.z<.087 and c.y>.103:poly.material_index=1
         # Keep eyelids skin-toned; angular polygon patches are conspicuous.
     mod=o.modifiers.new('Preserve facial profile mobile','DECIMATE');mod.ratio=min(1.,2200/max(1,sum(len(p.vertices)-2 for p in o.data.polygons)));bpy.context.view_layer.objects.active=o;bpy.ops.object.modifier_apply(modifier=mod.name)
-    objects=[o]
+    objects=[o];lid_targets={}
     # Eye surfaces are individually curved and socket-limited: front projection
     # follows the actual source mesh at each corner (no hovering cartoon eyes).
     for side in (-1,1):
@@ -92,6 +92,37 @@ def make(style,index):
             for i in range(12):f.append((0,1+(i+1)%12,1+i))
             return mesh(name,v,f,mat)
         objects.append(eye_disc('Iris_'+key,.0057,iris,.012));objects.append(eye_disc('Pupil_'+key,.0027,pupil,.014))
+        # A tapered upper eyelid ridge. At closure it follows a curved seam
+        # projected to the actual cheek/eye socket; no floating new eyeballs.
+        lid_points=[];lid_widths=[]
+        for i in range(13):
+            u=(i-6)/6;x=cx+.017*u;z=cz+.0068*math.sqrt(max(0,1-u*u))*(1-.18*abs(u))
+            lid_points.append((x,surface(x,z)+.005,z))
+            lid_widths.append(.0005+.0018*math.sqrt(max(0,1-u*u)))
+        rim=ridge('LivingLid_'+key,lid_points,lid_widths,lid,.0011,3)
+        group=rim.vertex_groups.new(name='LivingLid');group.add(list(range(len(rim.data.vertices))),1,'REPLACE');objects.append(rim)
+        # The anatomical base has open eye holes. An actual curved upper lid
+        # skin membrane, not mere shrinking whites, covers those sockets.
+        capv=[];capf=[];closedv=[]
+        for j in range(13):
+            u=(j-6)/6;x=cx+.0184*u;arc=math.sqrt(max(.004,1-u*u));top=cz+.0085*arc;bottom=cz-.0082*arc
+            # Rim and cheek depth are sampled from actual head geometry; the
+            # lid bows softly above the eye cavity rather than inside it.
+            upper_y=surface(x,top)+.002;lower_y=surface(x,bottom)+.002
+            for row in range(3):
+                f=row/2;z=top-(top-bottom)*(.05+.03*f);tz=top-(top-bottom)*f
+                y=upper_y+(lower_y-upper_y)*(.05+.03*f)+.0015
+                ty=upper_y+(lower_y-upper_y)*f+.007*math.sin(math.pi*f)*arc
+                capv.append((x,y,z));closedv.append((x,ty,tz))
+        for j in range(12):
+            for row in range(2):
+                k=j*3+row;capf.append((k,k+3,k+4,k+1))
+        cap=mesh('LivingLidSurface_'+key,capv,capf,skinmat)
+        group=cap.vertex_groups.new(name='LivingLidSurface');group.add(list(range(len(capv))),1,'REPLACE')
+        # Save target coordinates as a map; join retains these exact positions.
+        lid_targets.update({tuple(round(a,7) for a in v):c for v,c in zip(capv,closedv)})
+        objects.append(cap)
+
         # Raised tapered brow with individualized heavy/arched silhouette.
         brow=[];width=[]
         for i in range(10):
@@ -149,6 +180,29 @@ def make(style,index):
     for ob in objects:ob.select_set(True)
     bpy.context.view_layer.objects.active=o
     bpy.ops.object.join();o.name='ImperialPortrait_'+key;objects=[o]
+    # One blendshape on the actual joined mesh. Eye whites/irises/pupils
+    # compress down toward the lower lid and tuck behind the anatomical face.
+    # Only the new upper lid rim moves; head, hair and mouth never deform.
+    eye_vertices={vi for poly in o.data.polygons if any(role in o.data.materials[poly.material_index].name for role in ('PortraitSclera','PortraitIris','PortraitPupil')) for vi in poly.vertices}
+    lid_group=o.vertex_groups.get('LivingLid')
+    lid_vertices={v.index for v in o.data.vertices if any(g.group==lid_group.index and g.weight>.5 for g in v.groups)}
+    cap_group=o.vertex_groups.get('LivingLidSurface');cap_vertices={v.index for v in o.data.vertices if any(g.group==cap_group.index and g.weight>.5 for g in v.groups)}
+    assert len(eye_vertices)==102 and len(lid_vertices)==78 and len(cap_vertices)==78,(key,len(eye_vertices),len(lid_vertices),len(cap_vertices))
+    basis=o.shape_key_add(name='Basis',from_mix=False);blink=o.shape_key_add(name='Blink',from_mix=False)
+    for i in eye_vertices|lid_vertices|cap_vertices:
+        x,y,z=basis.data[i].co
+        cx=.040 if x>0 else -.040;u=max(-1,min(1,(x-cx)/.017))
+        seam=.1595-.0015*math.sqrt(max(0,1-u*u))
+        if i in cap_vertices:
+            k=min(lid_targets,key=lambda p:sum((a-b)**2 for a,b in zip(p,(x,y,z))));assert (Vector(k)-basis.data[i].co).length<1e-6;blink.data[i].co=lid_targets[k];continue
+        if i in eye_vertices:
+            tz=seam+(z-.1595)*.045;ty=max(y-.020,min(y,surface(x,tz)-.003))
+        else:
+            tz=seam+(z-(.1595+.0068*math.sqrt(max(0,1-u*u))*(1-.18*abs(u))))*.70
+            ty=max(y-.020,min(y+.020,surface(x,tz)+.0018))
+        blink.data[i].co=(x,ty,tz)
+    blink.slider_min=0;blink.slider_max=1;blink.value=0
+    assert len(o.data.shape_keys.key_blocks)==2
     bpy.ops.export_scene.fbx(filepath=str(OUT/f'realm_portrait_{key}.fbx'),use_selection=True,object_types={'MESH'},axis_forward='-Z',axis_up='Y',bake_space_transform=False,add_leaf_bones=False,path_mode='STRIP')
     count=sum(sum(len(p.vertices)-2 for p in ob.data.polygons) for ob in objects)
     assert count<3900,(key,count)

@@ -174,6 +174,7 @@ namespace SealUnity
             else if(monster!=null)monster.PoseLiving(age,stridePhase,walkBlend,strikePose,visualCombat);
             else if(avatar){
                 avatar.PoseLocomotion(age,stridePhase,walkBlend,false,0,false,false,speed);
+                avatar.UpdatePortrait(age,unchecked((uint)GetInstanceID()));
                 avatar.RightArm.localRotation=Quaternion.Euler(strikePose,0,-8);
             }
             if(fauna!=null&&species!="dragon")rig.localRotation=Quaternion.identity; // quadruped root stays level; IK handles body recoil

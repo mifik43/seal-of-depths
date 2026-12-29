@@ -31,6 +31,23 @@ namespace SealUnity
         public static float Lerp(float a,float b,float t)=>a+(b-a)*Clamp(t,0,1);
         public static float Blend(float current,float target,float dt,float speed)=>Lerp(current,target,1-(float)Math.Exp(-Clamp(dt,0,.25f)*speed));
         public static float Offset(uint identity)=>(identity%1021u)/1021f*2*Pi;
+        // A blink is short, asymmetric, and independently timed per resident.
+        // Stateless jitter within bounded slots avoids synchronized blinking,
+        // clock jumps, random allocations and gameplay RNG consumption.
+        public static float Blink(float time,uint identity)
+        {
+            if(float.IsNaN(time)||float.IsInfinity(time))return 0;
+            const double slot=4.8;
+            double t=Math.Max(0,time)+(identity%8191u)/8191.0*slot;
+            uint cycle=(uint)(Math.Floor(t/slot)%4294967296.0);
+            uint h=unchecked((identity^cycle)*747796405u+2891336453u);
+            h=unchecked(((h>>((int)(h>>28)+4))^h)*277803737u);h=(h>>22)^h;
+            float u=(float)(t%slot)-(.55f+2.9f*(h&65535u)/65535f);
+            if(u<=0||u>=.28f)return 0;
+            if(u<.085f)return Smooth(u/.085f);
+            if(u<=.125f)return 1;
+            return 1-Smooth((u-.125f)/.155f);
+        }
         // A stride describes actual travelled distance, not requested input.
         // At sprint speeds the aerial phase is longer and steps extend farther.
         public readonly struct Gait

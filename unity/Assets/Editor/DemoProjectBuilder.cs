@@ -104,8 +104,10 @@ namespace SealUnity.Editor
                 string filename=Path.GetFileName(assetPath);
                 var mode=filename.StartsWith("realm_portrait_")||filename.StartsWith("forge_")||filename.StartsWith("guardian_")?
                     ModelImporterMaterialImportMode.ImportStandard:ModelImporterMaterialImportMode.None;
-                if(imp!=null&&imp.materialImportMode!=mode){
-                    imp.materialImportMode=mode;imp.SaveAndReimport();
+                if(imp!=null){
+                    bool changed=imp.materialImportMode!=mode;imp.materialImportMode=mode;
+                    if(filename.StartsWith("realm_portrait_")&&!imp.importBlendShapes){imp.importBlendShapes=true;changed=true;}
+                    if(changed)imp.SaveAndReimport();
                 }
             }
         }
