@@ -8,6 +8,62 @@ namespace SealUnity.Editor
     {
         static void Set(object obj,string name,object value)=>obj.GetType().GetProperty(name,BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic).SetValue(obj,value);
         static void Check(bool good,string message){if(!good)throw new InvalidOperationException("Native statue smoke: "+message);}
+        // Match the production teleport's CharacterController placement;
+        // never rely on a stale enabled controller's internal physics pose.
+        static void PlaceHero(FirstPersonHero hero,Vector3 position){
+            hero.Body.enabled=false;hero.transform.position=position;hero.Body.enabled=true;Physics.SyncTransforms();
+        }
+        // Sampling only the named ground MeshCollider prevents a ray from
+        // treating a roof, pedestal, portal trigger or bridge deck as ground.
+        static bool GroundAt(MeshCollider ground,Vector3 at,out RaycastHit hit){
+            float top=ground.bounds.max.y+3;
+            return ground.Raycast(new Ray(new Vector3(at.x,top,at.z),Vector3.down),out hit,top-ground.bounds.min.y+3)&&hit.normal.y>.65f;
+        }
+        static string HitNames(Vector3 from,Vector3 to,Transform hero,QueryTriggerInteraction triggers){
+            var delta=to-from;
+            return string.Join(", ",Physics.RaycastAll(from,delta.normalized,delta.magnitude,~0,triggers)
+                .Where(h=>h.collider.transform!=hero&&!h.collider.transform.IsChildOf(hero)).OrderBy(h=>h.distance).Take(4)
+                .Select(h=>h.collider.name+"@"+h.distance.ToString("0.00")+(h.collider.isTrigger?"(trigger)":"(solid)")));
+        }
+        // Bounded, deterministic ring search around each original physical
+        // sculpture. Every candidate must be truly floor-supported, free of
+        // solid colliders, in the unchanged first-person and use ranges, and
+        // independently visible/selectable in both cameras. Never bypass LOS.
+        static bool FindApproach(DemoBootstrap game,FirstPersonHero hero,Camera cam,DemoInteractable item,BoxCollider box,MeshCollider ground,MethodInfo update,out Vector3 approach,out Vector3 feet,out string detail){
+            approach=Vector3.back;feet=Vector3.zero;int tried=0,noGround=0,bodyBlocked=0,outsideRange=0,insideTrigger=0,sightBlocked=0,wrongRay=0,wrongTactical=0;
+            string bodyExample="none",sightExample="none",rayExample="none",tacticalExample="none";
+            foreach(float radius in new[]{2f,2.5f,3f,1.5f})for(int i=0;i<16;i++){
+                tried++;var dir=Quaternion.AngleAxis(i*22.5f,Vector3.up)*Vector3.back;
+                var candidate=item.transform.position+dir*radius;
+                if(!GroundAt(ground,candidate,out var floor)){noGround++;continue;}
+                PlaceHero(hero,floor.point+Vector3.up*.12f);
+                var stand=hero.transform.position;var origin=hero.AimOrigin;var target=item.InteractionPoint;
+                Check(Vector3.Distance(origin,cam.transform.position)<.01f,"fixture eye follows physically placed hero aim origin");
+                // Use the fixture's real controller dimensions, not a smaller
+                // approximation. Its feet are already above sampled ground.
+                float bodyRadius=hero.Body.radius,halfLine=Mathf.Max(0,hero.Body.height*.5f-bodyRadius);
+                var bodyCenter=hero.transform.TransformPoint(hero.Body.center);
+                var blockers=Physics.OverlapCapsule(bodyCenter-Vector3.up*halfLine,bodyCenter+Vector3.up*halfLine,bodyRadius,~0,QueryTriggerInteraction.Ignore)
+                    .Where(c=>c.transform!=hero.transform&&!c.transform.IsChildOf(hero.transform)).ToArray();
+                if(blockers.Length!=0){bodyBlocked++;if(bodyExample=="none")bodyExample=string.Join(", ",blockers.Take(4).Select(c=>c.name));continue;}
+                if(box.bounds.Contains(origin)){insideTrigger++;continue;}
+                // The original first-person ray is 3.15 m; direct-use range
+                // remains 4.4 m to the pivot. Check both without expanding either.
+                if(Vector3.Distance(origin,target)>3.15f||Vector3.Distance(origin,item.transform.position)>4.4f){outsideRange++;continue;}
+                if(!game.ClearSight(origin,target,hero.transform,item.transform)){
+                    sightBlocked++;if(sightExample=="none")sightExample=HitNames(origin,target,hero.transform,QueryTriggerInteraction.Ignore);continue;
+                }
+                cam.transform.rotation=Quaternion.LookRotation(target-cam.transform.position);Physics.SyncTransforms();
+                Set(hero,"Tactical",false);update.Invoke(hero,null);
+                if(hero.Target!=item){wrongRay++;if(rayExample=="none")rayExample=(hero.Target?hero.Target.caption:"none")+"; hits="+HitNames(cam.transform.position,cam.transform.position+cam.transform.forward*3.15f,hero.transform,QueryTriggerInteraction.Collide);continue;}
+                Set(hero,"Tactical",true);update.Invoke(hero,null);
+                if(hero.Target!=item){wrongTactical++;if(tacticalExample=="none")tacticalExample=hero.Target?hero.Target.caption:"none";continue;}
+                approach=dir;feet=stand;detail="radius="+radius+" · groundY="+floor.point.y.ToString("0.00")+" · tried="+tried+"; prior rejected body="+bodyBlocked+", sight="+sightBlocked+", ray="+wrongRay+", tactical="+wrongTactical;
+                Set(hero,"Tactical",false);update.Invoke(hero,null);return hero.Target==item;
+            }
+            detail="tried="+tried+" no ground="+noGround+" body="+bodyBlocked+" range="+outsideRange+" inside trigger="+insideTrigger+" sight="+sightBlocked+" ray="+wrongRay+" tactical="+wrongTactical+"; body example="+bodyExample+"; sight hits="+sightExample+"; ray example="+rayExample+"; tactical example="+tacticalExample;
+            return false;
+        }
         public static void Verify()
         {
             var gameRoot=new GameObject("Statue smoke host");gameRoot.SetActive(false);
@@ -32,26 +88,28 @@ namespace SealUnity.Editor
                     bool crypt=item.statueKind==RealmStatueKind.MoonstoneKeeper;world.Town.SetActive(!crypt);world.Ruins.SetActive(crypt);Set(game,"Area",crypt?DemoArea.Ruins:DemoArea.Town);Physics.SyncTransforms();
                     var box=item.GetComponent<BoxCollider>();Check(box&&box.isTrigger&&item.GetComponentsInChildren<Collider>(true).All(x=>x.isTrigger),"only a fitted non-solid trigger");
                     Check(item.GetComponentsInChildren<Renderer>(true).Length>0&&box.size.y>2&&box.size.y<3,"existing 3D scan remains");
+                    Check(box.size.x>1.8f&&box.size.x<2.65f&&box.size.z>1.8f&&box.size.z<2.65f,"normalized fitted scan footprint remains physical: "+item.statueKind);
                     foreach(var r in item.GetComponentsInChildren<Renderer>())Check(box.bounds.Contains(r.bounds.min)&&box.bounds.Contains(r.bounds.max),"trigger fits actual scan bounds");
                     Check(DemoHud.InteractionTitle(item.action,item.caption,null)=="Прочитать надпись","readable real HUD action");
                     Check(Vector3.Distance(item.InteractionPoint,box.bounds.center)<.01f,"shared read point is actual fitted trigger centre: "+item.statueKind);
-                    // The fixture must stand on a real accessible side, not
-                    // inside another solid object or behind a portal wall.
-                    // Prefer the previous back approach but test real geometry
-                    // if architecture occupies it; never skip any sculpture.
-                    Vector3 approach=Vector3.back,readPosition=Vector3.zero;bool reachable=false;
-                    Set(hero,"Tactical",false);
-                    foreach(var dir in new[]{Vector3.back,Vector3.forward,Vector3.left,Vector3.right}){
-                        heroObj.transform.position=item.transform.position+dir*2+Vector3.up*.12f;
-                        cam.transform.rotation=Quaternion.LookRotation(item.InteractionPoint-cam.transform.position);Physics.SyncTransforms();
-                        var feet=heroObj.transform.position;
-                        bool bodyClear=Physics.OverlapCapsule(feet+Vector3.up*.38f,feet+Vector3.up*1.38f,.30f,~0,QueryTriggerInteraction.Ignore).All(c=>c.transform==heroObj.transform||c.transform.IsChildOf(heroObj.transform));
-                        if(!bodyClear||!game.ClearSight(hero.AimOrigin,item.InteractionPoint,hero.transform,item.transform))continue;
-                        update.Invoke(hero,null);if(hero.Target!=item)continue;
-                        approach=dir;readPosition=feet;reachable=true;break;
+                    var ground=(crypt?world.Ruins:world.Town).GetComponentsInChildren<MeshCollider>(true).Single(c=>c.name==(crypt?"Stone floor":"Photographic ground"));
+                    Check(ground&&!ground.isTrigger&&ground.enabled,"named physical floor remains active: "+item.statueKind);
+                    Check(GroundAt(ground,item.transform.position,out var sculptureGround)&&Mathf.Abs(sculptureGround.point.y-item.transform.position.y)<.12f,"original sculpture is grounded on actual mesh: "+item.statueKind);
+                    if(!crypt){
+                        var pillars=item.transform.parent.GetComponentsInChildren<BoxCollider>(true).Where(c=>c.name=="Arch pillar"&&!c.isTrigger).ToArray();
+                        Check(pillars.Length==2&&pillars.All(c=>!c.bounds.Intersects(box.bounds)),"fitted harbor sculpture no longer overlaps actual solid arch pillar: "+item.statueKind);
+                        var nearPillar=pillars.OrderBy(c=>Mathf.Abs(c.bounds.center.x-box.bounds.center.x)).First();
+                        float clearance=box.bounds.center.x>nearPillar.bounds.center.x?box.bounds.min.x-nearPillar.bounds.max.x:nearPillar.bounds.min.x-box.bounds.max.x;
+                        Check(clearance>.10f,"actual fitted trigger has positive pillar clearance: "+item.statueKind);
+                        Debug.Log("Native harbor statue fitted size="+box.bounds.size+" · prior clearance="+(clearance-.45f).ToString("0.000")+"m · new clearance="+clearance.ToString("0.000")+"m");
+                    }else{
+                        var masonry=world.Ruins.GetComponentsInChildren<BoxCollider>(true).Where(c=>!c.isTrigger&&(c.name=="Long masonry wall"||c.name=="End wall"||c.name=="Plinth")).ToArray();
+                        Check(masonry.Length==10&&masonry.All(c=>!c.bounds.Intersects(box.bounds)),"original crypt sculpture has no real wall/plinth overlap");
+                        Debug.Log("Native crypt statue fitted size="+box.bounds.size+" · unchanged physical location clear of walls and plinths");
                     }
-                    Check(reachable,"real accessible first-person reading approach exists: "+item.statueKind);
-                    Debug.Log("Native statue approach: "+item.statueKind+" · "+approach+" · old lower ray clear="+game.ClearSight(hero.AimOrigin,item.transform.position+Vector3.up*.8f,hero.transform,item.transform));
+                    bool reachable=FindApproach(game,hero,cam,item,box,ground,update,out var approach,out var readPosition,out var diagnostics);
+                    Check(reachable,"real accessible first-person and tactical reading approach exists: "+item.statueKind+" · "+diagnostics);
+                    Debug.Log("Native statue approach: "+item.statueKind+" · "+approach+" · "+diagnostics+" · old lower ray clear="+game.ClearSight(hero.AimOrigin,item.transform.position+Vector3.up*.8f,hero.transform,item.transform));
                     Check(!game.CreationOpen&&game.Progress.Accepted&&game.Hud==hud&&item.gameObject.activeInHierarchy&&item.transform.IsChildOf((crypt?world.Ruins:world.Town).transform),"real active quest, HUD and area fixture: "+item.statueKind);
                     Check(Vector3.Distance(hero.AimOrigin,item.transform.position)<=4.4f,"independent use range is satisfied: "+item.statueKind);
                     Set(hero,"Tactical",false);update.Invoke(hero,null);Check(hero.Target==item,"first-person ray selects statue: "+item.statueKind);
@@ -77,9 +135,9 @@ namespace SealUnity.Editor
                     Set(hero,"Tactical",true);update.Invoke(hero,null);Check(hero.Target==item,"tactical proximity selects statue");
                     for(int i=0;i<5;i++)hud.Dispatch(HudAction.Use);
                     Check(JsonUtility.ToJson(game.Progress.ExportState())==state,"repeated statue use never grants XP, gold, healing, items or quest completion");
-                    game.SetMessage("range sentinel");heroObj.transform.position=readPosition+approach*10;game.Interact(item);Check(game.Message=="range sentinel","out-of-range use rejected");
-                    heroObj.transform.position=readPosition;Physics.SyncTransforms();Set(game,"Area",crypt?DemoArea.Town:DemoArea.Ruins);game.Interact(item);Check(game.Message=="range sentinel","cross-area use rejected");
-                    Set(game,"Area",crypt?DemoArea.Ruins:DemoArea.Town);var wall=GameObject.CreatePrimitive(PrimitiveType.Cube);wall.transform.position=item.transform.position+approach+Vector3.up;wall.transform.rotation=Quaternion.LookRotation(-approach);wall.transform.localScale=new Vector3(2,3,.2f);Physics.SyncTransforms();
+                    game.SetMessage("range sentinel");PlaceHero(hero,readPosition+approach*10);game.Interact(item);Check(game.Message=="range sentinel","out-of-range use rejected");
+                    PlaceHero(hero,readPosition);Set(game,"Area",crypt?DemoArea.Town:DemoArea.Ruins);game.Interact(item);Check(game.Message=="range sentinel","cross-area use rejected");
+                    Set(game,"Area",crypt?DemoArea.Ruins:DemoArea.Town);var wall=GameObject.CreatePrimitive(PrimitiveType.Cube);wall.transform.position=Vector3.Lerp(hero.AimOrigin,item.InteractionPoint,.5f);wall.transform.rotation=Quaternion.LookRotation(-approach);wall.transform.localScale=new Vector3(2,3,.2f);Physics.SyncTransforms();
                     Check(!game.ClearSight(hero.AimOrigin,item.InteractionPoint,hero.transform,item.transform),"actual full-height wall occludes shared read centre");game.Interact(item);Check(game.Message=="range sentinel","wall blocks direct read");UnityEngine.Object.DestroyImmediate(wall);Physics.SyncTransforms();
                 }
                 Check(journal.Dialogue.Count==3,"distinct inscriptions retained once each");

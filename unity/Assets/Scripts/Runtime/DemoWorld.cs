@@ -326,9 +326,14 @@ namespace SealUnity
                 float a=Mathf.PI*i/12;
                 Geometry.Box("Voussoir",n,V(Mathf.Cos(a)*1.72f,3.18f+Mathf.Sin(a)*1.55f,0),V(.54f,.56f,.90f),p.wall,false,V(0,0,a*Mathf.Rad2Deg-90));
             }
-            // The original scan and positions are unchanged. Each sentinel's
-            // fitted trigger exposes a different useful inscription.
-            foreach(int side in new[]{-1,1})ReadableStatue(n,V(side*3.0f,0,.4f),2.6f,side<0?RealmStatueKind.HarbourHistorian:RealmStatueKind.HarbourSentinel);
+            // The 2.6 m scan is about 2.2 m wide (plus fitted trigger
+            // padding). Old x=±3 overlapped the arch pillars at ±1.72.
+            // Shift both sculptures just 0.45 m outward, keep their original
+            // shape and height, and seat them on the actual terrain profile.
+            foreach(int side in new[]{-1,1}){
+                float x=side*3.45f,z=.4f,y=Height(pos.x+x,pos.z+z)-pos.y;
+                ReadableStatue(n,V(x,y,z),2.6f,side<0?RealmStatueKind.HarbourHistorian:RealmStatueKind.HarbourSentinel);
+            }
         }
         void Guide(Transform root,Vector3 pos)
         {
