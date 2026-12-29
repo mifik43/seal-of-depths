@@ -15,6 +15,7 @@ check("6000.3.31f1" in version,"Unity 6.3 LTS version")
 manifest=json.loads((root/"Packages/manifest.json").read_text())["dependencies"]
 check(manifest["com.unity.render-pipelines.universal"]=="17.3.0","URP 17.3 core package")
 check(manifest["com.unity.test-framework"]=="1.6.0","Test Framework package")
+check(manifest.get("com.unity.modules.androidjni")=="1.0.0","Android JNI package for in-app updater")
 sources=sorted((root/"Assets").rglob("*.cs"))
 check(len(sources)>=11,"native C# sources, Editor and tests")
 try:
