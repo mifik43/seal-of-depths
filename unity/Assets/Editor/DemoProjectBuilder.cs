@@ -260,6 +260,12 @@ namespace SealUnity.Editor
             p.rockScan=Pbr("rock_07","#ffffff");p.barrelScan=Pbr("wine_barrel_01","#ffffff");
             p.crateScan=Pbr("wooden_crate_01","#ffffff");p.statueScan=Pbr("gothic_statue","#ffffff");
             p.stumpScan=Pbr("tree_stump_01","#ffffff");p.doorScan=Pbr("large_castle_door","#ffffff");
+            p.architectureHigh=new GameObject[ImperialArchitecture.Names.Length];
+            p.architectureLow=new GameObject[ImperialArchitecture.Names.Length];
+            for(int i=0;i<ImperialArchitecture.Names.Length;i++){
+                p.architectureHigh[i]=Model(ImperialArchitecture.Names[i]);
+                p.architectureLow[i]=Model(ImperialArchitecture.Names[i]+"_lod");
+            }
             p.cliffScan=Pbr("rock_face_01","#ffffff");p.firePitScan=Pbr("stone_fire_pit","#ffffff");p.fernScan=Pbr("fern_02","#ffffff");
             p.fernScan.SetFloat("_Cutoff",.42f);p.fernScan.SetFloat("_AlphaClip",1);p.fernScan.SetFloat("_Cull",0);
             p.fernScan.EnableKeyword("_ALPHATEST_ON");p.fernScan.renderQueue=(int)RenderQueue.AlphaTest;p.fernScan.SetOverrideTag("RenderType","TransparentCutout");

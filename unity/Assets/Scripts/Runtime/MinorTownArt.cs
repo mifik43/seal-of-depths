@@ -124,59 +124,17 @@ namespace SealUnity
 
         static void CloudHouse(Transform n,bool tall,DemoPalette p)
         {
-            float h=tall?4.7f:3.2f;
-            Geometry.Box("Pale marble foundation",n,V(0,.20f,0),V(5.15f,.40f,4.7f),p.wall,true);
-            Geometry.Box("Celestial pale house",n,V(0,.40f+h/2,0),V(4.65f,h,4.3f),p.ivory,true);
-            foreach(int s in new[]{-1,1}){
-                Profile("Jade and ivory facade column",n,V(s*2.15f,.40f,-2.18f),p.imperialTeal,14,
-                    new Vector2(.27f,0),new Vector2(.25f,.19f),new Vector2(.16f,.34f),
-                    new Vector2(.13f,h-.28f),new Vector2(.24f,h-.09f),new Vector2(.26f,h));
-                Window(n,V(s*1.18f,.95f,-2.21f),.82f,1.33f,p.imperialGold,p.windowBlue);
-                if(tall)Window(n,V(s*1.18f,2.82f,-2.21f),.92f,1.25f,p.imperialGold,p.windowBlue);
-            }
-            Window(n,V(0,.40f,-2.23f),1.10f,1.82f,p.imperialGold,p.dark);
-            Geometry.Box("Ivory entablature",n,V(0,.39f+h,0),V(4.94f,.21f,4.64f),p.ivory);
-            Geometry.MeshObject("Upturned jade tiles",n,V(0,.48f+h,0),EasternRoof(2.64f,1.43f,false),p.roofTeal);
-            Geometry.MeshObject("Gilded curved eaves",n,V(0,.48f+h,0),EasternRoof(2.64f,1.43f,true),p.imperialGold);
-            Geometry.Ball("Golden roof jewel",n,V(0,h+2.01f,0),V(.31f,.36f,.31f),p.imperialGold);
+            ImperialArchitecture.Residence(n,Vector3.zero,tall,1,p);
         }
 
         static void MarineHouse(Transform n,bool tall,DemoPalette p)
         {
-            float h=tall?3.8f:2.86f;
-            var hull=Profile("Curved stone marine dwelling",n,Vector3.zero,p.imperialTeal,28,
-                new Vector2(2.25f,0),new Vector2(2.32f,.21f),new Vector2(2.02f,.43f),
-                new Vector2(1.95f,h-.22f),new Vector2(2.25f,h-.09f),new Vector2(2.25f,h));
-            hull.AddComponent<MeshCollider>().sharedMesh=hull.GetComponent<MeshFilter>().sharedMesh;
-            for(int i=0;i<4;i++){
-                var bay=Geometry.Group("Marine carved facade bay",n,Vector3.zero).transform;
-                bay.localRotation=Quaternion.Euler(0,i*90,0);
-                Window(bay,V(0,.67f,-1.99f),1.01f,1.36f,p.ivory,p.windowBlue);
-            }
-            Profile("Rounded blue marine cupola",n,V(0,h,0),p.windowBlue,28,
-                new Vector2(2.02f,0),new Vector2(2.27f,.26f),new Vector2(2.18f,.62f),
-                new Vector2(1.71f,1.09f),new Vector2(1.04f,1.52f),new Vector2(.40f,1.87f),new Vector2(.02f,2.03f));
-            Profile("Gold cupola base",n,V(0,h,0),p.imperialGold,28,
-                new Vector2(2.30f,0),new Vector2(2.30f,.11f));
-            Geometry.Ball("Pearlescent roof seal",n,V(0,h+2.15f,0),V(.42f,.42f,.42f),p.glow);
+            ImperialArchitecture.Residence(n,Vector3.zero,tall,3,p);
         }
 
         static void DeepHouse(Transform n,bool tall,DemoPalette p)
         {
-            float h=tall?4.6f:3.2f;
-            Geometry.Box("Granite footing",n,V(0,.22f,0),V(5.0f,.44f,4.7f),p.wall,true);
-            Geometry.Box("Basalt masonry dwelling",n,V(0,.44f+h/2,0),V(4.5f,h,4.25f),p.slate,true);
-            foreach(int s in new[]{-1,1}){
-                Profile("Armored corner buttress",n,V(s*2.08f,.44f,-2.19f),p.rockScan,14,
-                    new Vector2(.45f,0),new Vector2(.40f,.25f),new Vector2(.31f,h-.30f),
-                    new Vector2(.43f,h-.16f),new Vector2(.44f,h));
-                Window(n,V(s*1.27f,1.0f,-2.21f),.77f,1.02f,p.imperialGold,p.glow);
-                if(tall)Window(n,V(s*1.27f,2.95f,-2.21f),.88f,1.02f,p.steel,p.glow);
-            }
-            Window(n,V(0,.44f,-2.23f),1.32f,1.72f,p.steel,p.dark);
-            Geometry.Box("Bronze structural strap",n,V(0,h*.64f+.37f,-2.16f),V(4.64f,.16f,.15f),p.steel);
-            Geometry.Box("Heavy lintel",n,V(0,h+.43f,0),V(4.84f,.30f,4.62f),p.wall);
-            Geometry.MeshObject("Steep iron roof",n,V(0,h+.55f,0),Geometry.Gable(5.15f,4.96f,1.18f),p.steel);
+            ImperialArchitecture.Residence(n,Vector3.zero,tall,2,p);
         }
 
         static void InnSign(Transform n,DemoPalette p)

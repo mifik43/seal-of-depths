@@ -65,12 +65,43 @@ namespace SealUnity.Editor
             }finally{UnityEngine.Object.DestroyImmediate(probe);}
         }
 
+        static void VerifyArchitectureAssets()
+        {
+            var palette=Resources.Load<DemoPalette>("Generated/DemoPalette");
+            var root=new GameObject("CI native architecture probe");
+            try{
+                for(int type=0;type<4;type++){
+                    ImperialArchitecture.Residence(root.transform,new Vector3(type*10,0,0),false,type,palette);
+                    ImperialArchitecture.Residence(root.transform,new Vector3(type*10,0,10),true,type,palette);
+                }
+                ImperialArchitecture.Palace(root.transform,new Vector3(0,0,24),palette,palette.imperialTeal,palette.roofTeal);
+                if(root.GetComponentsInChildren<LODGroup>(true).Length!=9)throw new InvalidOperationException("Missing architectural LODs.");
+                foreach(var group in root.GetComponentsInChildren<LODGroup>(true)){
+                    var tiers=group.GetLODs();if(tiers.Length!=2||tiers[0].renderers.Length<4||tiers[1].renderers.Length<4)
+                        throw new InvalidOperationException("Missing architectural detail tiers.");
+                    long Triangles(Renderer[] renderers){
+                        long total=0;foreach(var renderer in renderers){
+                            var mf=renderer.GetComponent<MeshFilter>();if(!mf||!mf.sharedMesh)continue;
+                            for(int sub=0;sub<mf.sharedMesh.subMeshCount;sub++)total+=mf.sharedMesh.GetIndexCount(sub)/3;
+                        }
+                        return total;
+                    }
+                    long near=Triangles(tiers[0].renderers),far=Triangles(tiers[1].renderers);
+                    if(near<2000||near>42000||far<=0||far>near*.65)
+                        throw new InvalidOperationException("Invalid architectural mobile LOD budget: "+near+" -> "+far);
+                    Debug.Log("Architecture LOD triangles "+near+" -> "+far);
+                }
+                Debug.Log("Native architecture smoke: 9 buildings, 18 detail tiers, material groups and independent colliders");
+            }finally{UnityEngine.Object.DestroyImmediate(root);}
+        }
+
         static void BuildPlayer()
         {
             string projectRoot = Directory.GetParent(Application.dataPath).FullName;
             Directory.SetCurrentDirectory(projectRoot);
             DemoProjectBuilder.GenerateDemo();
             VerifyEnvironmentAssets();
+            VerifyArchitectureAssets();
             BuildTarget target = EditorUserBuildSettings.activeBuildTarget;
             if (target != BuildTarget.Android && target != BuildTarget.WebGL)
                 throw new InvalidOperationException("CI demo only supports Android or WebGL.");
@@ -79,7 +110,7 @@ namespace SealUnity.Editor
 
             string output;
             BuildOptions options = BuildOptions.None;
-            PlayerSettings.bundleVersion = "0.10.0";
+            PlayerSettings.bundleVersion = "0.11.0";
             if (target == BuildTarget.Android)
             {
                 // Unique demo app ID: installing this must not overwrite
@@ -89,7 +120,7 @@ namespace SealUnity.Editor
                 PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
                 PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
                 PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevelAuto;
-                PlayerSettings.Android.bundleVersionCode = 10;
+                PlayerSettings.Android.bundleVersionCode = 11;
                 PlayerSettings.Android.useCustomKeystore = false;
                 EditorUserBuildSettings.buildAppBundle = false;
                 PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;

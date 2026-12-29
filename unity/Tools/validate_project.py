@@ -168,5 +168,20 @@ for symbol in ["ClearAvenues","BuildCover","GardenTree","FountainFlow","Continuo
 for name in ["RealmWorldArt","RealmRegionArt","MinorTownArt","RealmDungeonArt"]:
     check("RealmEnvironmentArt." in (root/"Assets/Scripts/Runtime"/(name+".cs")).read_text(),f"quality environment wiring {name}")
 check("VerifyEnvironmentAssets" in (root/"Assets/Editor/DemoCiBuilder.cs").read_text(),"native CI geometry budget smoke")
+architecture=(root/"Assets/Scripts/Runtime/ImperialArchitecture.cs").read_text()
+names=["arch_house_short","arch_house_tall","arch_sky_short","arch_sky_tall","arch_deep_short","arch_deep_tall","arch_marine_short","arch_marine_tall","arch_palace"]
+for name in names:
+    sizes=[]
+    for tier in ["","_lod"]:
+        model=root/"Assets/Resources/Models"/f"{name}{tier}.fbx"
+        check(model.stat().st_size>10000 and model.read_bytes()[:18]==b"Kaydara FBX Binary",f"native architectural {name}{tier}")
+        sizes.append(model.stat().st_size)
+    check(sizes[1]<sizes[0],f"reduced native architecture LOD {name}")
+for symbol in ["LODGroup","BoundsLocal","SetMaterials","Independent grounded building collision","Residence","Palace"]:
+    check(symbol in architecture,f"native building integration {symbol}")
+for name in ["ImperialArt","MinorTownArt","RealmWorldArt"]:
+    check("ImperialArchitecture." in (root/"Assets/Scripts/Runtime"/(name+".cs")).read_text(),f"authored architecture in {name}")
+check("VerifyArchitectureAssets" in (root/"Assets/Editor/DemoCiBuilder.cs").read_text(),"native architecture tier/collision/material smoke")
+check("build_imperial_architecture.py" in workflow,"reproducible architecture asset generator")
 print(f"STRUCTURE CHECKS: {checks}/{checks} passed; C# syntax parser={'tree-sitter' if parser else 'basic braces only'}")
 print("Unity semantic compilation, Editor tests, player build and GPU rendering NOT executed.")

@@ -65,31 +65,7 @@ namespace SealUnity
         }
         public static void Mansion(Transform root,Vector3 at,bool tall,DemoPalette p)
         {
-            var n=Geometry.Group("Pastel imperial merchant house",root,at).transform;
-            float h=tall?5.8f:4.15f;
-            Material facade=tall?p.imperialTeal:p.imperialRose;
-            Geometry.Box("Masonry foundation",n,V(0,.30f,0),V(5.35f,.60f,5.75f),p.wall,true);
-            Geometry.Box("Plastered facade",n,V(0,h*.5f+.18f,0),V(5.05f,h-.36f,5.47f),facade,true);
-            foreach(int side in new[]{-1,1}){
-                float z=side*2.78f;
-                foreach(float x in new[]{-2.27f,0,2.27f})Column(n,V(x,.4f,z),h-.67f,p);
-                foreach(float x in new[]{-1.22f,1.22f}){
-                    Window(n,x,1.58f,z+side*.04f,p);
-                    if(tall)Window(n,x,3.98f,z+side*.04f,p);
-                }
-                Geometry.Box("Entablature",n,V(0,h-.19f,z),V(5.35f,.24f,.27f),p.ivory);
-                if(tall)Geometry.Box("Belt course",n,V(0,3.02f,z),V(5.25f,.15f,.23f),p.ivory);
-            }
-            Geometry.MeshObject("Steep painted standing seam roof",n,V(0,h,0),Geometry.Gable(5.75f,6.1f,1.65f),tall?p.roofTeal:p.roofRed);
-            // Close both ends so the building has actual volume.
-            var gv=new List<Vector3>{V(-2.51f,0,-2.74f),V(0,1.6f,-2.74f),V(2.51f,0,-2.74f),V(-2.51f,0,2.74f),V(2.51f,0,2.74f),V(0,1.6f,2.74f)};
-            Geometry.MeshObject("Painted gables",n,V(0,h,0),Geometry.Make("Gable ends",gv,new List<Vector2>{Vector2.zero,Vector2.up,Vector2.right,Vector2.zero,Vector2.right,Vector2.up},new List<int>{0,1,2,3,4,5}),facade);
-            Geometry.Box("Ivory cornice",n,V(0,h-.02f,0),V(5.6f,.17f,5.98f),p.ivory);
-            Geometry.Cylinder("Copper finial",n,V(0,h+1.67f,0),.09f,.34f,p.imperialGold);
-            Geometry.Box("Door casing",n,V(0,1.08f,-2.9f),V(1.25f,2.16f,.22f),p.ivory);
-            Geometry.Scan("Carved merchant door",p.doorPrefab,n,V(0,0,-3.04f),2.06f,p.doorScan);
-            Geometry.MeshObject("Arched porch",n,V(0,2.12f,-3.03f),ArchTrim(.82f,.20f,.30f),p.ivory);
-            Geometry.Box("Entry step",n,V(0,.12f,-3.17f),V(1.65f,.24f,.63f),p.wall,true);
+            ImperialArchitecture.Residence(root,at,tall,0,p);
         }
         public static void Belfry(Transform root,Vector3 at,DemoPalette p)
         {

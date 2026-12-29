@@ -109,28 +109,7 @@ namespace SealUnity
 
         static void Palace(Transform parent,Vector3 at,DemoPalette p,Material walls,Material roof)
         {
-            var n=Geometry.Group("Grand imperial palace facade",parent,at).transform;
-            Geometry.Box("Granite palace podium",n,V(0,.35f,0),V(20,.7f,5.6f),p.wall,true);
-            Geometry.Box("Central classical palace corps",n,V(0,3.8f,0),V(12,6.2f,5.0f),walls,true);
-            foreach(int side in new[]{-1,1})
-            {
-                Geometry.Box("Symmetrical palace wing",n,V(side*8.15f,2.65f,.2f),V(4.3f,4.6f,4.8f),walls,true);
-                Geometry.MeshObject("Wing roof",n,V(side*8.15f,4.98f,.15f),
-                    Geometry.Gable(4.75f,5.4f,1.35f),roof);
-                Window(n,V(side*8.15f,1.4f,-2.27f),1.18f,1.9f,p.windowBlue,p.ivory);
-                for(int i=0;i<3;i++)
-                    Column(n,V(side*(1.9f+i*1.7f),.7f,-2.57f),5.5f,.19f,p.ivory,p.imperialGold);
-                Window(n,V(side*3.00f,3.08f,-2.62f),1.16f,1.7f,p.windowBlue,p.ivory);
-                Window(n,V(side*4.85f,3.08f,-2.62f),1.16f,1.7f,p.windowBlue,p.ivory);
-            }
-            Geometry.Box("Wide entablature",n,V(0,6.66f,-2.68f),V(12.55f,.34f,.40f),p.ivory);
-            Geometry.Box("Palace cornice",n,V(0,6.93f,0),V(12.85f,.25f,5.56f),p.ivory);
-            Geometry.MeshObject("Sweeping central roof",n,V(0,7.05f,0),Geometry.Gable(13.1f,5.8f,1.65f),roof);
-            // Closed central entry: not a falsely traversable portal.
-            Window(n,V(0,.7f,-2.67f),2.16f,2.75f,p.dark,p.imperialGold);
-            Geometry.Box("Entry stair",n,V(0,.17f,-3.0f),V(3.2f,.34f,.65f),p.wall,true);
-            Geometry.Box("Upper stair",n,V(0,.35f,-2.81f),V(3.00f,.26f,.58f),p.wall,true);
-            Dome(n,V(0,8.05f,0),1.36f,2.25f,roof,p.imperialGold,p.imperialGold);
+            ImperialArchitecture.Palace(parent,at,p,walls,roof);
         }
 
         static void BuildEarth(Transform r,DemoPalette p)
