@@ -74,7 +74,7 @@ namespace SealUnity
             Vector3 target=home+new Vector3(artisan?0:plan.Side*radius,0,plan.Forward*radius);
             Vector3 delta=target-transform.localPosition;delta.y=0;bool talking=false;
             if(game.Hero){var toward=game.Hero.transform.position-transform.position;toward.y=0;talking=toward.sqrMagnitude<2.8f*2.8f;if(talking&&toward.sqrMagnitude>.04f)transform.rotation=Quaternion.RotateTowards(transform.rotation,Quaternion.LookRotation(toward),180*dt);}
-            bool walking=false;
+            bool walking=false;float travelled=0;
             if(!talking&&delta.sqrMagnitude>.0144f){
                 Vector3 move=Vector3.ClampMagnitude(delta,.85f*dt);Vector3 worldMove=transform.parent.TransformVector(move);
                 if(!Clear(worldMove)){
@@ -89,13 +89,14 @@ namespace SealUnity
                 if(move.sqrMagnitude>0){
                     Vector3 pos=transform.localPosition+move;
                     if(townTerrain)pos.y=home.y+DemoWorld.Height(pos.x,pos.z)-DemoWorld.Height(home.x,home.z);
-                    transform.localPosition=pos;transform.rotation=Quaternion.RotateTowards(transform.rotation,Quaternion.LookRotation(worldMove),240*dt);walking=true;
+                    travelled=worldMove.magnitude;transform.localPosition=pos;transform.rotation=Quaternion.RotateTowards(transform.rotation,Quaternion.LookRotation(worldMove),240*dt);walking=true;
                 }
             }else if(!talking)transform.localRotation=Quaternion.RotateTowards(transform.localRotation,homeRotation,100*dt);
             // Visual-only gait amplitude, deceleration and gesture crossfade.
             // No movement/route change: these reflect actual successful steps.
             walkBlend=RealmMotion.Blend(walkBlend,walking?1:0,dt,7f);
-            gait+=dt*Mathf.Lerp(1.5f,7.4f,walkBlend);
+            float speed=travelled/Mathf.Max(.001f,dt);
+            gait=RealmMotion.Advance(gait,travelled,new RealmMotion.Gait(speed,walkBlend,false));
             RealmMotion.Activity desired=talking?RealmMotion.Activity.Talk:
                 plan.Activity==TownActivity.Rest?RealmMotion.Activity.Rest:
                 plan.Activity==TownActivity.Social?RealmMotion.Activity.Talk:
@@ -105,7 +106,7 @@ namespace SealUnity
             // Fade out old activity before switching so wrist/torso never snap.
             if(desired!=gestureMode){gestureBlend=RealmMotion.Blend(gestureBlend,0,dt,10);if(gestureBlend<.06f){gestureMode=desired;gestureBlend=0;}}
             else gestureBlend=RealmMotion.Blend(gestureBlend,1,dt,6);
-            avatar.PoseResident(phase,identity,gait,walkBlend,gestureMode,gestureBlend);
+            avatar.PoseResident(phase,identity,gait,walkBlend,gestureMode,gestureBlend,speed);
 
         }
     }

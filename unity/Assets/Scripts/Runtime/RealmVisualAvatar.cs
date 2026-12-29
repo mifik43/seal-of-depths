@@ -493,36 +493,38 @@ namespace SealUnity
             bones[(int)B.LTail].localRotation=Quaternion.Euler(flying?-18:Mathf.Min(0,-s)*.34f,0,s*.11f);
             bones[(int)B.RTail].localRotation=Quaternion.Euler(flying?-18:Mathf.Min(0,s)*.34f,0,s*-.11f);
         }
-        public void PoseLocomotion(float time,float phase,float walk,bool running,float attack,bool guarding,bool flying)
+        public void PoseLocomotion(float time,float phase,float walk,bool running,float attack,bool guarding,bool flying,float speed=-1,float localYaw=0,float forwardSign=1)
         {
             if(bones==null)return;
             if(flying){Pose(0,attack,guarding,true);return;}
             walk=Mathf.Clamp01(walk);float cycle=Mathf.Sin(phase),turn=Mathf.Sin(phase+.42f)*walk;
-            float bob=RealmMotion.Bob(phase,walk,running,time);
+            var gait=new RealmMotion.Gait(speed<0?(running?5.5f:1.5f):speed,walk,running);
+            float bob=RealmMotion.GroundBob(phase,gait,time);
             bones[(int)B.Pelvis].localPosition=V(0,.865f+bob,0);
-            bones[(int)B.Pelvis].localRotation=Quaternion.Euler(0,turn*4,cycle*2.7f*walk);
-            Set(B.Spine,guarding?6:-walk*(running?8:3)+Mathf.Sin(time*1.85f)*.9f,-turn*7,-cycle*2.2f*walk);
+            bones[(int)B.Pelvis].localRotation=Quaternion.Euler(0,turn*4+localYaw,cycle*1.5f*walk);
+            Set(B.Spine,guarding?6:-walk*(running?8:3)+Mathf.Sin(time*1.85f)*.9f,-turn*7-localYaw,-cycle*1.4f*walk);
             Set(B.Neck,-walk*1.5f,turn*2,0);Set(B.Head,Mathf.Sin(time*1.85f)*.8f,turn*.9f,0);
-            var l=RealmMotion.Foot(phase,walk,running,bob);var r=RealmMotion.Foot(phase+Mathf.PI,walk,running,bob);
+            var l=RealmMotion.GroundFoot(phase,gait,bob,forwardSign);var r=RealmMotion.GroundFoot(phase+Mathf.PI,gait,bob,forwardSign);
             Set(B.LHip,l.Hip,0,-1.8f*walk);Set(B.LKnee,l.Knee,0,0);Set(B.LFoot,l.Foot,0,0);
             Set(B.RHip,r.Hip,0,1.8f*walk);Set(B.RKnee,r.Knee,0,0);Set(B.RFoot,r.Foot,0,0);
-            float armSwing=cycle*walk*(running?34:23),strike=Mathf.Sin(Mathf.Clamp01(attack)*Mathf.PI);
+            float armSwing=cycle*walk*(running?34:23)*forwardSign,strike=0;
             Set(B.LArm,guarding?-53:armSwing-4,guarding?-7:0,guarding?-17:-7);
             Set(B.RArm,guarding?-62:-armSwing-4-95*strike,guarding?9:10*strike,guarding?17:7+12*strike);
             Set(B.LElbow,guarding?-72:-13-walk*(running?30:14)-Mathf.Max(0,armSwing*.28f),0,0);
             Set(B.RElbow,guarding?-69:-13-walk*(running?30:14)-Mathf.Max(0,-armSwing*.28f)-30*strike,0,0);
             Set(B.LHand,guarding?14:cycle*4*walk,0,0);Set(B.RHand,14*strike-cycle*4*walk,0,0);
-            Set(B.LTail,Mathf.Min(0,l.Hip)*.88f-3*walk,0,cycle*9*walk);
-            Set(B.RTail,Mathf.Min(0,r.Hip)*.88f-3*walk,0,cycle*-9*walk);
+            float clothLag=Mathf.Sin(phase-.65f)*walk;
+            Set(B.LTail,Mathf.Min(0,l.Hip)*.80f-3*walk+clothLag*5,-clothLag*3,clothLag*8);
+            Set(B.RTail,Mathf.Min(0,r.Hip)*.80f-3*walk-clothLag*5,clothLag*3,-clothLag*8);
         }
         void Set(B b,float x,float y,float z)=>bones[(int)b].localRotation=Quaternion.Euler(x,y,z);
         void Layer(B b,float x,float y,float z,float weight)
         {
             var t=bones[(int)b];t.localRotation=Quaternion.Slerp(t.localRotation,Quaternion.Euler(x,y,z),weight);
         }
-        public void PoseResident(float time,uint identity,float phase,float walk,RealmMotion.Activity activity,float gesture)
+        public void PoseResident(float time,uint identity,float phase,float walk,RealmMotion.Activity activity,float gesture,float speed=-1)
         {
-            PoseLocomotion(time,phase,walk,false,0,false,false);
+            PoseLocomotion(time,phase,walk,false,0,false,false,speed);
             float idle=1-Mathf.Clamp01(walk),w=Mathf.Clamp01(gesture)*idle;
             var basePose=RealmMotion.Idle(time,identity,activity==RealmMotion.Activity.Rest);
             ApplyGesture(basePose,idle*.96f);
@@ -539,21 +541,29 @@ namespace SealUnity
         // start and end of an attack the ordinary gait is fully restored.
         public void PoseClassAttack(RealmClass cls,float progress,bool guarding,bool flying){
             if(bones==null||guarding||flying||progress<=0)return;
-            float t=Mathf.Clamp01(progress),weight=Mathf.Sin(t*Mathf.PI);
-            Quaternion Blend(Transform b,Vector3 e)=>Quaternion.Slerp(b.localRotation,Quaternion.Euler(e),weight);
+            var a=RealmMotion.Attack(progress);float w=a.Weight,d=a.Draw,k=a.Impact,f=a.Follow;
             if(cls==RealmClass.Archer){
-                RightArm.localRotation=Blend(RightArm,new Vector3(-69,-19,-25));
-                LeftArm.localRotation=Blend(LeftArm,new Vector3(-58,42,18));
-                var elbow=bones[(int)B.LElbow];elbow.localRotation=Blend(elbow,new Vector3(-88,-18,0));
-                var draw=bones[(int)B.RElbow];draw.localRotation=Blend(draw,new Vector3(-23,0,0));
+                Layer(B.LArm,-76,23,-12,w);Layer(B.LElbow,-22,0,0,w);
+                Layer(B.RArm,-77,-28-28*d,21,w);Layer(B.RElbow,-56-50*d+32*k,0,0,w);
+                Layer(B.RHand,8+20*f,-15*f,0,w);Layer(B.Spine,-2,-18-13*d,0,w);
+                Layer(B.Head,0,17+12*d,0,w);
             }else if(cls==RealmClass.Mage||cls==RealmClass.Healer||cls==RealmClass.Shaman){
-                RightArm.localRotation=Blend(RightArm,new Vector3(-88,9,-15));
-                LeftArm.localRotation=Blend(LeftArm,new Vector3(-59,0,42));
-                var elbow=bones[(int)B.RElbow];elbow.localRotation=Blend(elbow,new Vector3(-35,0,0));
+                Layer(B.RArm,-50-58*d-24*k,18-24*k,13,w);Layer(B.LArm,-35-39*k,-17,-21,w);
+                Layer(B.RElbow,-48-36*d+24*k,0,0,w);Layer(B.LElbow,-35-27*d,0,0,w);
+                Layer(B.RHand,16*d-22*k,0,9*f,w);Layer(B.Spine,4-7*d+8*k,10*d-12*k,0,w);
             }else if(cls==RealmClass.Tank){
-                RightArm.localRotation=Blend(RightArm,new Vector3(Mathf.Lerp(-135,-55,Mathf.SmoothStep(0,1,t)),0,-28));
-                LeftArm.localRotation=Blend(LeftArm,new Vector3(-70,24,25));
-                var spine=bones[(int)B.Spine];spine.localRotation=Blend(spine,new Vector3(-12,Mathf.Sin(t*Mathf.PI*2)*16,0));
+                Layer(B.RArm,-68-79*d+23*f,-10+25*k,25,w);Layer(B.RElbow,-40-60*d+18*k,0,0,w);
+                Layer(B.LArm,-55,14,-19,w);Layer(B.LElbow,-74,0,0,w);
+                Layer(B.Spine,-8*d+13*k,20*d-24*k,0,w);Layer(B.Head,5*k,-12*d+14*k,0,w);
+            }else{
+                // Warrior and duelist visibly draw the blade back, cut across
+                // the body, finish low, and return to the ordinary gait.
+                bool duel=cls==RealmClass.Duelist;
+                Layer(B.RArm,-36-54*d-40*k+20*f,38*d-54*k-25*f,15+24*d,w);
+                Layer(B.RElbow,-39-51*d+24*k,0,0,w);Layer(B.RHand,12*d-25*k,0,20*k,w);
+                Layer(B.LArm,-28-18*k,-10,-18-14*d,w);Layer(B.LElbow,-36-22*d,0,0,w);
+                Layer(B.Spine,-3-8*d+(duel?13:8)*k,26*d-37*k-13*f,-4*d+5*k,w);
+                Layer(B.Head,3*k,-14*d+19*k,0,w);
             }
         }
     }

@@ -106,6 +106,7 @@ namespace SealUnity
             ApplyHeroVisibility();
             RefillAir();
         }
+        float visualGaitYaw,visualGaitSign=1;
         float gait,orbit,targetOrbit,cameraDistance=-1,smoothFocusY,focusVelocity,walkBlend,swingDuration=.35f;
         Vector3 horizontalVelocity;Quaternion attackFacing;bool faceAttack;
         readonly RaycastHit[] cameraHits=new RaycastHit[64];
@@ -338,10 +339,15 @@ namespace SealUnity
             var cls=Game.Progress.Character.Class;
             weapon.localRotation=RealmForgeArt.ViewPose(cls,attack,Guarding,Time.time);
             walkBlend=Mathf.MoveTowards(walkBlend,Mathf.Clamp01(speed/3.3f),dt*5);
-            gait+=dt*Mathf.Lerp(0,Running?12:8,walkBlend);
+            gait=RealmMotion.Advance(gait,travelled.magnitude,new RealmMotion.Gait(speed,walkBlend,Running));
+            var localTravel=transform.InverseTransformDirection(travelled);
+            float gaitYaw=0,forwardSign=1;
+            if(localTravel.sqrMagnitude>.000001f){gaitYaw=Mathf.Atan2(localTravel.x,localTravel.z)*Mathf.Rad2Deg;if(Mathf.Abs(gaitYaw)>90){forwardSign=-1;gaitYaw+=gaitYaw>0?-180:180;}gaitYaw=Mathf.Clamp(gaitYaw,-58,58)*walkBlend;}
+            visualGaitYaw=Mathf.Lerp(visualGaitYaw,gaitYaw,1-Mathf.Exp(-dt*12));
+            visualGaitSign=Mathf.Lerp(visualGaitSign,forwardSign,1-Mathf.Exp(-dt*14));
             var wantedWeapon=new Vector3(.48f,-.57f+(Body.isGrounded?Mathf.Sin(gait)*.018f*walkBlend:0),.94f);
             weapon.localPosition=Vector3.Lerp(weapon.localPosition,wantedWeapon,1-Mathf.Exp(-dt*15));
-            avatar.PoseLocomotion(Time.time,gait,walkBlend,Running,attack,Guarding,Flying||Swimming);
+            avatar.PoseLocomotion(Time.time,gait,walkBlend,Running,attack,Guarding,Flying||Swimming,speed,visualGaitYaw,visualGaitSign);
             avatar.PoseClassAttack(cls,attack,Guarding,Flying||Swimming);
             ApplyCamera();
             UpdateTarget();if(LockedEnemy&&(!LockedEnemy.gameObject.activeInHierarchy||LockedEnemy.Dead||Vector3.Distance(transform.position,LockedEnemy.transform.position)>12))LockedEnemy=null;NearEnemy=LockedEnemy?LockedEnemy:Game.FindEnemy(8f,false);

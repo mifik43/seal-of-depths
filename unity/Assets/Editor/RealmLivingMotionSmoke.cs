@@ -12,6 +12,26 @@ namespace SealUnity.Editor
             Check(p!=null,"palette");var root=new GameObject("Living motion native probe");
             var before=new Mesh();var after=new Mesh();
             try{
+                // Distance/stance contract: linear contact cancels travel in
+                // the visual sagittal plane, independent of frame duration.
+                foreach(float speed in new[]{.7f,1.5f,3.3f,6f}){
+                    var gait=new RealmMotion.Gait(speed,1,speed>4);float phase=.4f;
+                    Check(RealmMotion.Advance(phase,0,gait)==phase,"blocked actor cannot advance stride phase");
+                    float next=RealmMotion.Advance(phase,.03f,gait);
+                    var a=RealmMotion.GroundFoot(phase,gait,RealmMotion.GroundBob(phase,gait,0));
+                    var b=RealmMotion.GroundFoot(next,gait,RealmMotion.GroundBob(next,gait,0));
+                    Check(Mathf.Abs((a.Forward-b.Forward)-.03f)<.0002f,"planted foot cancels measured travel");
+                    Check(a.Lift==0&&b.Lift==0,"stance foot is not airborne");
+                }
+                foreach(RealmClass cls in Enum.GetValues(typeof(RealmClass))){
+                    var hero=RealmVisualAvatar.Build(root.transform,p,true);
+                    hero.PoseLocomotion(1,0,0,false,0,false,false);var resting=hero.RightHand.position;
+                    hero.PoseClassAttack(cls,.24f,false,false);var draw=hero.RightHand.position;
+                    hero.PoseLocomotion(1,0,0,false,0,false,false);hero.PoseClassAttack(cls,.48f,false,false);
+                    Check(Vector3.Distance(draw,hero.RightHand.position)>.025f,"draw and release differ: "+cls);
+                    hero.PoseLocomotion(1,0,0,false,0,false,false);hero.PoseClassAttack(cls,1,false,false);
+                    Check(Vector3.Distance(resting,hero.RightHand.position)<.001f,"class restores ordinary stance: "+cls);
+                }
                 float previous=0;
                 foreach(var style in new[]{RealmVisualAvatar.Style.Scholar,RealmVisualAvatar.Style.Adventurer,RealmVisualAvatar.Style.Veteran,RealmVisualAvatar.Style.Artisan}){
                     var a=RealmVisualAvatar.Build(root.transform,p,false,style);

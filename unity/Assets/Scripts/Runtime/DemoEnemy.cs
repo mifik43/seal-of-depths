@@ -156,9 +156,14 @@ namespace SealUnity
             else if(stagger<=0&&direction.magnitude>(chasing?1.5f:.25f)){walk=chasing?(Boss?2.1f:2.5f):.7f;}
             if(body.isGrounded&&gravity<0)gravity=-1.5f;gravity=Mathf.Max(-15,gravity-18*dt);
             if(night&&chasing)walk*=1.1f;if(slow>0)walk*=.55f;
+            var previous=transform.position;
             body.Move((direction.normalized*walk+Vector3.up*gravity)*dt);
-            walkBlend=Mathf.MoveTowards(walkBlend,walk>0?1:0,dt*5);
-            stridePhase+=dt*Mathf.Lerp(3,10,Mathf.Clamp01(walk/2.5f));
+            var displacement=transform.position-previous;displacement.y=0;
+            float speed=displacement.magnitude/Mathf.Max(.001f,dt);
+            walkBlend=Mathf.MoveTowards(walkBlend,Mathf.Clamp01(speed/.85f),dt*5);
+            // Animal strides are shorter than humanoid ones. Advance only
+            // after real successful steps, not requested movement.
+            stridePhase=fauna!=null?(stridePhase+displacement.magnitude*10)%(2*Mathf.PI):RealmMotion.Advance(stridePhase,displacement.magnitude,new RealmMotion.Gait(speed,walkBlend,false));
             float stride=Mathf.Sin(stridePhase)*31*walkBlend;
             if(warning.activeSelf!=(windup>0))warning.SetActive(windup>0);
             warning.transform.localScale=Vector3.one*(reach/1.95f);
@@ -168,7 +173,7 @@ namespace SealUnity
             if(fauna!=null)fauna.PoseLiving(age,walkBlend,stridePhase,visualCombat);
             else if(monster!=null)monster.PoseLiving(age,stridePhase,walkBlend,strikePose,visualCombat);
             else if(avatar){
-                avatar.PoseLocomotion(age,stridePhase,walkBlend,false,0,false,false);
+                avatar.PoseLocomotion(age,stridePhase,walkBlend,false,0,false,false,speed);
                 avatar.RightArm.localRotation=Quaternion.Euler(strikePose,0,-8);
             }
             rig.localRotation=Quaternion.Slerp(rig.localRotation,Quaternion.Euler(stagger>0?-9:0,0,Mathf.Sin(stridePhase)*2*walkBlend),1-Mathf.Exp(-dt*12));

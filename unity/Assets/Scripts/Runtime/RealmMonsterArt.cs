@@ -111,8 +111,10 @@ namespace SealUnity
                 float g=Mathf.Sin(stridePhase),g2=Mathf.Cos(stridePhase),w=Mathf.Clamp01(walk);
                 float idle=1-w,breath=Mathf.Sin(time*(style=="ember"?1.15f:2.05f)),alert=c.Alert;
                 float tension=Mathf.Max(c.Anticipate,c.Strike),hit=c.Recoil;
+                float wind=c.Anticipate,release=c.Strike;
+                bool ember=style=="ember",moon=style=="moon",tide=style=="tide";
                 joints["pelvis"].Bob(root,.009f*breath*idle+.025f*w*Mathf.Abs(g2)-.038f*c.Anticipate-.026f*c.Strike);
-                joints["pelvis"].Move(0,g*w*4,g*w*2+hit*4);
+                joints["pelvis"].Move(0,g*w*4+(ember?12:moon?8:4)*wind-(ember?18:moon?12:6)*release,g*w*2+hit*4);
                 joints["spine"].Move(-3-alert*6-8*c.Anticipate+13*c.Strike-16*hit,-g*w*7+(style=="ember"?17:10)*c.Anticipate+hit*9,breath*.8f*idle);
                 joints["neck"].Move(5*alert+8*c.Anticipate-12*c.Strike-7*hit,Mathf.Sin(time*.58f+2.2f)*15*(1-alert)*(1-tension));
                 joints["head"].Move(4+breath*2+9*c.Anticipate-12*c.Strike-8*hit,(style=="tide"?10:4)*Mathf.Sin(time*.57f)*(1-alert),hit*7);
@@ -122,10 +124,16 @@ namespace SealUnity
                     joints[side+"_hip"].Move(phase*27-alert*3-7*c.Anticipate,0,s*(2+alert*3));
                     joints[side+"_shin"].Move(Mathf.Max(0,-phase)*41+9*c.Anticipate+6*c.Strike);
                     joints[side+"_foot"].Move(-phase*13-Mathf.Max(0,-phase)*13-3*c.Anticipate);
-                    float arm=side=="r"?strikePose:-phase*20-(alert*8+4)-29*c.Anticipate+10*c.Strike;
-                    if(style=="ember"&&side=="r")arm-=18*c.Anticipate;
-                    joints[side+"_arm"].Move(arm+hit*20,s*(tension*13+hit*8),s*(9+14*tension+5*alert));
-                    joints[side+"_fore"].Move(-13-39*c.Anticipate-17*c.Strike-8*Mathf.Abs(phase)-15*hit);
+                    bool right=side=="r";
+                    // Each silhouette telegraphs a different preparation and
+                    // physical follow-through: heavy right fist, antler
+                    // sweeping arms, reaching tide claws, sentinel chop.
+                    float raise=ember?(right?125:36):moon?82:tide?65:right?95:38;
+                    float cut=ember?(right?71:22):moon?48:tide?51:right?62:20;
+                    float sweep=(moon?38:tide?24:ember?19:14);
+                    float arm=-phase*20-(alert*8+4)-raise*wind+cut*release;
+                    joints[side+"_arm"].Move(arm+hit*20,s*(sweep*wind-sweep*.8f*release+hit*8),s*(9+14*tension+5*alert));
+                    joints[side+"_fore"].Move(-13-(ember&&right?56:39)*wind+12*release-8*Mathf.Abs(phase)-15*hit);
                     joints[side+"_hand"].Move(12*c.Strike-7*c.Anticipate,s*tension*9,0);
                 }
             }

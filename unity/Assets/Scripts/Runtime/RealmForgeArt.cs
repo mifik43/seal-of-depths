@@ -89,13 +89,13 @@ namespace SealUnity
         // easing, no change to damage timing, reach or attack input.
         public static Quaternion ViewPose(RealmClass c,float progress,bool guarding,float time)
         {
-            float t=Mathf.Clamp01(progress),s=Mathf.Sin(t*Mathf.PI),idle=Mathf.Sin(time*1.7f)*.7f;
+            var a=RealmMotion.Attack(progress);float d=a.Draw,k=a.Impact,f=a.Follow,idle=Mathf.Sin(time*1.7f)*.7f;
             if(guarding)return Quaternion.Euler(-26,12,38);
             switch(Key(c)){
-                case "bow":return Quaternion.Euler(8-10*s,-13*s,-12+10*s+idle);
-                case "hammer":return Quaternion.Euler(16-86*s,10*s,-18+22*s+idle);
-                case "staff":return Quaternion.Euler(9-26*s,17*s,-14-9*s+idle);
-                default:return Quaternion.Euler(12-72*s,10*s,-18+26*s+idle);
+                case "bow":return Quaternion.Euler(8-13*d+6*k,-18*d+9*k,-12+10*d-3*f+idle);
+                case "hammer":return Quaternion.Euler(16-109*d+30*k+15*f,15*d-17*k,-18+18*d+28*k+idle);
+                case "staff":return Quaternion.Euler(9-32*d-16*k,22*d-18*k,-14-12*d+11*k+idle);
+                default:return Quaternion.Euler(12-46*d-24*k+17*f,42*d-54*k-12*f,-18+17*d+43*k+idle);
             }
         }
     }

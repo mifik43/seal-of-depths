@@ -31,6 +31,53 @@ namespace SealUnity
         public static float Lerp(float a,float b,float t)=>a+(b-a)*Clamp(t,0,1);
         public static float Blend(float current,float target,float dt,float speed)=>Lerp(current,target,1-(float)Math.Exp(-Clamp(dt,0,.25f)*speed));
         public static float Offset(uint identity)=>(identity%1021u)/1021f*2*Pi;
+        // A stride describes actual travelled distance, not requested input.
+        // At sprint speeds the aerial phase is longer and steps extend farther.
+        public readonly struct Gait
+        {
+            public readonly float Extent,Stance,Weight,Lift;
+            public Gait(float speed,float weight,bool sprint)
+            {
+                Weight=Clamp(weight,0,1);float pace=Smooth(Clamp(speed,0,6)/6);
+                Extent=Lerp(.17f,.49f,pace)*Weight;
+                Stance=Lerp(.64f,.40f,pace);Lift=Lerp(.065f,.145f,pace)*Weight;
+            }
+        }
+        public static float Advance(float phase,float distance,Gait gait)
+        {
+            // Linear stance sweep cancels horizontal controller travel.
+            // A stopped controller contributes no phase, including collisions.
+            float step=Clamp(distance,0,.65f)*gait.Stance/Math.Max(.10f,2*gait.Extent);
+            float next=phase+step*2*Pi;return next-(float)Math.Floor(next/(2*Pi))*2*Pi;
+        }
+        public static float GroundBob(float phase,Gait gait,float time)
+        {
+            float reach=(float)Math.Sqrt(Math.Max(.05f,.752f*.752f-gait.Extent*gait.Extent));
+            return -( .759f-reach)*gait.Weight-.012f*gait.Weight+.009f*Cos(phase*2)*gait.Weight+.003f*Sin(time*1.7f)*(1-gait.Weight);
+        }
+        public static Leg GroundFoot(float phase,Gait gait,float bob,float forwardSign=1)
+        {
+            float u=phase/(2*Pi);u-=(float)Math.Floor(u);
+            float z,lift=0,roll=0;
+            if(u<gait.Stance){float t=u/gait.Stance;z=gait.Extent*(1-2*t);roll=5*Sin(Pi*t)*gait.Weight;}
+            else{float t=Smooth((u-gait.Stance)/(1-gait.Stance));z=gait.Extent*(2*t-1);lift=gait.Lift*Sin(Pi*t);roll=-12*Sin(Pi*t)*gait.Weight;}
+            return SolveLeg(z*forwardSign,lift,bob,roll*forwardSign);
+        }
+        public readonly struct AttackMotion
+        {
+            public readonly float Draw,Impact,Follow,Weight;
+            public AttackMotion(float draw,float impact,float follow,float weight){Draw=draw;Impact=impact;Follow=follow;Weight=weight;}
+        }
+        // Asymmetric visible preparation, quick release, longer settle.
+        // Animation only: damage remains at the existing gameplay callback.
+        public static AttackMotion Attack(float progress)
+        {
+            float t=Clamp(progress,0,1);
+            return new AttackMotion(t<.25f?Smooth(t/.25f):1-Smooth((t-.25f)/.22f),
+                Smooth((t-.20f)/.25f)*(1-Smooth((t-.47f)/.30f)),
+                Smooth((t-.43f)/.19f)*(1-Smooth((t-.66f)/.34f)),
+                Smooth(t/.16f)*(1-Smooth((t-.68f)/.32f)));
+        }
         public static float Bob(float phase,float walk,bool run,float time)
         {
             walk=Clamp(walk,0,1);return (-.026f-(run?.019f:.006f)*Cos(2*phase))*walk+.004f*Sin(time*1.9f)*(1-walk);
@@ -45,6 +92,10 @@ namespace SealUnity
             float extent=(run?.29f:.195f)*walk;
             if(u<stance){float t=u/stance;z=extent*(1-2*t);roll=9f*Sin(Pi*t)*walk;}
             else{float t=Smooth((u-stance)/(1-stance));z=extent*(2*t-1);lift=(run?.11f:.076f)*Sin(Pi*t)*walk;roll=-13f*Sin(Pi*t)*walk;}
+            return SolveLeg(z,lift,pelvisBob,roll);
+        }
+        static Leg SolveLeg(float z,float lift,float pelvisBob,float roll)
+        {
             float l1=Sqrt(.387f*.387f+.014f*.014f),l2=Sqrt(.372f*.372f+.004f*.004f);
             float dy=-.759f-pelvisBob+lift,dz=.010f+z;
             float length=Sqrt(dy*dy+dz*dz),safe=Clamp(length,.10f,l1+l2-.0015f);
@@ -81,7 +132,8 @@ namespace SealUnity
             // Attack visual follows the pre-existing strike on the first
             // cooldown frame, then eases out. No new combat timer is involved.
             float elapsed=Math.Max(0,cooldownSpan-cooldownRemaining);
-            float strike=cooldownRemaining>0?1-Smooth(elapsed/.34f):0;
+            if(cooldownRemaining>0&&windupRemaining<=0)anticipation=1-Smooth(elapsed/.12f);
+            float strike=cooldownRemaining>0?Smooth(elapsed/.085f)*(1-Smooth((elapsed-.085f)/.38f)):0;
             return new Combat(anticipation,strike,Smooth(stagger/.16f),alert?1:0);
         }
         public static float Scan(float time,uint salt,float alert)=>Sin(time*.65f+Offset(salt)+Sin(time*.17f))*Lerp(19,3,alert);
