@@ -57,6 +57,22 @@ namespace SealUnity
                 Geometry.Scan("Weathered boulder",p.rockPrefab,root,V(x,Height(x,z),z),1.2f+(float)rng.NextDouble()*1.6f,p.rockScan,true)
                     .transform.localRotation=Quaternion.Euler(0,(float)rng.NextDouble()*360,0);
             }
+            foreach(var at in new[]{V(-4.3f,0,-13),V(4.5f,0,-12),V(-13,0,9),V(10,0,15),V(-6,0,19)}){
+                var pos=V(at.x,Height(at.x,at.z),at.z);
+                Geometry.Scan("Weathered tree stump",p.stumpPrefab,root,pos,.42f+(float)rng.NextDouble()*.32f,p.stumpScan,true);
+            }
+            // Ground vegetation is a single low-cost, alpha-cut batch.
+            var gv=new List<Vector3>();var gu=new List<Vector2>();var gt=new List<int>();
+            for(int i=0;i<180;i++){
+                float x=(float)(rng.NextDouble()-.5)*60,z=(float)(rng.NextDouble()-.5)*54;
+                if(Mathf.Abs(x)<3.2f||Mathf.Abs(x)<14&&z>-11&&z<11)continue;
+                var at=V(x,Height(x,z)+.02f,z);float tall=.25f+(float)rng.NextDouble()*.37f;
+                for(int card=0;card<2;card++){
+                    var side=card==0?Vector3.right:Vector3.forward;side*=tall*.45f;
+                    Geometry.Quad(gv,gu,gt,at-side,at-side+Vector3.up*tall,at+side+Vector3.up*tall,at+side,Vector2.one);
+                }
+            }
+            Geometry.MeshObject("Ground plants",root,Vector3.zero,Geometry.Make("Batched understory",gv,gu,gt),p.leaf);
             // One coherent ridge mesh around the perimeter; smooth, layered hills.
             for(int i=0;i<7;i++){
                 float theta=i*Mathf.PI*2/7;
@@ -105,8 +121,7 @@ namespace SealUnity
             Geometry.Box("Ridge timber",n,V(0,h+1.79f,0),V(.17f,.17f,6.12f),p.oak);
             Geometry.Box("Stone chimney",n,V(1.40f,h+1.32f,-1.0f),V(.58f,1.92f,.65f),p.wall);
             Geometry.Box("Chimney cap",n,V(1.4f,h+2.35f,-1),V(.76f,.19f,.81f),p.wall);
-            Geometry.Box("Carved door",n,V(0,1.13f,-2.82f),V(1.1f,2.25f,.19f),p.oak);
-            for(int i=0;i<4;i++)Geometry.Box("Door metal seam",n,V(-.43f+i*.29f,1.13f,-2.93f),V(.03f,2.1f,.07f),p.brass);
+            Geometry.Scan("Carved photogrammetric doorway",p.doorPrefab,n,V(0,0,-2.97f),2.28f,p.doorScan);
         }
         void Tree(Transform root,Vector3 pos,float h,System.Random rng)
         {
@@ -180,7 +195,7 @@ namespace SealUnity
             // Original human-shaped articulated proportions, cloth and armor.
             Geometry.MeshObject("Tunic",body,V(0,.87f,0),Geometry.Lathe("Tunic profile",new[]{new Vector2(.22f,0),new Vector2(.25f,.22f),new Vector2(.30f,.56f),new Vector2(.24f,.72f)},24),p.cloth);
             Geometry.Ball("Shoulder mantle",body,V(0,1.48f,0),V(.68f,.28f,.42f),p.leather);
-            Geometry.Ball("Head",body,V(0,1.76f,0),V(.245f,.34f,.25f),p.skin);
+            Geometry.Scan("Anatomical CC0 head",p.headPrefab,body,V(0,1.52f,0),.40f,p.skin);
             Geometry.Ball("Hair",body,V(0,1.84f,.03f),V(.27f,.25f,.28f),p.dark);
             Geometry.Cylinder("Belt",body,V(0,1.11f,0),.26f,.11f,p.leather);
             Geometry.Box("Buckle",body,V(0,1.12f,-.265f),V(.14f,.11f,.06f),p.brass);
@@ -241,6 +256,17 @@ namespace SealUnity
             var altar=Geometry.Group("Ancient altar",root,V(-4,0,7.8f)).transform;
             Geometry.MeshObject("Carved pedestal",altar,Vector3.zero,Geometry.Lathe("Altar",new[]{new Vector2(.84f,0),new Vector2(.68f,.18f),new Vector2(.42f,.47f),new Vector2(.45f,.94f),new Vector2(.82f,1.12f)},24),p.wall);
             Geometry.Ball("Ritual stone",altar,V(0,1.35f,0),V(.64f,.30f,.52f),p.glow);
+            DemoInteractable.Bind(altar.gameObject,DemoInteraction.Heal,"Алтарь · благословение",V(0,.8f,0),V(1.7f,1.6f,1.7f));
+            var light=Geometry.Group("Lunar altar glow",altar,V(0,1.6f,0)).AddComponent<Light>();
+            light.type=LightType.Point;light.color=new Color(.27f,.66f,1f);light.intensity=2.2f;light.range=5;
+            // Small inset architectural details give the crypt scale and depth.
+            for(int i=0;i<8;i++){
+                float z=-9.5f+i*2.65f;
+                foreach(int side in new[]{-1,1}){
+                    Geometry.Box("Masonry wall plinth",root,V(side*7.42f,.19f,z),V(.35f,.38f,2.4f),p.wall);
+                    Geometry.Box("Carved wall course",root,V(side*7.42f,3.65f,z),V(.36f,.25f,2.4f),p.wall);
+                }
+            }
             Geometry.Scan("Crypt sculpture",p.statuePrefab,root,V(4.7f,0,9.0f),2.2f,p.statueScan);
         }
         void Lantern(Transform root,Vector3 at,float yaw)

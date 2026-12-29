@@ -243,6 +243,8 @@ namespace SealUnity.Editor
             p.bark=Pbr("bark","#b3a38b");p.tile=Pbr("tile","#c09a79");p.slate=Pbr("slate","#bcc2c4");
             p.rockScan=Pbr("rock_07","#ffffff");p.barrelScan=Pbr("wine_barrel_01","#ffffff");
             p.crateScan=Pbr("wooden_crate_01","#ffffff");p.statueScan=Pbr("gothic_statue","#ffffff");
+            p.stumpScan=Pbr("tree_stump_01","#ffffff");p.doorScan=Pbr("large_castle_door","#ffffff");
+            p.stumpPrefab=Model("tree_stump_01");p.doorPrefab=Model("large_castle_door");p.headPrefab=Model("character_head");
             p.rockPrefab=Model("rock_07");p.barrelPrefab=Model("wine_barrel_01");p.cratePrefab=Model("wooden_crate_01");p.statuePrefab=Model("gothic_statue");
             p.steel=Flat("Steel","#aab8c2",.82f,.62f);p.brass=Flat("Bronze","#ae914f",.67f,.42f);
             p.leather=Flat("Leather","#5e4d3d",.04f,.22f);p.cloth=Flat("Cloth","#97645a",0,.18f);

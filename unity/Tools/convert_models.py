@@ -6,7 +6,7 @@ from pathlib import Path
 src=Path(sys.argv[-1]).resolve()/"scanned"
 out=Path(__file__).resolve().parents[1]/"Assets/Resources/Models"
 out.mkdir(parents=True,exist_ok=True)
-for key in ["rock_07","wine_barrel_01","wooden_crate_01","gothic_statue"]:
+for key in ["rock_07","wine_barrel_01","wooden_crate_01","gothic_statue","tree_stump_01","large_castle_door"]:
     bpy.ops.object.select_all(action="SELECT"); bpy.ops.object.delete(use_global=False)
     bpy.ops.import_scene.gltf(filepath=str(src/f"{key}.glb"))
     # Native FBX geometry only. Unity editor assigns the extracted URP PBR
@@ -14,3 +14,12 @@ for key in ["rock_07","wine_barrel_01","wooden_crate_01","gothic_statue"]:
     bpy.ops.object.select_all(action="SELECT")
     bpy.ops.export_scene.fbx(filepath=str(out/f"{key}.fbx"),use_selection=True,object_types={"MESH","EMPTY"},axis_forward="-Z",axis_up="Y",bake_space_transform=False,add_leaf_bones=False,path_mode="STRIP")
     print("Exported",key)
+
+# Existing CC0 MakeHuman head, scaled at runtime using renderer bounds.
+bpy.ops.object.select_all(action="SELECT"); bpy.ops.object.delete(use_global=False)
+head_path=str(src.parent/"character-head-hm08.obj")
+if hasattr(bpy.ops.wm,"obj_import"): bpy.ops.wm.obj_import(filepath=head_path,forward_axis="NEGATIVE_Z",up_axis="Y")
+else: bpy.ops.import_scene.obj(filepath=head_path,axis_forward="-Z",axis_up="Y")
+bpy.ops.object.select_all(action="SELECT")
+bpy.ops.export_scene.fbx(filepath=str(out/"character_head.fbx"),use_selection=True,object_types={"MESH","EMPTY"},axis_forward="-Z",axis_up="Y",bake_space_transform=False,add_leaf_bones=False,path_mode="STRIP")
+print("Exported CC0 human head")

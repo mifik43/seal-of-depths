@@ -15,6 +15,32 @@ namespace SealUnity.Tests
         {
             var q=new DemoProgress();Assert.IsFalse(q.Complete());q.Accept();Assert.IsFalse(q.Complete());
         }
+        [Test] public void CombatProgressAndConsumablesAreBounded()
+        {
+            var p=new DemoProgress();Assert.AreEqual(100,p.Hp);
+            p.Hurt(70);Assert.AreEqual(30,p.Hp);Assert.IsTrue(p.DrinkPotion());Assert.AreEqual(75,p.Hp);Assert.AreEqual(2,p.Potions);
+            Assert.IsFalse(p.SpendMana(61));Assert.IsTrue(p.SpendMana(12));Assert.AreEqual(48,p.Mana);
+            Assert.IsFalse(p.BuyPotion());p.Reward(100,14);Assert.AreEqual(2,p.Level);Assert.AreEqual(1,p.SkillPoints);
+            Assert.AreEqual(p.MaxHp,p.Hp);Assert.IsTrue(p.TrainStrength());Assert.AreEqual(2,p.Strength);Assert.IsFalse(p.TrainStrength());
+            Assert.IsTrue(p.BuyPotion());Assert.AreEqual(2,p.Gold);Assert.AreEqual(3,p.Potions);
+            p.Hurt(999);Assert.IsTrue(p.Defeated);Assert.IsFalse(p.DrinkPotion());p.Restore();Assert.IsFalse(p.Defeated);
+        }
+        [TestCase(640,360)]
+        [TestCase(844,390)]
+        [TestCase(390,844)]
+        [TestCase(1920,1080)]
+        public void TouchActionButtonsStayInsideSafeArea(int width,int height)
+        {
+            float scale=DemoHud.LayoutScale(width,height,true);
+            float w=width/scale,h=height/scale;
+            for(int i=0;i<6;i++){
+                var r=DemoHud.ActionRect(w,h,i);
+                Assert.GreaterOrEqual(r.xMin,0);Assert.GreaterOrEqual(r.yMin,0);
+                Assert.LessOrEqual(r.xMax,w);Assert.LessOrEqual(r.yMax,h);
+                Assert.GreaterOrEqual(r.width*scale,42);
+                for(int j=0;j<i;j++)Assert.IsFalse(r.Overlaps(DemoHud.ActionRect(w,h,j)));
+            }
+        }
         [Test] public void TerrainIsIndexedAndGrounded()
         {
             var mesh=Geometry.Terrain(10,8,11,9,DemoWorld.Height);

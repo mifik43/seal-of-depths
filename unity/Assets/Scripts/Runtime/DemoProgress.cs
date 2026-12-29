@@ -1,3 +1,5 @@
+using System;
+
 namespace SealUnity
 {
     // Independent demo state. Deliberately never reads or writes production saves.
@@ -7,6 +9,17 @@ namespace SealUnity
         public bool SealFound { get; private set; }
         public bool Completed { get; private set; }
         public int Gold { get; private set; }
+        public int Level { get; private set; }=1;
+        public int Xp { get; private set; }
+        public int XpGoal => 80+Level*20;
+        public int SkillPoints { get; private set; }
+        public int Strength { get; private set; }=0;
+        public int MaxHp => 100+(Level-1)*15;
+        public int Hp { get; private set; }=100;
+        public int MaxMana => 60+(Level-1)*5;
+        public int Mana { get; private set; }=60;
+        public int Potions { get; private set; }=3;
+        public bool Defeated => Hp<=0;
         public bool Accept()
         {
             if (Accepted) return false;
@@ -27,6 +40,21 @@ namespace SealUnity
             Gold += 30;
             return true;
         }
+        public void Reward(int xp,int gold)
+        {
+            if(xp<0||gold<0)return;
+            Gold+=gold; Xp+=xp;
+            while(Xp>=XpGoal){Xp-=XpGoal;Level++;SkillPoints++;Restore();}
+        }
+        public bool TrainStrength()
+        {
+            if(SkillPoints<=0)return false;SkillPoints--;Strength+=2;return true;
+        }
+        public void Hurt(int damage){Hp=Math.Max(0,Hp-Math.Max(0,damage));}
+        public bool SpendMana(int amount){if(amount<0||Mana<amount)return false;Mana-=amount;return true;}
+        public bool DrinkPotion(){if(Potions<=0||Hp>=MaxHp||Defeated)return false;Potions--;Hp=Math.Min(MaxHp,Hp+45);return true;}
+        public bool BuyPotion(){if(Gold<12)return false;Gold-=12;Potions++;return true;}
+        public void Restore(){Hp=MaxHp;Mana=MaxMana;}
         public string Quest => !Accepted ? "Поговори с хранительницей Ариной" :
             !SealFound ? "Войди в руины и отыщи печать" :
             !Completed ? "Вернись к Арине с печатью" : "Печать возвращена!";

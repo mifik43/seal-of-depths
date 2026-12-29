@@ -41,7 +41,7 @@ for p in (root/"Assets").rglob("*.meta"):
 for p in (root/"Assets").rglob("*.asmdef"):
     check(bool(json.loads(p.read_text()).get("name")),f"valid assembly manifest {p.name}")
 textures=root/"Assets/Resources/Textures"
-keys=["wall","plaster","oak","cobble","forest","trail","bark","tile","slate","rock_07","wine_barrel_01","wooden_crate_01","gothic_statue"]
+keys=["wall","plaster","oak","cobble","forest","trail","bark","tile","slate","rock_07","wine_barrel_01","wooden_crate_01","gothic_statue","tree_stump_01","large_castle_door"]
 for k in keys:
     for s in ["albedo","normal","metal","ao"]:
         p=textures/f"{k}_{s}.png"
@@ -53,7 +53,7 @@ for n in ["sky_day","foliage-broadleaf","foliage-pine"]:
     with Image.open(textures/f"{n}.png") as im:
         check(im.mode=="RGBA" if n.startswith("foliage") else im.mode=="RGB",n)
         im.verify()
-for k in keys[-4:]:
+for k in keys[9:]+["character_head"]:
     p=root/"Assets/Resources/Models"/f"{k}.fbx"
     check(p.stat().st_size>10000 and p.read_bytes()[:18]==b"Kaydara FBX Binary",f"native FBX {k}")
 for banned in ["Library","Temp","UserSettings","Builds"]:

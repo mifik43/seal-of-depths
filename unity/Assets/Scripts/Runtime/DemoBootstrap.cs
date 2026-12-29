@@ -1,4 +1,6 @@
 using UnityEngine;
+using System;
+using System.Collections.Generic;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 
@@ -10,6 +12,10 @@ namespace SealUnity
         public DemoProgress Progress {get;}=new DemoProgress();
         public FirstPersonHero Hero {get;private set;}
         public DemoWorld SceneWorld {get;private set;}
+        public DemoHud Hud {get;private set;}
+        readonly List<DemoEnemy> enemies=new List<DemoEnemy>();
+        DemoEnemy guardian;
+        float blessingReady;
         public bool InRuins {get;private set;}
         public string Message {get;private set;}="Добро пожаловать в Речную Гавань.";
         public string QualityName => quality==0?"Экономный":quality==1?"Сбалансированный":"Высокий";
@@ -23,7 +29,10 @@ namespace SealUnity
             Hero=FirstPersonHero.Create(this,palette);
             var vol=gameObject.AddComponent<Volume>();vol.isGlobal=true;vol.priority=1;
             vol.sharedProfile=Resources.Load<VolumeProfile>("Generated/DemoVolume");volume=vol;
-            gameObject.AddComponent<DemoHud>().Game=this;
+            Hud=gameObject.AddComponent<DemoHud>();Hud.Game=this;
+            enemies.Add(DemoEnemy.Create(this,palette,SceneWorld.Ruins.transform,new Vector3(-2.6f,0,-1.7f),false));
+            enemies.Add(DemoEnemy.Create(this,palette,SceneWorld.Ruins.transform,new Vector3(3.0f,0,3.8f),false));
+            guardian=DemoEnemy.Create(this,palette,SceneWorld.Ruins.transform,new Vector3(0,0,6.1f),true);enemies.Add(guardian);
             Enter(false);
             ApplyQuality(Application.isMobilePlatform?0:1);
         }
@@ -44,13 +53,78 @@ namespace SealUnity
                     Enter(true);Message="Руины Лунного камня. Ищи реликварий.";break;
                 case DemoInteraction.Chest:
                     if(!InRuins)return;
+                    if(guardian&&!guardian.Dead){Message="Печать защищена стражем. Победи его.";return;}
                     if(Progress.OpenChest()){item.OpenLid();Message="Найдена древняя печать и 25 монет.";}
                     else Message=Progress.SealFound?"Реликварий уже пуст.":"Сначала возьми поручение.";
                     break;
+                case DemoInteraction.Heal:
+                    if(Time.time<blessingReady){Message="Алтарь восстанавливает силу.";return;}
+                    Progress.Restore();blessingReady=Time.time+70;Message="Благословение: здоровье и мана восстановлены.";break;
                 case DemoInteraction.ToTown:
                     if(!InRuins)return;
                     Enter(false);Message=Progress.SealFound?"Верни печать Арине.":"Речная Гавань.";break;
             }
+        }
+        public void SetMessage(string text)=>Message=text;
+        public void Drink()=>Message=Progress.DrinkPotion()?"Зелье выпито: здоровье восстановлено.":"Зелье сейчас не нужно или закончилось.";
+        public void Train()=>Message=Progress.TrainStrength()?"Сила увеличена на 2.":"Нет свободных очков навыка.";
+        public void BuyPotion()=>Message=InRuins?"Торговля доступна в городе.":Progress.BuyPotion()?"Куплено лечебное зелье.":"Не хватает 12 монет.";
+        System.Collections.IEnumerator ShowMagic(Vector3 start,Vector3 end)
+        {
+            var orb=Geometry.Ball("Rune bolt",transform,start,new Vector3(.19f,.19f,.19f),palette.glow);
+            var trail=orb.AddComponent<TrailRenderer>();trail.sharedMaterial=palette.glow;trail.startWidth=.14f;trail.endWidth=.015f;trail.time=.18f;
+            float elapsed=0;
+            while(elapsed<.24f&&orb){elapsed+=Time.deltaTime;orb.transform.position=Vector3.Lerp(start,end,Mathf.Clamp01(elapsed/.24f));yield return null;}
+            if(orb)Destroy(orb,.15f);
+        }
+        public bool ClearSight(Vector3 from,Vector3 to,Transform source,Transform target)
+        {
+            var diff=to-from;
+            var hits=Physics.RaycastAll(from,diff.normalized,diff.magnitude,~0,QueryTriggerInteraction.Ignore);
+            Array.Sort(hits,(a,b)=>a.distance.CompareTo(b.distance));
+            foreach(var h in hits){
+                var t=h.collider.transform;
+                if(t.IsChildOf(source))continue;
+                if(t.IsChildOf(target))return true;
+                return false;
+            }
+            return true;
+        }
+        public DemoEnemy FindEnemy(float range,bool aiming)
+        {
+            if(!InRuins||!Hero)return null;
+            DemoEnemy nearest=null;float best=range;
+            foreach(var e in enemies){
+                if(!e||e.Dead||!e.gameObject.activeInHierarchy)continue;
+                var point=e.transform.position+Vector3.up*(e.Boss?1.5f:1.15f);
+                var dir=point-Hero.Eyes.transform.position;float d=dir.magnitude;
+                if(d>best||aiming&&Vector3.Dot(Hero.Eyes.transform.forward,dir.normalized)<.66f)continue;
+                if(aiming&&!ClearSight(Hero.Eyes.transform.position,point,Hero.transform,e.transform))continue;
+                best=d;nearest=e;
+            }
+            return nearest;
+        }
+        public void Attack(bool magic)
+        {
+            var e=FindEnemy(magic?9f:2.9f,true);
+            if(!e){Message=magic?"Заклинание ушло в пустоту.":"Замах: противник вне досягаемости.";return;}
+            if(magic)StartCoroutine(ShowMagic(Hero.Eyes.transform.position+Hero.Eyes.transform.forward*.45f,e.transform.position+Vector3.up*1.3f));
+            int damage=(magic?31:24)+Progress.Strength+Progress.Level*2;
+            Message=(magic?"Рунный удар: ":"Удар: ")+damage+" урона.";
+            e.Hit(damage);
+        }
+        public void EnemyStrike(int damage)
+        {
+            if(Hero.Dodging){Message="Уворот!";return;}
+            if(Hero.Guarding)damage=Mathf.Max(1,damage/4);
+            Progress.Hurt(damage);Message="Получено "+damage+" урона"+(Hero.Guarding?" (блок).":".");
+            if(Progress.Defeated){Progress.Restore();Enter(false);Message="Ты пал в бою. Арина спасла тебя. Возвращайся в руины.";}
+        }
+        public void EnemyDefeated(DemoEnemy e)
+        {
+            int before=Progress.Level;
+            Progress.Reward(e.Boss?100:45,e.Boss?30:14);
+            Message=e.Title+" повержен. "+(Progress.Level>before?"НОВЫЙ УРОВЕНЬ! Открой «Герой».":"Опыт и монеты получены.");
         }
         public void ResetLocation(){Hero.Teleport(InRuins?DemoWorld.RuinSpawn:DemoWorld.TownSpawn,0);}
         void Enter(bool ruins)

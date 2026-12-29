@@ -16,9 +16,11 @@ smoothness alpha (1–roughness) plus a separate AO map. Sky is the existing
 CC0 Kloppenheim panorama. Two original alpha-cut leaf atlases are preserved
 as authored in the existing RPG project.
 
-Four FBX meshes are original CC0 Poly Haven props from the existing repository,
+Six environmental FBX meshes are original CC0 Poly Haven props from the existing repository,
 converted using Blender from their embedded glTF meshes. No asset license
 or authorship is claimed by this project for these assets.
+
+The model of Arina uses the previously adapted MakeHuman hm08 CC0 head/neck (Data Collection AB, Joel Palmius and Jonas Hauquier, 2020); see godot/assets/CHARACTER-ASSET-CC0.md. The additional stump and castle doorway use the already documented Poly Haven models.
 
 ## Existing material source documentation
 # Photogrammetric world surfaces

@@ -28,7 +28,7 @@ for name in ["foliage-broadleaf","foliage-pine"]:
     Image.open(src/f"{name}.webp").convert("RGBA").save(out/f"{name}.png",optimize=True)
 # Unpack the original single-material CC0 models. PBR metallic-roughness
 # uses G roughness and B metallic in glTF; AO uses R of separate/packed map.
-for model in ["rock_07","wine_barrel_01","wooden_crate_01","gothic_statue"]:
+for model in ["rock_07","wine_barrel_01","wooden_crate_01","gothic_statue","tree_stump_01","large_castle_door"]:
     data=(src/"scanned"/f"{model}.glb").read_bytes()
     length,typ=struct.unpack_from("<II",data,12)
     doc=json.loads(data[20:20+length]); offset=20+length
