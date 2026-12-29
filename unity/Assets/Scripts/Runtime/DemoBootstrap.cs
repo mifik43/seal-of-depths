@@ -348,10 +348,9 @@ namespace SealUnity
                     break;
                 case DemoInteraction.HuntingBoard:
                     if(LocalRealm!=Kingdom.Earth||!IsCapital&&!IsMinorTown||!Progress.Enlisted)return;
-                    if(Progress.ClaimHunt(Economy.GameMinutes))Message="Приказ исполнен · 140 XP, 90 монет. Следующий приказ завтра.";
-                    else if(Progress.AcceptHunt(Economy.GameMinutes))Message="Охота начата: найди трёх волков в Земных просторах. Вернись к приказу.";
-                    else Message=Progress.HuntActive?"Волки: "+Progress.HuntKills+"/"+DemoProgress.HuntGoal+". После охоты вернись к приказу.":"Сегодня приказ уже исполнен.";
-                    SaveCharacter();break;
+                    // Opening the physical board is read-only. The player
+                    // explicitly accepts or claims the current real order.
+                    TradeHud.ShowHuntBoard(item);return;
                 case DemoInteraction.Statue:
                     // Read-only: never award or heal, never save or change a
                     // gate. Keep a readable inscription in the dialogue journal.

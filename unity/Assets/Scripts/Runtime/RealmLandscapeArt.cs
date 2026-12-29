@@ -78,8 +78,9 @@ namespace SealUnity
             int key=p.GetInstanceID();if(Grounds.TryGetValue(key,out var old)&&old)return old;
             var shader=Resources.Load<Shader>("Shaders/ProvinceGround");if(!shader||SystemInfo.graphicsDeviceType!=GraphicsDeviceType.Null&&!shader.isSupported)return p.forest;
             var m=new Material(shader){name="Imperial meadow and worn roadside",enableInstancing=true};
-            m.SetTexture("_GrassMap",p.forest.GetTexture("_BaseMap"));m.SetTexture("_SoilMap",p.trail.GetTexture("_BaseMap"));m.SetTexture("_GrassNormal",p.forest.GetTexture("_BumpMap"));m.SetTexture("_SoilNormal",p.trail.GetTexture("_BumpMap"));
-            m.SetColor("_GrassTint",p.forest.GetColor("_BaseColor"));m.SetColor("_SoilTint",p.trail.GetColor("_BaseColor"));m.SetFloat("_RoadHalf",RealmOpenWorldLayout.RoadHalf);Grounds[key]=m;return m;
+            var grass=Resources.Load<Texture2D>("Textures/province_meadow_albedo");var grassNormal=Resources.Load<Texture2D>("Textures/province_meadow_normal");
+            m.SetTexture("_GrassMap",grass?grass:p.forest.GetTexture("_BaseMap"));m.SetTexture("_SoilMap",p.trail.GetTexture("_BaseMap"));m.SetTexture("_GrassNormal",grassNormal?grassNormal:p.forest.GetTexture("_BumpMap"));m.SetTexture("_SoilNormal",p.trail.GetTexture("_BumpMap"));
+            m.SetColor("_GrassTint",grass?new Color(.98f,1.04f,.78f):p.forest.GetColor("_BaseColor"));m.SetColor("_SoilTint",p.trail.GetColor("_BaseColor"));m.SetFloat("_RoadHalf",RealmOpenWorldLayout.RoadHalf);Grounds[key]=m;return m;
         }
         // A fixed physical tree layout per tile, independent of graphics.
         public static List<Vector2> TreePositions(int ix,int iz){
@@ -92,31 +93,8 @@ namespace SealUnity
             }
             return planted;
         }
-        // Batched, deterministic near-field grass, seed independent of quality.
-        // No collider: these blades never become a camera or movement obstacle.
-        public static Mesh Meadow(int ix,int iz,int quality){
-            int count=quality==0?24:quality==1?52:92;var rng=new System.Random(unchecked(ix*7321943^iz*1939417^771));
-            float cx=(ix+.5f)*RealmOpenWorldLayout.Cell,cz=(iz+.5f)*RealmOpenWorldLayout.Cell;
-            var v=new List<Vector3>(count*25);var uv=new List<Vector2>(count*25);var color=new List<Color>(count*25);var tri=new List<int>(count*45);
-            float R(float a,float b)=>Mathf.Lerp(a,b,(float)rng.NextDouble());
-            void Triangle(Vector3 a,Vector3 b,Vector3 c,Color ca,Color cb,Color cc,float wa,float wb,float wc){int k=v.Count;v.Add(a);v.Add(b);v.Add(c);color.Add(ca);color.Add(cb);color.Add(cc);uv.Add(new Vector2(0,wa));uv.Add(new Vector2(1,wb));uv.Add(new Vector2(.5f,wc));tri.Add(k);tri.Add(k+1);tri.Add(k+2);}
-            for(int i=0;i<count;i++){
-                float x=cx+R(-31,31),z=cz+R(-31,31);
-                // Dense patches on both shoulders, no vegetation on roads,
-                // important sites or existing collection points.
-                if(iz==0||iz==-1){z=iz==0?R(5.5f,28):R(-28,-5.5f);if(Mathf.Abs(x-(cx+7))<2.8f&&Mathf.Abs(Mathf.Abs(z)-10)<2.8f)continue;}
-                if(Mathf.Abs(z)<4.8f||RealmOpenWorldLayout.NearSite(x,z,2))continue;
-                float tint=R(.0f,1f);Color dark=Color.Lerp(new Color(.12f,.25f,.095f),new Color(.25f,.34f,.13f),tint),light=Color.Lerp(new Color(.36f,.56f,.16f),new Color(.62f,.60f,.26f),tint);
-                for(int j=0;j<5;j++){
-                    float gx=x+R(-.26f,.26f),gz=z+R(-.24f,.24f),h=R(.18f,.43f),w=R(.026f,.052f),a=R(0,Mathf.PI*2);
-                    Vector3 p=new Vector3(gx-cx,RealmOpenWorldLayout.Height(gx,gz)+.015f,gz-cz),side=new Vector3(Mathf.Cos(a),0,Mathf.Sin(a))*w,bend=new Vector3(Mathf.Sin(a),0,-Mathf.Cos(a))*h*.33f;
-                    Vector3 m=p+Vector3.up*h*.55f+bend*.3f,tip=p+Vector3.up*h+bend;Color mid=Color.Lerp(dark,light,.54f);
-                    Triangle(p-side,p+side,m+side*.6f,dark,dark,mid,0,0,.54f);Triangle(p-side,m+side*.6f,m-side*.6f,dark,mid,mid,0,.54f,.54f);Triangle(m-side*.6f,m+side*.6f,tip,mid,mid,light,.54f,.54f,1);
-                }
-                if(i%9==0&&quality>0){var p=new Vector3(x-cx,RealmOpenWorldLayout.Height(x,z)+.24f,z-cz);var petal=new Color(.91f,.80f,.58f);for(int j=0;j<5;j++){float a=j*Mathf.PI*2/5;Vector3 tip=p+new Vector3(Mathf.Cos(a)*.075f,.025f,Mathf.Sin(a)*.075f),edge=new Vector3(-Mathf.Sin(a)*.027f,0,Mathf.Cos(a)*.027f);Triangle(p,tip+edge,tip-edge,petal,petal,petal,1,1,1);}}
-            }
-            var mesh=new Mesh{name="Wind-shaped province meadow"};mesh.SetVertices(v);mesh.SetColors(color);mesh.SetUVs(0,uv);mesh.SetTriangles(tri,0);mesh.RecalculateNormals();mesh.RecalculateBounds();var bounds=mesh.bounds;bounds.Expand(.24f);mesh.bounds=bounds;return mesh;
-        }
+        // A single batched, deterministic visual mesh; no physics or rewards.
+        public static Mesh Meadow(int ix,int iz,int quality)=>RealmMeadowArt.Build(ix,iz,quality);
     }
     // Only the two canopy renderers are hidden if a tactical camera ray
     // crosses them; the wood, collisions, gameplay and camera stay unchanged.

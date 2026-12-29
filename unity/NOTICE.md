@@ -20,6 +20,8 @@ Six environmental FBX meshes are original CC0 Poly Haven props from the existing
 converted using Blender from their embedded glTF meshes. No asset license
 or authorship is claimed by this project for these assets.
 
+The provincial meadow uses the existing Godot `terrain-grass.webp` / `normal-grass.webp` maps from ambientCG [Ground037](https://ambientcg.com/view?id=Ground037), CC0 1.0; see `godot/assets/MATERIALS-CC0.md`. These are converted locally at 512px for Unity, with no external downloads. The layered grass geometry, colors and grain heads are original procedural art.
+
 The model of Arina uses the previously adapted MakeHuman hm08 CC0 head/neck (Data Collection AB, Joel Palmius and Jonas Hauquier, 2020); see godot/assets/CHARACTER-ASSET-CC0.md. The additional stump and castle doorway use the already documented Poly Haven models.
 
 ## Existing material source documentation

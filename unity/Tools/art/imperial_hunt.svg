@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="420" viewBox="0 0 640 420">
+<defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#f8e6bf"/><stop offset="1" stop-color="#a7c7b7"/></linearGradient>
+ <linearGradient id="land" x2="0" y2="1"><stop stop-color="#607f71"/><stop offset="1" stop-color="#284e4b"/></linearGradient>
+ <linearGradient id="badge" x2="1" y2="1"><stop stop-color="#446d63"/><stop offset="1" stop-color="#183d40"/></linearGradient>
+ <linearGradient id="gold" x2="1" y2="1"><stop stop-color="#fff1bf"/><stop offset=".48" stop-color="#c5a15e"/><stop offset="1" stop-color="#876739"/></linearGradient>
+ <g id="fir"><path d="M0 -60 -19 -28 -10 -30 -27 -3 -12 -8 -33 17 -4 12 -4 33 4 33 4 12 33 17 12 -8 27 -3 10 -30 19 -28Z" fill="#204b45"/><path d="M0 -58 -4 30" fill="none" stroke="#719487" stroke-width="1.5" opacity=".8"/></g>
+ <g id="twig"><path d="M0 0Q-7-21-19-28M-7-18l-9-1m11 1-2-10m-3 5-9-2" fill="none" stroke="#9eaa83" stroke-width="2" stroke-linecap="round"/></g>
+</defs>
+<path fill="url(#sky)" d="M0 0h640v420H0z"/>
+<circle cx="441" cy="111" r="52" fill="#fff5ce" opacity=".85"/>
+<g fill="none" stroke="#f8f2d9" stroke-width="3" opacity=".9" stroke-linecap="round"><path d="M12 61h103m-53 11h81M485 42h130m-91 12h74M183 88h61"/></g>
+<path fill="#a5b7aa" d="M0 171 72 102 128 151 211 71 277 151 346 93 410 161 511 72 640 177V254H0z"/>
+<path fill="#cfceb2" d="m211 71-18 49 23-10 15 13-5-27zm300 1-28 55 27-14 23 14-9-34zm-165 21-16 32 19-9 10 5z" opacity=".9"/>
+<path fill="#72968b" d="M0 218 91 155 163 186 247 140 315 210 390 156 470 192 551 142 640 218V334H0z"/>
+<path fill="#557f73" d="M0 232Q112 183 211 255T420 220Q531 177 640 249V420H0z"/>
+<!-- The imagined local world, not a copied map: an imperial gate and river road. -->
+<g fill="#e1cf9b" stroke="#506b60" stroke-width="2">
+ <path d="M464 219v-29h110v29zM466 186v-31h23v31zM549 186v-31h23v31z"/>
+ <path d="m461 155 17-17 17 17z m83 0 17-17 17 17z" fill="#a77f46"/>
+ <path d="M500 220v-21a19 19 0 0 1 38 0v21z" fill="#557465"/>
+ <path d="M493 185v-19h53v19z" fill="#d2ba85"/>
+ <path d="M490 166l29-21 30 21z" fill="#a77f46"/>
+ <path d="M477 163v12m84-12v12m-42-10v12" fill="none" stroke="#52675d" stroke-width="3"/>
+</g>
+<path fill="url(#land)" d="M0 265Q115 223 239 294Q398 237 640 260V420H0z"/>
+<path fill="#b0c9b0" d="M509 231q-6 28-76 50-65 21-52 40 14 26 181 43l25 56H281q-6-52 67-75 24-7 10-19-48-36 45-63 81-24 106-32z"/>
+<path fill="none" stroke="#ebdfb4" stroke-width="3" opacity=".75" d="M507 232q-15 24-81 45-63 22-46 43 23 27 161 43"/>
+<g opacity=".86">
+ <use href="#fir" transform="translate(48 272) scale(1.05)"/><use href="#fir" transform="translate(102 256) scale(.8)"/><use href="#fir" transform="translate(135 286) scale(.65)"/>
+ <use href="#fir" transform="translate(590 263) scale(.9)"/><use href="#fir" transform="translate(620 290) scale(1.25)"/><use href="#fir" transform="translate(558 282) scale(.55)"/>
+</g>
+<path fill="#284c42" d="M0 343q115-32 233 20l64 57H0zM640 343q-74 5-127 30l-62 47h189z"/>
+<g opacity=".85"><use href="#twig" transform="translate(57 400) scale(1.4)"/><use href="#twig" transform="translate(125 417)"/><use href="#twig" transform="translate(600 405) scale(-1.5 1.5)"/></g>
+<!-- Independent engraved heraldic seal. -->
+<g transform="translate(315 205)">
+ <circle r="111" fill="#193c3b" opacity=".23" transform="translate(4 7)"/>
+ <circle r="107" fill="url(#badge)" stroke="#d7bb79" stroke-width="5"/>
+ <circle r="100" fill="none" stroke="#9eb8a1" stroke-width="1.4"/>
+ <circle r="93" fill="none" stroke="#d4ba82" stroke-width="1" stroke-dasharray="2 7" opacity=".8"/>
+ <g fill="#e9ddad"><path d="m0-89 3 6 6 3-6 3-3 6-3-6-6-3 6-3z"/><path d="m0 72 3 6 6 3-6 3-3 6-3-6-6-3 6-3z"/></g>
+ <!-- Wolf profile: angular engraved fur, ear, brow, eye and muzzle. -->
+ <path d="m-65 67 5-31-13-24 17-24-9-64 34 29 18-21 20 24 22 9 10 21 38 11-2 17-24 14-27 4-9 19-31 13-13 22-14-12-29 5z" fill="url(#gold)" stroke="#fff1cb" stroke-width="1.7" stroke-linejoin="round"/>
+ <path d="m-58-60 8 41 18-18zM-6-54 9-35-9-34z" fill="#315450"/>
+ <path d="M-56-7-33-29-7-25 16-16 31-10 39 5 66 8 56 18 28 20 17 39-4 44-12 57-28 47-42 52-32 25-52 27-44 10z" fill="#e8d0a0"/>
+ <path d="m-8-24 21 5 7 11-14-6-15 5z" fill="#2d514c"/>
+ <path d="m20-9-8 9-10-4 9-5z" fill="#234641"/>
+ <circle cx="9" cy="-4" r="2" fill="#f3f0aa"/>
+ <path d="m69-1 8 3-2 12-10 3-7-5z" fill="#274b46"/>
+ <path d="m17 16 15 4 24-4M-47-10-30-13-26-3M-51 26-28 15-35 42M-19 42 0 27" fill="none" stroke="#866f45" stroke-width="2.1" stroke-linecap="round"/>
+ <path d="m-66 66 13-8 13 3-9 11m14-13 13 7 10-8" fill="none" stroke="#f3e5b7" stroke-width="1.5" stroke-linecap="round"/>
+</g>
+<!-- Fine border mimics a printed imperial field order. -->
+<rect x="7" y="7" width="626" height="406" rx="8" fill="none" stroke="#f2db9e" stroke-width="2"/>
+<rect x="13" y="13" width="614" height="394" rx="5" fill="none" stroke="#5b735c" stroke-width=".8" opacity=".7"/>
+</svg>

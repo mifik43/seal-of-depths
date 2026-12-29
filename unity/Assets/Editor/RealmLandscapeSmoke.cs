@@ -53,6 +53,8 @@ namespace SealUnity.Editor
                 var f1=fallback.GetComponentsInChildren<MeshFilter>();var f2=another.GetComponentsInChildren<MeshFilter>();Check(f1.Length==2&&f2.Length==2&&f1[0].sharedMesh==f2[0].sharedMesh&&f1[1].sharedMesh==f2[1].sharedMesh,"fallback reuses shared geometry");
                 var material=RealmLandscapeArt.Ground(p);
                 Check(RealmRoadArt.IntegratedRoad(material)&&Mathf.Abs(material.GetFloat("_RoadHalf")-RealmOpenWorldLayout.RoadHalf)<.001f,"native single-surface road shader");
+                var grass=material.GetTexture("_GrassMap");var normal=material.GetTexture("_GrassNormal");
+                Check(grass&&normal&&grass.name=="province_meadow_albedo"&&normal.name=="province_meadow_normal"&&grass.width==512&&normal.width==512,"native meadow PBR uses existing CC0 short-grass textures");
                 Check(!RealmRoadArt.IntegratedRoad(p.forest),"unsupported shader uses fitted fallback");
                 // Actual runtime collision mesh remains unchanged. Fallback
                 // triangles are verified against the mesh collider, not the
@@ -79,7 +81,30 @@ namespace SealUnity.Editor
                 for(int ix=6;ix<=14;ix++)for(int iz=-1;iz<=0;iz++){
                     var a=RealmLandscapeArt.TreePositions(ix,iz);var b=RealmLandscapeArt.TreePositions(ix,iz);Check(a.Count<=6&&a.Count==b.Count,"stable bounded tree placements");
                     for(int i=0;i<a.Count;i++){Check(a[i]==b[i]&&Mathf.Abs(a[i].y)>=9.2f&&!RealmOpenWorldLayout.NearSite(a[i].x,a[i].y,7),"clear capital/steppe approach");for(int j=0;j<i;j++)Check(Vector2.Distance(a[i],a[j])>=4.999f,"trunk spacing");}
-                    var meadow=RealmLandscapeArt.Meadow(ix,iz,2);try{Check(meadow.vertexCount<=5000&&meadow.colors.Length==meadow.vertexCount,"batched ground cover budget");foreach(var v in meadow.vertices)Check(Mathf.Abs(v.z+(iz+.5f)*RealmOpenWorldLayout.Cell)>=4.75f,"clear road vegetation");}finally{UnityEngine.Object.DestroyImmediate(meadow);}
+                    // Verify true near grass at all quality tiers against the
+                    // same native collision mesh used by the streamed world.
+                    var surface=RealmSeamlessWorld.TerrainMesh(ix,iz);
+                    var floor=Geometry.MeshObject("Meadow footing probe",root.transform,Vector3.zero,surface,p.forest,true);
+                    var collider=floor.GetComponent<MeshCollider>();Physics.SyncTransforms();
+                    var meadow=new Mesh[3];float cx=(ix+.5f)*RealmOpenWorldLayout.Cell,cz=(iz+.5f)*RealmOpenWorldLayout.Cell;
+                    try{
+                        for(int q=0;q<3;q++){
+                            meadow[q]=RealmLandscapeArt.Meadow(ix,iz,q);var mesh=meadow[q];var vs=mesh.vertices;var uv=mesh.uv;
+                            int budget=q==0?RealmMeadowArt.LowVertices:q==1?RealmMeadowArt.MediumVertices:RealmMeadowArt.MaxVertices;
+                            Check(mesh.vertexCount<=budget&&mesh.colors.Length==mesh.vertexCount&&mesh.triangles.Length/3<=RealmMeadowArt.MaxTriangles,"batched tier budget");
+                            int rootsTested=0;
+                            for(int k=0;k<vs.Length;k++){
+                                var v=vs[k];Check(Mathf.Abs(v.z+cz)>5.27f&&!RealmOpenWorldLayout.NearSite(v.x+cx,v.z+cz,1.8f),"road and site vegetation clearance");
+                                if(uv[k].y==0&&k%19==0&&collider.Raycast(new Ray(v+Vector3.up*2,Vector3.down),out var hit,4)){
+                                    rootsTested++;Check(Mathf.Abs(hit.point.y-v.y-RealmMeadowArt.RootSink)<.002f,"root fitted to actual collision surface");
+                                }
+                            }
+                            if(vs.Length>80)Check(rootsTested>0,"sample actual collider at roots");
+                        }
+                        var highRoots=new System.Collections.Generic.HashSet<Vector3>();var hv=meadow[2].vertices;var hu=meadow[2].uv;
+                        for(int k=0;k<hv.Length;k++)if(hu[k].y==0)highRoots.Add(hv[k]);
+                        for(int q=0;q<2;q++){var vs=meadow[q].vertices;var uv=meadow[q].uv;for(int k=0;k<vs.Length;k++)if(uv[k].y==0)Check(highRoots.Contains(vs[k]),"stable roots across quality tiers");}
+                    }finally{foreach(var m in meadow)if(m)UnityEngine.Object.DestroyImmediate(m);UnityEngine.Object.DestroyImmediate(floor);UnityEngine.Object.DestroyImmediate(surface);}
                 }
                 var bounds=new Bounds(new Vector3(0,3,0),new Vector3(4,4,4));Check(RealmCanopyClearance.Intersects(bounds,new Vector3(0,7,0),new Vector3(0,1,0)),"camera obstruction detected");Check(!RealmCanopyClearance.Intersects(bounds,new Vector3(10,7,0),new Vector3(10,1,0)),"unobstructing canopy remains visible");
                 VerifyLanternPool(root.transform,p);

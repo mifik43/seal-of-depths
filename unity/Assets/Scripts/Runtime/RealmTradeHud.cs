@@ -12,7 +12,10 @@ namespace SealUnity
         public DemoBootstrap Game;
         public RealmMarketClient Client;
         public bool Open{get;private set;}
-        bool online,selling,inventoryOnly,contractCreate,auction=true;
+        bool online,selling,inventoryOnly,contractCreate,auction=true,huntOnly;
+        DemoInteractable huntBoard;
+        readonly RealmHuntBoardView huntView=new RealmHuntBoardView();
+        public bool HuntBoardOpen=>Open&&huntOnly;
         float blockedUntil;
         public bool InputBlocked=>Open||Time.unscaledTime<blockedUntil;
         string npcId,selected,endpoint="",username="",password="",number="1",price="20",buyout="0";
@@ -35,16 +38,41 @@ namespace SealUnity
         float Scale=>DemoHud.LayoutScale(Safe.width,Safe.height,true);
         float W=>Safe.width/Scale;float H=>Safe.height/Scale;
         int Num(string s,int min,int max){return int.TryParse(s,out int n)?Mathf.Clamp(n,min,max):min;}
-        public void ShowLocal(string id){ReleasePreview();InvalidateTapMap();Open=true;inventoryOnly=false;online=false;npcId=id;selected=null;selling=false;page=0;qty=1;}
-        public void ShowOnline(){ReleasePreview();InvalidateTapMap();Open=true;inventoryOnly=false;online=true;tab=0;page=0;selected=null;if(string.IsNullOrEmpty(endpoint))endpoint=PlayerPrefs.GetString("realm_market_endpoint","");}
-        public void ShowInventory(){InvalidateTapMap();Open=true;online=false;inventoryOnly=true;page=0;inventoryFilter=0;selected=null;RefreshInventoryPreview();}
+        public void ShowLocal(string id){LeaveHunt();ReleasePreview();InvalidateTapMap();Open=true;inventoryOnly=false;online=false;npcId=id;selected=null;selling=false;page=0;qty=1;}
+        public void ShowOnline(){LeaveHunt();ReleasePreview();InvalidateTapMap();Open=true;inventoryOnly=false;online=true;tab=0;page=0;selected=null;if(string.IsNullOrEmpty(endpoint))endpoint=PlayerPrefs.GetString("realm_market_endpoint","");}
+        public void ShowInventory(){LeaveHunt();InvalidateTapMap();Open=true;online=false;inventoryOnly=true;page=0;inventoryFilter=0;selected=null;RefreshInventoryPreview();}
+        void LeaveHunt(){huntOnly=false;huntBoard=null;}
+        bool AtHuntBoard()=>Game!=null&&Game.Hero&&Game.Progress.Character!=null&&Game.Progress.Enlisted&&huntBoard&&
+            huntBoard.isActiveAndEnabled&&huntBoard.action==DemoInteraction.HuntingBoard&&Game.LocalRealm==Kingdom.Earth&&
+            (Game.IsCapital||Game.IsMinorTown)&&Vector3.Distance(Game.Hero.AimOrigin,huntBoard.transform.position)<=4.4f;
+        public bool ShowHuntBoard(DemoInteractable board){
+            if(board==null||Game==null||Game.Economy==null)return false;
+            var prior=huntBoard;huntBoard=board;
+            if(!AtHuntBoard()){huntBoard=prior;return false;}
+            ReleasePreview();InvalidateTapMap();Open=true;huntOnly=true;inventoryOnly=false;online=false;selected=null;
+            Game.Hero.ClearInput();return true;
+        }
+        public RealmHuntBoardState HuntState=>RealmHuntBoardRules.Read(Game?.Progress,Game?.Economy?.GameMinutes??-1,HuntBoardOpen&&AtHuntBoard());
+        public bool TryHuntAction(HuntBoardAction expected){
+            if(!HuntBoardOpen||Game==null||Game.Economy==null)return false;
+            InvalidateTapMap();
+            if(!RealmHuntBoardRules.Apply(Game.Progress,Game.Economy.GameMinutes,AtHuntBoard(),expected))return false;
+            string result=expected==HuntBoardAction.Accept?"Охота начата. Найди трёх волков в Земных просторах.":
+                "Приказ исполнен · "+DemoProgress.HuntRewardXp+" XP, "+DemoProgress.HuntRewardGold+" монет.";
+            Game.SetMessage(Game.SaveCharacter()?result:result+" Сохранение пока не записано; оно будет повторено.");
+            return true;
+        }
+        void HuntTap(Rect rect,Action action){
+            if(Game.Hero.TouchMode){if(Event.current.type==EventType.Repaint)taps.Add(new KeyValuePair<Rect,Action>(rect,action));}
+            else if(GUI.Button(rect,GUIContent.none,GUIStyle.none))action();
+        }
         public void RefreshInventoryPreview(){if(!Open||!inventoryOnly||Game==null)return;if(preview==null)preview=new RealmInventoryPreview();if(!inventoryPalette)inventoryPalette=Resources.Load<DemoPalette>("Generated/DemoPalette");preview.Sync(Game.Progress,inventoryPalette);}
         void InvalidateTapMap(){taps.Clear();tapReady=false;}
         void ReleasePreview(){if(preview!=null){preview.Dispose();preview=null;}}
         void OnDisable(){InvalidateTapMap();ReleasePreview();}
         void OnDestroy(){InvalidateTapMap();ReleasePreview();}
         void OnApplicationPause(bool paused){if(paused){InvalidateTapMap();ReleasePreview();}}
-        public void Close(){ReleasePreview();InvalidateTapMap();Open=false;blockedUntil=Time.unscaledTime+.25f;password="";if(keyboard!=null)keyboard.active=false;keyboard=null;keyboardResult=null;}
+        public void Close(){LeaveHunt();ReleasePreview();InvalidateTapMap();Open=false;blockedUntil=Time.unscaledTime+.25f;password="";if(keyboard!=null)keyboard.active=false;keyboard=null;keyboardResult=null;}
         void Update()
         {
             if(!Open)return;
@@ -114,7 +142,9 @@ namespace SealUnity
             if(Event.current.type==EventType.Repaint){taps.Clear();tapSafe=Safe;tapReady=true;}
             var old=GUI.matrix;GUI.matrix=Matrix4x4.TRS(new Vector3(Safe.x,Screen.height-Safe.yMax,0),Quaternion.identity,new Vector3(Scale,Scale,1))*old;
             var col=GUI.color;GUI.color=new Color(.025f,.045f,.075f,.975f);GUI.DrawTexture(new Rect(0,0,W,H),Texture2D.whiteTexture);GUI.color=col;
-            if(inventoryOnly){
+            if(huntOnly){
+                huntView.Draw(new RealmHuntBoardLayout(W,H,Scale),HuntState,Close,a=>TryHuntAction(a),HuntTap);
+            }else if(inventoryOnly){
                 var l=new RealmInventoryLayout(W,H,Scale);
                 inventoryButton.fontSize=Mathf.RoundToInt(l.ControlFont);
                 cellName.fontSize=l.CellFont;cellCount.fontSize=l.CountFont;

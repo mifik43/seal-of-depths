@@ -18,7 +18,7 @@ namespace SealUnity.Editor
                 var a=occupied[i];Check(Inside(safe,a),"outside safe area "+i+" "+a);
                 for(int j=0;j<i;j++)Check(!a.Overlaps(occupied[j]),"overlap "+i+"/"+j+" "+a+" "+occupied[j]);
             }
-            foreach(var bar in new[]{l.Hp,l.Mp,l.Stamina,l.Xp})Check(Inside(l.Stats,bar),"status bars clipped");
+            foreach(var bar in new[]{l.Hp,l.Mp,l.Xp})Check(Inside(l.Stats,bar),"status bars clipped");
             Check(l.Font*scale>=10.99f&&l.SmallFont*scale>=9.99f,"physical readable text");
             Check(Inside(l.JoyZone,l.Joy),"idle joystick inside activation region");
             foreach(var at in new[]{l.JoyZone.min,l.JoyZone.max,l.JoyZone.center}){
@@ -35,6 +35,18 @@ namespace SealUnity.Editor
             Check(Hit(l.Action(1))==HudAction.Attack&&Hit(l.Action(2))==HudAction.Magic&&Hit(l.Action(3))==HudAction.Guard&&Hit(l.Action(4))==HudAction.Dodge&&Hit(l.Action(5))==HudAction.Potion,"combat actions match visible locations");
             Check(Hit(l.Action(3),false,true,true,true,true,false)==HudAction.None&&Hit(l.Action(4),false,true,true,true,true,false)==HudAction.None,"peaceful actions not active");
             Check(Hit(l.Stats)==HudAction.Blocked&&Hit(l.Joy)==HudAction.None,"status and joystick cannot accidentally attack");
+            Check(l.GatherRows>=1&&l.GatherRows<=2&&Inside(l.Gather(0),l.Context),"gather replaces context, never overlays it");
+            for(int i=0;i<l.GatherRows;i++){
+                var row=l.Gather(i);Check(Inside(safe,row)&&row.height*scale>=43.99f&&row.width*scale>=43.99f,"gather physical target");
+                foreach(var occupiedRect in occupied)if(i!=0||!occupiedRect.Equals(l.Context))Check(!row.Overlaps(occupiedRect),"gather choice overlaps HUD");
+            }
+            foreach(var at in new[]{safe.center,new Vector2(w*.05f,h*.05f),new Vector2(w*.95f,h*.95f)}){
+                var arc=l.StaminaArc(at,true,l.GatherRows);
+                Check(Inside(safe,arc),"stamina arc safe placement");
+                foreach(var occupiedRect in occupied)Check(!arc.Overlaps(occupiedRect),"stamina arc obstructs control");
+                Check(!arc.Overlaps(l.Gather(0)),"stamina arc obstructs gathering");
+                if(l.GatherRows==2)Check(!arc.Overlaps(l.Gather(1)),"stamina arc obstructs second gathering choice");
+            }
             if(w*scale>=2000&&h*scale>=900&&w>h){
                 Check(l.Map.width*scale<170&&l.Navigation(0).width*scale<90&&l.Action(1).width*scale<115,"large display compactness regression");
                 Check(l.Chat.height*scale<100&&l.Stats.height*scale<65,"large auxiliary panels compact");
@@ -42,8 +54,15 @@ namespace SealUnity.Editor
         }
         public static void VerifyAll()
         {
+            RealmDialogueSmoke.VerifyAll();
             foreach(var dim in new[]{new Vector2(2048,942),new Vector2(844,390),new Vector2(568,320),new Vector2(320,568),new Vector2(320,844),new Vector2(390,844),new Vector2(360,640),new Vector2(344,786),new Vector2(760,352),new Vector2(400,400),new Vector2(1920,1080),new Vector2(300,568),new Vector2(600,280),new Vector2(320,320)}){
                 float scale=DemoHud.LayoutScale(dim.x,dim.y,true);Verify(dim.x/scale,dim.y/scale,scale);
+            }
+            Check(!RealmMobileHudLayout.ShowStamina(100,false,false,false,true,true)&&RealmMobileHudLayout.ShowStamina(100,false,false,false,true,false)&&
+                RealmMobileHudLayout.ShowStamina(52,false,false,false,true,true)&&!RealmMobileHudLayout.ShowStamina(100,false,false,false,false,false),"stamina visibility, no natural flight timer");
+            for(int n=0;n<=100;n++){
+                float sum=0;for(int i=0;i<12;i++)sum+=RealmMobileHudLayout.StaminaSegment(n,i);
+                Check(Mathf.Abs(sum-n*.12f)<.001f,"continuous exact stamina arc fill");
             }
             Debug.Log("Native compact HUD smoke: 14 safe-area sizes, 44 px controls, visible state-specific hit targets, floating joystick, reduced large-screen map and action footprint.");
         }

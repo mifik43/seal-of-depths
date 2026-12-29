@@ -23,6 +23,10 @@ for key in ["wall","plaster","oak","cobble","forest","trail","bark","tile","slat
     save_rgb(Image.open(p/f"{key}_diff.webp"),out/f"{key}_albedo.png")
     save_rgb(Image.open(p/f"{key}_normal.webp"),out/f"{key}_normal.png")
     pack(Image.open(p/f"{key}_arm.webp"),key)
+# The province has actual short grass, not the forest-floor leaf scatter.
+# Reuse the repository's existing ambientCG Ground037 maps (MATERIALS-CC0.md).
+save_rgb(Image.open(src/"terrain-grass.webp").resize((512,512),Image.Resampling.LANCZOS),out/"province_meadow_albedo.png")
+save_rgb(Image.open(src/"normal-grass.webp").resize((512,512),Image.Resampling.LANCZOS),out/"province_meadow_normal.png")
 save_rgb(Image.open(src/"real/sky_day.webp"),out/"sky_day.png")
 for name in ["foliage-broadleaf","foliage-pine"]:
     Image.open(src/f"{name}.webp").convert("RGBA").save(out/f"{name}.png",optimize=True)

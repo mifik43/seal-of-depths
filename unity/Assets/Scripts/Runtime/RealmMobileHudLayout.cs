@@ -7,7 +7,7 @@ namespace SealUnity
     // to the existing logical canvas. Modal/inventory scales are unchanged.
     public readonly struct RealmMobileHudLayout
     {
-        public readonly Rect Map,Level,Quest,Chat,ChatButton,Stats,Hp,Mp,Stamina,Xp,Air,Enemy,Context,Run,Target,Joy,JoyZone,Travel,Ascend,Descend;
+        public readonly Rect Map,Level,Quest,Chat,ChatButton,Stats,Hp,Mp,Xp,Air,Enemy,Context,Run,Target,Joy,JoyZone,Travel,Ascend,Descend;
         public readonly float Font,SmallFont,JoyRadius;
         readonly float width,height,scale,d,attack,gap,margin;
         public RealmMobileHudLayout(float w,float h,float s)
@@ -55,7 +55,7 @@ namespace SealUnity
             float contextW=Mathf.Max(2*d+gap,shortSide*.26f);
             float contextH=Mathf.Max(d,2*line+6);
             Context=R(width-margin-contextW,runY-gap-contextH,contextW,contextH);
-            float statH=2*line+2*thin+8;
+            float statH=2*line+thin+7;
             float statusY;
             if(narrow){
                 float sy=Chat.yMax*scale+gap;
@@ -71,8 +71,7 @@ namespace SealUnity
             float sx=Stats.x*scale,sy2=Stats.y*scale,sw2=Stats.width*scale;
             Hp=R(sx+2,sy2+2,sw2-4,line);
             Mp=R(sx+2,sy2+line+3,sw2-4,line);
-            Stamina=R(sx+2,sy2+2*line+4,sw2-4,thin);
-            Xp=R(sx+2,sy2+2*line+thin+5,sw2-4,thin);
+            Xp=R(sx+2,sy2+2*line+4,sw2-4,thin);
             float statusW=Mathf.Max(112,shortSide*.23f);
             if(!narrow)statusW=Mathf.Min(statusW,Mathf.Max(60,width-margin-contextW-Chat.xMax*scale-2*gap));
             float statusX=narrow?(width-statusW)*.5f:Mathf.Clamp((width-statusW)*.5f,Chat.xMax*scale+gap,Mathf.Max(Chat.xMax*scale+gap,width-margin-contextW-statusW-gap));
@@ -94,6 +93,62 @@ namespace SealUnity
                 default:return new Rect(0,0,0,0);
             }
         }
+        // Gathering replaces the ordinary context button; a second row is
+        // offered only when it has a full safe 44px target and no overlap.
+        public Rect Gather(int index)
+        {
+            // Reserve enough name width even on a narrow phone, unless that
+            // would cover another active control; the original context slot
+            // remains the guaranteed safe fallback.
+            float wide=Mathf.Max(Context.width,Mathf.Min(144,width*.46f)/scale);
+            var first=new Rect(Context.xMax-wide,Context.y,wide,Context.height);
+            if(!ClearOfControls(first,true,false))first=Context;
+            return index==0?first:new Rect(first.x,first.y-first.height-gap/scale,first.width,first.height);
+        }
+        public int GatherRows=>ClearOfControls(Gather(1),true,false)?2:1;
+        bool ClearOfControls(Rect r,bool vertical,bool context)
+        {
+            if(r.xMin<0||r.yMin<0||r.xMax>width/scale||r.yMax>height/scale)return false;
+            if(r.Overlaps(Map)||r.Overlaps(Level)||r.Overlaps(Quest)||r.Overlaps(ChatButton)||r.Overlaps(Chat)||
+               r.Overlaps(Stats)||r.Overlaps(Air)||r.Overlaps(Enemy)||r.Overlaps(Run)||r.Overlaps(Target)||r.Overlaps(JoyZone)||
+               context&&r.Overlaps(Context)||vertical&&(r.Overlaps(Travel)||r.Overlaps(Ascend)||r.Overlaps(Descend)))return false;
+            for(int i=0;i<4;i++)if(r.Overlaps(Navigation(i)))return false;
+            for(int i=1;i<=5;i++)if(r.Overlaps(Action(i)))return false;
+            return true;
+        }
+        // Prefer beside the projected player (or crosshair), not on its face.
+        // Fall back to the other side, then to screen centre, and suppress the
+        // decorative gauge rather than overlap a control on a tiny viewport.
+        public Rect StaminaArc(Vector2 anchor,bool vertical,int gatherCount)
+        {
+            float normal=Mathf.Clamp(Mathf.Min(width,height)*.095f,36,86)/scale;
+            float w=width/scale,h=height/scale,pad=margin/scale;
+            if(float.IsNaN(anchor.x)||float.IsNaN(anchor.y)||float.IsInfinity(anchor.x)||float.IsInfinity(anchor.y)||
+                anchor.x<0||anchor.x>w||anchor.y<0||anchor.y>h)anchor=new Vector2(w*.5f,h*.5f);
+            // On tiny portrait/foldable screens, try a nearby vertical offset
+            // and then a smaller decorative arc. Buttons remain full-size.
+            for(int pass=0;pass<2;pass++){
+                float size=pass==0?normal:Mathf.Max(28/scale,normal*.78f);
+                for(int origin=0;origin<2;origin++){
+                    var a=origin==0?anchor:new Vector2(w*.5f,h*.5f);
+                    for(int offset=0;offset<7;offset++){
+                        float dy=offset==0?0:((offset+1)/2)*(offset%2==1?1:-1)*size*.75f;
+                        for(int side=0;side<2;side++){
+                            float left=a.x+(side==0?-size*1.35f:size*.35f);
+                            var r=new Rect(left,Mathf.Clamp(a.y+dy-size*.5f,pad,h-pad-size),size,size);
+                            if(ClearOfControls(r,vertical,true)&&(gatherCount<1||!r.Overlaps(Gather(0)))&&(gatherCount<2||!r.Overlaps(Gather(1))))return r;
+                        }
+                    }
+                }
+            }
+            return new Rect(0,0,0,0);
+        }
+        public static bool ShowStamina(float stamina,bool running,bool guarding,bool dodging,bool flying,bool innate)
+            =>stamina<99.5f||guarding||dodging||running&&!flying||flying&&!innate;
+        // Exact per-segment fill including partial last segment; no artificial
+        // timer, simply the character's existing stamina value.
+        public static float StaminaSegment(float stamina,int index)
+            =>Mathf.Clamp01(Mathf.Clamp01(stamina/100f)*12-index);
         static bool Circle(Rect r,Vector2 p)=>Vector2.Distance(p,r.center)<=r.width*.5f;
         public HudAction Hit(Vector2 p,bool hidden,bool preview,bool context,bool vertical,bool zone,bool fighting)
         {

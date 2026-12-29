@@ -8,7 +8,7 @@ namespace SealUnity
     // at a site boundary. The old gate actions remain optional shortcuts.
     public sealed class RealmSeamlessWorld:MonoBehaviour
     {
-        sealed class Tile {public GameObject root,detail;public Mesh ground,road,meadow;public MeshCollider collider;}
+        sealed class Tile {public GameObject root,detail,meadowVisual;public Mesh ground,road,meadow;public MeshCollider collider;public int meadowQuality=-1;}
         readonly Dictionary<Vector2Int,Tile> tiles=new Dictionary<Vector2Int,Tile>();
         readonly List<Vector2Int> detach=new List<Vector2Int>(),pending=new List<Vector2Int>();
         readonly Dictionary<Light,bool> suppressed=new Dictionary<Light,bool>();
@@ -54,6 +54,20 @@ namespace SealUnity
             lastX=lastZ=int.MinValue;
         }
         void Dispose(Tile t){if(t.root){t.root.SetActive(false);Destroy(t.root);}if(t.ground)Destroy(t.ground);if(t.road)Destroy(t.road);if(t.meadow)Destroy(t.meadow);}
+        // Only the nine near tiles own grass meshes. Far terrain stays
+        // collision-ready but never wastes meadow geometry; a settings change
+        // rebuilds the exact deterministic prefix at the new quality tier.
+        void RefreshMeadow(Tile t,int ix,int iz,bool near,int quality){
+            if(t.meadow&&near&&t.meadowQuality==quality&&palette.natureDetail)return;
+            if(t.meadowVisual){t.meadowVisual.SetActive(false);Destroy(t.meadowVisual);t.meadowVisual=null;}
+            if(t.meadow){Destroy(t.meadow);t.meadow=null;}t.meadowQuality=-1;
+            if(!near||!palette.natureDetail)return;
+            t.meadow=RealmLandscapeArt.Meadow(ix,iz,quality);t.meadowQuality=quality;
+            t.meadowVisual=Geometry.MeshObject("Near-field living meadow",t.detail.transform,Vector3.zero,t.meadow,palette.natureDetail);
+            t.meadowVisual.GetComponent<Renderer>().shadowCastingMode=ShadowCastingMode.Off;
+        }
+        public int ResidentMeadows {get{int n=0;foreach(var t in tiles.Values)if(t.meadow)n++;return n;}}
+
         public static Mesh TerrainMesh(int ix,int iz){
             float centerX=(ix+.5f)*RealmOpenWorldLayout.Cell,centerZ=(iz+.5f)*RealmOpenWorldLayout.Cell;
             var mesh=Geometry.Terrain(RealmOpenWorldLayout.Cell,RealmOpenWorldLayout.Cell,21,21,(x,z)=>RealmOpenWorldLayout.Height(centerX+x,centerZ+z),.23f);
@@ -96,8 +110,6 @@ namespace SealUnity
                 if(Mathf.Abs(z)<7.5f||RealmOpenWorldLayout.NearSite(x,z,4))continue;
                 Geometry.Scan("Natural weathered rock",palette.rockPrefab,t.detail.transform,new Vector3(x-cx,RealmOpenWorldLayout.Height(x,z),z-cz),Mathf.Lerp(.6f,1.2f,(float)random.NextDouble()),palette.rockScan);
             }
-            t.meadow=RealmLandscapeArt.Meadow(ix,iz,RealmEnvironmentArt.Quality);
-            if(palette.natureDetail){var patch=Geometry.MeshObject("Near-field living meadow",t.detail.transform,Vector3.zero,t.meadow,palette.natureDetail);patch.GetComponent<Renderer>().shadowCastingMode=ShadowCastingMode.Off;}
             // Stable gathering IDs for roadside meadows and ore. No duplicate
             // rewards on unload/reload; PlayerCrafting retains cooldowns.
             if(iz==0||iz==-1){
@@ -108,7 +120,8 @@ namespace SealUnity
                     RealmResourceNode.Build(game,palette,t.detail.transform,at,"earth-road-"+ix+"-"+iz,material);
                 }
             }
-            t.detail.SetActive(Mathf.Abs(ix-lastX)<=1&&Mathf.Abs(iz-lastZ)<=1);tiles[key]=t;
+            bool near=Mathf.Abs(ix-lastX)<=1&&Mathf.Abs(iz-lastZ)<=1;
+            t.detail.SetActive(near);RefreshMeadow(t,ix,iz,near,RealmEnvironmentArt.Quality);tiles[key]=t;
         }
         public void SyncAt(Vector3 pos,bool force=false){
             if(!Active||!RealmOpenWorldLayout.Within(pos.x,pos.z))return;
@@ -118,7 +131,10 @@ namespace SealUnity
             // Release far cells first; active terrain count is bounded.
             detach.Clear();foreach(var pair in tiles)if(Mathf.Abs(pair.Key.x-ix)>RealmOpenWorldLayout.Radius||Mathf.Abs(pair.Key.y-iz)>RealmOpenWorldLayout.Radius)detach.Add(pair.Key);
             foreach(var key in detach){Dispose(tiles[key]);tiles.Remove(key);}
-            foreach(var pair in tiles)if(pair.Value.detail)pair.Value.detail.SetActive(Mathf.Abs(pair.Key.x-ix)<=1&&Mathf.Abs(pair.Key.y-iz)<=1);
+            foreach(var pair in tiles)if(pair.Value.detail){
+                bool near=Mathf.Abs(pair.Key.x-ix)<=1&&Mathf.Abs(pair.Key.y-iz)<=1;
+                pair.Value.detail.SetActive(near);RefreshMeadow(pair.Value,pair.Key.x,pair.Key.y,near,quality);
+            }
             pending.Clear();
             for(int dz=-RealmOpenWorldLayout.Radius;dz<=RealmOpenWorldLayout.Radius;dz++)for(int dx=-RealmOpenWorldLayout.Radius;dx<=RealmOpenWorldLayout.Radius;dx++){
                 var key=new Vector2Int(ix+dx,iz+dz);

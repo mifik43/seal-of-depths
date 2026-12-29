@@ -79,7 +79,7 @@ namespace SealUnity
         public bool HuntClaimed{get;private set;}
         public long HuntDay{get;private set;}
         public int HuntKills{get;private set;}
-        public const int HuntGoal=3;
+        public const int HuntGoal=3,HuntRewardXp=140,HuntRewardGold=90;
         public bool AcceptHunt(long minutes){
             if(Character==null||!Enlisted||minutes<0||minutes>1000000000||HuntActive||HuntClaimed&&minutes/1440<=HuntDay)return false;
             HuntDay=minutes/1440;HuntActive=true;HuntClaimed=false;HuntKills=0;return true;
@@ -89,7 +89,7 @@ namespace SealUnity
         }
         public bool ClaimHunt(long minutes){
             if(!HuntActive||HuntKills!=HuntGoal||HuntClaimed||minutes<0||minutes>1000000000||minutes/1440<HuntDay)return false;
-            HuntDay=minutes/1440;HuntActive=false;HuntClaimed=true;Reward(140,90);return true;
+            HuntDay=minutes/1440;HuntActive=false;HuntClaimed=true;Reward(HuntRewardXp,HuntRewardGold);return true;
         }
         public bool Enlisted {get;private set;}
         public bool Enlist(Kingdom k){if(Character==null||k!=Character.Origin||Enlisted)return false;Enlisted=true;Reward(10,15);return true;}

@@ -55,7 +55,7 @@ namespace SealUnity
         public string HeightCaption=>Game.InWater?"Глубина "+Mathf.Max(0,4.2f-transform.position.y).ToString("0.0")+" м":"Высота "+Mathf.Max(0,transform.position.y).ToString("0.0")+" м";
         float FloorHeight()=>Game.IsEarthWildland?Game.Stream.FloorAt(transform.position.x,transform.position.z):Game.Area==DemoArea.Forest?ImperialFrontier.Height(transform.position.x-200,transform.position.z):Game.Area==DemoArea.Town?DemoWorld.Height(transform.position.x,transform.position.z):0;
         float MaxFlightHeight=>Game.Area==DemoArea.Town||Game.Area==DemoArea.Forest?3f:Game.IsMinorTown?5f:12f;
-        public void ClearInput(){moveFinger=lookFinger=attackFinger=ascendFinger=descendFinger=-1;moveVector=Vector2.zero;lookTravel=0;horizontalVelocity=Vector3.zero;approachTarget=null;}
+        public void ClearInput(){moveFinger=lookFinger=attackFinger=ascendFinger=descendFinger=-1;moveVector=Vector2.zero;lookTravel=0;horizontalVelocity=Vector3.zero;approachTarget=null;gatherFirst=gatherSecond=null;nextGatherScan=0;}
         void VerticalCommand(int direction,float step)
         {
             if(direction==0||!CanAdjustHeight)return;
@@ -117,6 +117,10 @@ namespace SealUnity
         readonly RaycastHit[] cameraHits=new RaycastHit[64];
         readonly RealmTacticalOcclusion cutaway=new RealmTacticalOcclusion();
         public DemoInteractable Target {get;private set;}
+        readonly Collider[] gatheringHits=new Collider[64];
+        DemoInteractable gatherFirst,gatherSecond;
+        float nextGatherScan;
+        public DemoInteractable GatherChoice(int index)=>index==0?gatherFirst:index==1?gatherSecond:null;
         public DemoEnemy NearEnemy {get;private set;}
         public DemoEnemy LockedEnemy {get;private set;}
         readonly List<DemoEnemy> targetChoices=new List<DemoEnemy>();
@@ -255,6 +259,7 @@ namespace SealUnity
             // Solo gameplay pauses while reading an atlas, inventory or talents.
             // Simulated economy continues, but neither side refreshes combat resources.
             if(Game.Hud.MenuOpen){
+                if(Game.Hud.DialogueOpen){TickBreathing();attackCooldown=Mathf.Max(0,attackCooldown-Time.deltaTime);guard=Mathf.Max(0,guard-Time.deltaTime);dodge=Mathf.Max(0,dodge-Time.deltaTime);}
                 ClearInput();Vector2 modalMovement=Vector2.zero,modalLook=Vector2.zero;bool modalUse=false;
                 if(TouchMode)HandleTouch(ref modalMovement,ref modalLook,ref modalUse);
                 ClearInput();return;
@@ -337,11 +342,7 @@ namespace SealUnity
             var travelled=transform.position-before;travelled.y=0;
             speed=travelled.magnitude/Mathf.Max(.001f,dt);
             if(transform.position.y<-9)Game.ResetLocation();
-            if(Game.InWater&&transform.position.y<4.2f){
-                Air=Mathf.Max(0,Air-Time.deltaTime);
-                airWear+=Time.deltaTime;if(airWear>25){airWear=0;Game.Progress.Crafting.WearAirGear();Air=Mathf.Min(Air,MaxAir);}
-                if(Air<=0){airTick+=Time.deltaTime;if(airTick>1){airTick=0;Game.Drown();}}
-            }else RefillAir();
+            TickBreathing();
             swing=Mathf.Max(0,swing-Time.deltaTime);float attack=swing>0?1-swing/swingDuration:0;
             var cls=Game.Progress.Character.Class;
             var visualClass=RealmWeaponLook.PoseClass(cls,Game.Progress.EquippedWeapon);
@@ -361,6 +362,14 @@ namespace SealUnity
             UpdateTarget();if(LockedEnemy&&(!LockedEnemy.gameObject.activeInHierarchy||LockedEnemy.Dead||Vector3.Distance(transform.position,LockedEnemy.transform.position)>12))LockedEnemy=null;NearEnemy=LockedEnemy?LockedEnemy:Game.FindEnemy(8f,false);
             if(usePressed)UseTarget();
             if(Input.GetKeyDown(KeyCode.F2))Game.CycleQuality();
+        }
+        void TickBreathing()
+        {
+            if(Game.InWater&&transform.position.y<4.2f){
+                Air=Mathf.Max(0,Air-Time.deltaTime);
+                airWear+=Time.deltaTime;if(airWear>25){airWear=0;Game.Progress.Crafting.WearAirGear();Air=Mathf.Min(Air,MaxAir);}
+                if(Air<=0){airTick+=Time.deltaTime;if(airTick>1){airTick=0;Game.Drown();}}
+            }else RefillAir();
         }
         // Mobile contacts can vanish between frames (OS interruption, view
         // change), without an Ended/Canceled event. Reconcile held IDs before
@@ -391,7 +400,7 @@ namespace SealUnity
                     if(action!=HudAction.None){
                         if(action==HudAction.Ascend){ascendFinger=touch.fingerId;VerticalCommand(1,.22f);}
                         else if(action==HudAction.Descend){descendFinger=touch.fingerId;VerticalCommand(-1,.22f);}
-                        else{Game.Hud.Dispatch(action);if(action==HudAction.Attack&&!Game.Hud.MenuOpen)attackFinger=touch.fingerId;}
+                        else{bool dialogueWasOpen=Game.Hud.DialogueOpen;Game.Hud.Dispatch(action);if(dialogueWasOpen||Game.Hud.DialogueOpen){ClearInput();return;}if(action==HudAction.Attack&&!Game.Hud.MenuOpen)attackFinger=touch.fingerId;}
                         continue;
                     }
                     if(Game.Hud.MenuOpen)continue;
@@ -415,8 +424,50 @@ namespace SealUnity
             if(attackFinger>=0&&!Game.Hud.MenuOpen)Attack(false);
             movement+=moveVector;
         }
+        bool ResourceInReach(DemoInteractable item,out float distance)
+        {
+            if(!RealmGatherReach.TryDistance(Game,transform,AimOrigin,item,out distance))return false;
+            var node=Game.Progress.Crafting.GetNode(item.resourceId);
+            return node!=null&&node.Rule.Material==item.materialId&&RealmEconomy.Catalog.ContainsKey(item.materialId);
+        }
+        // Never reuse a previous rank as an identity: two nearby nodes can
+        // change order while the player is moving. The HUD captures the item
+        // and id actually shown, and this entry point rechecks physical reach.
+        public void UseResource(DemoInteractable item,string id)
+        {
+            if(Game.Hud.MenuOpen||Game.Progress.Defeated||!item||item.resourceId!=id)return;
+            if(!ResourceInReach(item,out _)){Game.SetMessage("Подойди к ресурсу ближе.");return;}
+            // The existing resource interaction calls TryGather -> CanGather,
+            // enforcing current tool durability, capacity, cooldown and quantity.
+            Game.Interact(item);
+            nextGatherScan=0;
+        }
+        void RefreshGatherChoices()
+        {
+            if(!TouchMode||Game.Hud.MenuOpen||Game.Progress.Defeated){gatherFirst=gatherSecond=null;nextGatherScan=0;return;}
+            if(Time.unscaledTime<nextGatherScan)return;
+            nextGatherScan=Time.unscaledTime+.12f;
+            gatherFirst=gatherSecond=null;
+            float first=float.MaxValue,second=float.MaxValue;
+            var hits=gatheringHits;
+            int count=Physics.OverlapSphereNonAlloc(AimOrigin,RealmGatherReach.Reach+.1f,hits,~0,QueryTriggerInteraction.Collide);
+            if(count==hits.Length){hits=Physics.OverlapSphere(AimOrigin,RealmGatherReach.Reach+.1f,~0,QueryTriggerInteraction.Collide);count=hits.Length;}
+            bool Before(float a,DemoInteractable item,float b,DemoInteractable other)=>a<b||(Mathf.Approximately(a,b)&&(!other||string.CompareOrdinal(item.resourceId,other.resourceId)<0));
+            for(int i=0;i<count;i++){
+                var collider=hits[i];if(!collider)continue;
+                var item=collider.GetComponentInParent<DemoInteractable>();
+                if(!item||item.action!=DemoInteraction.Resource||item==gatherFirst||item==gatherSecond||
+                    gatherFirst&&item.resourceId==gatherFirst.resourceId||gatherSecond&&item.resourceId==gatherSecond.resourceId)continue;
+                if(!ResourceInReach(item,out float distance))continue;
+                var node=Game.Progress.Crafting.GetNode(item.resourceId);
+                if(node.ReadyAt>Game.Economy.GameMinutes)continue;
+                if(Before(distance,item,first,gatherFirst)){gatherSecond=gatherFirst;second=first;gatherFirst=item;first=distance;}
+                else if(Before(distance,item,second,gatherSecond)){gatherSecond=item;second=distance;}
+            }
+        }
         void UpdateTarget()
         {
+            RefreshGatherChoices();
             Target=null;
             if(Tactical){
                 float best=3.1f;
@@ -440,7 +491,9 @@ namespace SealUnity
             }
         }
         public void UseTarget(){
-            if(!Target)return;
+            if(!Target||Game.Hud.MenuOpen)return;
+            if(Target.action==DemoInteraction.Resource){UseResource(Target,Target.resourceId);return;}
+            if(Game.Hud.TryOpenDialogue(Target))return;
             var interaction=Target.action;string before=Game.Message;
             Game.Interact(Target);
             if(Game.Message==before)return;

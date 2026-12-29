@@ -3,16 +3,20 @@ using System.Collections.Generic;
 
 namespace SealUnity
 {
-    public enum HudAction { None, Blocked, Use, Attack, Magic, Dodge, Guard, Potion, Menu, Train, Buy, Quality, Camera, Travel, Map, Inventory, Ascend, Descend, MainMenu, LearnTalent, AtlasMode, RunToggle, CycleTarget, Chat, ChatOlder, ChatNewer, ChatHide, ChatShow, ChatDialogue, ChatEvents, ChatQuest, Talent0=100 }
+    public enum HudAction { None, Blocked, Use, Attack, Magic, Dodge, Guard, Potion, Menu, Train, Buy, Quality, Camera, Travel, Map, Inventory, Ascend, Descend, MainMenu, LearnTalent, AtlasMode, RunToggle, CycleTarget, Chat, ChatOlder, ChatNewer, ChatHide, ChatShow, ChatDialogue, ChatEvents, ChatQuest, DialogueNext, DialogueBack, DialogueClose, GatherFirst, GatherSecond, Talent0=100 }
     public sealed class DemoHud : MonoBehaviour
     {
         public DemoBootstrap Game;
         GUIStyle panel,title,body,small,hint,button,micro,nav,contextStyle,chatPreview,chatText,talentLabelTall,talentLabelWide,talentLabelCompact,talentTitleTall,talentTitleWide,talentTextTall,talentTextWide,talentReqTall,talentReqWide,talentActionTall,talentActionWide;
-        Texture2D bg,ring,orb,mapDisk,mapBase;
+        Texture2D bg,ring,orb,mapDisk,mapBase,gatherPill;
+        readonly RealmGatherTapMap<DemoInteractable> gatherMap=new RealmGatherTapMap<DemoInteractable>();
         GUIStyle playSmall,playMicro,playContext,playPreview;
         string previewMessage;float previewUntil,dialogueUntil;
         Rect previousSafe;bool safeObserved;
         readonly RealmDialogueJournal journal=new RealmDialogueJournal();
+        readonly RealmDialogueHud dialogue=new RealmDialogueHud();
+        public bool DialogueOpen=>dialogue.Open;
+        public bool TryOpenDialogue(DemoInteractable item){bool handled=dialogue.TryOpen(Game,item);if(handled)InvalidateGatherChoices();return handled;}
         bool chatExpanded,chatHidden;int chatIndex,chatTab,chatPage,journalSlot=int.MinValue;
         string cachedChatText;float cachedChatWidth,cachedChatHeight;
         List<string> chatPages=new List<string>();
@@ -20,7 +24,8 @@ namespace SealUnity
         void Awake(){chatHidden=PlayerPrefs.GetInt(ChatHiddenKey,0)!=0;}
         void Update(){
             if(!Game||Game.Progress==null)return;
-            var safe=Safe;if(safeObserved&&!previousSafe.Equals(safe)&&TouchPlay)Game.Hero.ClearInput();previousSafe=safe;safeObserved=true;
+            if(dialogue.Open&&!dialogue.Validate(Game)){InvalidateGatherChoices();dialogue.Close();if(Game.Hero)Game.Hero.ClearInput();}
+            var safe=Safe;if(safeObserved&&!previousSafe.Equals(safe)&&TouchPlay){InvalidateGatherChoices();Game.Hero.ClearInput();}previousSafe=safe;safeObserved=true;
             if(journalSlot!=Game.ActiveSlot){journalSlot=Game.ActiveSlot;journal.Clear();chatIndex=chatPage=0;chatExpanded=false;cachedChatText=null;previewMessage=null;previewUntil=dialogueUntil=0;}
             var prior=journal.Latest;journal.Observe(Game.Message);
             if(prior!=journal.Latest&&Time.unscaledTime>=dialogueUntil){previewMessage=journal.Latest;previewUntil=Time.unscaledTime+3.5f;}
@@ -41,7 +46,7 @@ namespace SealUnity
             cachedChatText=null;Game.Hero.ClearInput();Cursor.lockState=CursorLockMode.None;
         }
         bool combatActive;int combatFrame=-1;
-        Texture2D[] icons=new Texture2D[17], cooldownRings=new Texture2D[13];
+        Texture2D[] icons=new Texture2D[18], cooldownRings=new Texture2D[13];
         bool menu,map,atlasKingdoms;
         int selectedTalent;
         int lastLevel=-1;
@@ -73,9 +78,9 @@ namespace SealUnity
                 GUI.Label(new Rect(at.x-30,at.y-15,60,30),mark.damage.ToString(),title);GUI.color=prev;
             }
         }
-        public bool MenuOpen=>menu||map||chatExpanded||Game.CreationOpen||(Game.MainMenu!=null&&Game.MainMenu.InputBlocked)||(Game.TradeHud!=null&&Game.TradeHud.InputBlocked)||(Game.CraftHud!=null&&Game.CraftHud.InputBlocked);
-        public void ClosePanels(){menu=map=chatExpanded=false;}
-        public bool TryCloseOverlay(){if(!menu&&!map&&!chatExpanded)return false;ClosePanels();Game.Hero.ClearInput();return true;}
+        public bool MenuOpen=>dialogue.Open||menu||map||chatExpanded||Game.CreationOpen||(Game.MainMenu!=null&&Game.MainMenu.InputBlocked)||(Game.TradeHud!=null&&Game.TradeHud.InputBlocked)||(Game.CraftHud!=null&&Game.CraftHud.InputBlocked);
+        public void ClosePanels(){InvalidateGatherChoices();dialogue.Close();menu=map=chatExpanded=false;}
+        public bool TryCloseOverlay(){if(!dialogue.Open&&!menu&&!map&&!chatExpanded)return false;ClosePanels();Game.Hero.ClearInput();return true;}
         // Coordinates in a safe-area-relative logical canvas. Drawing and hit testing
         // use the same rectangles, including notches and orientation changes.
         Rect Safe=>Screen.safeArea.width>0&&Screen.safeArea.height>0?Screen.safeArea:new Rect(0,0,Screen.width,Screen.height);
@@ -214,6 +219,10 @@ namespace SealUnity
             navBg=Texture("Brass navigation",(x,y)=>{
                 float r=Mathf.Max(Mathf.Abs(x),Mathf.Abs(y));return new Color(.07f+.12f*(y+1),.12f+.12f*(y+1),.20f+.13f*(y+1),r<.93f?.88f:0);
             });
+            gatherPill=Texture("Harvest pill",(x,y)=>{
+                float round=Mathf.Sqrt(Mathf.Pow(Mathf.Max(0,Mathf.Abs(x)-.67f),2)+Mathf.Pow(Mathf.Abs(y)*.33f,2));
+                return new Color(.13f+.07f*(1-y)*.5f,.26f+.08f*(1-y)*.5f,.23f,1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.30f,.34f,round)));
+            });
             for(int i=0;i<icons.Length;i++){int index=i;icons[i]=Texture("Original skill icon "+i,(x,y)=>new Color(1,1,1,IconAlpha(index,new Vector2(x,y))));}
             for(int i=0;i<=12;i++){int step=i;cooldownRings[i]=Texture("Cooldown arc "+i,(x,y)=>{
                 float r=Mathf.Sqrt(x*x+y*y),angle=(Mathf.Atan2(x,y)+Mathf.PI*2)%(Mathf.PI*2);
@@ -293,6 +302,12 @@ namespace SealUnity
                     d=Mathf.Min(d,Mathf.Abs((p-new Vector2(0,.43f)).magnitude-.105f));Line(0,.31f,-.04f,-.10f);
                     Line(-.04f,-.10f,-.18f,-.48f);Line(-.04f,-.10f,.26f,-.43f);
                     Line(0,.18f,-.28f,-.04f);Line(0,.18f,.24f,-.09f);break;
+                case 17: // original outlined harvesting hand
+                    Line(-.31f,-.10f,-.31f,.24f);Line(-.31f,.24f,-.18f,.41f);Line(-.18f,.41f,-.06f,.23f);
+                    Line(-.06f,.23f,-.06f,.48f);Line(-.06f,.48f,.07f,.48f);Line(.07f,.48f,.07f,.26f);
+                    Line(.07f,.26f,.19f,.42f);Line(.19f,.42f,.31f,.25f);Line(.31f,.25f,.40f,.25f);
+                    Line(.40f,.25f,.40f,-.11f);Line(.40f,-.11f,.17f,-.43f);Line(.17f,-.43f,-.13f,-.43f);
+                    Line(-.13f,-.43f,-.31f,-.10f);Line(-.07f,-.21f,-.22f,-.07f);break;
             }
             return 1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.045f,.083f,d));
         }
@@ -364,6 +379,57 @@ namespace SealUnity
             GUI.Label(top,FitLabel(primary,playMicro,top),playMicro);
             secondary=secondary.Replace("Высота ","↑ ").Replace("Глубина ","↓ ");
             GUI.Label(bottom,FitLabel(secondary,playMicro,bottom),playMicro);
+        }
+        // Snapshot only the painted resource identities. Input never derives
+        // a different resource from a fresh rank after the world has moved.
+        void InvalidateGatherChoices(){gatherMap.Invalidate();}
+        bool DrawGatherChoices(bool touch)
+        {
+            gatherMap.Begin(Safe);
+            if(!touch||MenuOpen||Game.Progress.Defeated||Game.Hero.Target&&Game.Hero.Target.action!=DemoInteraction.Resource)return false;
+            for(int i=0;i<2&&gatherMap.Count<Play.GatherRows;i++){
+                var item=Game.Hero.GatherChoice(i);
+                if(!item||!item.gameObject.activeInHierarchy||!RealmEconomy.Catalog.TryGetValue(item.materialId,out var material))continue;
+                var node=Game.Progress.Crafting.GetNode(item.resourceId);
+                if(node==null||node.Rule.Material!=item.materialId||node.ReadyAt>Game.Economy.GameMinutes)continue;
+                bool can=Game.Progress.Crafting.CanGather(item.resourceId,Game.Economy.GameMinutes,Game.Progress.Inventory);
+                int slot=gatherMap.Count;if(!gatherMap.Add(item,item.resourceId))continue;
+                var r=Play.Gather(slot);
+                var old=GUI.color;GUI.color=can?new Color(.82f,1,.92f,.86f):new Color(.88f,.76f,.58f,.78f);GUI.DrawTexture(r,gatherPill);GUI.color=Color.white;
+                float icon=r.height*.38f;
+                GUI.DrawTexture(new Rect(r.x+r.height*.12f,r.center.y-icon*.5f,icon,icon),icons[17],ScaleMode.ScaleToFit,true);
+                var name=new Rect(r.x+r.height*.54f,r.y+2,r.width-r.height*.54f-4,r.height*.49f);
+                var note=new Rect(name.x,name.yMax,name.width,r.yMax-name.yMax-2);
+                GUI.Label(name,FitLabel(material.Name,playSmall,name),playSmall);
+                string status=can?"Собрать":node.Rule.Tool!=CraftTool.None&&Game.Progress.Crafting.ToolDurability(node.Rule.Tool)<node.Rule.Wear?
+                    "Нужен: "+RealmCraftHud.ToolName(node.Rule.Tool):"Нет свободного места";
+                GUI.Label(note,FitLabel(status,playPreview,note),playPreview);
+                GUI.color=old;
+            }
+            gatherMap.Finish();return gatherMap.Ready;
+        }
+        void DrawStaminaArc(bool touch)
+        {
+            var hero=Game.Hero;
+            if(!touch||MenuOpen||!RealmMobileHudLayout.ShowStamina(hero.Stamina,hero.Running,hero.Guarding,hero.Dodging,hero.Flying,hero.InnateFlight))return;
+            var at=new Vector2(W*.5f,H*.5f);
+            if(hero.Tactical){
+                var q=hero.Eyes.WorldToScreenPoint(hero.transform.position+Vector3.up*.92f);
+                if(q.z>0)at=ToLogical(q);
+            }
+            var arc=Play.StaminaArc(at,hero.CanAdjustHeight,gatherMap.Count);
+            if(arc.width<=0)return;
+            float radius=arc.width*.40f,length=arc.width*.115f,thick=arc.width*.045f;
+            for(int i=0;i<12;i++){
+                float angle=-75+i*150f/11,rad=angle*Mathf.PI/180;
+                var point=arc.center+new Vector2(-Mathf.Cos(rad),Mathf.Sin(rad))*radius;
+                var old=GUI.matrix;GUIUtility.RotateAroundPivot(-angle,point);
+                var tick=new Rect(point.x-length*.5f,point.y-thick*.5f,length,thick);
+                Fill(tick,new Color(.10f,.09f,.07f,.60f));
+                float amount=RealmMobileHudLayout.StaminaSegment(hero.Stamina,i);
+                if(amount>0)Fill(new Rect(tick.x,tick.y,tick.width*amount,tick.height),new Color(.99f,.75f,.19f,.96f));
+                GUI.matrix=old;
+            }
         }
         void DrawContext(bool touch){
             var item=Game.Hero.Target;if(!item)return;
@@ -471,6 +537,7 @@ namespace SealUnity
         {
             if(Game.TradeHud!=null&&Game.TradeHud.InputBlocked||Game.CraftHud!=null&&Game.CraftHud.InputBlocked||Game.MainMenu!=null&&Game.MainMenu.InputBlocked)return HudAction.Blocked;
             var p=ToLogical(screen);
+            if(dialogue.Open)return dialogue.Hit(p,W,H,Scale);
             if(chatExpanded){
                 if(ChatClose.Contains(p))return HudAction.Chat;
                 if(ChatHidePanel.Contains(p))return HudAction.ChatHide;
@@ -486,7 +553,14 @@ namespace SealUnity
                 int node=TalentLayout.Hit(p);if(node>=0)return (HudAction)((int)HudAction.Talent0+node);
                 return HudAction.Blocked;
             }
-            if(TouchPlay)return Play.Hit(p,chatHidden,ChatPreviewVisible,Game.Hero.Target!=null,Game.Hero.CanAdjustHeight,Game.InCombatZone,Fighting());
+            if(TouchPlay){
+                // If the displayed map is stale, do not let an old resource
+                // row fall through to a newly moved context/attack control.
+                if(gatherMap.Count>0&&!gatherMap.Matches(Safe))return HudAction.Blocked;
+                for(int i=0;i<gatherMap.Count;i++)if(Play.Gather(i).Contains(p))
+                    return gatherMap.Item(i)?(i==0?HudAction.GatherFirst:HudAction.GatherSecond):HudAction.Blocked;
+                return Play.Hit(p,chatHidden,ChatPreviewVisible,gatherMap.Count==0&&Game.Hero.Target!=null,Game.Hero.CanAdjustHeight,Game.InCombatZone,Fighting());
+            }
             if(CircleContains(MenuButton,p))return HudAction.MainMenu;
             if(CircleContains(HeroButton,p))return HudAction.Menu;
             if(CircleContains(CameraButton,p))return HudAction.Camera;
@@ -513,6 +587,13 @@ namespace SealUnity
         }
         public void Dispatch(HudAction a)
         {
+            if(dialogue.Open){InvalidateGatherChoices();dialogue.Dispatch(Game,a);return;}
+            if(a==HudAction.GatherFirst||a==HudAction.GatherSecond){
+                int i=a==HudAction.GatherFirst?0:1;
+                if(!MenuOpen&&gatherMap.TryTake(i,Safe,out var item,out var id)&&item)Game.Hero.UseResource(item,id);
+                return;
+            }
+            if(a==HudAction.MainMenu||a==HudAction.Menu||a==HudAction.Map||a==HudAction.Inventory||a==HudAction.Chat||a==HudAction.ChatHide||a==HudAction.ChatQuest||a==HudAction.ChatDialogue||a==HudAction.ChatEvents)InvalidateGatherChoices();
             if((int)a>=(int)HudAction.Talent0&&(int)a<(int)HudAction.Talent0+DemoProgress.TalentCount){selectedTalent=(int)a-(int)HudAction.Talent0;return;}
             if(a==HudAction.LearnTalent){if(menu&&Game.Progress.CanLearnTalent(selectedTalent))Game.LearnTalent(selectedTalent);return;}
             if(a==HudAction.Chat){if(chatExpanded)chatExpanded=false;else OpenChat(journal.Dialogue.Count>0?0:1);return;}
@@ -573,17 +654,18 @@ namespace SealUnity
         }
         void OnGUI()
         {
-            if(Game==null||Game.Hero==null||Game.CreationOpen||(Game.TradeHud!=null&&Game.TradeHud.Open)||(Game.CraftHud!=null&&Game.CraftHud.Open)||(Game.MainMenu!=null&&Game.MainMenu.Open))return;
+            if(Game==null||Game.Hero==null||Game.CreationOpen||(Game.TradeHud!=null&&Game.TradeHud.Open)||(Game.CraftHud!=null&&Game.CraftHud.Open)||(Game.MainMenu!=null&&Game.MainMenu.Open)){InvalidateGatherChoices();return;}
             if(Game.Hero.TouchMode&&Event.current.type!=EventType.Repaint)return;
             if(panel==null)CreateStyles();
             if(TouchPlay){playSmall.fontSize=playContext.fontSize=Mathf.RoundToInt(Play.Font);playPreview.fontSize=playMicro.fontSize=Mathf.RoundToInt(Play.SmallFont);}
             float s=Scale,w=W,h=H;var a=Safe;bool touch=Game.Hero.TouchMode;
             var old=GUI.matrix;GUI.matrix=Matrix4x4.TRS(new Vector3(a.x,Screen.height-a.yMax,0),Quaternion.identity,new Vector3(s,s,1))*old;
+            if(dialogue.Open){InvalidateGatherChoices();dialogue.Draw(Game,w,h,s,touch);GUI.matrix=old;return;}
             var p=Game.Progress;DrawWorldCombat();DrawMiniMap();Rect r=Stats;
             Fill(r,new Color(.03f,.055f,.08f,touch ? .26f : .57f));
             CompactBar(touch?Play.Hp:new Rect(r.x+3,r.y+2,r.width-6,14),p.Hp,p.MaxHp,new Color(.80f,.17f,.26f,.96f),"HP "+p.Hp+"/"+p.MaxHp);
             CompactBar(touch?Play.Mp:new Rect(r.x+3,r.y+17,r.width-6,14),p.Mana,p.MaxMana,new Color(.12f,.59f,.88f,.94f),"MP "+p.Mana+"/"+p.MaxMana);
-            CompactBar(touch?Play.Stamina:new Rect(r.x+3,r.y+32,r.width-6,6),Game.Hero.Stamina,100,new Color(.26f,.82f,.47f,.94f),"");
+            if(!touch)CompactBar(new Rect(r.x+3,r.y+32,r.width-6,6),Game.Hero.Stamina,100,new Color(.26f,.82f,.47f,.94f),"");
             CompactBar(touch?Play.Xp:new Rect(r.x+3,r.y+39,r.width-6,5),p.Xp,p.XpGoal,new Color(.98f,.66f,.22f,.96f),"");
             r=Quest;
             string area=Game.AreaName+(Game.Atmosphere?" · "+Game.Atmosphere.ClockText+(Game.Atmosphere.IsNight?" · ночь":""):"");
@@ -623,7 +705,7 @@ namespace SealUnity
             }
             if(!Game.Hero.Tactical)GUI.Label(new Rect(w*.5f-14,h*.5f-14,28,28),"+",hint);
             if(Game.Hero.Target&&!touch)GUI.Label(Target,Game.Hero.Target.caption+" · E",hint);
-            DrawChat(touch);DrawContext(touch);
+            DrawChat(touch);if(!DrawGatherChoices(touch))DrawContext(touch);DrawStaminaArc(touch);
             if(touch){
                 RoundNav(RunButton,Game.Hero.RunRequested?11:16,Game.Hero.RunRequested?new Color(.25f,.90f,.50f):new Color(.39f,.60f,.80f),HudAction.RunToggle,touch);
                 if(Game.InCombatZone)RoundNav(CycleButton,10,Game.Hero.LockedEnemy?new Color(.93f,.34f,.24f):new Color(.30f,.65f,.92f),HudAction.CycleTarget,touch);
@@ -783,6 +865,6 @@ namespace SealUnity
             GUI.Label(new Rect(12,269,w-24,38),Game.IsEarthWildland?"Земные просторы: Златовенец — Пепельная степь — Соляной брод — Медовая застава. Восток ↔ запад.":Game.IsMinorTown?"Поселение: "+RealmTowns.Names[Game.CurrentTown]+" · дороги ведут в соседний город и область.":"8 малых поселений · по 2 в каждой внешней области.",small);
             GUI.Label(new Rect(12,h-50,w-24,44),"Путевые камни соединяют зоны. Речной маршрут и прежние руины сохранены. Первая развилка Сената доступна после Печати.",small);
         }
-        void OnDestroy(){if(bg)Destroy(bg);if(ring)Destroy(ring);if(orb)Destroy(orb);if(shade)Destroy(shade);if(navBg)Destroy(navBg);if(provinceMap)Destroy(provinceMap);if(mapDisk)Destroy(mapDisk);if(mapBase)Destroy(mapBase);foreach(var t in icons)if(t)Destroy(t);foreach(var t in cooldownRings)if(t)Destroy(t);}
+        void OnDestroy(){dialogue.Destroy();if(gatherPill)Destroy(gatherPill);if(bg)Destroy(bg);if(ring)Destroy(ring);if(orb)Destroy(orb);if(shade)Destroy(shade);if(navBg)Destroy(navBg);if(provinceMap)Destroy(provinceMap);if(mapDisk)Destroy(mapDisk);if(mapBase)Destroy(mapBase);foreach(var t in icons)if(t)Destroy(t);foreach(var t in cooldownRings)if(t)Destroy(t);}
     }
 }
