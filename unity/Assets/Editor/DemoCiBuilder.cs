@@ -147,9 +147,30 @@ namespace SealUnity.Editor
                         max=Mathf.Max(max,actor.PortraitBlinkRenderer.GetBlendShapeWeight(actor.PortraitBlinkIndex));
                     }
                     if(max<95)throw new InvalidOperationException("Portrait eye closure failed "+style);
+                    // A wing is worn on the animated back, not attached to an
+                    // unanimated outer holder. Test actual avatar/flying pose
+                    // and both normal/heavy hinges, plus the display fallback.
+                    foreach(bool powerful in new[]{false,true}){
+                        var wings=RealmWings.Create(actor.transform,palette,powerful);
+                        if(wings.transform.parent!=actor.UpperBackBone||wings.GetComponentsInChildren<Renderer>(true).Length!=8||wings.GetComponentsInChildren<Collider>(true).Length!=0)
+                            throw new InvalidOperationException("Wing skin mount or budget broken "+style);
+                        actor.Pose(0,0,false,false);Vector3 rest=wings.transform.position;Vector3 at=actor.WingMountLocal(powerful);
+                        actor.Pose(0,0,false,true);
+                        if(Vector3.Distance(rest,wings.transform.position)<.035f||Vector3.Distance(wings.transform.position,actor.UpperBackBone.TransformPoint(at))>.001f)
+                            throw new InvalidOperationException("Flight wings do not follow the animated torso "+style);
+                        actor.PoseResident(2,87,0,0,RealmMotion.Activity.Forge,1);
+                        if(Vector3.Distance(wings.transform.position,actor.UpperBackBone.TransformPoint(at))>.001f)
+                            throw new InvalidOperationException("Worn wings slipped during work pose "+style);
+                        UnityEngine.Object.DestroyImmediate(wings.gameObject);
+                    }
+
 
                 }
-                Debug.Log("Native portrait/rig smoke: 4 styles, 18 bones, skin/eye/hair slots, wrists and combat pose.");
+                var stand=new GameObject("Wing merchant stand");stand.transform.SetParent(root.transform,false);
+                var display=RealmWings.Create(stand.transform,palette,false);
+                if(display.transform.parent!=stand.transform||Vector3.Distance(display.transform.localPosition,new Vector3(0,1.35f,-.21f))>.001f)
+                    throw new InvalidOperationException("Wing display detached from merchant stand");
+                Debug.Log("Native portrait/rig smoke: 4 styles, 18 bones, skin/eye/hair slots, worn wings and combat pose.");
             }finally{UnityEngine.Object.DestroyImmediate(root);}
         }
 
@@ -261,6 +282,19 @@ namespace SealUnity.Editor
                 flight.WingGear(WingKind.Heavy).Durability!=99)
                 throw new InvalidOperationException("Equipped artificial flight lost exhaustion or wear.");
             Debug.Log("Native flight smoke: innate flight lasts continuously without stamina or gear drain; equipment flight still exhausts and wears.");
+            // Contacts lost without a release must not leave the joystick,
+            // camera, attack or height owners latched; real release remains
+            // visible to the normal touch handler and reused IDs begin anew.
+            var touchFrame=new[]{new Touch{fingerId=2,phase=TouchPhase.Moved},
+                new Touch{fingerId=3,phase=TouchPhase.Ended},
+                new Touch{fingerId=4,phase=TouchPhase.Canceled},
+                new Touch{fingerId=5,phase=TouchPhase.Began}};
+            if(FirstPersonHero.TouchOwnerPresent(1,touchFrame)||!FirstPersonHero.TouchOwnerPresent(2,touchFrame)||
+                !FirstPersonHero.TouchOwnerPresent(3,touchFrame)||!FirstPersonHero.TouchOwnerPresent(4,touchFrame)||
+                FirstPersonHero.TouchOwnerPresent(5,touchFrame)||FirstPersonHero.TouchOwnerPresent(-1,touchFrame)||
+                FirstPersonHero.TouchOwnerPresent(2,Array.Empty<Touch>()))
+                throw new InvalidOperationException("Lost/recycled mobile touch ownership was not reconciled.");
+            Debug.Log("Native mobile touch smoke: missing and reused touch IDs released; live and explicit release phases retained.");
             Debug.Log("Native mobile HUD smoke: circular clipped map, four circular illustrated navigation buttons, context labels, combat-only dodge/guard, separate left-side dialogue, 5 screen profiles.");
             var p=Resources.Load<DemoPalette>("Generated/DemoPalette");var root=new GameObject("Forge-native validation");
             try{
@@ -440,7 +474,7 @@ namespace SealUnity.Editor
 
             string output;
             BuildOptions options = BuildOptions.None;
-            PlayerSettings.bundleVersion = "0.26.0";
+            PlayerSettings.bundleVersion = "0.27.0";
             if (target == BuildTarget.Android)
             {
                 // Unique demo app ID: installing this must not overwrite
@@ -450,7 +484,7 @@ namespace SealUnity.Editor
                 PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
                 PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
                 PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevelAuto;
-                PlayerSettings.Android.bundleVersionCode = 26;
+                PlayerSettings.Android.bundleVersionCode = 27;
                 PlayerSettings.Android.useCustomKeystore = false;
                 EditorUserBuildSettings.buildAppBundle = false;
                 PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;

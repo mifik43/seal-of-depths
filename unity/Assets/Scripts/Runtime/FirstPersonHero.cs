@@ -356,9 +356,27 @@ namespace SealUnity
             if(usePressed)UseTarget();
             if(Input.GetKeyDown(KeyCode.F2))Game.CycleQuality();
         }
+        // Mobile contacts can vanish between frames (OS interruption, view
+        // change), without an Ended/Canceled event. Reconcile held IDs before
+        // dispatching the current frame; Began means a new contact, even if its
+        // fingerId was recycled. Keep explicit Ended/Canceled for normal release
+        // and tap handling below.
+        public static bool TouchOwnerPresent(int owner,Touch[] frame)
+        {
+            if(owner<0||frame==null)return false;
+            foreach(var touch in frame)
+                if(touch.fingerId==owner)return touch.phase!=TouchPhase.Began;
+            return false;
+        }
         void HandleTouch(ref Vector2 movement,ref Vector2 look,ref bool usePressed)
         {
-            foreach(Touch touch in Input.touches)
+            Touch[] frame=Input.touches;
+            if(!TouchOwnerPresent(moveFinger,frame)){moveFinger=-1;moveVector=Vector2.zero;}
+            if(!TouchOwnerPresent(lookFinger,frame)){lookFinger=-1;lookTravel=0;}
+            if(!TouchOwnerPresent(attackFinger,frame))attackFinger=-1;
+            if(!TouchOwnerPresent(ascendFinger,frame))ascendFinger=-1;
+            if(!TouchOwnerPresent(descendFinger,frame))descendFinger=-1;
+            foreach(Touch touch in frame)
             {
                 Vector2 pos=touch.position;
                 if(touch.phase==TouchPhase.Began)
@@ -467,5 +485,6 @@ namespace SealUnity
         }
         void OnDisable(){cutaway.Reset();Cursor.lockState=CursorLockMode.None;ClearInput();}
         void OnApplicationFocus(bool focused){if(!focused){cutaway.Reset();ClearInput();}}
+        void OnApplicationPause(bool paused){if(paused){cutaway.Reset();ClearInput();}}
     }
 }

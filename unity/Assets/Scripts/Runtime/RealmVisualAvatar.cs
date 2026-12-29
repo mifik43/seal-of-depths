@@ -22,6 +22,16 @@ namespace SealUnity
         public Transform LeftHand { get; private set; }
         public Transform Head { get; private set; }
         public SkinnedMeshRenderer BodyRenderer { get; private set; }
+        // Wing mounts belong to the same animated upper-torso bone as the
+        // weighted coat and shoulders. They are visual, never physics joints.
+        public Transform UpperBackBone=>bones[(int)B.Spine];
+        public Vector3 WingMountLocal(bool powerful)
+        {
+            float y=powerful?1.39f:1.35f;
+            return V(0,y-1.007f,-.076f*Depth(y,bodyStyle));
+        }
+        public float WingShoulderHalfWidth(bool powerful)=>.145f*Width(powerful?1.39f:1.35f,bodyStyle);
+
         public int BodyTriangleCount { get; private set; }
 
         enum B { Pelvis, Spine, Neck, Head, LArm, LElbow, LHand, RArm, RElbow, RHand, LHip, LKnee, LFoot, RHip, RKnee, RFoot, LTail, RTail }

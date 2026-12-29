@@ -25,8 +25,16 @@ namespace SealUnity
 
         public static RealmWings Create(Transform parent, DemoPalette p, bool powerful)
         {
-            var obj = Geometry.Group(powerful ? "Imperial storm wings" : "Ivory sky wings", parent,
-                new Vector3(0,powerful?1.39f:1.35f,-.21f));
+            // The same builder serves worn wings and freestanding merchant
+            // displays. During character replacement the old rig is inactive
+            // until Destroy runs; skip it rather than attaching to dead bones.
+            RealmVisualAvatar avatar=null;
+            foreach(var candidate in parent.GetComponentsInChildren<RealmVisualAvatar>(true))
+                if(candidate.gameObject.activeSelf){avatar=candidate;break;}
+            var mount=avatar?avatar.UpperBackBone:parent;
+            var offset=avatar?avatar.WingMountLocal(powerful):new Vector3(0,powerful?1.39f:1.35f,-.21f);
+            float shoulderHalfWidth=avatar?avatar.WingShoulderHalfWidth(powerful):.145f;
+            var obj = Geometry.Group(powerful ? "Imperial storm wings" : "Ivory sky wings", mount,offset);
             var wings = obj.AddComponent<RealmWings>();
             wings.Powerful = powerful;
             wings.phase = (obj.GetInstanceID() & 31) * .19f;
@@ -39,7 +47,7 @@ namespace SealUnity
                 var mesh=templates[i,powerful?1:0];
                 if(mesh==null || !mesh.inner)
                     templates[i,powerful?1:0]=mesh=BuildWing(sign,powerful);
-                var shoulder=Geometry.Group("Feathered shoulder",obj.transform,new Vector3(sign*.145f,0,0)).transform;
+                var shoulder=Geometry.Group("Feathered shoulder",obj.transform,new Vector3(sign*shoulderHalfWidth,0,0)).transform;
                 shoulder.localScale=Vector3.one*size;
                 wings.shoulders[i]=shoulder;
                 Geometry.MeshObject("Layered secondary feathers",shoulder,Vector3.zero,mesh.inner,feathers);
@@ -88,6 +96,16 @@ namespace SealUnity
             var outer=new FeatherMesh(sign);
             var outerCover=new FeatherMesh(sign,true);
             float extra=powerful?1.09f:1f;
+
+            // Proximal coverts start inside the shoulder-blade socket and
+            // sweep outward into the first flight feathers. They are part of
+            // the same shared covert mesh, not a floating extra renderer.
+            for(int i=0;i<3;i++)
+            {
+                float t=i/2f;
+                innerCover.Feather(V(-.105f+t*.028f,.055f-t*.08f,.055f),
+                    V(.21f+t*.038f,-.03f-t*.13f,-.042f),.078f-.008f*t,.031f,-.018f,.024f);
+            }
 
             // Eight rounded secondaries overlap from the shoulder to the
             // wrist, with their tips sweeping down the back.
