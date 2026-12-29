@@ -19,7 +19,10 @@ namespace SealUnity
         string giveGold="0",wantGold="0",giveQty="1",wantQty="1";
         int inventoryFilter;
         readonly Dictionary<string,Texture2D> inventoryArt=new Dictionary<string,Texture2D>();
-        GUIStyle cellName,cellCount,inventorySmall,inventoryHeading;
+        GUIStyle cellName,cellCount,inventorySmall,inventoryHeading,inventoryButton,inventoryItemTitle,inventoryCondition;
+        readonly GUIContent itemTitleContent=new GUIContent(),itemConditionContent=new GUIContent();
+        float fittedTitleWidth,fittedConditionWidth;int fittedTitleBase,fittedTitleFont,fittedConditionBase,fittedConditionFont;
+        Rect inventoryTapSafe;bool inventoryTapReady;
         RealmInventoryPreview preview;DemoPalette inventoryPalette;float nextPreviewSync;
         public RealmInventoryPreview InventoryPreview=>preview;
         static readonly string[] InventoryFilters={"Все","Надето","Оружие","Броня","Припасы","Ресурсы"};
@@ -28,19 +31,19 @@ namespace SealUnity
         Action<string> keyboardResult;
         GUIStyle title,text,button;
         readonly List<KeyValuePair<Rect,Action>> taps=new List<KeyValuePair<Rect,Action>>();
-        Rect Safe=>Screen.safeArea.width>0?Screen.safeArea:new Rect(0,0,Screen.width,Screen.height);
+        Rect Safe=>Screen.safeArea.width>0&&Screen.safeArea.height>0?Screen.safeArea:new Rect(0,0,Screen.width,Screen.height);
         float Scale=>DemoHud.LayoutScale(Safe.width,Safe.height,true);
         float W=>Safe.width/Scale;float H=>Safe.height/Scale;
         int Num(string s,int min,int max){return int.TryParse(s,out int n)?Mathf.Clamp(n,min,max):min;}
-        public void ShowLocal(string id){ReleasePreview();Open=true;inventoryOnly=false;online=false;npcId=id;selected=null;selling=false;page=0;qty=1;}
-        public void ShowOnline(){ReleasePreview();Open=true;inventoryOnly=false;online=true;tab=0;page=0;selected=null;if(string.IsNullOrEmpty(endpoint))endpoint=PlayerPrefs.GetString("realm_market_endpoint","");}
-        public void ShowInventory(){Open=true;online=false;inventoryOnly=true;page=0;inventoryFilter=0;selected=null;RefreshInventoryPreview();}
+        public void ShowLocal(string id){ReleasePreview();taps.Clear();inventoryTapReady=false;Open=true;inventoryOnly=false;online=false;npcId=id;selected=null;selling=false;page=0;qty=1;}
+        public void ShowOnline(){ReleasePreview();taps.Clear();inventoryTapReady=false;Open=true;inventoryOnly=false;online=true;tab=0;page=0;selected=null;if(string.IsNullOrEmpty(endpoint))endpoint=PlayerPrefs.GetString("realm_market_endpoint","");}
+        public void ShowInventory(){taps.Clear();inventoryTapReady=false;Open=true;online=false;inventoryOnly=true;page=0;inventoryFilter=0;selected=null;RefreshInventoryPreview();}
         public void RefreshInventoryPreview(){if(!Open||!inventoryOnly||Game==null)return;if(preview==null)preview=new RealmInventoryPreview();if(!inventoryPalette)inventoryPalette=Resources.Load<DemoPalette>("Generated/DemoPalette");preview.Sync(Game.Progress,inventoryPalette);}
         void ReleasePreview(){if(preview!=null){preview.Dispose();preview=null;}}
         void OnDisable(){ReleasePreview();}
         void OnDestroy(){ReleasePreview();}
         void OnApplicationPause(bool paused){if(paused)ReleasePreview();}
-        public void Close(){ReleasePreview();Open=false;blockedUntil=Time.unscaledTime+.25f;password="";if(keyboard!=null)keyboard.active=false;keyboard=null;keyboardResult=null;}
+        public void Close(){ReleasePreview();taps.Clear();inventoryTapReady=false;Open=false;blockedUntil=Time.unscaledTime+.25f;password="";if(keyboard!=null)keyboard.active=false;keyboard=null;keyboardResult=null;}
         void Update()
         {
             if(!Open)return;
@@ -51,6 +54,9 @@ namespace SealUnity
                 return;
             }
             if(!Game.Hero.TouchMode)return;
+            // A rotation/safe-area change between repaint and input must not
+            // dispatch a stale old-layout slot or equipment action.
+            if(inventoryOnly&&!RealmInventoryLayout.TapMapMatches(inventoryTapSafe,Safe,inventoryTapReady))return;
             foreach(Touch t in Input.touches){
                 if(t.phase!=TouchPhase.Began)continue;
                 var p=new Vector2((t.position.x-Safe.x)/Scale,(Safe.yMax-t.position.y)/Scale);
@@ -66,12 +72,14 @@ namespace SealUnity
             cellCount=new GUIStyle(text){fontSize=12,fontStyle=FontStyle.Bold,alignment=TextAnchor.MiddleRight,wordWrap=false};
             inventorySmall=new GUIStyle(text){fontSize=12,wordWrap=false,clipping=TextClipping.Clip,padding=new RectOffset(0,0,0,0)};
             inventoryHeading=new GUIStyle(title){fontSize=13,wordWrap=false,clipping=TextClipping.Clip,padding=new RectOffset(0,0,0,0)};
+            inventoryButton=new GUIStyle(button);inventoryItemTitle=new GUIStyle(inventoryHeading);inventoryCondition=new GUIStyle(inventorySmall);
         }
         void Btn(Rect r,string value,Action action,bool selected=false)
         {
+            var style=inventoryOnly?inventoryButton:button;
             var col=GUI.backgroundColor;GUI.backgroundColor=selected?new Color(.72f,.55f,.26f):new Color(.20f,.38f,.46f);
-            if(Game.Hero.TouchMode){GUI.Box(r,value,button);if(Event.current.type==EventType.Repaint)taps.Add(new KeyValuePair<Rect,Action>(r,action));}
-            else if(GUI.Button(r,value,button))action();
+            if(Game.Hero.TouchMode){GUI.Box(r,value,style);if(Event.current.type==EventType.Repaint)taps.Add(new KeyValuePair<Rect,Action>(r,action));}
+            else if(GUI.Button(r,value,style))action();
             GUI.backgroundColor=col;
         }
         void Field(Rect r,string label,string value,Action<string> set,bool secret=false,bool numeric=false)
@@ -102,12 +110,21 @@ namespace SealUnity
         void OnGUI()
         {
             if(!Open||Game==null)return;if(title==null)Styles();
-            if(Event.current.type==EventType.Repaint)taps.Clear();
+            if(Event.current.type==EventType.Repaint){taps.Clear();if(inventoryOnly){inventoryTapSafe=Safe;inventoryTapReady=true;}}
             var old=GUI.matrix;GUI.matrix=Matrix4x4.TRS(new Vector3(Safe.x,Screen.height-Safe.yMax,0),Quaternion.identity,new Vector3(Scale,Scale,1))*old;
             var col=GUI.color;GUI.color=new Color(.025f,.045f,.075f,.975f);GUI.DrawTexture(new Rect(0,0,W,H),Texture2D.whiteTexture);GUI.color=col;
-            GUI.Label(new Rect(12,8,W-108,32),online?"ОБЩИЙ РЫНОК · сервер":inventoryOnly?"РЮКЗАК · локальная кампания":"ЛАВКА РЕМЕСЛЕННИКА · локальный мир",title);
-            Btn(new Rect(W-92,5,84,43),"Закрыть",Close);
-            if(online)DrawOnline();else if(inventoryOnly)DrawInventory();else DrawLocal();
+            if(inventoryOnly){
+                var l=new RealmInventoryLayout(W,H,Scale);
+                inventoryButton.fontSize=Mathf.RoundToInt(l.ControlFont);
+                cellName.fontSize=l.CellFont;cellCount.fontSize=l.CountFont;
+                inventoryHeading.fontSize=l.LargeTargets?l.StatFont+1:13;inventorySmall.fontSize=l.StatFont;
+                GUI.Label(l.Header,l.LargeTargets?"РЮКЗАК · экипировка":"РЮКЗАК · локальная кампания",title);
+                Btn(l.Close,"Закрыть",Close);DrawInventory(l);
+            }else{
+                GUI.Label(new Rect(12,8,W-108,32),online?"ОБЩИЙ РЫНОК · сервер":"ЛАВКА РЕМЕСЛЕННИКА · локальный мир",title);
+                Btn(new Rect(W-92,5,84,43),"Закрыть",Close);
+                if(online)DrawOnline();else DrawLocal();
+            }
             GUI.matrix=old;
         }
         Texture2D ItemArt(RealmMarketItem item){
@@ -115,34 +132,33 @@ namespace SealUnity
             if(!inventoryArt.TryGetValue(key,out var texture)){texture=Resources.Load<Texture2D>("Textures/ui_item_"+key);inventoryArt[key]=texture;}return texture;
         }
         void Paint(Rect r,Color color){var old=GUI.color;GUI.color=color;GUI.DrawTexture(r,Texture2D.whiteTexture);GUI.color=old;}
-        void ItemTile(Rect r,string id,int count){
+        void ItemTile(RealmInventoryLayout l,Rect r,string id,int count){
             var item=RealmEconomy.Catalog[id];bool equipped=Game.Progress.IsEquipped(id);
             Color tint=RealmInventoryArt.Rarity(item,Game.Progress.Crafting.Gear(id,Game.Progress.Inventory));
             Paint(r,selected==id?new Color(1,.79f,.39f):tint);var inner=new Rect(r.x+2,r.y+2,r.width-4,r.height-4);
             Paint(inner,new Color(.075f,.13f,.20f));
             var art=ItemArt(item);
-            if(art)GUI.DrawTexture(new Rect(inner.x+3,inner.y+2,inner.width-6,inner.height-25),art,ScaleMode.ScaleToFit,true);
-            GUI.Label(new Rect(inner.x+2,inner.yMax-25,inner.width-4,25),item.Name,cellName);
-            Paint(new Rect(inner.xMax-35,inner.y+1,34,16),new Color(.025f,.055f,.085f,.84f));
-            GUI.Label(new Rect(inner.x+2,inner.y+1,inner.width-4,16),(equipped?"✓ ":"")+"×"+count,cellCount);
+            if(art)GUI.DrawTexture(l.CellArt(r),art,ScaleMode.ScaleToFit,true);
+            GUI.Label(l.CellLabel(r),RealmInventoryLayout.TileName(id,item.Name),cellName);
+            var countRect=l.CellCount(r);Paint(new Rect(countRect.xMax-Mathf.Min(countRect.width,l.CountHeight*2.6f),countRect.y,Mathf.Min(countRect.width,l.CountHeight*2.6f),countRect.height),new Color(.025f,.055f,.085f,.84f));
+            GUI.Label(countRect,(equipped?"✓ ":"")+"×"+count,cellCount);
             if(Game.Hero.TouchMode){if(Event.current.type==EventType.Repaint)taps.Add(new KeyValuePair<Rect,Action>(r,()=>selected=id));}
             else if(GUI.Button(r,GUIContent.none,GUIStyle.none))selected=id;
         }
         public static Rect InventoryCell(float width,float height,int cell)=>new RealmInventoryLayout(width,height).Cell(cell);
-        void DrawInventory()
+        void DrawInventory(RealmInventoryLayout l)
         {
-            var p=Game.Progress;var l=new RealmInventoryLayout(W,H);
-            float tw=(W-20)/InventoryFilters.Length;
+            var p=Game.Progress;
             for(int i=0;i<InventoryFilters.Length;i++){
-                int f=i;Btn(new Rect(10+i*tw,45,tw-3,40),InventoryFilters[i],()=>{inventoryFilter=f;page=0;selected=null;},inventoryFilter==i);
+                int f=i;Btn(l.Filter(i),InventoryFilters[i],()=>{inventoryFilter=f;page=0;selected=null;},inventoryFilter==i);
             }
             var bag=p.Inventory.Where(v=>v.Value>0&&RealmEconomy.Catalog.ContainsKey(v.Key)).Where(v=>{
                 var item=RealmEconomy.Catalog[v.Key];return inventoryFilter==0||inventoryFilter==1&&p.IsEquipped(v.Key)||inventoryFilter==2&&item.Attack>0||inventoryFilter==3&&item.Defense>0&&item.Attack<=0||inventoryFilter==4&&item.Category=="supply"||inventoryFilter==5&&item.Category=="material";
             }).OrderByDescending(v=>p.IsEquipped(v.Key)).ThenByDescending(v=>RealmEconomy.Catalog[v.Key].BasePrice).ThenBy(v=>v.Key,StringComparer.Ordinal).ToArray();
             int per=l.PerPage;page=Mathf.Clamp(page,0,Mathf.Max(0,(bag.Length-1)/per));
-            for(int i=0;i<per;i++){var r=l.Cell(i);int idx=page*per+i;if(idx<bag.Length)ItemTile(r,bag[idx].Key,bag[idx].Value);else Paint(r,new Color(.11f,.17f,.23f,.55f));}
-            var pg=l.Pager;Btn(new Rect(pg.x,pg.y,53,pg.height),"◀",()=>page=Mathf.Max(0,page-1));Btn(new Rect(pg.x+58,pg.y,53,pg.height),"▶",()=>page=Mathf.Min(Mathf.Max(0,(bag.Length-1)/per),page+1));
-            GUI.Label(new Rect(pg.x+117,pg.y+3,Mathf.Max(20,pg.width-119),pg.height-5),(page+1)+"/"+Mathf.Max(1,(bag.Length+per-1)/per)+" · "+bag.Length+" видов",text);
+            for(int i=0;i<per;i++){var r=l.Cell(i);int idx=page*per+i;if(idx<bag.Length)ItemTile(l,r,bag[idx].Key,bag[idx].Value);else Paint(r,new Color(.11f,.17f,.23f,.55f));}
+            Btn(l.Prev,"◀",()=>page=Mathf.Max(0,page-1));Btn(l.Next,"▶",()=>page=Mathf.Min(Mathf.Max(0,(bag.Length-1)/per),page+1));
+            GUI.Label(l.PagerInfo,(page+1)+"/"+Mathf.Max(1,(bag.Length+per-1)/per)+" · "+bag.Length+" видов",inventorySmall);
             DrawHero(l,p);DrawItemDetails(l,p);
         }
         void DrawHero(RealmInventoryLayout l,DemoProgress p)
@@ -150,8 +166,8 @@ namespace SealUnity
             Paint(l.Hero,new Color(.075f,.12f,.18f));Paint(l.Model,new Color(.041f,.076f,.121f));
             if(preview!=null&&preview.Texture)GUI.DrawTexture(l.Model,preview.Texture,ScaleMode.ScaleToFit,false);
             else GUI.Label(l.Model,"Предпросмотр героя",inventorySmall);
-            float rotate=24;Btn(new Rect(l.Model.x+2,l.Model.yMax-rotate-2,rotate,rotate),"‹",()=>preview?.Rotate(-35));Btn(new Rect(l.Model.xMax-rotate-2,l.Model.yMax-rotate-2,rotate,rotate),"›",()=>preview?.Rotate(35));
-            if(p.Character!=null){var c=p.Character;var s=l.Stats;float row=Mathf.Min(l.Tall?23:15f,s.height/9);
+            Btn(l.RotateLeft,"‹",()=>preview?.Rotate(-35));Btn(l.RotateRight,"›",()=>preview?.Rotate(35));
+            if(p.Character!=null){var c=p.Character;var s=l.Stats;float row=Mathf.Min(l.LargeTargets?l.StatFont+3:15f,s.height/9);
                 string[] lines={Game.ActiveName??"Герой",RealmRules.ClassName(c.Class)+" · ур. "+p.Level,
                     "Сила "+c.Strength+" · Ловк "+c.Agility+"", "Разум "+c.Intellect+" · Чутьё "+c.Awareness,
                     "HP "+p.Hp+"/"+p.MaxHp+"  MP "+p.Mana+"/"+p.MaxMana,
@@ -170,9 +186,20 @@ namespace SealUnity
             Paint(r,new Color(.12f,.22f,.30f));
             if(id!=null&&RealmEconomy.Catalog.TryGetValue(id,out var item)){
                 var art=ItemArt(item);float d=Mathf.Min(r.height-4,38);if(art)GUI.DrawTexture(new Rect(r.x+2,r.y+2,d,d),art,ScaleMode.ScaleToFit,true);
-                GUI.Label(new Rect(r.x+d+4,r.y+1,r.width-d-5,r.height-2),item.Name,cellName);
+                GUI.Label(new Rect(r.x+d+4,r.y+1,r.width-d-5,r.height-2),RealmInventoryLayout.TileName(id,item.Name),cellName);
                 if(Game.Hero.TouchMode){if(Event.current.type==EventType.Repaint)taps.Add(new KeyValuePair<Rect,Action>(r,()=>selected=id));}else if(GUI.Button(r,GUIContent.none,GUIStyle.none))selected=id;
             }else GUI.Label(r,slot+" · пусто",cellName);
+        }
+        static void DrawFittedInventoryLabel(Rect r,string value,int baseSize,GUIStyle style,GUIContent content,ref float fittedWidth,ref int fittedBase,ref int fittedFont)
+        {
+            // Fit only when the item, condition/count or orientation changes.
+            // No per-frame new style or text object, no clipping long names.
+            if(content.text!=value||fittedWidth!=r.width||fittedBase!=baseSize){
+                content.text=value;fittedWidth=r.width;fittedBase=baseSize;
+                fittedFont=baseSize;style.fontSize=fittedFont;
+                while(fittedFont>10&&style.CalcSize(content).x>r.width){style.fontSize=--fittedFont;}
+            }
+            style.fontSize=fittedFont;GUI.Label(r,content,style);
         }
         void DrawItemDetails(RealmInventoryLayout l,DemoProgress p)
         {
@@ -182,17 +209,18 @@ namespace SealUnity
             }
             var gear=p.Crafting.Gear(selected,p.Inventory);var rarity=RealmInventoryArt.Rarity(item,gear);Paint(new Rect(d.x+3,d.y+3,3,d.height-6),rarity);
             bool usable=item.Attack>0||item.Defense>0||item.Healing>0;
-            float infoBottom=usable?l.Equip.y-1:d.yMax-4;
-            float iconSize=Mathf.Min(l.Tall?80:32,Mathf.Max(20,infoBottom-d.y-5));var art=ItemArt(item);
-            if(art)GUI.DrawTexture(new Rect(d.x+7,d.y+4,iconSize,iconSize),art,ScaleMode.ScaleToFit,true);
-            float left=d.x+iconSize+9,wide=d.xMax-left-3,line=l.Tall?20:14;
-            GUI.Label(new Rect(left,d.y+2,wide,line),item.Name+" ×"+n,inventoryHeading);
+            var art=ItemArt(item);if(art)GUI.DrawTexture(l.ItemIcon,art,ScaleMode.ScaleToFit,true);
+            DrawFittedInventoryLabel(l.ItemName,item.Name+" ×"+n,inventoryHeading.fontSize,inventoryItemTitle,itemTitleContent,ref fittedTitleWidth,ref fittedTitleBase,ref fittedTitleFont);
             string quality=RealmInventoryArt.Quality(item,gear)+(gear!=null?" +"+gear.Upgrade+" · "+gear.Durability+"%":"");
             int delta=item.Attack>0?(p.IsEquipped(selected)?-p.EquipmentAttack:p.Crafting.EffectiveAttack(selected,p.Inventory)-p.EquipmentAttack):item.Defense>0?(p.IsEquipped(selected)?-p.EquipmentDefense:p.Crafting.EffectiveDefense(selected,p.Inventory)-p.EquipmentDefense):0;
             string effect=item.Healing>0?"Лечение +"+item.Healing+" HP":item.Attack>0?"Атака "+(delta>=0?"+":"")+delta:item.Defense>0?"Защита "+(delta>=0?"+":"")+delta:item.Category=="supply"?"Припас · "+item.BasePrice+" марок":"Ресурс · "+item.BasePrice+" марок";
             var oldColor=GUI.color;if(delta!=0)GUI.color=delta>0?new Color(.60f,1,.65f):new Color(1,.58f,.52f);
-            GUI.Label(new Rect(left,d.y+line+2,wide,line),quality+" · "+effect,inventorySmall);GUI.color=oldColor;
-            if(l.Tall&&gear!=null)GUI.Label(new Rect(left,d.y+line*2+2,wide,line),gear.Broken?"Сломано: требуется ремонт":gear.Element!=CraftElement.None?"Руна: "+RuneLabel(gear.Element):"Без зачарования",inventorySmall);
+            GUI.Label(l.ItemEffect,effect,inventorySmall);GUI.color=oldColor;
+            if(gear!=null){
+                // Condition/enchantment must be visible in landscape too.
+                quality=gear.Broken?"Сломано · нужен ремонт":quality+(gear.Element!=CraftElement.None?" · "+RuneLabel(gear.Element):"");
+            }
+            DrawFittedInventoryLabel(l.ItemCondition,quality,inventorySmall.fontSize,inventoryCondition,itemConditionContent,ref fittedConditionWidth,ref fittedConditionBase,ref fittedConditionFont);
             if(usable){string id=selected;Btn(l.Equip,p.IsEquipped(id)?"Снять":item.Healing>0?"Использовать":"Экипировать",()=>{
                     if(p.ApplyItem(id)){Game.SetMessage("Предмет применён.");Game.SaveCharacter();RefreshInventoryPreview();if(!p.Inventory.TryGetValue(id,out int leftCount)||leftCount<=0)selected=null;}
                     else Game.SetMessage("Предмет сейчас не нужен.");
