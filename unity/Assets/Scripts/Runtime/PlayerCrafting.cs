@@ -276,7 +276,26 @@ namespace SealUnity
         public float WingLift(Kingdom origin,WingKind actual)
         {
             var w=WingGear(actual);
+            if(RealmRules.InnateFlight(origin))
+                return w==null||w.Broken?1f:1f+.08f*w.Upgrade;
             return w==null||w.Broken||!RealmRules.CanFly(origin,actual)?0f:1f+.08f*w.Upgrade;
+        }
+        // Natural wings are a racial ability, not consumable flight equipment.
+        // Old saves may contain worn/broken upgrades: keep them as-is, but
+        // their condition can never take away the underlying natural lift.
+        public bool CanTakeOff(Kingdom origin,WingKind actual,float stamina)
+            =>WingLift(origin,actual)>0&&(RealmRules.InnateFlight(origin)||stamina>=10);
+        public bool AdvanceFlight(Kingdom origin,WingKind actual,float seconds,ref float stamina,ref float wearElapsed)
+        {
+            if(RealmRules.InnateFlight(origin)){
+                wearElapsed=0;
+                stamina=Math.Min(100f,Math.Max(0f,stamina+seconds*13f));
+                return true;
+            }
+            stamina=Math.Max(0f,stamina-seconds*(8f-.8f*(WingGear(actual)?.Upgrade??0)));
+            wearElapsed+=seconds;
+            if(wearElapsed>15f){wearElapsed=0;WearWings(actual);}
+            return stamina>0&&WingLift(origin,actual)>0;
         }
         public int WingUpgradeFee(WingKind actual)
         {var w=WingGear(actual);return w==null||w.Upgrade>=5?0:18+12*(w.Upgrade+1);}

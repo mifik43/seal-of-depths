@@ -236,6 +236,23 @@ namespace SealUnity.Editor
             var disk=new Rect(8,8,90,90);
             if(!DemoHud.MapDotFits(disk,disk.center,4)||DemoHud.MapDotFits(disk,new Vector2(disk.xMin,disk.yMin),4)||DemoHud.MapDotFits(disk,new Vector2(disk.xMax,disk.center.y),4))
                 throw new InvalidOperationException("Minimap marker crosses circular clipping.");
+            // Run the same frame-domain flight update as the hero for a
+            // simulated hour, starting with a broken legacy wing and no stamina.
+            var flight=new PlayerCrafting();flight.SyncWing(WingKind.Light);flight.WearWings(WingKind.Light,100);
+            float flightStamina=0,flightWear=0;
+            if(!flight.CanTakeOff(Kingdom.Sky,WingKind.Light,flightStamina))
+                throw new InvalidOperationException("Natural flight zero-stamina takeoff failed.");
+            for(int frame=0;frame<216000;frame++)
+                if(!flight.AdvanceFlight(Kingdom.Sky,WingKind.Light,1f/60,ref flightStamina,ref flightWear))
+                    throw new InvalidOperationException("Natural flight prematurely landed.");
+            if(flightStamina!=100||flightWear!=0||flight.WingGear(WingKind.Light).Durability!=0)
+                throw new InvalidOperationException("Natural flight drained stamina or changed saved equipment.");
+            flight.SyncWing(WingKind.Heavy);flightStamina=100;flightWear=0;
+            if(!flight.AdvanceFlight(Kingdom.Underground,WingKind.Heavy,10,ref flightStamina,ref flightWear)||
+                flight.AdvanceFlight(Kingdom.Underground,WingKind.Heavy,6,ref flightStamina,ref flightWear)||
+                flight.WingGear(WingKind.Heavy).Durability!=99)
+                throw new InvalidOperationException("Equipped artificial flight lost exhaustion or wear.");
+            Debug.Log("Native flight smoke: innate flight lasts continuously without stamina or gear drain; equipment flight still exhausts and wears.");
             Debug.Log("Native mobile HUD smoke: circular clipped map, four circular illustrated navigation buttons, context labels, combat-only dodge/guard, separate left-side dialogue, 5 screen profiles.");
             var p=Resources.Load<DemoPalette>("Generated/DemoPalette");var root=new GameObject("Forge-native validation");
             try{
@@ -319,7 +336,7 @@ namespace SealUnity.Editor
             foreach(var realm in new[]{Kingdom.Earth,Kingdom.Water}){
                 var root=new GameObject("CI full labyrinth geometry "+realm);root.transform.position=new Vector3(11000+(int)realm*100,0,11000);
                 try{
-                    var gate=RealmDungeonArt.Build(root.transform,palette,realm);var layout=new RealmDungeonLayout(realm);
+                    var gate=RealmDungeonArt.Build(root.transform,palette,realm);RealmLandscapeSmoke.VerifyDungeonLights(root.transform,realm);var layout=new RealmDungeonLayout(realm);
                     Physics.SyncTransforms();
                     for(int z=0;z<RealmDungeonLayout.Rows;z++)for(int x=0;x<RealmDungeonLayout.Columns;x++){
                         var cell=new Vector2Int(x,z);
@@ -415,7 +432,7 @@ namespace SealUnity.Editor
 
             string output;
             BuildOptions options = BuildOptions.None;
-            PlayerSettings.bundleVersion = "0.24.0";
+            PlayerSettings.bundleVersion = "0.25.0";
             if (target == BuildTarget.Android)
             {
                 // Unique demo app ID: installing this must not overwrite
@@ -425,7 +442,7 @@ namespace SealUnity.Editor
                 PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
                 PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
                 PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevelAuto;
-                PlayerSettings.Android.bundleVersionCode = 24;
+                PlayerSettings.Android.bundleVersionCode = 25;
                 PlayerSettings.Android.useCustomKeystore = false;
                 EditorUserBuildSettings.buildAppBundle = false;
                 PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;

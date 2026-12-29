@@ -48,6 +48,7 @@ namespace SealUnity
         public float MaxAir=>Game.Progress.Character!=null?RealmRules.Breath(Game.Progress.Character.Origin)+Game.Progress.Crafting.AirBreathBonus:60;
         public bool Flying{get;private set;}
         public bool Swimming{get;private set;}
+        public bool InnateFlight=>Game.Progress.Character!=null&&RealmRules.InnateFlight(Game.Progress.Character.Origin);
         float flightHeight,swimHeight,airTick,creationInputBlockUntil,flightWear,airWear;
         bool landing;
         int ascendFinger=-1,descendFinger=-1;
@@ -81,7 +82,7 @@ namespace SealUnity
             if(Flying){landing=true;flightHeight=FloorHeight()+.13f;return;}
             if(!Game.CanFlyHere){Game.SetMessage("Здесь полёт невозможен.");return;}
             if(Game.Progress.Crafting.WingLift(c.Origin,c.Wings)<=0){Game.SetMessage("Нужны крылья достаточной подъёмной силы.");return;}
-            if(Stamina<10){Game.SetMessage("Мало сил для взлёта.");return;}
+            if(!Game.Progress.Crafting.CanTakeOff(c.Origin,c.Wings,Stamina)){Game.SetMessage("Мало сил для взлёта.");return;}
             Flying=true;landing=false;flightHeight=Mathf.Min(MaxFlightHeight,transform.position.y+1.6f*Game.Progress.Crafting.WingLift(c.Origin,c.Wings));vertical=0;
         }
         public void ApplyCharacter(RealmCharacter c)
@@ -305,9 +306,10 @@ namespace SealUnity
             if(Game.InWater)wanted*=Game.Progress.Character.Origin==Kingdom.Water?.92f:.72f;
             if(Flying){
                 var craft=Game.Progress.Crafting;var w=Game.Progress.Character.Wings;
-                Stamina=Mathf.Max(0,Stamina-Time.deltaTime*(8f-.8f*(craft.WingGear(w)?.Upgrade??0)));
-                flightWear+=Time.deltaTime;if(flightWear>15){flightWear=0;craft.WearWings(w);}
-                if(Stamina<=0||craft.WingLift(Game.Progress.Character.Origin,w)<=0){Flying=false;vertical=0;Game.SetMessage("Крылья устали. Посадка.");}
+                float stamina=Stamina;
+                bool sustained=craft.AdvanceFlight(Game.Progress.Character.Origin,w,Time.deltaTime,ref stamina,ref flightWear);
+                Stamina=stamina;
+                if(!sustained){Flying=false;vertical=0;Game.SetMessage("Крылья устали. Посадка.");}
             }else Stamina=Mathf.Clamp(Stamina+Time.deltaTime*(Running?-19f:13f),0,100);
             float dt=Mathf.Min(Time.deltaTime,.08f);
             if(Body.isGrounded&&vertical<0)vertical=-1.8f;

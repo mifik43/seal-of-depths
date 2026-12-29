@@ -113,7 +113,9 @@ namespace SealUnity
                 }
             }else{
                 var wings=Game.Progress.Character.Wings;var g=Craft.WingGear(wings);float x=12,lw=W*.47f;
-                GUI.Label(new Rect(x,101,lw,55),"Крылья: "+RealmRules.WingName(wings)+(g!=null?" +"+g.Upgrade+" · "+g.Durability+"%":"")+" · подъём "+Craft.WingLift(Game.Progress.Character.Origin,wings).ToString("0.00"),title);
+                bool innate=RealmRules.InnateFlight(Game.Progress.Character.Origin);
+                string condition=g==null?"":" +"+g.Upgrade+(innate?(g.Broken?" · усиление повреждено":""):" · "+g.Durability+"%");
+                GUI.Label(new Rect(x,101,lw,55),(innate?"Врождённый полёт: без истощения":"Крылья: "+RealmRules.WingName(wings))+condition+" · подъём "+Craft.WingLift(Game.Progress.Character.Origin,wings).ToString("0.00"),title);
                 GUI.Label(new Rect(x,157,lw,76),Need(Craft.WingUpgradeNeed(wings))+" · "+Craft.WingUpgradeFee(wings),text);
                 Btn(new Rect(x,236,lw*.49f,46),"Улучшить",()=>Report(Game.Progress.UpgradeWing(),"Крылья усилены."));
                 Btn(new Rect(x+lw*.51f,236,lw*.49f,46),"Ремонт",()=>Report(Game.Progress.RepairWing(),"Крылья восстановлены."));

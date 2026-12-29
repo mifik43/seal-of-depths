@@ -19,6 +19,7 @@ namespace SealUnity
             k==Kingdom.Underground&&c==RealmClass.Tank;
         public static int Bonus(Kingdom k,RealmClass c)=>Native(k,c)?10:0;
         public static float Breath(Kingdom k)=>k==Kingdom.Water?240:k==Kingdom.Sky?30:60;
+        public static bool InnateFlight(Kingdom k)=>k==Kingdom.Sky;
         public static bool CanSwim(Kingdom k)=>k!=Kingdom.Underground;
         public static int Weight(Kingdom k)=>k==Kingdom.Underground?3:k==Kingdom.Sky?1:2;
         public static bool CanFly(Kingdom realm,WingKind wing)=>(int)wing>=1&&(int)wing<=3&&(int)wing>=Weight(realm);
@@ -29,7 +30,7 @@ namespace SealUnity
             if(c==RealmClass.Healer||c==RealmClass.Shaman)return index==2||index==3?1:0;
             return index==(c==RealmClass.Duelist?1:c==RealmClass.Mage?2:0)?2:0;
         }
-        public static string Traits(Kingdom k)=>k==Kingdom.Sky?"Родные лучники и лекари · крылья · дыхание 30 с":k==Kingdom.Water?"Шаманы и фехтовальщики · дыхание 240 с":k==Kingdom.Underground?"Тяжёлые стражи · ходьба по дну · усиленные крылья":"Воины и маги · дыхание 60 с";
+        public static string Traits(Kingdom k)=>k==Kingdom.Sky?"Родные лучники и лекари · свободный полёт · дыхание 30 с":k==Kingdom.Water?"Шаманы и фехтовальщики · дыхание 240 с":k==Kingdom.Underground?"Тяжёлые стражи · ходьба по дну · усиленные крылья":"Воины и маги · дыхание 60 с";
         public static string Specialty(RealmClass c)=>c==RealmClass.Archer?"Дальний обычный выстрел":c==RealmClass.Healer?"Заклинание восстановления":c==RealmClass.Tank?"Дополнительное здоровье и защита":c==RealmClass.Duelist?"Быстрая лёгкая атака":c==RealmClass.Mage?"Усиленная боевая магия":c==RealmClass.Shaman?"Смешанная магия и лёгкое оружие":"Сильный удар в ближнем бою";
     }
     public sealed class RealmCharacter

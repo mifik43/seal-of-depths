@@ -10,6 +10,7 @@ namespace SealUnity
     {
         DemoBootstrap game;GameObject visual;Light sun;float sunIntensity,sunExposure;
         Color sunColor,ambientSky,ambientEquator,ambientGround,fog;
+        RealmLanternLighting lanterns;
         Material sky,cloudMaterial;Mesh bodyMesh,wingMesh,cloudMesh;RealmLocalWildlife ground;GameObject weather;readonly List<Transform> clouds=new List<Transform>();bool surface,water;int lastMinute=-1;
         readonly List<Transform> bodies=new List<Transform>(),left=new List<Transform>(),right=new List<Transform>();
         int perchState;float nextPerch,fleeUntil;Vector3 perchPoint,fleeDirection;
@@ -21,6 +22,7 @@ namespace SealUnity
         public bool IsNight=>surface&&game&&game.Economy!=null&&Daylight(game.Economy.GameMinutes)<.15f;
         public string ClockText=>game==null||game.Economy==null?"":(ClockMinute(game.Economy.GameMinutes)/60).ToString("00")+":"+(ClockMinute(game.Economy.GameMinutes)%60).ToString("00");
         public void Exit(){
+            lanterns?.Dispose();lanterns=null;
             if(sun){sun.intensity=sunIntensity;sun.color=sunColor;}
             if(sky&&sky.HasProperty("_Exposure"))sky.SetFloat("_Exposure",sunExposure);
             sun=null;sky=null;surface=false;water=false;
@@ -34,6 +36,7 @@ namespace SealUnity
             if(sky&&sky.HasProperty("_Exposure"))sunExposure=sky.GetFloat("_Exposure");
             ambientSky=RenderSettings.ambientSkyColor;ambientEquator=RenderSettings.ambientEquatorColor;ambientGround=RenderSettings.ambientGroundColor;fog=RenderSettings.fogColor;
             ground=new RealmLocalWildlife(game,palette,root);
+            lanterns=new RealmLanternLighting(owner.transform,root);
             if(surface){
                 weather=Geometry.Group("Traveling volumetric cloud cover",root,Vector3.zero);
                 cloudMesh=Cloud();
@@ -120,6 +123,7 @@ namespace SealUnity
         void Update(){
             if(!game||game.Economy==null)return;
             long time=game.Economy.GameMinutes;
+            if(game.Hero)lanterns?.Tick(game.Hero.transform.position,surface,Daylight(time),RealmEnvironmentArt.Quality,Time.deltaTime,Time.time);
             ground?.Tick(surface,water,IsNight);
             if(weather&&game.Hero){
                 var pos=game.Hero.transform.position;

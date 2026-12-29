@@ -49,6 +49,16 @@ class Program
    Check(p.Inventory["wood"]!=99&&p.Hp!=r.Hp&&p.Crafting.Gear("sword",p.Inventory).Durability==94,"restored object independent from original");
    save.Inventory[0].Count=99;Check(r.Inventory[save.Inventory[0].Item]!=99||save.Inventory[0].Item=="wood","DTO arrays not aliased to live hero");
   }
+  // Legacy Sky equipment reaches zero condition before this update; no
+  // save rewrite or free repair is required to regain its natural flight.
+  var oldSky=Hero(Kingdom.Sky,RealmClass.Tank);
+  Check(oldSky.Crafting.WearWings(WingKind.Light,100),"legacy broken native wing fixture");
+  var oldSkySave=Copy(oldSky.ExportState());var loadedSky=DemoProgress.RestoreState(oldSkySave);
+  float oldStamina=0,oldWear=0;
+  Check(loadedSky!=null&&Sig(loadedSky.ExportState())==Sig(oldSkySave)&&loadedSky.Crafting.WingGear(WingKind.Light).Durability==0&&loadedSky.Crafting.CanTakeOff(Kingdom.Sky,WingKind.Light,oldStamina)&&loadedSky.Crafting.AdvanceFlight(Kingdom.Sky,WingKind.Light,30,ref oldStamina,ref oldWear),"legacy JSON preserved, Sky Tank can still fly");
+  var oldEarth=Hero(Kingdom.Earth,RealmClass.Warrior);oldEarth.Reward(0,100);oldEarth.BuyWings(WingKind.Royal);oldEarth.Crafting.WearWings(WingKind.Royal,100);
+  var oldEarthSave=Copy(oldEarth.ExportState());var loadedEarth=DemoProgress.RestoreState(oldEarthSave);
+  Check(loadedEarth!=null&&Sig(loadedEarth.ExportState())==Sig(oldEarthSave)&&!loadedEarth.Crafting.CanTakeOff(Kingdom.Earth,WingKind.Royal,100),"legacy broken equipment remains broken for non-native flight");
   var talents=Hero(Kingdom.Earth,RealmClass.Mage);
   Check(!talents.LearnTalent(-1)&&!talents.LearnTalent(1)&&!talents.LearnTalent(12),"invalid and unearned circular talent rejected");
   talents.Reward(1300,0);

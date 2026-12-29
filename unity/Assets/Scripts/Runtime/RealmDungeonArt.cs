@@ -110,11 +110,13 @@ namespace SealUnity
                 Profile("Jade bell pedestal",r,at,p.ivory,16,
                     new Vector2(.42f,0),new Vector2(.30f,.18f),new Vector2(.16f,.66f),new Vector2(.35f,.86f));
                 Geometry.Ball("Aerial route pearl",r,at+V(0,1.08f,0),V(.39f,.39f,.39f),p.glow);
+                RealmLanternSource.Place(r,at+V(0,1.08f,0),RealmLanternKind.SkyPearl);
             }else if(realm==Kingdom.Water)Coral(r,at,p,motif%3==0);
             else{
                 Profile("Faceted ember mineral",r,at,p.imperialGold,7,
                     new Vector2(.31f,0),new Vector2(.39f,.28f),new Vector2(.25f,.76f),new Vector2(.02f,1.16f));
                 Geometry.Ball("Warm forge jewel",r,at+V(.34f,.15f,.31f),V(.24f,.27f,.24f),p.glow);
+                RealmLanternSource.Place(r,at+V(.34f,.15f,.31f),RealmLanternKind.Ember);
             }
         }
 
@@ -126,11 +128,7 @@ namespace SealUnity
             light.color=realm==Kingdom.Water?new Color(.39f,.72f,.91f):realm==Kingdom.Sky?new Color(.83f,.92f,1):new Color(1,.83f,.67f);
             light.intensity=realm==Kingdom.Underground?.92f:1.04f;light.shadows=LightShadows.Hard;
             // Keep realtime light count bounded independently of maze size.
-            foreach(int side in new[]{-1,1}){
-                var l=Geometry.Group("Boss chamber ambient glow",r,V(side*8f,2.6f,RealmDungeonLayout.Boss.z)).AddComponent<Light>();
-                l.type=LightType.Point;l.color=realm==Kingdom.Water?new Color(.17f,.71f,.91f):new Color(1,.56f,.25f);
-                l.intensity=1.30f;l.range=8f;l.shadows=LightShadows.None;
-            }
+            foreach(int side in new[]{-1,1})RealmLanternSource.Place(r,V(side*8f,2.6f,RealmDungeonLayout.Boss.z),realm==Kingdom.Water?RealmLanternKind.HallWater:RealmLanternKind.HallWarm);
             if(realm==Kingdom.Water&&p.causticOverlay){
                 var overlay=Geometry.MeshObject("Moving seabed light across the full labyrinth",r,V(0,.047f,0),
                     Geometry.Terrain(Width-.25f,Depth-.25f,3,3,(x,z)=>0,.5f),p.causticOverlay);
@@ -199,6 +197,7 @@ namespace SealUnity
                 new Vector2(.42f,0),new Vector2(.38f,.16f),new Vector2(.14f,.38f),
                 new Vector2(.16f,.98f),new Vector2(.44f,1.13f),new Vector2(.49f,1.29f),new Vector2(.34f,1.37f));
             Geometry.Ball("Glowing lantern heart",root,at+V(0,1.43f,0),V(.48f,.49f,.48f),p.glow);
+            RealmLanternSource.Place(root,at+V(0,1.43f,0),RealmLanternKind.Brazier);
             Profile("Finial lantern cap",root,at+V(0,1.68f,0),p.imperialGold,12,
                 new Vector2(.31f,0),new Vector2(.22f,.13f),new Vector2(.02f,.25f));
         }
@@ -318,6 +317,7 @@ namespace SealUnity
                     new Vector2(1.01f,0),new Vector2(1.23f,.25f),new Vector2(1.15f,.56f),
                     new Vector2(.75f,.95f),new Vector2(.25f,1.18f),new Vector2(.025f,1.44f));
                 Geometry.Ball("Pearlescent seal finial",n,V(0,2.95f,0),V(.35f,.35f,.35f),p.glow);
+                RealmLanternSource.Place(n,V(0,2.95f,0),RealmLanternKind.WaterPearl);
                 ColliderBox(n,V(0,.85f,0),V(1.85f,1.7f,1.85f));
             }
         }
@@ -330,6 +330,7 @@ namespace SealUnity
                 new Vector2(1.23f,2.08f),new Vector2(.88f,2.53f),new Vector2(.72f,3.16f),
                 new Vector2(.76f,3.35f),new Vector2(.65f,3.45f));
             Geometry.Box("Molten iron aperture",n,V(0,.94f,-1.26f),V(1.34f,1.35f,.15f),p.glow);
+            RealmLanternSource.Place(n,V(0,.94f,-1.43f),RealmLanternKind.Ember);
             Geometry.MeshObject("Reinforced bronze furnace arch",n,V(0,1.28f,-1.39f),
                 ImperialArt.ArchTrim(.86f,.20f,.22f),p.imperialGold);
             Profile("Metal furnace belt",n,V(0,2.08f,0),p.steel,24,

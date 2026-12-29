@@ -76,6 +76,7 @@ namespace SealUnity
             var n=Geometry.Group("Cast iron street lantern",root,at).transform;
             Tailored("Cast iron fluted post",n,Vector3.zero,new[]{new Vector2(.23f,0),new Vector2(.24f,.11f),new Vector2(.13f,.19f),new Vector2(.10f,.45f),new Vector2(.07f,2.38f),new Vector2(.16f,2.50f)},1,p.dark,.12f);
             Tailored("Amber glass",n,V(0,2.48f,0),new[]{new Vector2(.15f,0),new Vector2(.22f,.33f),new Vector2(.19f,.51f)},1,p.glow);
+            RealmLanternSource.Place(n,V(0,2.76f,0),RealmLanternKind.Street);
             Tailored("Decorative lamp cap",n,V(0,2.99f,0),new[]{new Vector2(.26f,0),new Vector2(.20f,.09f),new Vector2(.11f,.19f),new Vector2(.02f,.29f)},1,p.dark);
             for(int i=0;i<4;i++){float a=i*Mathf.PI/2;Geometry.Cylinder("Lamp cage",n,V(Mathf.Cos(a)*.19f,2.76f,Mathf.Sin(a)*.19f),.018f,.55f,p.dark);}
         }

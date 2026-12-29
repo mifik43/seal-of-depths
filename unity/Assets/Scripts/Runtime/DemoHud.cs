@@ -539,8 +539,10 @@ namespace SealUnity
             else if(p.Level>lastLevel){lastLevel=p.Level;levelUntil=Time.unscaledTime+5;}
             if(Time.unscaledTime<levelUntil)GUI.Label(new Rect(w*.5f-140,h*.28f,280,29),"НОВЫЙ УРОВЕНЬ · "+p.Level+"  ✦",title);
             if(Game.InWater)CompactBar(new Rect(w*.50f-72,76,144,15),Game.Hero.Air,Game.Hero.MaxAir,new Color(.20f,.75f,.89f,.92f),"Воздух "+Mathf.CeilToInt(Game.Hero.Air)+" с");
+            bool naturalFlight=Game.Hero.Flying&&Game.Hero.InnateFlight&&!Game.InWater;
+            if(naturalFlight)GUI.Label(new Rect(w*.5f-90,76,180,18),"Полёт без расхода сил",micro);
             if(Game.InCombatZone&&Game.Hero.NearEnemy){
-                var e=Game.Hero.NearEnemy;var er=new Rect(w*.5f-90,Game.InWater?94:76,180,28);
+                var e=Game.Hero.NearEnemy;var er=new Rect(w*.5f-90,Game.InWater||naturalFlight?94:76,180,28);
                 GUI.Label(new Rect(er.x,er.y,er.width,15),e.Title+(e.Armoured?" · БРОНЯ":e.WindingUp?" !!":""),micro);
                 CompactBar(new Rect(er.x+5,er.y+15,er.width-10,12),e.Hp,e.MaxHp,new Color(.73f,.16f,.23f,.90f),e.Hp+"/"+e.MaxHp);
             }

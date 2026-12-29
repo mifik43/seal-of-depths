@@ -51,6 +51,26 @@ class Program
   }
   Check(c.RuneEffect("sword",bag,true).Heal==2,"ward actual healing");
   bag.Remove("sword");c.ForgetMissingGear(bag);bag["sword"]=1;Check(c.Gear("sword",bag).Element==CraftElement.None,"sold last bound copy loses rune");
+  // Same flight update used by FirstPersonHero on every rendered frame.
+  foreach(var kind in new[]{WingKind.Light,WingKind.Royal,WingKind.Heavy}){
+   var innate=new PlayerCrafting();innate.SyncWing(kind);float stamina=0,wear=14.9f;
+   Check(innate.CanTakeOff(Kingdom.Sky,kind,0),"native takeoff with zero stamina "+kind);
+   bool sustained=true;
+   for(int frame=0;frame<216000;frame++)
+    sustained&=innate.AdvanceFlight(Kingdom.Sky,kind,1f/60,ref stamina,ref wear);
+   Check(sustained&&stamina==100&&wear==0&&innate.WingGear(kind).Durability==100,"one continuous hour native flight, no gear wear "+kind);
+   innate.WearWings(kind,100);stamina=0;
+   Check(innate.WingLift(Kingdom.Sky,kind)==1&&innate.CanTakeOff(Kingdom.Sky,kind,stamina)&&innate.AdvanceFlight(Kingdom.Sky,kind,60,ref stamina,ref wear),"old broken equipment cannot disable natural flight "+kind);
+  }
+  foreach(var origin in new[]{Kingdom.Earth,Kingdom.Water,Kingdom.Underground}){
+   var gear=new PlayerCrafting();gear.SyncWing(WingKind.Heavy);float stamina=100,wear=0;
+   Check(!gear.CanTakeOff(origin,WingKind.Heavy,9)&&gear.CanTakeOff(origin,WingKind.Heavy,10),"bought wing takeoff threshold "+origin);
+   Check(gear.AdvanceFlight(origin,WingKind.Heavy,10,ref stamina,ref wear)&&stamina==20,"bought wing stamina drains "+origin);
+   Check(!gear.AdvanceFlight(origin,WingKind.Heavy,6,ref stamina,ref wear)&&stamina==0&&gear.WingGear(WingKind.Heavy).Durability==99,"bought wing exhaustion lands and wears "+origin);
+   gear.WearWings(WingKind.Heavy,99);stamina=100;
+   Check(!gear.CanTakeOff(origin,WingKind.Heavy,stamina)&&!gear.AdvanceFlight(origin,WingKind.Heavy,1,ref stamina,ref wear),"broken bought wing cannot fly "+origin);
+  }
+  Check(RealmRules.Breath(Kingdom.Sky)==30&&RealmRules.Breath(Kingdom.Water)==240&&!RealmRules.CanSwim(Kingdom.Underground),"breath and swimming unaffected");
   Check(c.WingLift(Kingdom.Underground,WingKind.Light)==0&&c.WingLift(Kingdom.Sky,WingKind.Light)==1,"origin lift gating");
   Check(!c.TryUpgradeWings(Kingdom.Underground,WingKind.Light,bag,ref gold),"upgrade does not bypass weight");
   for(int i=0;i<5;i++){Fill(bag,c.WingUpgradeNeed(WingKind.Heavy));Check(c.TryUpgradeWings(Kingdom.Underground,WingKind.Heavy,bag,ref gold),"wing upgrade "+i);}
