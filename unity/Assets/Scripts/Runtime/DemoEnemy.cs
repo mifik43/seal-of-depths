@@ -88,6 +88,17 @@ namespace SealUnity
             e.warning.SetActive(false);
             return e;
         }
+        // Collider dimensions are authoritative; wolves, dragons and tall
+        // guardians do not have the same head/chest offset.
+        public Vector3 CombatPoint(Vector3 from){
+            var c=transform.TransformPoint(body.center);float line=Mathf.Max(0,body.height*.5f-body.radius);
+            return new Vector3(c.x,Mathf.Clamp(from.y,c.y-line,c.y+line),c.z);
+        }
+        public Vector3 CombatCenter=>transform.TransformPoint(body.center);
+        public float CombatDistance(Vector3 from){
+            var c=CombatCenter;float dx=from.x-c.x,dz=from.z-c.z;
+            return RealmCombatReach.SurfaceDistance(Mathf.Sqrt(dx*dx+dz*dz),from.y-c.y,body.radius,body.height);
+        }
         public Vector3 HomePosition=>home;
         public bool WildPredator=>species=="wolf";
         public void RespawnAtHome(){
@@ -119,7 +130,8 @@ namespace SealUnity
             Vector3 delta=hero.transform.position-transform.position;float altitude=Mathf.Abs(delta.y);delta.y=0;
             bool night=game.Atmosphere&&game.Atmosphere.IsNight&&species!="ram"&&!Boss;
             float distance=delta.magnitude;float reach=species=="dragon"?2.9f:RealmBoss==Kingdom.Earth?3.2f:RealmBoss==Kingdom.Water?2.8f:2.25f;bool visible=distance<(night?10.8f:9f)&&game.ClearSight(transform.position+Vector3.up*(body.height*.69f),hero.AimOrigin,transform,hero.transform);
-            if(visible&&species!="ram")Aggro=true;
+            if(visible&&species!="ram"&&game.InCombatZone)Aggro=true;
+            if(!game.InCombatZone){Aggro=false;windup=0;}
             if(distance>15||Boss&&RealmBoss.HasValue&&game.IsRealmDungeon&&hero.transform.position.z<RealmDungeonLayout.EndOfMaze){Aggro=false;windup=0;}
             bool chasing=Aggro&&!game.Progress.Defeated;
             Vector3 goal=chasing?hero.transform.position:home+new Vector3(Mathf.Sin(age*.6f)*1.3f,0,Mathf.Cos(age*.6f)*.8f);

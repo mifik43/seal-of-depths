@@ -161,6 +161,15 @@ class Program
    Check(pages.All(x=>!char.IsHighSurrogate(x[x.Length-1])&&!char.IsLowSurrogate(x[0])),"unicode intact "+width);
   }
   journal.Clear();Check(journal.Events.Count==0&&journal.Dialogue.Count==0&&journal.Latest==null,"character switch clears private session history");
+  Check(RealmCombatReach.SurfaceDistance(3.05f,0,.33f,1.8f)<RealmCombatReach.Melee,"actual capsule edge within reach");
+  Check(RealmCombatReach.SurfaceDistance(2.2f,1.05f,.32f,.9f)<RealmCombatReach.Melee,"short monster can be struck near ground");
+  Check(RealmCombatReach.SurfaceDistance(2.2f,8,.32f,.9f)>RealmCombatReach.Melee,"no melee through altitude");
+  Check(RealmCombatReach.Facing(0,false,true,true)&&!RealmCombatReach.Facing(0,false,false,true),"touch explicit lock only");
+  Check(RealmCombatReach.Facing(0,true,false,false)&&!RealmCombatReach.Facing(-1,false,true,false),"tactical full arc only");
+  Check(RealmCombatReach.AttackRange(RealmClass.Archer,false)==10&&RealmCombatReach.AttackRange(RealmClass.Warrior,true)==9,"class-specific reach");
+  Check(RealmCombatReach.ApproachAllowed(true,false,false,false,true,8,2.9f)&&!RealmCombatReach.ApproachAllowed(true,false,true,false,true,8,2.9f),"manual movement overrides auto approach");
+  Check(!RealmCombatReach.ApproachAllowed(true,false,false,false,false,8,2.9f)&&!RealmCombatReach.ApproachAllowed(true,true,false,false,true,8,2.9f),"no auto approach through obstruction or peace zone");
+  Check(!RealmCombatReach.ApproachAllowed(true,false,false,true,true,8,2.9f)&&!RealmCombatReach.ApproachAllowed(true,false,false,false,true,20,2.9f),"flight and cap respected");
   Console.WriteLine($"REALM SAVE DOMAIN {checks-failures}/{checks} passed ({failures} failed)");Environment.ExitCode=failures==0?0:1;
  }
 }

@@ -55,7 +55,7 @@ namespace SealUnity
         public string HeightCaption=>Game.InWater?"Глубина "+Mathf.Max(0,4.2f-transform.position.y).ToString("0.0")+" м":"Высота "+Mathf.Max(0,transform.position.y).ToString("0.0")+" м";
         float FloorHeight()=>Game.IsEarthWildland?Game.Stream.FloorAt(transform.position.x,transform.position.z):Game.Area==DemoArea.Forest?ImperialFrontier.Height(transform.position.x-200,transform.position.z):Game.Area==DemoArea.Town?DemoWorld.Height(transform.position.x,transform.position.z):0;
         float MaxFlightHeight=>Game.Area==DemoArea.Town||Game.Area==DemoArea.Forest?3f:Game.IsMinorTown?5f:12f;
-        public void ClearInput(){moveFinger=lookFinger=attackFinger=ascendFinger=descendFinger=-1;moveVector=Vector2.zero;lookTravel=0;horizontalVelocity=Vector3.zero;}
+        public void ClearInput(){moveFinger=lookFinger=attackFinger=ascendFinger=descendFinger=-1;moveVector=Vector2.zero;lookTravel=0;horizontalVelocity=Vector3.zero;approachTarget=null;}
         void VerticalCommand(int direction,float step)
         {
             if(direction==0||!CanAdjustHeight)return;
@@ -115,13 +115,13 @@ namespace SealUnity
         public DemoEnemy LockedEnemy {get;private set;}
         readonly List<DemoEnemy> targetChoices=new List<DemoEnemy>();
         public void CycleTarget(){
-            targetChoices.Clear();foreach(var enemy in Game.VisibleEnemies())targetChoices.Add(enemy);
+            approachTarget=null;targetChoices.Clear();foreach(var enemy in Game.VisibleEnemies())targetChoices.Add(enemy);
             targetChoices.Sort((a,b)=>Vector3.SqrMagnitude(transform.position-a.transform.position).CompareTo(Vector3.SqrMagnitude(transform.position-b.transform.position)));
             if(targetChoices.Count==0){LockedEnemy=null;aimAssist=false;Game.SetMessage("Нет видимых целей.");return;}
             int next=targetChoices.IndexOf(LockedEnemy)+1;
             LockedEnemy=next>=targetChoices.Count?null:targetChoices[next];if(!LockedEnemy)aimAssist=false;
             if(LockedEnemy&&!Tactical){
-                var d=LockedEnemy.transform.position+Vector3.up-AimOrigin;
+                var d=LockedEnemy.CombatPoint(AimOrigin)-AimOrigin;
                 if(d.sqrMagnitude>.01f){var aim=Quaternion.LookRotation(d);assistYaw=aim.eulerAngles.y;assistPitch=Mathf.Clamp(Mathf.DeltaAngle(0,aim.eulerAngles.x),-82,82);aimAssist=true;}
             }
         }
@@ -132,10 +132,10 @@ namespace SealUnity
             if(!Tactical)return;
             DemoEnemy nearest=null;float best=Screen.height*.095f;
             foreach(var e in Game.VisibleEnemies()){
-                var q=Eyes.WorldToScreenPoint(e.transform.position+Vector3.up*(e.Boss?1.5f:1.05f));
+                var q=Eyes.WorldToScreenPoint(e.CombatCenter);
                 if(q.z<=0)continue;float d=Vector2.Distance(pos,new Vector2(q.x,q.y));if(d<best){best=d;nearest=e;}
             }
-            LockedEnemy=nearest;
+            approachTarget=null;LockedEnemy=nearest;
         }
         public bool Guarding => guard>0;
         public bool Dodging => dodge>0;
@@ -145,6 +145,7 @@ namespace SealUnity
         bool aimAssist;float assistYaw,assistPitch;
         float speed,vertical,swing;
         int moveFinger=-1,lookFinger=-1,attackFinger=-1;
+        DemoEnemy approachTarget;bool approachMagic;float approachUntil,nextApproachAt;
         Vector2 moveOrigin,moveVector;
         public Vector2 TouchJoystick=>moveVector;
         public static FirstPersonHero Create(DemoBootstrap game,DemoPalette palette)
@@ -226,7 +227,13 @@ namespace SealUnity
             }
             weapon.gameObject.SetActive(false);
         }
-        public void Face(Vector3 target){var d=target-transform.position;d.y=0;if(d.sqrMagnitude>.001f){attackFacing=Quaternion.LookRotation(d);faceAttack=true;}}
+        public void Face(Vector3 target){
+            if(!Tactical&&TouchMode){
+                var aim=target-AimOrigin;if(aim.sqrMagnitude>.001f){var q=Quaternion.LookRotation(aim);assistYaw=q.eulerAngles.y;assistPitch=Mathf.Clamp(Mathf.DeltaAngle(0,q.eulerAngles.x),-82,82);aimAssist=true;}
+                return;
+            }
+            var d=target-transform.position;d.y=0;if(d.sqrMagnitude>.001f){attackFacing=Quaternion.LookRotation(d);faceAttack=true;}
+        }
         public void Teleport(Vector3 at,float yaw)
         {
             cutaway.Reset();Body.enabled=false;transform.SetPositionAndRotation(at,Quaternion.Euler(0,yaw,0));Body.enabled=true;
@@ -267,12 +274,27 @@ namespace SealUnity
             look*=RealmControlSettings.Sensitivity;if(RealmControlSettings.InvertY)look.y=-look.y;
             if(Tactical){targetOrbit+=look.x;orbit=Mathf.LerpAngle(orbit,targetOrbit,1-Mathf.Exp(-Time.deltaTime*15));}
             else{
-                if(look.sqrMagnitude>.02f){aimAssist=false;LockedEnemy=null;}
+                if(look.sqrMagnitude>.02f){aimAssist=false;LockedEnemy=null;approachTarget=null;}
                 if(aimAssist&&LockedEnemy){transform.rotation=Quaternion.RotateTowards(transform.rotation,Quaternion.Euler(0,assistYaw,0),Time.deltaTime*650);Pitch=Mathf.MoveTowards(Pitch,assistPitch,Time.deltaTime*460);
                     if(Quaternion.Angle(transform.rotation,Quaternion.Euler(0,assistYaw,0))<1&&Mathf.Abs(Pitch-assistPitch)<1)aimAssist=false;
                 }else{transform.Rotate(0,look.x,0);Pitch=Mathf.Clamp(Pitch-look.y,-82,82);}
             }
 
+            // Mobile attack can request a short, collision-respecting approach.
+            // Movement and camera gestures always override the assistance.
+            if(approachTarget){
+                bool manual=movement.sqrMagnitude>.04f||look.sqrMagnitude>.02f;
+                if(manual||Dodging||Guarding||Flying||Swimming||!Game.InCombatZone||approachTarget.Dead||!approachTarget.gameObject.activeInHierarchy||!Game.EnemyVisible(approachTarget)||Time.unscaledTime>approachUntil){
+                    approachTarget=null;nextApproachAt=Time.unscaledTime+.55f;
+                }else if(approachTarget.CombatDistance(AimOrigin)<=RealmCombatReach.AttackRange(Game.Progress.Character.Class,approachMagic)){
+                    movement=Vector2.zero;
+                    if(attackCooldown<=0){bool magic=approachMagic;approachTarget=null;Attack(magic);}
+                }else{
+                    Vector3 delta=approachTarget.transform.position-transform.position;delta.y=0;
+                    Vector3 relative=(Tactical?Quaternion.Inverse(Quaternion.Euler(0,orbit,0)):Quaternion.Inverse(transform.rotation))*delta.normalized;
+                    movement=new Vector2(relative.x,relative.z)*.82f;
+                }
+            }
             movement=Vector2.ClampMagnitude(movement,1);
             Running=movement.sqrMagnitude>.01f && Stamina>3 && (Input.GetKey(KeyCode.LeftShift)||Input.GetKey(KeyCode.RightShift)||(TouchMode&&(RunRequested||RealmControlSettings.AutoSprint&&movement.magnitude>.95f)));
             float wanted=Running?6.0f:3.3f;
@@ -400,18 +422,37 @@ namespace SealUnity
         public void Attack(bool magic)
         {
             if(attackCooldown>0||Game.Progress.Defeated||Game.Hud.MenuOpen)return;
-            float cost=Game.Progress.Character?.Class==RealmClass.Duelist?7:10;
+            var cls=Game.Progress.Character.Class;bool healing=magic&&cls==RealmClass.Healer;
+            float range=RealmCombatReach.AttackRange(cls,magic);
+            var enemy=healing?null:Game.FindEnemy(range,true);
+            if(TouchMode&&!healing&&Game.InCombatZone&&!enemy){
+                var candidate=Game.FindEnemy(RealmCombatReach.Acquire,true);
+                bool manual=moveFinger>=0&&moveVector.sqrMagnitude>.04f;
+                if(candidate&&Time.unscaledTime>=nextApproachAt&&RealmCombatReach.ApproachAllowed(TouchMode,!Game.InCombatZone,manual,Flying||Swimming,Game.EnemyVisible(candidate),candidate.CombatDistance(AimOrigin),range)){
+                    if(approachTarget!=candidate||approachMagic!=magic){
+                        LockedEnemy=candidate;approachTarget=candidate;approachMagic=magic;approachUntil=Time.unscaledTime+5f;
+                        Game.SetMessage("Приближаюсь к "+candidate.Title+".");
+                    }
+                    return;
+                }
+                // Failed targeting no longer spends stamina or mana.
+                Game.SetMessage(Game.AttackFailure(range));return;
+            }
+            if(TouchMode&&!healing&&enemy)LockedEnemy=enemy;
+            approachTarget=null;
+            float cost=cls==RealmClass.Duelist?7:10;
             if(!magic&&Stamina<cost)return;
             if(magic&&!Game.Progress.SpendMana(12)){Game.SetMessage("Мало маны.");return;}
             if(!magic)Stamina=Mathf.Max(0,Stamina-cost);
-            attackCooldown=RealmCombatRules.AttackCooldown(Game.Progress.Character.Agility,Game.Progress.Character.Class==RealmClass.Duelist,magic)*Game.Progress.TalentAttackScale;lastCooldown=attackCooldown;var cls=Game.Progress.Character.Class;
+            attackCooldown=RealmCombatRules.AttackCooldown(Game.Progress.Character.Agility,cls==RealmClass.Duelist,magic)*Game.Progress.TalentAttackScale;lastCooldown=attackCooldown;
             swingDuration=Mathf.Min(attackCooldown*.95f,cls==RealmClass.Tank?.48f:cls==RealmClass.Duelist?.27f:cls==RealmClass.Mage||cls==RealmClass.Healer||cls==RealmClass.Shaman?.44f:.36f);
             swing=swingDuration;guard=0;
-            Game.Attack(magic);
+            Game.Attack(magic,enemy);
         }
-        public void Guard(){if(Stamina>=8&&!Dodging){Stamina-=8;guard=1.5f;}}
+        public void Guard(){approachTarget=null;if(Stamina>=8&&!Dodging){Stamina-=8;guard=1.5f;}}
         public void Dodge()
         {
+            approachTarget=null;
             float cost=Mathf.Max(2,RealmCombatRules.DodgeCost(Game.Progress.Character.Agility)-Game.Progress.TalentDodgeDiscount);if(Stamina<cost||Dodging)return;
             Stamina-=cost;guard=0;dodge=RealmCombatRules.DodgeDuration(Game.Progress.Character.Agility);
             dodgeDirection=moveVector.sqrMagnitude>.04f?(Tactical?Quaternion.Euler(0,orbit,0)*new Vector3(moveVector.x,0,moveVector.y):transform.right*moveVector.x+transform.forward*moveVector.y).normalized:-transform.forward;

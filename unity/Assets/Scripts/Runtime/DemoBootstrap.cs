@@ -511,42 +511,64 @@ namespace SealUnity
                 return false;
             }
         }
+        bool ValidEnemy(DemoEnemy e)=>e&&!e.Dead&&e.gameObject.activeInHierarchy;
+        public bool EnemyVisible(DemoEnemy e){
+            if(!Hero||!ValidEnemy(e))return false;
+            var at=Hero.AimOrigin;
+            // Both rays terminate at the actual capsule; no shooting through
+            // an occluding wall and no phantom aim at the top of a small animal.
+            return ClearSight(at,e.CombatPoint(at),Hero.transform,e.transform)||
+                   ClearSight(at,e.CombatCenter,Hero.transform,e.transform);
+        }
+        bool CanTargetEnemy(DemoEnemy e,float range,bool aiming,bool deliberate){
+            if(!ValidEnemy(e)||e.CombatDistance(Hero.AimOrigin)>range||!EnemyVisible(e))return false;
+            if(!aiming)return true;
+            var dir=e.CombatPoint(Hero.AimOrigin)-Hero.AimOrigin;
+            float dot=dir.sqrMagnitude<.001f?1:Vector3.Dot(Hero.Eyes.transform.forward,dir.normalized);
+            return RealmCombatReach.Facing(dot,Hero.Tactical,Hero.TouchMode,deliberate);
+        }
         public IEnumerable<DemoEnemy> VisibleEnemies()
         {
             if(!Hero)yield break;
             foreach(var e in enemies)
-                if(e&&!e.Dead&&e.gameObject.activeInHierarchy&&Vector3.Distance(Hero.transform.position,e.transform.position)<12&&ClearSight(Hero.AimOrigin,e.transform.position+Vector3.up*1.2f,Hero.transform,e.transform))
-                    yield return e;
+                if(ValidEnemy(e)&&e.CombatDistance(Hero.AimOrigin)<=RealmCombatReach.Acquire&&EnemyVisible(e))yield return e;
         }
         public DemoEnemy FindEnemy(float range,bool aiming)
         {
             if(!InCombatZone||!Hero)return null;
             var locked=Hero.LockedEnemy;
-            if(aiming&&locked&&!locked.Dead&&locked.gameObject.activeInHierarchy){
-                var p=locked.transform.position+Vector3.up*(locked.Boss?1.5f:1.15f);
-                if(Vector3.Distance(Hero.AimOrigin,p)<=range&&(Hero.Tactical||Vector3.Dot(Hero.Eyes.transform.forward,(p-Hero.AimOrigin).normalized)>=.66f)&&ClearSight(Hero.AimOrigin,p,Hero.transform,locked.transform))return locked;
-                return null; // A deliberate target must not redirect to a different enemy.
+            if(aiming&&ValidEnemy(locked)){
+                if(CanTargetEnemy(locked,range,true,true))return locked;
+                return null; // an explicit target is not silently replaced
             }
             DemoEnemy nearest=null;float best=range;
             foreach(var e in enemies){
-                if(!e||e.Dead||!e.gameObject.activeInHierarchy)continue;
-                var point=e.transform.position+Vector3.up*(e.Boss?1.5f:1.15f);
-                var dir=point-Hero.AimOrigin;float d=dir.magnitude;
-                if(d>best||aiming&&!Hero.Tactical&&Vector3.Dot(Hero.Eyes.transform.forward,dir.normalized)<.66f)continue;
-                if(aiming&&!ClearSight(Hero.AimOrigin,point,Hero.transform,e.transform))continue;
-                best=d;nearest=e;
+                if(!CanTargetEnemy(e,best,aiming,false))continue;
+                best=e.CombatDistance(Hero.AimOrigin);nearest=e;
             }
             return nearest;
         }
-        public void Attack(bool magic)
+        public string AttackFailure(float reach){
+            if(!InCombatZone)return "Мирная зона.";
+            if(!Hero)return "Нет цели.";
+            var e=Hero.LockedEnemy;
+            if(!ValidEnemy(e))e=FindEnemy(RealmCombatReach.Acquire,false);
+            if(!ValidEnemy(e))return "Нет видимой цели.";
+            if(!EnemyVisible(e))return "Между тобой и целью преграда.";
+            float distance=e.CombatDistance(Hero.AimOrigin);
+            return distance>reach?"Цель на "+distance.ToString("0.0")+" м · дальность "+reach.ToString("0.0")+" м.":"Повернись к цели или выбери её.";
+        }
+        public void Attack(bool magic,DemoEnemy preselected=null)
         {
             var ch=Progress.Character;bool ranged=magic||ch?.Class==RealmClass.Archer;
             if(magic&&ch?.Class==RealmClass.Healer){Progress.Heal(25+ch.Intellect*3+Progress.MagicTalentDamage);Message="Исцеляющий свет.";return;}
-            var e=FindEnemy(ranged?(ch?.Class==RealmClass.Archer?10f:9f):2.9f,true);
-            if(!e){Message=magic?"Заклинание ушло в пустоту.":"Замах: противник вне досягаемости.";return;}
-            if(Hero.Tactical)Hero.Face(e.transform.position);
-            if(!ranged)StartCoroutine(ShowSlash(Hero.transform.position+Vector3.up*1.05f,e.transform.position-Hero.transform.position));
-            if(ranged){var start=Hero.AimOrigin+Hero.transform.forward*.45f;var end=e.transform.position+Vector3.up*1.3f;StartCoroutine(magic?ShowMagic(start,end):ShowArrow(start,end));}
+            if(!InCombatZone){Message="Мирная зона.";return;}
+            float range=RealmCombatReach.AttackRange(ch.Class,magic);
+            var e=preselected&&CanTargetEnemy(preselected,range,true,Hero.LockedEnemy==preselected)?preselected:FindEnemy(range,true);
+            if(!e){Message=AttackFailure(range);return;}
+            if(Hero.Tactical||Hero.TouchMode&&Hero.LockedEnemy==e)Hero.Face(e.CombatPoint(Hero.AimOrigin));
+            if(!ranged&&Application.isPlaying&&isActiveAndEnabled)StartCoroutine(ShowSlash(Hero.transform.position+Vector3.up*1.05f,e.transform.position-Hero.transform.position));
+            if(ranged&&Application.isPlaying&&isActiveAndEnabled){var start=Hero.AimOrigin+Hero.transform.forward*.45f;var end=e.CombatPoint(start);StartCoroutine(magic?ShowMagic(start,end):ShowArrow(start,end));}
             int damage=(magic?31:24)+Progress.Strength+Progress.Level*2+Progress.EquipmentAttack;
             damage+=magic?Progress.MagicTalentDamage:Progress.PhysicalTalentDamage;
             if(ch!=null)damage+=magic?(ch.Intellect+(ch.Class==RealmClass.Mage?8:ch.Class==RealmClass.Shaman?4:0)):ch.Class==RealmClass.Archer?ch.Awareness+ch.Agility/2:ch.Class==RealmClass.Duelist?ch.Agility:ch.Strength;
