@@ -147,6 +147,20 @@ class Program
   ts=Copy(errands.ExportState());ts.State[7]=2;Check(TownErrands.RestoreState(ts)==null,"unoccupied NPC state denied");
   ts=Copy(errands.ExportState());ts.Reputation[0]=9;Check(TownErrands.RestoreState(ts)==null,"unearned reputation rejected");
   ts=Copy(errands.ExportState());ts.State[0]=4;Check(TownErrands.RestoreState(ts)==null,"transient dialogue status not saved");
+  var journal=new RealmDialogueJournal();
+  journal.Speak("Кузнец: подмастерье принёс руду.");
+  journal.Speak("Кузнец: подмастерье принёс руду.");
+  for(int n=0;n<200;n++)journal.Observe("Удар: "+n);
+  Check(journal.Dialogue.Count==1&&journal.Events.Count==RealmDialogueJournal.Limit,"combat events never evict NPC replies");
+  Check(journal.Dialogue[0].StartsWith("Кузнец")&&journal.Latest=="Удар: 199","exact last event and distinct dialogue");
+  string longMessage=string.Join(" ",Enumerable.Repeat("Гарнизон укрепляет башню, принеси руду. 🏰",50));
+  foreach(int width in new[]{1,2,7,23,80,300}){
+   var pages=RealmDialogueJournal.Pages(longMessage,x=>x.Length<=width);
+   Check(string.Concat(pages)==longMessage,"journal pages preserve entire reply "+width);
+   Check(pages.Count>0&&pages.All(x=>x.Length>0),"pagination always progresses "+width);
+   Check(pages.All(x=>!char.IsHighSurrogate(x[x.Length-1])&&!char.IsLowSurrogate(x[0])),"unicode intact "+width);
+  }
+  journal.Clear();Check(journal.Events.Count==0&&journal.Dialogue.Count==0&&journal.Latest==null,"character switch clears private session history");
   Console.WriteLine($"REALM SAVE DOMAIN {checks-failures}/{checks} passed ({failures} failed)");Environment.ExitCode=failures==0?0:1;
  }
 }

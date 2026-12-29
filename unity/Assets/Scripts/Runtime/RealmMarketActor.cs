@@ -4,7 +4,7 @@ namespace SealUnity
     // One world actor per shop/workshop; caravans visibly disappear while traveling.
     public sealed class RealmMarketActor:MonoBehaviour
     {
-        DemoBootstrap game;Kingdom place;string id;GameObject visual,workplace;Transform tool;RealmVisualAvatar avatar;
+        DemoBootstrap game;Kingdom place;string id;GameObject visual,workplace,leaveNotice;DemoInteractable leaveMarker;Transform tool;RealmVisualAvatar avatar;
         float refresh;
         public static void Build(DemoBootstrap game,DemoPalette p,Transform capital,Kingdom place,RealmEconomyNpc npc,Vector3 position)
         {
@@ -32,9 +32,21 @@ namespace SealUnity
             var item=DemoInteractable.Bind(n,DemoInteraction.Craftsman,npc.Name+" · ремесло и торговля",new Vector3(0,1,0),new Vector3(1.0f,2.1f,1.1f));item.npcId=npc.Id;
             var col=n.AddComponent<CapsuleCollider>();col.radius=.30f;col.center=new Vector3(0,.9f,0);col.height=1.8f;
             RealmTownActor.Bind(n,game,actor.avatar,rig,npc.Id,true,false,1.35f,npc.Profession);
+            // The empty workstation remains visible and its notice is
+            // independently interactable while an apprentice-less master
+            // is away. It cannot authorize purchases.
+            actor.leaveNotice=Geometry.Group("Supply notice",holder.transform,new Vector3(0,0,-.8f));
+            Geometry.Box("Workshop notice board",actor.leaveNotice.transform,new Vector3(0,1.0f,0),new Vector3(.74f,.50f,.12f),p.oak);
+            Geometry.Box("Notice post",actor.leaveNotice.transform,new Vector3(0,.40f,0),new Vector3(.09f,.85f,.10f),p.oak);
+            actor.leaveMarker=DemoInteractable.Bind(actor.leaveNotice,DemoInteraction.Craftsman,npc.Name+" · в отлучке",new Vector3(0,.80f,0),new Vector3(1.0f,1.6f,.9f));actor.leaveMarker.npcId=npc.Id;
             actor.Refresh();
         }
-        void Refresh(){var npc=game.Economy.GetNpc(id);bool present=npc!=null&&!npc.Travelling&&npc.Location==place;visual.SetActive(present);workplace.SetActive(present);}
+        void Refresh(){
+            var npc=game.Economy.GetNpc(id);bool local=npc!=null&&!npc.Travelling&&npc.Location==place;
+            bool absent=local&&npc.Absent;
+            visual.SetActive(local&&!absent);workplace.SetActive(local);leaveNotice.SetActive(absent);
+            if(absent)leaveMarker.caption=npc.Name+" · "+npc.SupplyStatus;
+        }
         void Update()
         {
             refresh+=Time.deltaTime;if(refresh>2){refresh=0;Refresh();}

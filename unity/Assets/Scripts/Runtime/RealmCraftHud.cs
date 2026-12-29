@@ -70,7 +70,7 @@ namespace SealUnity
             string[] tabs={"Ремесло","Инструменты","Качество/ремонт","Крылья/воздух"};
             for(int i=0;i<tabs.Length;i++){int j=i;float w=(W-20)/4;Btn(new Rect(10+i*w,43,w-3,45),tabs[i],()=>{tab=j;page=0;selected=null;},tab==i);}
             var npc=Game.Economy.GetNpc(npcId);
-            if(npc==null||npc.Travelling||npc.Location!=Game.LocalRealm){GUI.Label(new Rect(12,101,W-24,80),"Мастерская сейчас закрыта.",text);GUI.matrix=old;return;}
+            if(npc==null||npc.Absent||npc.Location!=Game.LocalRealm){GUI.Label(new Rect(12,101,W-24,80),npc!=null&&!string.IsNullOrEmpty(npc.SupplyStatus)?npc.SupplyStatus:"Мастерская сейчас закрыта.",text);GUI.matrix=old;return;}
             float x0=W*.52f,rw=W-x0-12;
             if(tab==0){
                 bool valid=PlayerCrafting.Professions.Contains(npc.Profession);

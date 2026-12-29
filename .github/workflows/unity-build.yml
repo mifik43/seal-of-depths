@@ -83,6 +83,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends blender python3-pil python3-numpy apksigner aapt
           blender -b --python-exit-code 1 --python-expr 'import numpy; print("Blender NumPy:", numpy.__version__)'
           /usr/bin/python3 unity/Tools/prepare_textures.py godot/assets
+          /usr/bin/python3 unity/Tools/validate_inventory_art.py
           blender -b --python-exit-code 1 --python unity/Tools/convert_models.py -- godot/assets
           blender -b --python-exit-code 1 --python unity/Tools/build_realm_heads.py
           blender -b --python-exit-code 1 --python unity/Tools/validate_realm_heads.py

@@ -73,3 +73,6 @@ for atlas,cols,rows,names in [
         cell=image.crop((x*image.width//cols,y*image.height//rows,(x+1)*image.width//cols,(y+1)*image.height//rows))
         cell.thumbnail((128,128),Image.Resampling.LANCZOS)
         cell.save(out/f"ui_item_{name}.png",optimize=True)
+# Complete local economy icon family, generated reproducibly from original drawings.
+from prepare_inventory_art import generate as generate_inventory_art
+generate_inventory_art(out)

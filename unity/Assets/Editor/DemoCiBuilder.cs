@@ -167,7 +167,7 @@ namespace SealUnity.Editor
                 float scale=DemoHud.LayoutScale(dim.x,dim.y,true),w=dim.x/scale,h=dim.y/scale;
                 var stats=DemoHud.StatsRect(w,h);var target=DemoHud.TargetCycleRect(w,h);
                 var run=DemoHud.RunRect(w,h,false);var runVertical=DemoHud.RunRect(w,h,true);
-                if(run.width*scale<40||run.height*scale<40||target.height*scale<40||run.Overlaps(stats)||target.Overlaps(stats)||runVertical.yMin<120||runVertical.Overlaps(stats))
+                if(run.width*scale<40||run.height*scale<40||target.height*scale<40||run.Overlaps(stats)||run.Overlaps(target)||target.Overlaps(stats)||runVertical.yMin<120||runVertical.Overlaps(stats))
                     throw new InvalidOperationException("Run/target mobile control geometry failed.");
                 for(int i=0;i<6;i++){
                     var a=DemoHud.ActionRect(w,h,i);
@@ -190,16 +190,21 @@ namespace SealUnity.Editor
                     if(chat.xMin<0||chat.yMin<98||chat.xMax>w||chat.yMax>h||chat.Overlaps(DemoHud.RunRect(w,h,vertical))||chat.Overlaps(stats)||chat.Overlaps(context)||chat.Overlaps(target))
                         throw new InvalidOperationException("Dialogue history overlaps controls.");
                     for(int i=0;i<6;i++)if(chat.Overlaps(DemoHud.ActionRect(w,h,i)))throw new InvalidOperationException("Chat overlaps action.");
+                    for(int i=0;i<3;i++){
+                        var c=DemoHud.ChatControlRect(w,h,vertical,i);
+                        if(c.width*scale<40||c.height*scale<40||c.xMin<0||c.yMin<98||c.xMax>w||c.yMax>h||c.Overlaps(context)||c.Overlaps(target)||c.Overlaps(stats)||c.Overlaps(DemoHud.RunRect(w,h,vertical)))
+                            throw new InvalidOperationException("Expanded/hide/show journal controls unsafe.");
+                        for(int j=0;j<6;j++)if(c.Overlaps(DemoHud.ActionRect(w,h,j)))throw new InvalidOperationException("Journal button overlaps combat.");
+                        if(i<2&&c.Overlaps(chat))throw new InvalidOperationException("Journal button overlaps dialogue.");
+                    }
+
                 }
                 for(int i=0;i<DemoProgress.TalentCount;i++){
                     var a=DemoHud.TalentNodeRect(w,h,i);
                     if(a.width*scale<30||a.xMin<0||a.yMin<54||a.xMax>w*.70f||a.yMax>h-35)throw new InvalidOperationException("Circular talent layout failed.");
                     for(int j=0;j<i;j++)if(a.Overlaps(DemoHud.TalentNodeRect(w,h,j)))throw new InvalidOperationException("Circular talent overlap.");
                 }
-                for(int i=0;i<(w>=760?5:4)*2;i++){
-                    var a=RealmTradeHud.InventoryCell(w,h,i);
-                    if(a.width*scale<38||a.xMax>w*.58f||a.yMax>h-53)throw new InvalidOperationException("Inventory cell outside safe area.");
-                }
+                RealmInventorySmoke.VerifyLayout(w,h,scale);
             }
             if(DemoHud.ShowAction(4,false)||DemoHud.ShowAction(3,false)||!DemoHud.ShowAction(4,true)||!DemoHud.ShowAction(1,false)||DemoHud.ShowAction(0,true))
                 throw new InvalidOperationException("Combat-only action visibility failed.");
@@ -371,6 +376,7 @@ namespace SealUnity.Editor
             RealmLivingMotionSmoke.Verify();
             VerifySaveAndCreation();
             VerifyMobileWorldAndTalents();
+            RealmInventorySmoke.Verify();
             VerifySeamlessProvince();
             RealmDungeonLayout.VerifyGeneration();
             VerifyNativeDungeonWalls();
@@ -385,7 +391,7 @@ namespace SealUnity.Editor
 
             string output;
             BuildOptions options = BuildOptions.None;
-            PlayerSettings.bundleVersion = "0.16.0";
+            PlayerSettings.bundleVersion = "0.17.0";
             if (target == BuildTarget.Android)
             {
                 // Unique demo app ID: installing this must not overwrite
@@ -395,7 +401,7 @@ namespace SealUnity.Editor
                 PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
                 PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
                 PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevelAuto;
-                PlayerSettings.Android.bundleVersionCode = 16;
+                PlayerSettings.Android.bundleVersionCode = 17;
                 PlayerSettings.Android.useCustomKeystore = false;
                 EditorUserBuildSettings.buildAppBundle = false;
                 PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;

@@ -124,7 +124,7 @@ namespace SealUnity
         {
             if(economy==null||!professions.Contains(profession)||Learned(profession)||!ValidGold(gold)||gold<Tuition)return false;
             RealmEconomyNpc teacher=economy.GetNpc(trainerId);
-            return teacher!=null&&teacher.Profession==profession&&teacher.Location==at&&!teacher.Travelling;
+            return teacher!=null&&teacher.Profession==profession&&teacher.Location==at&&!teacher.Absent;
         }
         public bool TryLearn(RealmProfession profession,RealmEconomy economy,string trainerId,Kingdom at,ref int gold)
         {

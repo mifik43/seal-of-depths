@@ -385,7 +385,18 @@ namespace SealUnity
                 if(!hit.collider.isTrigger)break;
             }
         }
-        public void UseTarget(){if(Target)Game.Interact(Target);}
+        public void UseTarget(){
+            if(!Target)return;
+            var interaction=Target.action;string before=Game.Message;
+            Game.Interact(Target);
+            if(Game.Message==before)return;
+            switch(interaction){
+                case DemoInteraction.Guide:case DemoInteraction.Recruit:case DemoInteraction.TownErrand:
+                case DemoInteraction.Craftsman:case DemoInteraction.WingMerchant:case DemoInteraction.HuntingBoard:
+                case DemoInteraction.SenateChoice:case DemoInteraction.Temple:case DemoInteraction.AuctionHouse:
+                    Game.Hud.RecordDialogue(Game.Message);break;
+            }
+        }
         public void Attack(bool magic)
         {
             if(attackCooldown>0||Game.Progress.Defeated||Game.Hud.MenuOpen)return;

@@ -377,6 +377,7 @@ namespace SealUnity
                 case DemoInteraction.Craftsman:
                     if(!IsCapital)return;
                     var npc=Economy.GetNpc(item.npcId);if(npc==null||npc.Travelling||npc.Location!=LocalRealm){Message="Торговец в пути.";return;}
+                    Message=npc.Name+": "+(npc.SupplyMinutes>0?npc.SupplyStatus:"Добро пожаловать! "+(npc.Stock.Count==0?"Товары закончились, но могу рассказать о ремесле.":"Посмотри мои припасы и мастерскую."))+" "+npc.LastEvent;
                     TradeHud.ShowLocal(npc.Id);break;
                 case DemoInteraction.AuctionHouse:
                     if(IsCapital){MarketClient.SelectHouse((int)LocalRealm);TradeHud.ShowOnline();}break;

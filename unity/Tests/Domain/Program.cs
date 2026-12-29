@@ -60,6 +60,21 @@ public static class Program
         Check(Signature(a)==Signature(b),"bulk and hour ticks deterministic");
         var offline=Fresh();Check(offline.AdvanceOffline(60)==1&&offline.GameMinutes==60,"server-aligned one second per game minute");
         offline=Fresh();Check(offline.AdvanceOffline(999999999)==72&&offline.GameMinutes==4320&&offline.AdvanceOffline(-1)==0,"offline catchup hard capped to three game days");
+        foreach(bool apprentice in new[]{false,true}){
+            var legacy=Fresh().ExportState();legacy.Version=1;
+            var master=legacy.Npcs.Single(n=>n.Id=="gurt");master.Stock=master.Stock.Where(x=>x.Item!="leather").ToArray();
+            var market=legacy.Npcs.Single(n=>n.Id=="earth_market");market.Stock=market.Stock.Where(x=>x.Item!="leather").ToArray();
+            if(apprentice){master.Experience=12;master.Observation=3;}
+            var supply=RealmEconomy.RestoreState(legacy);
+            Check(supply!=null&&supply.ExportState().Version==2,"supply v1 save migration");
+            if(supply==null)continue;
+            long coins=supply.TotalNpcGold;supply.Advance(60);var npc=N(supply,"gurt");
+            Check(npc.SupplyMinutes==120&&npc.SupplyCount>=1&&npc.SupplyCount<=3&&npc.SupplySelf!=apprentice&&npc.Absent!=apprentice,"bounded local supply with worker availability");
+            Check(supply.NpcsAt(Kingdom.Earth).Any(x=>x.Id=="gurt")==apprentice,"real NPC absence or available apprentice");
+            var resumed=RealmEconomy.RestoreState(supply.ExportState());
+            Check(resumed!=null&&N(resumed,"gurt").SupplyMinutes==npc.SupplyMinutes,"active run persisted");
+            if(resumed!=null){resumed.Advance(120);Check(!N(resumed,"gurt").Absent&&N(resumed,"gurt").SupplyMinutes==0&&resumed.TotalNpcGold==coins,"return with bounded supply, conservation");}
+        }
         var longRun=Fresh();long npcOnly=longRun.TotalNpcGold;
         for(int i=0;i<60;i++)longRun.Advance(1440);
         Check(longRun.TotalNpcGold==npcOnly&&Bounded(longRun),"sixty game days finite and gold conserved");

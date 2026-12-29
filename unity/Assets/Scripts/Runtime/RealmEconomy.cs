@@ -50,6 +50,14 @@ namespace SealUnity
         public Kingdom Destination {get;}
         public int TravelMinutes {get;}
         public bool Travelling => TravelMinutes>0;
+        public string SupplyItem {get;}
+        public int SupplyMinutes {get;}
+        public int SupplyCount {get;}
+        public bool SupplySelf {get;}
+        public bool Absent=>Travelling||(SupplySelf&&SupplyMinutes>0);
+        public string SupplyStatus=>SupplyMinutes<=0?string.Empty:
+            (SupplySelf?"Мастер ушёл за сырьём":"Подмастерье отправлен за сырьём")+": "+RealmEconomy.Catalog[SupplyItem].Name+
+            " ×"+SupplyCount+" · возвращение примерно через "+SupplyMinutes+" игр. мин.";
         public int Gold {get;}
         public int Experience {get;}
         public int Skill => Math.Min(10,1+Experience/12);
@@ -61,10 +69,10 @@ namespace SealUnity
         public IReadOnlyList<string> KnownRecipes {get;}
         public IReadOnlyList<string> Journal {get;}
         public string LastEvent {get;}
-        internal RealmEconomyNpc(string id,string name,RealmProfession role,string specialty,RealmPersonality personality,Kingdom home,Kingdom location,Kingdom destination,int travel,int gold,int xp,string research,int insights,int observation,Dictionary<string,int> stock,Dictionary<string,int> playerStock,string[] recipes,string[] journal)
+        internal RealmEconomyNpc(string id,string name,RealmProfession role,string specialty,RealmPersonality personality,Kingdom home,Kingdom location,Kingdom destination,int travel,int gold,int xp,string research,int insights,int observation,Dictionary<string,int> stock,Dictionary<string,int> playerStock,string[] recipes,string[] journal,string supplyItem,int supplyMinutes,int supplyCount,bool supplySelf)
         {
             Id=id;Name=name;Profession=role;Specialty=specialty;Personality=personality;Home=home;Location=location;Destination=destination;TravelMinutes=travel;
-            Gold=gold;Experience=xp;Research=research;Insights=insights;Observation=observation;
+            Gold=gold;Experience=xp;Research=research;Insights=insights;Observation=observation;SupplyItem=supplyItem;SupplyMinutes=supplyMinutes;SupplyCount=supplyCount;SupplySelf=supplySelf;
             Stock=new ReadOnlyDictionary<string,int>(stock);PlayerStock=new ReadOnlyDictionary<string,int>(playerStock);
             KnownRecipes=Array.AsReadOnly(recipes);Journal=Array.AsReadOnly(journal);LastEvent=journal.Length==0?string.Empty:journal[journal.Length-1];
         }
@@ -74,7 +82,7 @@ namespace SealUnity
     // JsonUtility. No credentials, authoritative balance or server import.
     [Serializable] public sealed class RealmEconomySave
     {
-        public int Version=1;
+        public int Version=2;
         public long Ticks;
         public int Remainder;
         public RealmEconomyNpcSave[] Npcs;
@@ -95,6 +103,10 @@ namespace SealUnity
         public Kingdom Location,Destination;
         public int Gold,Experience,Insight,Observation,TravelMinutes;
         public bool DockTrade;
+        public string SupplyItem;
+        public int SupplyMinutes,SupplyCount;
+        public bool SupplySelf;
+        public long LastSupplyDay=-1;
         public RealmEconomyCount[] Stock;
         public RealmEconomyLotSave[] PlayerLots;
         public string[] Known,Journal;
@@ -118,6 +130,11 @@ namespace SealUnity
             public Kingdom Home,Location,Destination;
             public int Gold,Experience,Insight,Observation,TravelMinutes,Index;
             public bool DockTrade=true;
+            public string SupplyItem="";
+            public int SupplyMinutes,SupplyCount;
+            public bool SupplySelf;
+            public long LastSupplyDay=-1;
+            public bool Absent=>TravelMinutes>0||(SupplySelf&&SupplyMinutes>0);
             public readonly Dictionary<string,int> Stock=new Dictionary<string,int>(StringComparer.Ordinal);
             public readonly Dictionary<string,List<ResaleLot>> PlayerLots=new Dictionary<string,List<ResaleLot>>(StringComparer.Ordinal);
             public readonly HashSet<string> Known=new HashSet<string>(StringComparer.Ordinal);
@@ -146,7 +163,7 @@ namespace SealUnity
         public static IReadOnlyDictionary<string,RealmMarketItem> Catalog=>items;
         public static IReadOnlyList<RealmMarketRecipe> Recipes=>recipes;
         public IReadOnlyList<RealmEconomyNpc> Npcs=>Array.AsReadOnly(npcs.Select(View).ToArray());
-        public IReadOnlyList<RealmEconomyNpc> NpcsAt(Kingdom place)=>Array.AsReadOnly(npcs.Where(n=>n.Location==place&&n.TravelMinutes==0).Select(View).ToArray());
+        public IReadOnlyList<RealmEconomyNpc> NpcsAt(Kingdom place)=>Array.AsReadOnly(npcs.Where(n=>n.Location==place&&!n.Absent).Select(View).ToArray());
         public RealmEconomyNpc GetNpc(string id)=>id!=null&&byId.TryGetValue(id,out Npc n)?View(n):null;
 
         public RealmEconomy()
@@ -194,7 +211,7 @@ namespace SealUnity
             return new RealmEconomySave{
                 Ticks=ticks,Remainder=remainder,Npcs=npcs.Select(n=>new RealmEconomyNpcSave{
                     Id=n.Id,Research=n.Research,Location=n.Location,Destination=n.Destination,Gold=n.Gold,Experience=n.Experience,
-                    Insight=n.Insight,Observation=n.Observation,TravelMinutes=n.TravelMinutes,DockTrade=n.DockTrade,
+                    Insight=n.Insight,Observation=n.Observation,TravelMinutes=n.TravelMinutes,DockTrade=n.DockTrade,SupplyItem=n.SupplyItem,SupplyMinutes=n.SupplyMinutes,SupplyCount=n.SupplyCount,SupplySelf=n.SupplySelf,LastSupplyDay=n.LastSupplyDay,
                     Stock=n.Stock.OrderBy(p=>p.Key,StringComparer.Ordinal).Select(p=>new RealmEconomyCount{Item=p.Key,Count=p.Value}).ToArray(),
                     PlayerLots=n.PlayerLots.OrderBy(p=>p.Key,StringComparer.Ordinal).SelectMany(p=>p.Value.Select(l=>new RealmEconomyLotSave{Item=p.Key,Count=l.Count,Paid=l.Paid,Ask=l.Ask})).ToArray(),
                     Known=n.Known.OrderBy(id=>id,StringComparer.Ordinal).ToArray(),Journal=n.Journal.ToArray()
@@ -206,7 +223,7 @@ namespace SealUnity
         // this method on a client-supplied snapshot.
         public static RealmEconomy RestoreState(RealmEconomySave save)
         {
-            if(save==null||save.Version!=1||save.Ticks<0||save.Ticks>1000000000||save.Remainder<0||save.Remainder>=TickMinutes||save.Npcs==null)return null;
+            if(save==null||(save.Version!=1&&save.Version!=2)||save.Ticks<0||save.Ticks>1000000000||save.Remainder<0||save.Remainder>=TickMinutes||save.Npcs==null)return null;
             var economy=new RealmEconomy();
             if(save.Npcs.Length!=economy.npcs.Count)return null;
             var encountered=new HashSet<string>(StringComparer.Ordinal);
@@ -246,6 +263,21 @@ namespace SealUnity
                         data.Insight>=(n.Personality==RealmPersonality.Stubborn?5:4))return null;
                 }
                 n.Research=data.Research;n.Insight=data.Insight;
+                if(save.Version==2){
+                    if(data.LastSupplyDay< -1||data.LastSupplyDay>save.Ticks/24)return null;
+                    if(data.SupplyMinutes<0||data.SupplyMinutes>180||data.SupplyMinutes%TickMinutes!=0)return null;
+                    if(data.SupplyMinutes==0){
+                        if(!string.IsNullOrEmpty(data.SupplyItem)||data.SupplyCount!=0||data.SupplySelf)return null;
+                    }else{
+                        if(!IsArtisan(n)||data.LastSupplyDay<0||save.Ticks/24-data.LastSupplyDay>1||
+                            data.SupplyCount<1||data.SupplyCount>3||data.SupplySelf!=(n.Skill<2)||
+                            !Tradable(data.SupplyItem)||!CanSource(n,data.SupplyItem)||
+                            !recipes.Any(r=>r.Profession==n.Role&&Matches(n,r)&&r.Skill<=n.Skill&&r.Need.ContainsKey(data.SupplyItem)))return null;
+                    }
+                    if(!IsArtisan(n)&&data.LastSupplyDay!=-1)return null;
+                    n.LastSupplyDay=data.LastSupplyDay;n.SupplyItem=data.SupplyItem??"";n.SupplyMinutes=data.SupplyMinutes;n.SupplyCount=data.SupplyCount;n.SupplySelf=data.SupplySelf;
+                }
+
                 n.Stock.Clear();n.PlayerLots.Clear();
                 foreach(RealmEconomyCount entry in data.Stock)
                 {
@@ -349,8 +381,8 @@ namespace SealUnity
                     foreach(string item in new[]{"bread","healing_potion","brick","plank","ship_plank","glass","nails","linen_clothing","leather_armor"})
                         if(vendor.Quantity(item)>2)Remove(vendor,item,1);
             }
-            foreach(Npc n in npcs)if(IsArtisan(n))Work(n);
-            foreach(Npc n in npcs)if(IsArtisan(n))BuyWorkshopStock(n);
+            foreach(Npc n in npcs)if(IsArtisan(n)){FinishSupply(n);if(!n.Absent)Work(n);}
+            foreach(Npc n in npcs)if(IsArtisan(n)&&!n.Absent)BuyWorkshopStock(n);
             foreach(Npc n in npcs)if(n.Role==RealmProfession.Caravan)CaravanTick(n);
         }
         private static bool IsArtisan(Npc n)=>n.Role!=RealmProfession.Trader&&n.Role!=RealmProfession.Caravan;
@@ -387,7 +419,7 @@ namespace SealUnity
                         else Note(n,"Опыт: "+items[chosen.Output].Name+" ("+n.Insight+"/"+target+") · образец израсходован");
                         return;
                     }
-                    else Note(n,"Ищу материалы для открытия: "+items[chosen.Output].Name);
+                    else {Note(n,"Ищу материалы для открытия: "+items[chosen.Output].Name);if(!HasInputs(n,chosen)){RequestSupply(n,market,chosen);if(n.Absent)return;}}
                 }
             }
             // Prefer a product with actual demand; stable rotating tiebreaker
@@ -400,7 +432,8 @@ namespace SealUnity
             {
                 RealmMarketRecipe r=entry.r;
                 Procure(n,market,r);
-                if(!HasInputs(n,r)||!CanAdd(n,r.Output,r.Count))continue;
+                if(!HasInputs(n,r)){RequestSupply(n,market,r);if(n.Absent)return;continue;}
+                if(!CanAdd(n,r.Output,r.Count))continue;
                 foreach(var pair in r.Need)Remove(n,pair.Key,pair.Value);
                 Add(n,r.Output,r.Count);
                 int old=n.Skill;n.Experience=Math.Min(108,n.Experience+r.Experience);
@@ -423,6 +456,53 @@ namespace SealUnity
                 if(need<=0)continue;
                 Transfer(market,n,pair.Key,Math.Min(need,market.Quantity(pair.Key)));
             }
+        }
+
+        // Renewable field supplies are raw local resources, not manufactured
+        // intermediates. Foreign inputs are transported from real vendor stock.
+        private static bool Gatherable(Npc n,string item)=>item!="cloth"&&renewable[n.Home].Contains(item);
+        private static bool CanSource(Npc n,string item)=>Gatherable(n,item)||items[item].Native!=n.Home;
+        private void RequestSupply(Npc n,Npc local,RealmMarketRecipe r)
+        {
+            long day=ticks/24;
+            if(n.SupplyMinutes>0||n.LastSupplyDay==day)return;
+            foreach(var pair in r.Need.OrderBy(p=>p.Key,StringComparer.Ordinal)){
+                int missing=pair.Value-n.Quantity(pair.Key);
+                if(missing<=0||!CanSource(n,pair.Key))continue;
+                int count=Math.Min(3,missing);
+                bool gather=Gatherable(n,pair.Key);
+                int fee=gather?2:4;
+                Npc source=traders[items[pair.Key].Native];
+                if(!CanAdd(n,pair.Key,count)||local.Gold>MaxGold-fee||n.Gold<fee)continue;
+                // Don't dispatch a remote wagon to an empty supplier or
+                // promise a purchase its master cannot finance.
+                if(!gather&&(source.Quantity(pair.Key)<count||n.Gold<fee+Wholesale(source,pair.Key)*count))continue;
+                n.Gold-=fee;local.Gold+=fee; // actual supplies/transport fee, no coin minted
+                n.SupplyItem=pair.Key;n.SupplyCount=count;n.SupplyMinutes=gather?120:180;n.SupplySelf=n.Skill<2;n.LastSupplyDay=day;
+                Note(n,(n.SupplySelf?"Ушёл за сырьём: ":"Подмастерье в пути: ")+items[pair.Key].Name+" ×"+count);
+                return;
+            }
+        }
+        private void FinishSupply(Npc n)
+        {
+            if(n.SupplyMinutes<=0)return;
+            n.SupplyMinutes-=TickMinutes;
+            if(n.SupplyMinutes>0)return;
+            string item=n.SupplyItem;int count=n.SupplyCount;bool self=n.SupplySelf;
+            n.SupplyItem="";n.SupplyCount=0;n.SupplySelf=false;
+            bool gather=Gatherable(n,item);
+            int delivered=0;
+            if(gather){
+                // One paid trip/day/artisan, 1–3 units, storage bounded.
+                // This is a separate finite off-screen field harvest, not
+                // a duplicate of stock already present in the town vendor.
+                if(CanAdd(n,item,count)){Add(n,item,count);delivered=count;}
+            }else{
+                Npc supplier=traders[items[item].Native];
+                count=Math.Min(count,supplier.Quantity(item));
+                if(count>0&&Transfer(supplier,n,item,count))delivered=count;
+            }
+            Note(n,(self?"Мастер вернулся":"Подмастерье вернулся")+(delivered>0?": "+items[item].Name+" ×"+delivered:" без припасов: нет запаса, средств или места"));
         }
         private void BuyWorkshopStock(Npc n)
         {
@@ -560,7 +640,7 @@ namespace SealUnity
         private bool Local(string id,Kingdom at,out Npc n)
         {
             n=null;
-            return id!=null&&byId.TryGetValue(id,out n)&&n.Location==at&&n.TravelMinutes==0;
+            return id!=null&&byId.TryGetValue(id,out n)&&n.Location==at&&!n.Absent;
         }
         private static bool ValidCount(int n)=>n>0&&n<=MaxTradeCount;
         private static bool Tradable(string item)=>item!=null&&items.TryGetValue(item,out RealmMarketItem entry)&&entry.Tradable;
@@ -578,7 +658,7 @@ namespace SealUnity
         private RealmEconomyNpc View(Npc n)
         {
             var playerStock=n.PlayerLots.ToDictionary(pair=>pair.Key,pair=>pair.Value.Sum(lot=>lot.Count),StringComparer.Ordinal);
-            return new RealmEconomyNpc(n.Id,n.Name,n.Role,n.Specialty,n.Personality,n.Home,n.Location,n.Destination,n.TravelMinutes,n.Gold,n.Experience,n.Research,n.Insight,n.Observation,new Dictionary<string,int>(n.Stock,StringComparer.Ordinal),playerStock,n.Known.OrderBy(id=>id,StringComparer.Ordinal).ToArray(),n.Journal.ToArray());
+            return new RealmEconomyNpc(n.Id,n.Name,n.Role,n.Specialty,n.Personality,n.Home,n.Location,n.Destination,n.TravelMinutes,n.Gold,n.Experience,n.Research,n.Insight,n.Observation,new Dictionary<string,int>(n.Stock,StringComparer.Ordinal),playerStock,n.Known.OrderBy(id=>id,StringComparer.Ordinal).ToArray(),n.Journal.ToArray(),n.SupplyItem,n.SupplyMinutes,n.SupplyCount,n.SupplySelf);
         }
         private Npc NewNpc(string id,string name,Kingdom realm,RealmProfession role,string specialty,RealmPersonality personality,int gold)
         {
