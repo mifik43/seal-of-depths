@@ -24,7 +24,6 @@ namespace SealUnity
             cameraDistance=-1;targetOrbit=orbit;ClearInput();
             if(weapon)weapon.gameObject.SetActive(!Tactical&&RealmControlSettings.ShowWeapon);
         }
-        static void ViewLayer(Transform root){foreach(var tr in root.GetComponentsInChildren<Transform>(true))tr.gameObject.layer=0;}
         void ApplyHeroVisibility(){
             // ShadowsOnly normally hides the body, but the camera layer mask
             // is an independent guard against imported mesh shader mistakes.
@@ -43,7 +42,7 @@ namespace SealUnity
         RealmVisualAvatar avatar;
         DemoPalette palette;
         RealmWings wings;
-        GameObject avatarWeapon;
+        readonly RealmHeldWeapon heldWeapon=new RealmHeldWeapon();
         public float Air {get;private set;}=60;
         public float MaxAir=>Game.Progress.Character!=null?RealmRules.Breath(Game.Progress.Character.Origin)+Game.Progress.Crafting.AirBreathBonus:60;
         public bool Flying{get;private set;}
@@ -89,23 +88,28 @@ namespace SealUnity
         {
             creationInputBlockUntil=Time.unscaledTime+.25f;
             if(wings)Destroy(wings.gameObject);
-            if(avatarWeapon){avatarWeapon.SetActive(false);Destroy(avatarWeapon);avatarWeapon=null;}
+            heldWeapon.Clear();
             if(avatar){avatar.gameObject.SetActive(false);Destroy(avatar.gameObject);}
             var style=c.Class==RealmClass.Tank?RealmVisualAvatar.Style.Veteran:
                 c.Class==RealmClass.Mage||c.Class==RealmClass.Healer||c.Class==RealmClass.Shaman?RealmVisualAvatar.Style.Scholar:RealmVisualAvatar.Style.Adventurer;
             avatar=RealmVisualAvatar.Build(fullRig,palette,c.Class==RealmClass.Tank,style);bodyArm=avatar.RightHand;
             wings=c.Wings==WingKind.None?null:RealmWings.Create(fullRig,palette,c.Wings==WingKind.Heavy);
             foreach(var r in fullRig.GetComponentsInChildren<Renderer>())r.shadowCastingMode=Tactical?UnityEngine.Rendering.ShadowCastingMode.On:UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
-            if(avatarWeapon){avatarWeapon.SetActive(false);Destroy(avatarWeapon);}
-            string equipment=RealmForgeArt.Key(c.Class);
-            avatarWeapon=RealmForgeArt.Build(equipment,bodyArm,new Vector3(0,0,.05f),palette,1,
-                equipment=="saber"?Quaternion.Euler(90,0,0):Quaternion.identity);
-            foreach(Transform child in weapon){child.gameObject.SetActive(false);Destroy(child.gameObject);}
-            var view=Instantiate(avatarWeapon,weapon,false);view.name="Class view weapon";view.transform.localPosition=Vector3.zero;view.transform.localRotation=Quaternion.identity;view.transform.localScale=Vector3.one*.70f;view.SetActive(true);
-            RealmForgeArt.ViewGrip(view.transform,palette);ViewLayer(view.transform);viewEquipment=view.transform;viewRenderers=view.GetComponentsInChildren<Renderer>(true);
-            foreach(var r in viewRenderers)r.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+            SyncHeldWeapon();
             ApplyHeroVisibility();
             RefillAir();
+        }
+        // Reconcile even while inventory is open, before the gameplay/modal
+        // early returns; character restoration and both cameras use this same
+        // source of truth. No write to the inventory or combat state.
+        public void SyncHeldWeapon()
+        {
+            if(Game==null||!fullRig||!bodyArm||!weapon||!palette)return;
+            var progress=Game.Progress;var cls=progress.Character?.Class??RealmClass.Warrior;
+            if(heldWeapon.Sync(bodyArm,weapon,palette,cls,progress.EquippedWeapon)){
+                ApplyHeroVisibility();
+                if(!Tactical&&Eyes)EnsureViewClear();
+            }
         }
         float visualGaitYaw,visualGaitSign=1;
         float gait,orbit,targetOrbit,cameraDistance=-1,smoothFocusY,focusVelocity,walkBlend,swingDuration=.35f;
@@ -143,7 +147,7 @@ namespace SealUnity
         public bool Dodging => dodge>0;
         float guard,dodge,attackCooldown;
         Vector3 dodgeDirection;
-        Transform weapon,viewEquipment;Renderer[] viewRenderers=System.Array.Empty<Renderer>();
+        Transform weapon;
         bool aimAssist;float assistYaw,assistPitch;
         float speed,vertical,swing;
         int moveFinger=-1,lookFinger=-1,attackFinger=-1;
@@ -160,19 +164,17 @@ namespace SealUnity
             hero.Eyes=eyes.AddComponent<Camera>();hero.originalCameraMask=hero.Eyes.cullingMask;hero.Eyes.nearClipPlane=.055f;hero.Eyes.farClipPlane=150;
             hero.Eyes.fieldOfView=73;hero.Eyes.tag="MainCamera";eyes.AddComponent<AudioListener>();
             hero.Eyes.GetUniversalAdditionalCameraData().renderPostProcessing=true;
-            // Small first-person sword, raised from the player's right hand.
+            // Camera-local equipment root, synchronized with the same actual
+            // held weapon as the full-body hero.
             var weapon=Geometry.Group("View weapon",eyes.transform,new Vector3(.48f,-.57f,.94f));
-            var initialView=RealmForgeArt.Build("saber",weapon.transform,Vector3.zero,palette,.70f);
-            RealmForgeArt.ViewGrip(initialView.transform,palette);ViewLayer(initialView.transform);hero.viewEquipment=initialView.transform;hero.viewRenderers=initialView.GetComponentsInChildren<Renderer>(true);
-            foreach(var r in hero.viewRenderers)r.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
             // Visible full-body hero in tactical mode; the same meshes cast
             // shadows only in the first-person camera to avoid clipping.
             var shadowRig=Geometry.Group("Hero's imperial avatar",n.transform,Vector3.zero).transform;
             hero.fullRig=shadowRig;
             hero.avatar=RealmVisualAvatar.Build(shadowRig,palette,false);
             hero.bodyArm=hero.avatar.RightHand;
-            hero.avatarWeapon=RealmForgeArt.Build("saber",hero.bodyArm,new Vector3(0,0,.05f),palette,1,Quaternion.Euler(90,0,0));
             hero.weapon=weapon.transform;hero.weapon.localRotation=Quaternion.Euler(12,0,-18);
+            hero.SyncHeldWeapon();
             hero.TouchMode=Application.isMobilePlatform || (Application.platform==RuntimePlatform.WebGLPlayer&&Input.touchSupported);
             hero.SetTactical(hero.TouchMode&&PlayerPrefs.GetInt("seal_camera_mode",1)==1,false);
             return hero;
@@ -217,7 +219,9 @@ namespace SealUnity
             }
         }
         void EnsureViewClear(){
-            if(!weapon||!viewEquipment||viewRenderers.Length==0)return;
+            var equipment=heldWeapon.ViewModel;var viewRenderers=heldWeapon.ViewRenderers;
+            if(!weapon||!equipment||viewRenderers.Length==0)return;
+            var viewEquipment=equipment.transform;
             if(!RealmControlSettings.ShowWeapon){weapon.gameObject.SetActive(false);return;}
             // The camera is never allowed to remain inside a view model, or
             // present a giant opaque mesh. Shrink safely, otherwise hide it.
@@ -243,6 +247,7 @@ namespace SealUnity
         }
         void Update()
         {
+            SyncHeldWeapon();
             if(Game==null||Body==null||Eyes==null||Game.CreationOpen||Game.MainMenu!=null&&Game.MainMenu.InputBlocked||Time.unscaledTime<creationInputBlockUntil){ClearInput();return;}
             TouchMode=TouchMode || Input.touchCount>0;
             if(Input.GetKeyDown(KeyCode.Tab))Game.Hud.Dispatch(HudAction.Menu);
@@ -339,7 +344,8 @@ namespace SealUnity
             }else RefillAir();
             swing=Mathf.Max(0,swing-Time.deltaTime);float attack=swing>0?1-swing/swingDuration:0;
             var cls=Game.Progress.Character.Class;
-            weapon.localRotation=RealmForgeArt.ViewPose(cls,attack,Guarding,Time.time);
+            var visualClass=RealmWeaponLook.PoseClass(cls,Game.Progress.EquippedWeapon);
+            weapon.localRotation=RealmForgeArt.ViewPose(visualClass,attack,Guarding,Time.time);
             walkBlend=Mathf.MoveTowards(walkBlend,Mathf.Clamp01(speed/3.3f),dt*5);
             gait=RealmMotion.Advance(gait,travelled.magnitude,new RealmMotion.Gait(speed,walkBlend,Running));
             var localTravel=transform.InverseTransformDirection(travelled);
@@ -350,7 +356,7 @@ namespace SealUnity
             var wantedWeapon=new Vector3(.48f,-.57f+(Body.isGrounded?Mathf.Sin(gait)*.018f*walkBlend:0),.94f);
             weapon.localPosition=Vector3.Lerp(weapon.localPosition,wantedWeapon,1-Mathf.Exp(-dt*15));
             avatar.PoseLocomotion(Time.time,gait,walkBlend,Running,attack,Guarding,Flying||Swimming,speed,visualGaitYaw,visualGaitSign);
-            avatar.PoseClassAttack(cls,attack,Guarding,Flying||Swimming);
+            avatar.PoseClassAttack(visualClass,attack,Guarding,Flying||Swimming);
             ApplyCamera();
             UpdateTarget();if(LockedEnemy&&(!LockedEnemy.gameObject.activeInHierarchy||LockedEnemy.Dead||Vector3.Distance(transform.position,LockedEnemy.transform.position)>12))LockedEnemy=null;NearEnemy=LockedEnemy?LockedEnemy:Game.FindEnemy(8f,false);
             if(usePressed)UseTarget();

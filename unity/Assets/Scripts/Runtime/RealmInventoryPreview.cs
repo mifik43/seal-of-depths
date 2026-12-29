@@ -69,7 +69,7 @@ namespace SealUnity
             // Exactly the same actual class portrait and rig as the hero,
             // but these sharedMaterials array substitutions are preview-local.
             DressArmor(ArmorShown);
-            string key=WeaponShown=="staff"?"staff":WeaponShown=="sword"||WeaponShown=="steel_sword"?"saber":RealmForgeArt.Key(c.Class);
+            string key=RealmWeaponLook.Key(c.Class,WeaponShown);
             var held=RealmForgeArt.Build(key,avatar.RightHand,new Vector3(0,0,.03f),pal,.86f,Quaternion.Euler(0,0,key=="bow"?0:-15));
             if(WeaponShown=="steel_sword"||weapon!=null&&(weapon.Upgrade>0||weapon.Element!=CraftElement.None)){
                 var bright=Tint(pal.steel,WeaponShown=="steel_sword"?new Color(.80f,.88f,.95f):new Color(.64f,.78f,.87f),.86f);

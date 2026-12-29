@@ -213,42 +213,9 @@ namespace SealUnity.Editor
 
         static void VerifyMobileWorldAndTalents()
         {
+            RealmMobileHudSmoke.VerifyAll();
             foreach(var dim in new[]{new Vector2(640,360),new Vector2(844,390),new Vector2(2048,942),new Vector2(390,844),new Vector2(360,640)}){
                 float scale=DemoHud.LayoutScale(dim.x,dim.y,true),w=dim.x/scale,h=dim.y/scale;
-                var stats=DemoHud.StatsRect(w,h);var target=DemoHud.TargetCycleRect(w,h);
-                var run=DemoHud.RunRect(w,h,false);var runVertical=DemoHud.RunRect(w,h,true);
-                if(run.width*scale<40||run.height*scale<40||target.height*scale<40||run.Overlaps(stats)||run.Overlaps(target)||target.Overlaps(stats)||runVertical.yMin<120||runVertical.Overlaps(stats))
-                    throw new InvalidOperationException("Run/target mobile control geometry failed.");
-                for(int i=0;i<6;i++){
-                    var a=DemoHud.ActionRect(w,h,i);
-                    if(a.width*scale<40||a.xMin<0||a.yMin<0||a.xMax>w||a.yMax>h||a.Overlaps(stats)||a.Overlaps(target)||a.Overlaps(run)||a.Overlaps(runVertical))
-                        throw new InvalidOperationException("Mobile combat target or status overlaps.");
-                    for(int j=0;j<i;j++)if(a.Overlaps(DemoHud.ActionRect(w,h,j)))throw new InvalidOperationException("Combat buttons overlap.");
-                }
-                var context=DemoHud.ContextRect(w,h);
-                if(context.height*scale<40||context.xMin<0||context.yMin<80||context.xMax>w||context.Overlaps(target)||context.Overlaps(stats))
-                    throw new InvalidOperationException("Context interaction overlaps a fixed action.");
-                for(int i=0;i<6;i++)if(context.Overlaps(DemoHud.ActionRect(w,h,i)))throw new InvalidOperationException("Context overlaps skill.");
-                for(int i=0;i<4;i++){
-                    var n=DemoHud.NavigationRect(w,h,i);
-                    if(n.width!=n.height||n.width*scale<40||n.xMin<98||n.yMin<0||n.xMax>w||n.yMax>h||n.Overlaps(context))
-                        throw new InvalidOperationException("Circular navigation unsafe.");
-                    for(int j=0;j<i;j++)if(n.Overlaps(DemoHud.NavigationRect(w,h,j)))throw new InvalidOperationException("Round menu icons overlap.");
-                }
-                foreach(bool vertical in new[]{false,true}){
-                    var chat=DemoHud.ChatRect(w,h,vertical);
-                    if(chat.xMin<0||chat.yMin<98||chat.xMax>w||chat.yMax>h||chat.Overlaps(DemoHud.RunRect(w,h,vertical))||chat.Overlaps(stats)||chat.Overlaps(context)||chat.Overlaps(target))
-                        throw new InvalidOperationException("Dialogue history overlaps controls.");
-                    for(int i=0;i<6;i++)if(chat.Overlaps(DemoHud.ActionRect(w,h,i)))throw new InvalidOperationException("Chat overlaps action.");
-                    for(int i=0;i<3;i++){
-                        var c=DemoHud.ChatControlRect(w,h,vertical,i);
-                        if(c.width*scale<40||c.height*scale<40||c.xMin<0||c.yMin<98||c.xMax>w||c.yMax>h||c.Overlaps(context)||c.Overlaps(target)||c.Overlaps(stats)||c.Overlaps(DemoHud.RunRect(w,h,vertical)))
-                            throw new InvalidOperationException("Expanded/hide/show journal controls unsafe.");
-                        for(int j=0;j<6;j++)if(c.Overlaps(DemoHud.ActionRect(w,h,j)))throw new InvalidOperationException("Journal button overlaps combat.");
-                        if(i<2&&c.Overlaps(chat))throw new InvalidOperationException("Journal button overlaps dialogue.");
-                    }
-
-                }
                 VerifyTalentCards(w,h,scale);
                 RealmInventorySmoke.VerifyLayout(w,h,scale);
             }
@@ -460,6 +427,7 @@ namespace SealUnity.Editor
             RealmInventorySmoke.Verify();
             RealmCombatSmoke.Verify();
             RealmLandscapeSmoke.Verify();
+            RealmStatueSmoke.Verify();
             VerifySeamlessProvince();
             RealmDungeonLayout.VerifyGeneration();
             VerifyNativeDungeonWalls();
@@ -474,7 +442,7 @@ namespace SealUnity.Editor
 
             string output;
             BuildOptions options = BuildOptions.None;
-            PlayerSettings.bundleVersion = "0.28.0";
+            PlayerSettings.bundleVersion = "0.29.0";
             if (target == BuildTarget.Android)
             {
                 // Unique demo app ID: installing this must not overwrite
@@ -484,7 +452,7 @@ namespace SealUnity.Editor
                 PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
                 PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
                 PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevelAuto;
-                PlayerSettings.Android.bundleVersionCode = 28;
+                PlayerSettings.Android.bundleVersionCode = 29;
                 PlayerSettings.Android.useCustomKeystore = false;
                 EditorUserBuildSettings.buildAppBundle = false;
                 PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;

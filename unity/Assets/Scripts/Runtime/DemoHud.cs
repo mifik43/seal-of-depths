@@ -9,6 +9,9 @@ namespace SealUnity
         public DemoBootstrap Game;
         GUIStyle panel,title,body,small,hint,button,micro,nav,contextStyle,chatPreview,chatText,talentLabelTall,talentLabelWide,talentLabelCompact,talentTitleTall,talentTitleWide,talentTextTall,talentTextWide,talentReqTall,talentReqWide,talentActionTall,talentActionWide;
         Texture2D bg,ring,orb,mapDisk,mapBase;
+        GUIStyle playSmall,playMicro,playContext,playPreview;
+        string previewMessage;float previewUntil,dialogueUntil;
+        Rect previousSafe;bool safeObserved;
         readonly RealmDialogueJournal journal=new RealmDialogueJournal();
         bool chatExpanded,chatHidden;int chatIndex,chatTab,chatPage,journalSlot=int.MinValue;
         string cachedChatText;float cachedChatWidth,cachedChatHeight;
@@ -17,10 +20,17 @@ namespace SealUnity
         void Awake(){chatHidden=PlayerPrefs.GetInt(ChatHiddenKey,0)!=0;}
         void Update(){
             if(!Game||Game.Progress==null)return;
-            if(journalSlot!=Game.ActiveSlot){journalSlot=Game.ActiveSlot;journal.Clear();chatIndex=chatPage=0;chatExpanded=false;cachedChatText=null;}
-            journal.Observe(Game.Message);
+            var safe=Safe;if(safeObserved&&!previousSafe.Equals(safe)&&TouchPlay)Game.Hero.ClearInput();previousSafe=safe;safeObserved=true;
+            if(journalSlot!=Game.ActiveSlot){journalSlot=Game.ActiveSlot;journal.Clear();chatIndex=chatPage=0;chatExpanded=false;cachedChatText=null;previewMessage=null;previewUntil=dialogueUntil=0;}
+            var prior=journal.Latest;journal.Observe(Game.Message);
+            if(prior!=journal.Latest&&Time.unscaledTime>=dialogueUntil){previewMessage=journal.Latest;previewUntil=Time.unscaledTime+3.5f;}
         }
-        public void RecordDialogue(string message){journal.Speak(message);}
+        public void RecordDialogue(string message){
+            journal.Speak(message);
+            if(string.IsNullOrWhiteSpace(message))return;
+            previewMessage=message;previewUntil=dialogueUntil=Time.unscaledTime+Mathf.Clamp(5+message.Length*.045f,7,15);
+        }
+        bool ChatPreviewVisible=>!chatHidden&&!string.IsNullOrEmpty(previewMessage)&&Time.unscaledTime<previewUntil;
         void SetChatHidden(bool hidden){
             chatHidden=hidden;chatExpanded=false;
             PlayerPrefs.SetInt(ChatHiddenKey,hidden?1:0);PlayerPrefs.Save();
@@ -80,33 +90,46 @@ namespace SealUnity
         float W=>Safe.width/Scale;
         float H=>Safe.height/Scale;
         Vector2 ToLogical(Vector2 p)=>new Vector2((p.x-Safe.x)/Scale,(Safe.yMax-p.y)/Scale);
-        Rect Stats=>StatsRect(W,H);
+        bool TouchPlay=>Game?.Hero?.TouchMode??false;
+        RealmMobileHudLayout playLayout;Rect playLayoutSafe;float playLayoutScale;bool playLayoutReady;
+        RealmMobileHudLayout Play
+        {
+            get {
+                var safe=Safe;float scale=LayoutScale(safe.width,safe.height,true);
+                if(!playLayoutReady||!playLayoutSafe.Equals(safe)||playLayoutScale!=scale){
+                    playLayout=new RealmMobileHudLayout(safe.width/scale,safe.height/scale,scale);
+                    playLayoutSafe=safe;playLayoutScale=scale;playLayoutReady=true;
+                }
+                return playLayout;
+            }
+        }
+        Rect Stats=>TouchPlay?Play.Stats:StatsRect(W,H);
         public static Rect StatsRect(float width,float height)=>new Rect(width*.5f-92,height>width?height-232:height-53,184,47);
-        Rect MiniMap=>new Rect(8,8,90,90);
+        Rect MiniMap=>TouchPlay?Play.Map:new Rect(8,8,90,90);
         public static Rect NavigationRect(float w,float h,int index){
             float d=h>w?70:48,gap=h>w?5:3;
             return new Rect(w-8-(4-index)*(d+gap)+gap,8,d,d);
         }
-        Rect CameraButton=>NavigationRect(W,H,0);
-        Rect BagButton=>NavigationRect(W,H,1);
-        Rect HeroButton=>NavigationRect(W,H,2);
-        Rect MenuButton=>NavigationRect(W,H,3);
-        Rect Quest=>new Rect(104,8,Mathf.Max(80,CameraButton.x-108),43);
+        Rect CameraButton=>TouchPlay?Play.Navigation(0):NavigationRect(W,H,0);
+        Rect BagButton=>TouchPlay?Play.Navigation(1):NavigationRect(W,H,1);
+        Rect HeroButton=>TouchPlay?Play.Navigation(2):NavigationRect(W,H,2);
+        Rect MenuButton=>TouchPlay?Play.Navigation(3):NavigationRect(W,H,3);
+        Rect Quest=>TouchPlay?Play.Quest:new Rect(104,8,Mathf.Max(80,CameraButton.x-108),43);
         public static Rect ContextRect(float w,float h)=>h>w?new Rect(w-242,h-342,230,70):new Rect(w-220,h-270,209,46);
-        Rect ContextButton=>ContextRect(W,H);
+        Rect ContextButton=>TouchPlay?Play.Context:ContextRect(W,H);
         public static Rect ChatRect(float w,float h,bool vertical){
             float bottom=h-(h>w?(vertical?286:222):(vertical?224:170))-5;
             if(bottom<161)return new Rect(120,118,Mathf.Min(190,w*.30f),42);
             return new Rect(8,Mathf.Max(123,bottom-110),Mathf.Min(218,w*.32f),Mathf.Min(110,bottom-123));
         }
-        Rect ChatBox=>ChatRect(W,H,Game.Hero.CanAdjustHeight);
+        Rect ChatBox=>TouchPlay?Play.Chat:ChatRect(W,H,Game.Hero.CanAdjustHeight);
         public static Rect ChatControlRect(float w,float h,bool vertical,int control){
             var box=ChatRect(w,h,vertical);float d=h>w?70:42;
             return new Rect(control==2?box.x:box.xMax+5+control*(d+5),box.y,d,d);
         }
-        Rect ChatExpand=>ChatControlRect(W,H,Game.Hero.CanAdjustHeight,0);
+        Rect ChatExpand=>TouchPlay?Play.ChatButton:ChatControlRect(W,H,Game.Hero.CanAdjustHeight,0);
         Rect ChatHide=>ChatControlRect(W,H,Game.Hero.CanAdjustHeight,1);
-        Rect ChatShow=>ChatControlRect(W,H,Game.Hero.CanAdjustHeight,2);
+        Rect ChatShow=>TouchPlay?Play.ChatButton:ChatControlRect(W,H,Game.Hero.CanAdjustHeight,2);
         Rect ChatPanel=>new Rect(W*.07f,H*.09f,W*.86f,H*.82f);
         float ChatButtonHeight=>H>W?70:43;
         Rect ChatClose=>new Rect(ChatPanel.xMax-84,ChatPanel.y+8,76,ChatButtonHeight);
@@ -118,26 +141,27 @@ namespace SealUnity
             return new Rect(r.x+12+i*(width+4),r.y+ChatButtonHeight+14,width,ChatButtonHeight);
         }
         Rect ChatBody=>new Rect(ChatPanel.x+16,ChatPanel.y+2*ChatButtonHeight+25,ChatPanel.width-32,Mathf.Max(25,ChatPanel.height-3*ChatButtonHeight-48));
-        Rect TravelButton=>new Rect(8,H-172,104,43);
+        Rect TravelButton=>TouchPlay?Play.Travel:new Rect(8,H-172,104,43);
         public static Rect RunRect(float width,float height,bool vertical)=>height>width?new Rect(width-82,height-260,70,70):new Rect(width-58,height-216,43,43);
         public static Rect TargetCycleRect(float width,float height)=>height>width?new Rect(width-158,height-260,70,70):new Rect(width-108,height-216,43,43);
-        Rect RunButton=>RunRect(W,H,Game.Hero.CanAdjustHeight);
-        Rect CycleButton=>TargetCycleRect(W,H);
+        Rect RunButton=>TouchPlay?Play.Run:RunRect(W,H,Game.Hero.CanAdjustHeight);
+        Rect CycleButton=>TouchPlay?Play.Target:TargetCycleRect(W,H);
 
         Rect MapClose=>new Rect(W-105,12,95,48);
         Rect AtlasToggle=>new Rect(W-220,12,108,48);
-        Rect Joy=>new Rect(14,H-120,106,106);
-        public float JoystickRadius=>43*Scale;
+        Rect Joy=>TouchPlay?Play.Joy:new Rect(14,H-120,106,106);
+        public float JoystickRadius=>(TouchPlay?Play.JoyRadius:43)*Scale;
         public Vector2 ClampJoystickOrigin(Vector2 screen){
             var p=RealmControlSettings.FixedJoystick?Joy.center:ToLogical(screen);
-            p.x=Mathf.Clamp(p.x,54,Mathf.Min(150,W*.32f-54));p.y=Mathf.Clamp(p.y,H-122,H-54);
+            if(TouchPlay)p=Play.ClampJoy(p);
+            else{p.x=Mathf.Clamp(p.x,54,Mathf.Min(150,W*.32f-54));p.y=Mathf.Clamp(p.y,H-122,H-54);}
             return new Vector2(Safe.x+p.x*Scale,Safe.yMax-p.y*Scale);
         }
-        Rect Ascend=>new Rect(124,H-174,48,48);
-        Rect Descend=>new Rect(124,H-122,48,48);
+        Rect Ascend=>TouchPlay?Play.Ascend:new Rect(124,H-174,48,48);
+        Rect Descend=>TouchPlay?Play.Descend:new Rect(124,H-122,48,48);
         Rect Target=>new Rect(W*.5f-98,H*.60f,196,27);
 
-        Rect Action(int index)=>ActionRect(W,H,index);
+        Rect Action(int index)=>TouchPlay?Play.Action(index):ActionRect(W,H,index);
         public static Rect ActionRect(float width,float height,int index)
         {
             // Portrait fallback retains larger physical targets. Normal Android
@@ -203,6 +227,7 @@ namespace SealUnity
             hint=new GUIStyle(body){alignment=TextAnchor.MiddleCenter,fontStyle=FontStyle.Bold};
             nav=new GUIStyle(hint){fontSize=13};
             contextStyle=new GUIStyle(hint){fontSize=14,wordWrap=true};chatPreview=new GUIStyle(small){fontSize=13,clipping=TextClipping.Clip};chatText=new GUIStyle(body){fontSize=18,wordWrap=true};
+            playSmall=new GUIStyle(small){wordWrap=false};playMicro=new GUIStyle(micro);playContext=new GUIStyle(contextStyle);playPreview=new GUIStyle(chatPreview);
             button=new GUIStyle(GUI.skin.button){fontSize=18,fontStyle=FontStyle.Bold,wordWrap=true,alignment=TextAnchor.MiddleCenter};
             talentLabelTall=new GUIStyle(micro){fontSize=19,wordWrap=true};talentLabelWide=new GUIStyle(micro){fontSize=13,wordWrap=true};talentLabelCompact=new GUIStyle(talentLabelTall){fontSize=18};
             talentTitleTall=new GUIStyle(title){fontSize=24,wordWrap=true};talentTitleWide=new GUIStyle(title){fontSize=19,wordWrap=true};
@@ -280,7 +305,8 @@ namespace SealUnity
             // Navigation uses unmistakable shape glyphs, not clipped labels or platform font icons.
             GUI.DrawTexture(new Rect(r.x+r.width*.16f,r.y+r.height*.16f,r.width*.68f,r.height*.68f),icons[icon],ScaleMode.ScaleToFit,true);
             if(!string.IsNullOrEmpty(badge)){
-                var b=new Rect(r.xMax-17,r.y,19,19);GUI.color=new Color(.94f,.57f,.12f);GUI.DrawTexture(b,orb);GUI.color=Color.white;GUI.Label(b,badge,micro);
+                float d=touch?Mathf.Max(Play.SmallFont*1.35f,r.width*.25f):19;
+                var b=new Rect(r.xMax-d*.85f,r.y,d,d);GUI.color=new Color(.94f,.57f,.12f);GUI.DrawTexture(b,orb);GUI.color=Color.white;GUI.Label(b,badge,touch?playMicro:micro);
             }
             GUI.color=old;if(!touch&&GUI.Button(r,GUIContent.none,GUIStyle.none))Dispatch(action);
         }
@@ -303,6 +329,7 @@ namespace SealUnity
                 case DemoInteraction.AirPocket:return "Набрать воздух";
                 case DemoInteraction.RealmRelic:return "Взять фрагмент";
                 case DemoInteraction.Evidence:return "Изучить улику";
+                case DemoInteraction.Statue:return "Прочитать надпись";
                 default:return "Перейти";
             }
         }
@@ -315,12 +342,41 @@ namespace SealUnity
             }
             return InteractionTitle(item.action,item.caption,name);
         }
+        // Fit full labels or mark a shortened preview with an ellipsis.
+        // The journal still contains the original unabridged text.
+        static string FitLabel(string value,GUIStyle style,Rect area)
+        {
+            value=value??string.Empty;
+            if(!style.wordWrap)value=value.Replace('\n',' ').Replace('\r',' ');
+            bool Fits(string t)=>style.wordWrap?style.CalcHeight(new GUIContent(t),area.width)<=area.height+.01f:style.CalcSize(new GUIContent(t)).x<=area.width;
+            if(Fits(value))return value;
+            int lo=0,hi=value.Length,best=0;
+            while(lo<=hi){int n=lo+(hi-lo)/2;string t=value.Substring(0,n).TrimEnd()+"…";if(Fits(t)){best=n;lo=n+1;}else hi=n-1;}
+            if(best>0&&char.IsHighSurrogate(value[best-1]))best--;
+            return value.Substring(0,best).TrimEnd()+"…";
+        }
+        void DrawTravel(Rect rect,string primary,string secondary)
+        {
+            var c=GUI.color;GUI.color=new Color(.30f,.48f,.65f,.68f);GUI.DrawTexture(rect,navBg);GUI.color=c;
+            if(string.IsNullOrEmpty(secondary)){GUI.Label(rect,primary,playContext);return;}
+            var top=new Rect(rect.x+2,rect.y+1,rect.width-4,rect.height*.5f);
+            var bottom=new Rect(rect.x+2,top.yMax,rect.width-4,rect.yMax-top.yMax-1);
+            GUI.Label(top,FitLabel(primary,playMicro,top),playMicro);
+            secondary=secondary.Replace("Высота ","↑ ").Replace("Глубина ","↓ ");
+            GUI.Label(bottom,FitLabel(secondary,playMicro,bottom),playMicro);
+        }
         void DrawContext(bool touch){
             var item=Game.Hero.Target;if(!item)return;
-            var r=ContextButton;var old=GUI.color;GUI.color=new Color(.16f,.31f,.29f,.95f);GUI.DrawTexture(r,navBg);GUI.color=old;
+            var r=ContextButton;var old=GUI.color;GUI.color=new Color(.16f,.31f,.29f,touch ? .78f : .95f);GUI.DrawTexture(r,navBg);GUI.color=old;
             var label=ContextTitle(item);bool detail=item.action!=DemoInteraction.Resource&&!string.IsNullOrEmpty(item.caption);
-            GUI.Label(new Rect(r.x+5,r.y+2,r.width-10,detail?23:r.height-4),label,contextStyle);
-            if(detail)GUI.Label(new Rect(r.x+6,r.y+24,r.width-12,r.height-25),item.caption,chatPreview);
+            if(touch){
+                var top=new Rect(r.x+3,r.y+1,r.width-6,detail?r.height*.50f:r.height-2);
+                GUI.Label(top,FitLabel(label,playContext,top),playContext);
+                if(detail){var sub=new Rect(r.x+3,top.yMax,r.width-6,r.yMax-top.yMax-1);GUI.Label(sub,FitLabel(item.caption,playPreview,sub),playPreview);}
+            }else{
+                GUI.Label(new Rect(r.x+5,r.y+2,r.width-10,detail?23:r.height-4),label,contextStyle);
+                if(detail)GUI.Label(new Rect(r.x+6,r.y+24,r.width-12,r.height-25),item.caption,chatPreview);
+            }
             if(!touch&&GUI.Button(r,GUIContent.none,GUIStyle.none))Dispatch(HudAction.Use);
         }
         void DrawOrb(int index,Color tint,string label,float ready)
@@ -333,9 +389,9 @@ namespace SealUnity
             GUI.DrawTexture(new Rect(r.x+r.width*.12f,r.y+r.height*.04f,r.width*.76f,r.height*.68f),sprite?sprite:icons[index],ScaleMode.ScaleToFit,true);
             if(ready<.999f)GUI.DrawTexture(r,shade);
             int step=Mathf.RoundToInt(Mathf.Clamp01(ready)*12);GUI.DrawTexture(r,cooldownRings[step]);
-            if(!string.IsNullOrEmpty(label))GUI.Label(new Rect(r.x,r.y+r.height*.62f,r.width,r.height*.34f),label,micro);
+            if(!string.IsNullOrEmpty(label)){var labelRect=new Rect(r.x+1,r.y+r.height*.62f,r.width-2,r.height*.34f);GUI.Label(labelRect,FitLabel(label,playMicro,labelRect),playMicro);}
             if(ready<.999f&&(index==1||index==2)&&Game.Hero.AttackCooldown>0)
-                GUI.Label(new Rect(r.x,r.y+r.height*.22f,r.width,r.height*.45f),Game.Hero.AttackCooldown.ToString("0.0"),hint);
+                GUI.Label(new Rect(r.x,r.y+r.height*.22f,r.width,r.height*.45f),Game.Hero.AttackCooldown.ToString("0.0"),playContext);
             GUI.color=old;
         }
         GameObject CurrentMapRoot(){
@@ -362,13 +418,15 @@ namespace SealUnity
         public static bool MapDotFits(Rect r,Vector2 point,float size)=>Vector2.Distance(r.center,point)<=r.width*.435f-size;
         Vector2 MapClamp(Rect r,Vector2 p)=>r.center+Vector2.ClampMagnitude(p-r.center,r.width*.35f);
         void MapDot(Rect r,Vector2 pos,float size,Color c){
+            if(TouchPlay)size*=r.width/90f;
             if(!MapDotFits(r,pos,size))return;
             Fill(new Rect(pos.x-size*.5f,pos.y-size*.5f,size,size),c);
         }
         void DrawMapPointer(Rect r,Vector2 pos){
             pos=MapClamp(r,pos);var prev=GUI.matrix;var old=GUI.color;GUIUtility.RotateAroundPivot(Game.Hero.transform.eulerAngles.y,pos);
-            GUI.color=new Color(.31f,1,.97f);GUI.DrawTexture(new Rect(pos.x-10,pos.y-10,20,20),icons[13]);GUI.matrix=prev;GUI.color=old;
-            GUI.Label(new Rect(r.x,r.y+2,r.width,15),"С",micro);
+            float size=TouchPlay?r.width*.19f:20;
+            GUI.color=new Color(.31f,1,.97f);GUI.DrawTexture(new Rect(pos.x-size*.5f,pos.y-size*.5f,size,size),icons[13]);GUI.matrix=prev;GUI.color=old;
+            GUI.Label(new Rect(r.x,r.y+1,r.width,TouchPlay?Play.SmallFont+2:15),"С",TouchPlay?playMicro:micro);
         }
         void DrawMiniMap(){
             if(Game.IsEarthWildland){DrawWildernessMap();return;}
@@ -428,6 +486,7 @@ namespace SealUnity
                 int node=TalentLayout.Hit(p);if(node>=0)return (HudAction)((int)HudAction.Talent0+node);
                 return HudAction.Blocked;
             }
+            if(TouchPlay)return Play.Hit(p,chatHidden,ChatPreviewVisible,Game.Hero.Target!=null,Game.Hero.CanAdjustHeight,Game.InCombatZone,Fighting());
             if(CircleContains(MenuButton,p))return HudAction.MainMenu;
             if(CircleContains(HeroButton,p))return HudAction.Menu;
             if(CircleContains(CameraButton,p))return HudAction.Camera;
@@ -450,7 +509,7 @@ namespace SealUnity
             return HudAction.None;
         }
         public bool InJoystick(Vector2 screen){
-            var p=ToLogical(screen);return p.x>=0&&p.x<=Mathf.Min(195,W*.32f)&&p.y>=H-142&&p.y<=H;
+            var p=ToLogical(screen);return TouchPlay?Play.JoyZone.Contains(p):p.x>=0&&p.x<=Mathf.Min(195,W*.32f)&&p.y>=H-142&&p.y<=H;
         }
         public void Dispatch(HudAction a)
         {
@@ -503,7 +562,7 @@ namespace SealUnity
         {
             Fill(r,new Color(.03f,.05f,.08f,.83f));Fill(new Rect(r.x,r.y,r.width*Mathf.Clamp01(value/Mathf.Max(1,max)),r.height),c);
             Fill(new Rect(r.x,r.y,r.width*Mathf.Clamp01(value/Mathf.Max(1,max)),Mathf.Max(1,r.height*.19f)),new Color(1,1,1,.24f));
-            GUI.Label(r,caption,micro);
+            GUI.Label(r,TouchPlay?FitLabel(caption,playMicro,r):caption,TouchPlay?playMicro:micro);
         }
         void Btn(Rect r,string label,HudAction a,Color tint,bool touch)
         {
@@ -517,20 +576,33 @@ namespace SealUnity
             if(Game==null||Game.Hero==null||Game.CreationOpen||(Game.TradeHud!=null&&Game.TradeHud.Open)||(Game.CraftHud!=null&&Game.CraftHud.Open)||(Game.MainMenu!=null&&Game.MainMenu.Open))return;
             if(Game.Hero.TouchMode&&Event.current.type!=EventType.Repaint)return;
             if(panel==null)CreateStyles();
+            if(TouchPlay){playSmall.fontSize=playContext.fontSize=Mathf.RoundToInt(Play.Font);playPreview.fontSize=playMicro.fontSize=Mathf.RoundToInt(Play.SmallFont);}
             float s=Scale,w=W,h=H;var a=Safe;bool touch=Game.Hero.TouchMode;
             var old=GUI.matrix;GUI.matrix=Matrix4x4.TRS(new Vector3(a.x,Screen.height-a.yMax,0),Quaternion.identity,new Vector3(s,s,1))*old;
             var p=Game.Progress;DrawWorldCombat();DrawMiniMap();Rect r=Stats;
-            Fill(r,new Color(.03f,.055f,.08f,.57f));
-            CompactBar(new Rect(r.x+3,r.y+2,r.width-6,14),p.Hp,p.MaxHp,new Color(.80f,.17f,.26f,.96f),"HP "+p.Hp+"/"+p.MaxHp);
-            CompactBar(new Rect(r.x+3,r.y+17,r.width-6,14),p.Mana,p.MaxMana,new Color(.12f,.59f,.88f,.94f),"MP "+p.Mana+"/"+p.MaxMana);
-            CompactBar(new Rect(r.x+3,r.y+32,r.width-6,6),Game.Hero.Stamina,100,new Color(.26f,.82f,.47f,.94f),"");
-            CompactBar(new Rect(r.x+3,r.y+39,r.width-6,5),p.Xp,p.XpGoal,new Color(.98f,.66f,.22f,.96f),"");
-            r=Quest;GUI.Label(new Rect(r.x,r.y,r.width,20),Game.AreaName+(Game.Atmosphere?" · "+Game.Atmosphere.ClockText+(Game.Atmosphere.IsNight?" · ночь":""):""),small);
-            GUI.Label(new Rect(r.x,r.y+20,r.width-20,22),Game.QuestText,small);
-            GUI.DrawTexture(new Rect(r.xMax-18,r.y+20,18,18),icons[14]);
-            if(!touch&&GUI.Button(r,GUIContent.none,GUIStyle.none))Dispatch(HudAction.ChatQuest);
-            GUI.Label(new Rect(8,99,112,22),"Ур. "+p.Level+"  · "+p.Gold+" м.",small);
-            GUI.Label(new Rect(104,51,Mathf.Max(70,Quest.width),20),Game.InCombatZone?"ОПАСНАЯ ЗОНА · PvE":"МИРНАЯ ЗОНА",small);
+            Fill(r,new Color(.03f,.055f,.08f,touch ? .26f : .57f));
+            CompactBar(touch?Play.Hp:new Rect(r.x+3,r.y+2,r.width-6,14),p.Hp,p.MaxHp,new Color(.80f,.17f,.26f,.96f),"HP "+p.Hp+"/"+p.MaxHp);
+            CompactBar(touch?Play.Mp:new Rect(r.x+3,r.y+17,r.width-6,14),p.Mana,p.MaxMana,new Color(.12f,.59f,.88f,.94f),"MP "+p.Mana+"/"+p.MaxMana);
+            CompactBar(touch?Play.Stamina:new Rect(r.x+3,r.y+32,r.width-6,6),Game.Hero.Stamina,100,new Color(.26f,.82f,.47f,.94f),"");
+            CompactBar(touch?Play.Xp:new Rect(r.x+3,r.y+39,r.width-6,5),p.Xp,p.XpGoal,new Color(.98f,.66f,.22f,.96f),"");
+            r=Quest;
+            string area=Game.AreaName+(Game.Atmosphere?" · "+Game.Atmosphere.ClockText+(Game.Atmosphere.IsNight?" · ночь":""):"");
+            if(touch){
+                Fill(r,new Color(.02f,.04f,.07f,.22f));
+                var line=new Rect(r.x,r.y,r.width,r.height*.48f);
+                GUI.Label(line,FitLabel(area+(Game.InCombatZone?" · PvE":""),playSmall,line),playSmall);
+                var task=new Rect(r.x,line.yMax,r.width-Play.SmallFont*1.3f,r.height-line.height);
+                GUI.Label(task,FitLabel(Game.QuestText,playSmall,task),playSmall);
+                float e=Play.SmallFont;GUI.DrawTexture(new Rect(r.xMax-e,task.y+(task.height-e)*.5f,e,e),icons[14]);
+                GUI.Label(Play.Level,FitLabel("Ур. "+p.Level+" · "+p.Gold+" м.",playSmall,Play.Level),playSmall);
+            }else{
+                GUI.Label(new Rect(r.x,r.y,r.width,20),area,small);
+                GUI.Label(new Rect(r.x,r.y+20,r.width-20,22),Game.QuestText,small);
+                GUI.DrawTexture(new Rect(r.xMax-18,r.y+20,18,18),icons[14]);
+                if(GUI.Button(r,GUIContent.none,GUIStyle.none))Dispatch(HudAction.ChatQuest);
+                GUI.Label(new Rect(8,99,112,22),"Ур. "+p.Level+"  · "+p.Gold+" м.",small);
+                GUI.Label(new Rect(104,51,Mathf.Max(70,Quest.width),20),Game.InCombatZone?"ОПАСНАЯ ЗОНА · PvE":"МИРНАЯ ЗОНА",small);
+            }
             RoundNav(MenuButton,9,new Color(.36f,.56f,.76f),HudAction.MainMenu,touch);
             RoundNav(HeroButton,8,new Color(.75f,.41f,.84f),HudAction.Menu,touch,p.SkillPoints>0?p.SkillPoints.ToString():null);
             RoundNav(CameraButton,6,new Color(.20f,.68f,.83f),HudAction.Camera,touch);
@@ -538,13 +610,16 @@ namespace SealUnity
             if(lastLevel<0)lastLevel=p.Level;
             else if(p.Level>lastLevel){lastLevel=p.Level;levelUntil=Time.unscaledTime+5;}
             if(Time.unscaledTime<levelUntil)GUI.Label(new Rect(w*.5f-140,h*.28f,280,29),"НОВЫЙ УРОВЕНЬ · "+p.Level+"  ✦",title);
-            if(Game.InWater)CompactBar(new Rect(w*.50f-72,76,144,15),Game.Hero.Air,Game.Hero.MaxAir,new Color(.20f,.75f,.89f,.92f),"Воздух "+Mathf.CeilToInt(Game.Hero.Air)+" с");
+            if(Game.InWater)CompactBar(touch?Play.Air:new Rect(w*.50f-72,76,144,15),Game.Hero.Air,Game.Hero.MaxAir,new Color(.20f,.75f,.89f,.92f),"Воздух "+Mathf.CeilToInt(Game.Hero.Air)+" с");
             bool naturalFlight=Game.Hero.Flying&&Game.Hero.InnateFlight&&!Game.InWater;
-            if(naturalFlight)GUI.Label(new Rect(w*.5f-90,76,180,18),"Полёт без расхода сил",micro);
+            if(naturalFlight)GUI.Label(touch?Play.Air:new Rect(w*.5f-90,76,180,18),touch?"Свободный полёт":"Полёт без расхода сил",touch?playMicro:micro);
             if(Game.InCombatZone&&Game.Hero.NearEnemy){
-                var e=Game.Hero.NearEnemy;var er=new Rect(w*.5f-90,Game.InWater||naturalFlight?94:76,180,28);
-                GUI.Label(new Rect(er.x,er.y,er.width,15),e.Title+(e.Armoured?" · БРОНЯ":e.WindingUp?" !!":""),micro);
-                CompactBar(new Rect(er.x+5,er.y+15,er.width-10,12),e.Hp,e.MaxHp,new Color(.73f,.16f,.23f,.90f),e.Hp+"/"+e.MaxHp);
+                var e=Game.Hero.NearEnemy;var er=touch?Play.Enemy:new Rect(w*.5f-90,Game.InWater||naturalFlight?94:76,180,28);
+                float eh=touch?er.height*.5f:15;
+                var enemyName=new Rect(er.x,er.y,er.width,eh);
+                string enemy=e.Title+(e.Armoured?" · БРОНЯ":e.WindingUp?" !!":"");
+                GUI.Label(enemyName,touch?FitLabel(enemy,playMicro,enemyName):enemy,touch?playMicro:micro);
+                CompactBar(new Rect(er.x+3,er.y+eh,er.width-6,touch?er.height-eh:12),e.Hp,e.MaxHp,new Color(.73f,.16f,.23f,.90f),e.Hp+"/"+e.MaxHp);
             }
             if(!Game.Hero.Tactical)GUI.Label(new Rect(w*.5f-14,h*.5f-14,28,28),"+",hint);
             if(Game.Hero.Target&&!touch)GUI.Label(Target,Game.Hero.Target.caption+" · E",hint);
@@ -552,16 +627,16 @@ namespace SealUnity
             if(touch){
                 RoundNav(RunButton,Game.Hero.RunRequested?11:16,Game.Hero.RunRequested?new Color(.25f,.90f,.50f):new Color(.39f,.60f,.80f),HudAction.RunToggle,touch);
                 if(Game.InCombatZone)RoundNav(CycleButton,10,Game.Hero.LockedEnemy?new Color(.93f,.34f,.24f):new Color(.30f,.65f,.92f),HudAction.CycleTarget,touch);
-                if(Game.Hero.JoystickHeld){var j=Joy;j.center=ToLogical(Game.Hero.JoystickOrigin);
-                var color=GUI.color;GUI.color=new Color(.30f,.65f,.82f,.55f);GUI.DrawTexture(j,orb);GUI.color=Color.white;GUI.DrawTexture(j,ring);
-                var stick=Game.Hero.TouchJoystick;var center=j.center+new Vector2(stick.x,-stick.y)*43;
-                var thumb=new Rect(center.x-22,center.y-22,44,44);GUI.color=new Color(.44f,.78f,.94f,.95f);GUI.DrawTexture(thumb,orb);GUI.color=Color.white;GUI.DrawTexture(thumb,ring);
-                GUI.color=color;if(Game.Hero.Running)GUI.Label(new Rect(j.x,j.y-19,j.width,20),"БЕГ",micro);}
+                // A faint idle anchor shows where locomotion is available;
+                // holding the stick reveals the full floating control.
+                var j=Joy;bool held=Game.Hero.JoystickHeld;if(held)j.center=ToLogical(Game.Hero.JoystickOrigin);
+                var color=GUI.color;GUI.color=new Color(.30f,.65f,.82f,held ? .55f : .22f);GUI.DrawTexture(j,orb);GUI.color=new Color(1,1,1,held?1:.45f);GUI.DrawTexture(j,ring);
+                var stick=held?Game.Hero.TouchJoystick:Vector2.zero;var center=j.center+new Vector2(stick.x,-stick.y)*Play.JoyRadius;
+                float thumbD=j.width*.35f;var thumb=new Rect(center.x-thumbD*.5f,center.y-thumbD*.5f,thumbD,thumbD);GUI.color=new Color(.44f,.78f,.94f,held ? .95f : .35f);GUI.DrawTexture(thumb,orb);GUI.color=new Color(1,1,1,held?1:.45f);GUI.DrawTexture(thumb,ring);
+                GUI.color=color;
                 if(Game.Hero.CanAdjustHeight){
-                    Btn(TravelButton,Game.Hero.TravelAction,HudAction.Travel,new Color(.32f,.50f,.65f,.7f),touch);
-                    Btn(Ascend,"↑",HudAction.Ascend,new Color(.30f,.48f,.65f,.7f),touch);
-                    Btn(Descend,"↓",HudAction.Descend,new Color(.30f,.48f,.65f,.7f),touch);
-                    GUI.Label(new Rect(122,h-198,112,22),Game.Hero.HeightCaption,small);
+                    DrawTravel(TravelButton,Game.Hero.TravelAction,Game.Hero.HeightCaption);
+                    DrawTravel(Ascend,"↑",null);DrawTravel(Descend,"↓",null);
                 }
                 Color[] colors={new Color(.17f,.72f,.53f),new Color(.96f,.32f,.16f),new Color(.59f,.27f,.95f),new Color(.16f,.60f,.93f),new Color(.27f,.81f,.49f),new Color(.88f,.24f,.48f)};
                 for(int i=0;i<6;i++){
@@ -579,6 +654,11 @@ namespace SealUnity
             GUI.matrix=old;
         }
         void DrawChat(bool touch){
+            if(touch){
+                RoundNav(ChatExpand,12,new Color(.25f,.72f,.81f),chatHidden?HudAction.ChatShow:HudAction.Chat,touch);
+                if(ChatPreviewVisible){var box=ChatBox;Fill(box,new Color(.025f,.055f,.09f,.48f));var pad=new Rect(box.x+3,box.y+2,box.width-6,box.height-4);GUI.Label(pad,FitLabel(previewMessage,playPreview,pad),playPreview);}
+                return;
+            }
             if(chatHidden){RoundNav(ChatShow,12,new Color(.25f,.72f,.81f),HudAction.ChatShow,touch);return;}
             var r=ChatBox;Fill(r,new Color(.025f,.055f,.09f,.75f));
             Fill(new Rect(r.x,r.y,2,r.height),new Color(.36f,.78f,.84f));

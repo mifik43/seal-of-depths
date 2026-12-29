@@ -84,7 +84,7 @@ namespace SealUnity
             var grip=Build("glove",view,Vector3.zero,p);
             foreach(var r in grip.GetComponentsInChildren<Renderer>())r.shadowCastingMode=ShadowCastingMode.Off;
         }
-        public static string Key(RealmClass c)=>c==RealmClass.Archer?"bow":c==RealmClass.Tank?"hammer":c==RealmClass.Mage||c==RealmClass.Healer||c==RealmClass.Shaman?"staff":"saber";
+        public static string Key(RealmClass c)=>RealmWeaponLook.Key(c,null);
         // Normalized progress from the original attack timer. Pure visual
         // easing, no change to damage timing, reach or attack input.
         public static Quaternion ViewPose(RealmClass c,float progress,bool guarding,float time)

@@ -352,6 +352,15 @@ namespace SealUnity
                     else if(Progress.AcceptHunt(Economy.GameMinutes))Message="Охота начата: найди трёх волков в Земных просторах. Вернись к приказу.";
                     else Message=Progress.HuntActive?"Волки: "+Progress.HuntKills+"/"+DemoProgress.HuntGoal+". После охоты вернись к приказу.":"Сегодня приказ уже исполнен.";
                     SaveCharacter();break;
+                case DemoInteraction.Statue:
+                    // Read-only: never award or heal, never save or change a
+                    // gate. Keep a readable inscription in the dialogue journal.
+                    if(SceneWorld==null||!item.gameObject.activeInHierarchy||!RealmStatueLore.InArea(item.statueKind,Area))return;
+                    var statueRoot=Area==DemoArea.Town?SceneWorld.Town:SceneWorld.Ruins;
+                    if(!statueRoot||!item.transform.IsChildOf(statueRoot.transform)||!ClearSight(Hero.AimOrigin,item.transform.position+Vector3.up*.8f,Hero.transform,item.transform))return;
+                    var inscription=RealmStatueLore.Read(item.statueKind,Area,Progress.Accepted,Progress.SealFound,Progress.Completed,guardian&&guardian.Dead);
+                    if(!string.IsNullOrEmpty(inscription)){Message=inscription;if(Hud)Hud.RecordDialogue(Message);}
+                    return;
                 case DemoInteraction.Temple:
                     Progress.Restore();Hero.RefillAir();Message="Храм восстановил силы.";break;
                 case DemoInteraction.SenateChoice:

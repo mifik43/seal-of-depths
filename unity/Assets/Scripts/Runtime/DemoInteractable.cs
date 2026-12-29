@@ -1,7 +1,7 @@
 using UnityEngine;
 namespace SealUnity
 {
-    public enum DemoInteraction { Guide, Chest, ToRuins, ToTown, Heal, ToForest, ToVault, VaultChest, ToCapital, WingMerchant, AirPocket, Recruit, ToRegion, ToRealmDungeon, RealmRelic, Evidence, Craftsman, AuctionHouse, ToMinorTown, TownErrand, Resource, Corpse, SenateChoice, Temple, HuntingBoard }
+    public enum DemoInteraction { Guide, Chest, ToRuins, ToTown, Heal, ToForest, ToVault, VaultChest, ToCapital, WingMerchant, AirPocket, Recruit, ToRegion, ToRealmDungeon, RealmRelic, Evidence, Craftsman, AuctionHouse, ToMinorTown, TownErrand, Resource, Corpse, SenateChoice, Temple, HuntingBoard, Statue }
     public sealed class DemoInteractable : MonoBehaviour
     {
         public DemoInteraction action;
@@ -12,6 +12,7 @@ namespace SealUnity
         public string resourceId,materialId;
         public string npcId;
         public WingKind offeredWing;
+        public RealmStatueKind statueKind;
         [SerializeField] public string caption;
         public Transform lid;
         public GameObject loot;

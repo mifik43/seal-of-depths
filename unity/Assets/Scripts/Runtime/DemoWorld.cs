@@ -326,8 +326,9 @@ namespace SealUnity
                 float a=Mathf.PI*i/12;
                 Geometry.Box("Voussoir",n,V(Mathf.Cos(a)*1.72f,3.18f+Mathf.Sin(a)*1.55f,0),V(.54f,.56f,.90f),p.wall,false,V(0,0,a*Mathf.Rad2Deg-90));
             }
-            // Real CC0 sculptured stone sentinels.
-            foreach(int side in new[]{-1,1})Geometry.Scan("Carved sentinel",p.statuePrefab,n,V(side*3.0f,0,.4f),2.6f,p.statueScan);
+            // The original scan and positions are unchanged. Each sentinel's
+            // fitted trigger exposes a different useful inscription.
+            foreach(int side in new[]{-1,1})ReadableStatue(n,V(side*3.0f,0,.4f),2.6f,side<0?RealmStatueKind.HarbourHistorian:RealmStatueKind.HarbourSentinel);
         }
         void Guide(Transform root,Vector3 pos)
         {
@@ -384,7 +385,18 @@ namespace SealUnity
                     Geometry.Box("Carved wall course",root,V(side*7.42f,3.65f,z),V(.36f,.25f,2.4f),p.wall);
                 }
             }
-            Geometry.Scan("Crypt sculpture",p.statuePrefab,root,V(4.7f,0,9.0f),2.2f,p.statueScan);
+            ReadableStatue(root,V(4.7f,0,9.0f),2.2f,RealmStatueKind.MoonstoneKeeper);
+        }
+        // A tight trigger on the actual sculpture, not a floating icon,
+        // wall-sized box or second physical collider.
+        void ReadableStatue(Transform root,Vector3 at,float height,RealmStatueKind kind)
+        {
+            var statue=Geometry.Scan(RealmStatueLore.Title(kind),p.statuePrefab,root,at,height,p.statueScan);
+            var renderers=statue.GetComponentsInChildren<Renderer>(true);var b=renderers[0].bounds;
+            foreach(var r in renderers)b.Encapsulate(r.bounds);
+            var lo=b.min;var hi=b.max;var local=new Bounds(statue.transform.InverseTransformPoint(lo),Vector3.zero);
+            for(int i=0;i<8;i++)local.Encapsulate(statue.transform.InverseTransformPoint(V((i&1)==0?lo.x:hi.x,(i&2)==0?lo.y:hi.y,(i&4)==0?lo.z:hi.z)));
+            var item=DemoInteractable.Bind(statue,DemoInteraction.Statue,RealmStatueLore.Title(kind),local.center,local.size+Vector3.one*.12f);item.statueKind=kind;
         }
         void Lantern(Transform root,Vector3 at,float yaw)
         {

@@ -1,0 +1,51 @@
+using System;
+using UnityEngine;
+namespace SealUnity.Editor
+{
+    public static class RealmMobileHudSmoke
+    {
+        static void Check(bool yes,string message){if(!yes)throw new InvalidOperationException("Compact HUD: "+message);}
+        static bool Inside(Rect outer,Rect r)=>r.width>0&&r.height>0&&r.xMin>=outer.xMin-.01f&&r.yMin>=outer.yMin-.01f&&r.xMax<=outer.xMax+.01f&&r.yMax<=outer.yMax+.01f;
+        public static void Verify(float w,float h,float scale)
+        {
+            var l=new RealmMobileHudLayout(w,h,scale);
+            var safe=new Rect(0,0,w,h);
+            var controls=new[]{l.Map,l.Navigation(0),l.Navigation(1),l.Navigation(2),l.Navigation(3),l.Quest,l.ChatButton,l.Chat,l.Context,l.Run,l.Target,l.Travel,l.Ascend,l.Descend,l.Action(1),l.Action(2),l.Action(3),l.Action(4),l.Action(5)};
+            var occupied=new System.Collections.Generic.List<Rect>(controls);
+            occupied.AddRange(new[]{l.Level,l.Stats,l.Air,l.Enemy,l.JoyZone});
+            foreach(var r in controls)Check(r.width*scale>=43.99f&&r.height*scale>=43.99f,"physical target < 44 px "+r);
+            for(int i=0;i<occupied.Count;i++){
+                var a=occupied[i];Check(Inside(safe,a),"outside safe area "+i+" "+a);
+                for(int j=0;j<i;j++)Check(!a.Overlaps(occupied[j]),"overlap "+i+"/"+j+" "+a+" "+occupied[j]);
+            }
+            foreach(var bar in new[]{l.Hp,l.Mp,l.Stamina,l.Xp})Check(Inside(l.Stats,bar),"status bars clipped");
+            Check(l.Font*scale>=10.99f&&l.SmallFont*scale>=9.99f,"physical readable text");
+            Check(Inside(l.JoyZone,l.Joy),"idle joystick inside activation region");
+            foreach(var at in new[]{l.JoyZone.min,l.JoyZone.max,l.JoyZone.center}){
+                var p=l.ClampJoy(at);float r=l.Joy.width*.5f;
+                Check(Inside(l.JoyZone,new Rect(p.x-r,p.y-r,2*r,2*r)),"floating joystick rim escapes activation area");
+            }
+            HudAction Hit(Rect r,bool hidden=false,bool preview=true,bool context=true,bool vertical=true,bool zone=true,bool fight=true)
+                =>l.Hit(r.center,hidden,preview,context,vertical,zone,fight);
+            Check(Hit(l.Map)==HudAction.Map&&Hit(l.Navigation(0))==HudAction.Camera&&Hit(l.Navigation(1))==HudAction.Inventory&&Hit(l.Navigation(2))==HudAction.Menu&&Hit(l.Navigation(3))==HudAction.MainMenu,"top controls match rendered centres");
+            Check(Hit(l.ChatButton)==HudAction.Chat&&Hit(l.ChatButton,true)==HudAction.ChatShow&&Hit(l.Chat)==HudAction.Chat&&Hit(l.Chat,false,false)==HudAction.None&&Hit(l.Chat,true)==HudAction.None,"collapsed/transient/hidden journal hit states");
+            Check(Hit(l.Quest)==HudAction.ChatQuest&&Hit(l.Context)==HudAction.Use&&Hit(l.Context,false,true,false)==HudAction.None,"quest and contextual action match visibility");
+            Check(Hit(l.Run)==HudAction.RunToggle&&Hit(l.Target)==HudAction.CycleTarget&&Hit(l.Target,false,true,true,true,false)==HudAction.None,"run and combat target");
+            Check(Hit(l.Travel)==HudAction.Travel&&Hit(l.Ascend)==HudAction.Ascend&&Hit(l.Descend)==HudAction.Descend&&Hit(l.Travel,false,true,true,false)==HudAction.None,"height actions match visibility");
+            Check(Hit(l.Action(1))==HudAction.Attack&&Hit(l.Action(2))==HudAction.Magic&&Hit(l.Action(3))==HudAction.Guard&&Hit(l.Action(4))==HudAction.Dodge&&Hit(l.Action(5))==HudAction.Potion,"combat actions match visible locations");
+            Check(Hit(l.Action(3),false,true,true,true,true,false)==HudAction.None&&Hit(l.Action(4),false,true,true,true,true,false)==HudAction.None,"peaceful actions not active");
+            Check(Hit(l.Stats)==HudAction.Blocked&&Hit(l.Joy)==HudAction.None,"status and joystick cannot accidentally attack");
+            if(w*scale>=2000&&h*scale>=900&&w>h){
+                Check(l.Map.width*scale<170&&l.Navigation(0).width*scale<90&&l.Action(1).width*scale<115,"large display compactness regression");
+                Check(l.Chat.height*scale<100&&l.Stats.height*scale<65,"large auxiliary panels compact");
+            }
+        }
+        public static void VerifyAll()
+        {
+            foreach(var dim in new[]{new Vector2(2048,942),new Vector2(844,390),new Vector2(568,320),new Vector2(320,568),new Vector2(320,844),new Vector2(390,844),new Vector2(360,640),new Vector2(344,786),new Vector2(760,352),new Vector2(400,400),new Vector2(1920,1080),new Vector2(300,568),new Vector2(600,280),new Vector2(320,320)}){
+                float scale=DemoHud.LayoutScale(dim.x,dim.y,true);Verify(dim.x/scale,dim.y/scale,scale);
+            }
+            Debug.Log("Native compact HUD smoke: 14 safe-area sizes, 44 px controls, visible state-specific hit targets, floating joystick, reduced large-screen map and action footprint.");
+        }
+    }
+}

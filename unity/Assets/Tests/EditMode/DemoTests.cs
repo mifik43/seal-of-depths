@@ -27,18 +27,24 @@ namespace SealUnity.Tests
         }
         [TestCase(640,360)]
         [TestCase(844,390)]
+        [TestCase(320,568)]
+        [TestCase(568,320)]
         [TestCase(390,844)]
+        [TestCase(2048,942)]
         [TestCase(1920,1080)]
         public void TouchActionButtonsStayInsideSafeArea(int width,int height)
         {
             float scale=DemoHud.LayoutScale(width,height,true);
             float w=width/scale,h=height/scale;
-            for(int i=0;i<6;i++){
-                var r=DemoHud.ActionRect(w,h,i);
+            var layout=new RealmMobileHudLayout(w,h,scale);
+            var expected=new[]{HudAction.Attack,HudAction.Magic,HudAction.Guard,HudAction.Dodge,HudAction.Potion};
+            for(int i=1;i<=5;i++){
+                var r=layout.Action(i);
                 Assert.GreaterOrEqual(r.xMin,0);Assert.GreaterOrEqual(r.yMin,0);
                 Assert.LessOrEqual(r.xMax,w);Assert.LessOrEqual(r.yMax,h);
-                Assert.GreaterOrEqual(r.width*scale,42);
-                for(int j=0;j<i;j++)Assert.IsFalse(r.Overlaps(DemoHud.ActionRect(w,h,j)));
+                Assert.GreaterOrEqual(r.width*scale,43.99f);
+                Assert.AreEqual(expected[i-1],layout.Hit(r.center,false,true,true,true,true,true));
+                for(int j=1;j<i;j++)Assert.IsFalse(r.Overlaps(layout.Action(j)));
             }
         }
         [Test] public void TerrainIsIndexedAndGrounded()

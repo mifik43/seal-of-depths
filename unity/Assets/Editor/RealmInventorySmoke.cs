@@ -24,6 +24,7 @@ namespace SealUnity.Editor
         }
         public static void Verify()
         {
+            RealmHeldWeaponSmoke.Verify();
             foreach(var dims in new[]{new Vector2(640,360),new Vector2(844,390),new Vector2(2048,942),new Vector2(390,844),new Vector2(360,640),new Vector2(320,568),new Vector2(344,786),new Vector2(760,352),new Vector2(400,400),new Vector2(1920,1080)}){float scale=DemoHud.LayoutScale(dims.x,dims.y,true);VerifyLayout(dims.x/scale,dims.y/scale,scale);}
             var painted=new Rect(0,0,390,844);
             Check(RealmInventoryLayout.TapMapMatches(painted,painted,true)&&!RealmInventoryLayout.TapMapMatches(painted,painted,false)&&!RealmInventoryLayout.TapMapMatches(painted,new Rect(0,0,844,390),true)&&!RealmInventoryLayout.TapMapMatches(painted,new Rect(24,0,366,844),true),"stale orientation/notch or unopened touch map rejected");
