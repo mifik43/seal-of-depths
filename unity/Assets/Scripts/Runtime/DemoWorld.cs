@@ -12,6 +12,7 @@ namespace SealUnity
         public GameObject Ruins { get; private set; }
         public GameObject Forest {get;private set;}
         public GameObject Vault {get;private set;}
+        public GameObject[] Capitals {get;}=new GameObject[4];
         public Light Sun {get;private set;}
         public static readonly Vector3 TownSpawn = new Vector3(0,0.12f,-12.5f);
         public static readonly Vector3 RuinSpawn = new Vector3(100,0.12f,-8.5f);
@@ -36,6 +37,10 @@ namespace SealUnity
             Vault=Geometry.Group("Amber sanctum",parent,V(300,0,0));
             ImperialFrontier.Forest(Forest.transform,p);ImperialFrontier.Vault(Vault.transform,p);
             ImperialFrontier.TownExit(Town.transform,p);
+            for(int i=0;i<4;i++){
+                var k=(Kingdom)i;float x=(i-1.5f)*6;
+                CapitalGate(Town.transform,V(x,Height(x,-24),-24),k,DemoInteraction.ToCapital,RealmRules.Capital(k));
+            }
             Ruins.SetActive(false);Forest.SetActive(false);Vault.SetActive(false);
         }
         public void SetTactical(bool tactical)
@@ -43,6 +48,59 @@ namespace SealUnity
             foreach(var renderer in Ruins.GetComponentsInChildren<Renderer>(true))
                 if(renderer.gameObject.name=="Roof"||renderer.gameObject.name=="Rounded imperial crypt vault")renderer.enabled=!tactical;
 
+        }
+        public void EnsureCapital(Kingdom k)
+        {
+            if(Capitals[(int)k])return;
+            var parent=Town.transform.parent;
+                int i=(int)k;var capital=Geometry.Group(RealmRules.Capital(k),parent,V(400+i*100,0,0));Capitals[i]=capital;
+                RealmWorldArt.Build(capital.transform,p,i);
+                Recruiter(capital.transform,V(2.4f,0,2.0f),k);
+                var exit=CapitalGate(capital.transform,V(0,0,16),k,DemoInteraction.ToTown,"Путь в Речную Гавань");
+                if(k==Kingdom.Water){
+                    var air=Geometry.Group("Воздушный источник",capital.transform,V(2.3f,0,-8));
+                    Geometry.Ball("Breathing bubble",air.transform,V(0,1.15f,0),V(.7f,.7f,.7f),p.glow);
+                    DemoInteractable.Bind(air,DemoInteraction.AirPocket,"Источник воздуха",V(0,1,0),V(1.6f,2,1.6f));
+                    var air2=Geometry.Group("Воздушный источник у ворот",capital.transform,V(2.3f,0,14));
+                    Geometry.Ball("Breathing bubble",air2.transform,V(0,1.15f,0),V(.7f,.7f,.7f),p.glow);
+                    DemoInteractable.Bind(air2,DemoInteraction.AirPocket,"Источник воздуха",V(0,1,0),V(1.6f,2,1.6f));
+                }
+                if(k==Kingdom.Sky){
+                    for(int j=0;j<3;j++){
+                        var m=Geometry.Group("Wing merchant",capital.transform,V(-2.2f,0,-4+j*4));
+                        Geometry.MeshObject("Gilded stand",m.transform,Vector3.zero,Geometry.Lathe("Shop pedestal",new[]{new Vector2(.48f,0),new Vector2(.33f,.2f),new Vector2(.25f,.9f),new Vector2(.49f,1.05f)},24),p.ivory);
+                        RealmWings.Create(m.transform,p,j==2);
+                        WingKind kind=(WingKind)(j+1);
+                        var it=DemoInteractable.Bind(m,DemoInteraction.WingMerchant,RealmRules.WingName(kind)+" крылья · "+RealmRules.WingPrice(kind)+" монет",V(0,1,0),V(1.6f,2.1f,1.6f));it.offeredWing=kind;
+                    }
+                }
+            capital.SetActive(false);
+        }
+        void Recruiter(Transform root,Vector3 at,Kingdom kingdom)
+        {
+            var n=Geometry.Group("Realm recruiter",root,at);var rig=Geometry.Group("Recruiter's body",n.transform,Vector3.zero).transform;
+            ImperialArt.Coat(rig,p,kingdom==Kingdom.Underground);
+            ImperialArt.UniformDetails(rig,p,kingdom==Kingdom.Underground);
+            var head=Geometry.Scan("Officer face",p.headPrefab,rig,V(0,1.51f,0),.37f,p.skin);
+            Geometry.Ball("Officer hair",rig,V(0,1.81f,.04f),V(.29f,.22f,.28f),p.dark);
+            var idle=n.AddComponent<GuideIdle>();idle.rig=rig;idle.head=head.transform;
+            foreach(int side in new[]{-1,1}){
+                Geometry.Ball("Officer leg",rig,V(side*.15f,.45f,0),V(.20f,.77f,.23f),p.leather);
+                Geometry.Ball("Riding boot",rig,V(side*.15f,.11f,-.05f),V(.23f,.22f,.36f),p.dark);
+                var arm=Geometry.Group("Officer arm",rig,V(side*.33f,1.39f,0)).transform;
+                ImperialArt.Sleeve(arm,p,kingdom==Kingdom.Underground);Geometry.Ball("Hand",arm,V(0,-.58f,0),V(.14f,.19f,.15f),p.skin);
+                if(side<0)idle.left=arm;else idle.right=arm;
+            }
+            if(kingdom==Kingdom.Sky)RealmWings.Create(rig,p,false);
+            var item=DemoInteractable.Bind(n,DemoInteraction.Recruit,"Вербовщик · "+RealmRules.Name(kingdom),V(0,1,0),V(.9f,2.1f,.8f));item.targetRealm=kingdom;
+            var col=n.AddComponent<CapsuleCollider>();col.radius=.30f;col.center=V(0,.9f,0);col.height=1.8f;
+        }
+        GameObject CapitalGate(Transform root,Vector3 at,Kingdom kingdom,DemoInteraction action,string caption)
+        {
+            var n=Geometry.Group("Realm travel · "+caption,root,at);
+            Geometry.MeshObject("Portal sculpted pedestal",n.transform,Vector3.zero,Geometry.Lathe("Waystone",new[]{new Vector2(.75f,0),new Vector2(.61f,.22f),new Vector2(.35f,.48f),new Vector2(.28f,1.46f),new Vector2(.53f,1.64f)},32),p.ivory);
+            var gem=ImperialFrontier.Crystal(n.transform,V(0,1.64f,0),.78f,p);
+            var item=DemoInteractable.Bind(n,action,caption,V(0,1,0),V(1.9f,2.2f,1.9f));item.targetRealm=kingdom;return n;
         }
         void BuildTown(Transform root)
         {

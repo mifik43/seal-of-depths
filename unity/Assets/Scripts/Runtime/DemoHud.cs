@@ -3,14 +3,14 @@ using System.Collections.Generic;
 
 namespace SealUnity
 {
-    public enum HudAction { None, Blocked, Use, Attack, Magic, Dodge, Guard, Potion, Menu, Train, Buy, Quality, Camera }
+    public enum HudAction { None, Blocked, Use, Attack, Magic, Dodge, Guard, Potion, Menu, Train, Buy, Quality, Camera, Travel, Map }
     public sealed class DemoHud : MonoBehaviour
     {
         public DemoBootstrap Game;
         GUIStyle panel,title,body,small,hint,button;
         Texture2D bg,ring,orb;
         Texture2D[] icons=new Texture2D[6], cooldownRings=new Texture2D[13];
-        bool menu;
+        bool menu,map;
         struct DamageMark {public Vector3 at;public int damage;public float start;}
         readonly List<DamageMark> marks=new List<DamageMark>();
         public void ShowDamage(Vector3 at,int damage){if(marks.Count>=12)marks.RemoveAt(0);marks.Add(new DamageMark{at=at,damage=damage,start=Time.unscaledTime});}
@@ -32,7 +32,7 @@ namespace SealUnity
                 GUI.Label(new Rect(at.x-30,at.y-15,60,30),mark.damage.ToString(),title);GUI.color=prev;
             }
         }
-        public bool MenuOpen=>menu;
+        public bool MenuOpen=>menu||map||Game.CreationOpen;
         // Coordinates in a safe-area-relative logical canvas. Drawing and hit testing
         // use the same rectangles, including notches and orientation changes.
         Rect Safe=>Screen.safeArea.width>0&&Screen.safeArea.height>0?Screen.safeArea:new Rect(0,0,Screen.width,Screen.height);
@@ -53,6 +53,9 @@ namespace SealUnity
         Rect MenuButton=>new Rect(W-92,8,84,48);
         Rect QualityButton=>new Rect(W-187,8,88,48);
         Rect CameraButton=>new Rect(W-92,62,84,48);
+        Rect TravelButton=>new Rect(W-92,114,84,48);
+        Rect MapButton=>new Rect(W-187,62,88,48);
+        Rect MapClose=>new Rect(W-105,12,95,48);
         Rect Joy=>new Rect(12,H-144,128,128);
         Rect Target=>new Rect(190,128,Mathf.Max(170,W-430),46);
         Rect Message=>Game.Hero.TouchMode?new Rect(144,H-55,Mathf.Max(116,W-411),48):new Rect(W*.26f,H-105,W*.48f,61);
@@ -137,8 +140,8 @@ namespace SealUnity
         {
             var r=MiniMap;Box(r);
             var position=Game.Hero.transform.position;
-            float offset=Game.Area==DemoArea.Ruins?100:Game.Area==DemoArea.Forest?200:Game.Area==DemoArea.Vault?300:0;
-            float span=Game.Area==DemoArea.Town?70:Game.Area==DemoArea.Forest?44:Game.Area==DemoArea.Vault?36:24;
+            float offset=Game.IsCapital?400+((int)Game.Area-(int)DemoArea.EarthCapital)*100:Game.Area==DemoArea.Ruins?100:Game.Area==DemoArea.Forest?200:Game.Area==DemoArea.Vault?300:0;
+            float span=Game.IsCapital?66:Game.Area==DemoArea.Town?70:Game.Area==DemoArea.Forest?44:Game.Area==DemoArea.Vault?36:24;
             Vector2 Point(Vector3 at)=>new Vector2(r.center.x+(at.x-offset)/span*(r.width-12),r.center.y-at.z/span*(r.height-12));
             Fill(new Rect(r.x+5,r.y+5,r.width-10,r.height-10),new Color(.14f,.26f,.31f,.8f));
             var lane=new Rect(r.center.x-7,r.y+7,14,r.height-14);Fill(lane,new Color(.61f,.54f,.39f,.8f));
@@ -151,6 +154,7 @@ namespace SealUnity
         public HudAction TouchHit(Vector2 screen)
         {
             var p=ToLogical(screen);
+            if(map)return MapClose.Contains(p)?HudAction.Map:HudAction.Blocked;
             if(menu){
                 for(int i=0;i<3;i++)if(ModalAction(i).Contains(p))return new[]{HudAction.Train,HudAction.Buy,HudAction.Menu}[i];
                 return HudAction.Blocked;
@@ -158,6 +162,8 @@ namespace SealUnity
             if(MenuButton.Contains(p))return HudAction.Menu;
             if(QualityButton.Contains(p))return HudAction.Quality;
             if(CameraButton.Contains(p))return HudAction.Camera;
+            if(MapButton.Contains(p))return HudAction.Map;
+            if(TravelButton.Contains(p))return HudAction.Travel;
             if(Game.Hero.TouchMode){
                 for(int i=0;i<6;i++)if(CircleContains(Action(i),p))return new[]{HudAction.Use,HudAction.Attack,HudAction.Magic,HudAction.Guard,HudAction.Dodge,HudAction.Potion}[i];
             }
@@ -170,6 +176,8 @@ namespace SealUnity
             if(a==HudAction.Menu){menu=!menu;if(menu)Cursor.lockState=CursorLockMode.None;return;}
             if(a==HudAction.Quality){Game.CycleQuality();Game.SetMessage("Графика: "+Game.QualityName);return;}
             if(a==HudAction.Camera){Game.Hero.ToggleCamera();return;}
+            if(a==HudAction.Map){map=!map;return;}
+            if(a==HudAction.Travel){Game.Hero.ToggleTravel();return;}
             if(a==HudAction.Train){Game.Train();return;}
             if(a==HudAction.Buy){Game.BuyPotion();return;}
             if(menu)return;
@@ -197,7 +205,7 @@ namespace SealUnity
         }
         void OnGUI()
         {
-            if(Game==null||Game.Hero==null)return;
+            if(Game==null||Game.Hero==null||Game.CreationOpen)return;
             if(panel==null)CreateStyles();
             float s=Scale,w=W,h=H;var a=Safe;bool touch=Game.Hero.TouchMode;
             var old=GUI.matrix;GUI.matrix=Matrix4x4.TRS(new Vector3(a.x,Screen.height-a.yMax,0),Quaternion.identity,new Vector3(s,s,1))*old;
@@ -212,6 +220,9 @@ namespace SealUnity
             Btn(MenuButton,p.SkillPoints>0?"ГЕРОЙ +"+p.SkillPoints:"ГЕРОЙ",HudAction.Menu,new Color(.55f,.39f,.20f),touch);
             Btn(QualityButton,"Графика",HudAction.Quality,new Color(.25f,.37f,.50f),touch);
             Btn(CameraButton,Game.Hero.Tactical?"1-е лицо":"Камера",HudAction.Camera,new Color(.27f,.47f,.56f),touch);
+            Btn(MapButton,"Карта",HudAction.Map,new Color(.25f,.46f,.40f),touch);
+            Btn(TravelButton,Game.Hero.TravelAction,HudAction.Travel,new Color(.32f,.50f,.65f),touch);
+            if(Game.InWater)Bar(new Rect(w*.50f-100,84,200,25),Game.Hero.Air,Game.Hero.MaxAir,new Color(.20f,.75f,.89f),"Воздух "+Mathf.CeilToInt(Game.Hero.Air)+" с");
             if(Game.Hero.NearEnemy){
                 var e=Game.Hero.NearEnemy;
                 var enemyRect=new Rect(w*.5f-105,84,210,41);Box(enemyRect);
@@ -235,15 +246,39 @@ namespace SealUnity
                 }
             }else GUI.Label(new Rect(12,h-40,w-24,31),"WASD · Shift бег · ЛКМ удар · E действие · Q магия · R блок · Space уворот · H зелье · Tab герой · Esc",body);
             if(Game.Hero.Guarding)GUI.Label(new Rect(w*.5f-90,h*.5f-28,180,25),"ЗАЩИТА",hint);
+            if(map)DrawAtlas(w,h,touch);
             if(menu){
                 Fill(new Rect(0,0,w,h),new Color(0,0,0,.62f));r=Modal;Box(r);
                 GUI.Label(new Rect(r.x+14,r.y+10,r.width-28,31),"РЮКЗАК · ПЕРСОНАЖ",title);
-                GUI.Label(new Rect(r.x+14,r.y+50,r.width-28,91),"Меч путника   •   Сила +"+p.Strength+"\nЗелья: "+p.Potions+"   •   Монеты: "+p.Gold+"   •   Очки: "+p.SkillPoints+"\n"+(p.SealFound?"Печать Лунного камня":"Печать ещё не найдена"),body);
+                GUI.Label(new Rect(r.x+14,r.y+50,r.width-28,91),RealmRules.ClassName(p.Character.Class)+" · "+RealmRules.Name(p.Character.Origin)+" • Сила "+(p.Strength+p.Character.Strength)+"\nЗелья: "+p.Potions+"   •   Монеты: "+p.Gold+"   •   Очки: "+p.SkillPoints+"\n"+(p.SealFound?"Печать Лунного камня":"Печать ещё не найдена"),body);
                 Btn(ModalAction(0),"Прокачать силу ("+p.SkillPoints+")",HudAction.Train,new Color(.6f,.46f,.21f),touch);
                 Btn(ModalAction(1),"Купить зелье · 12 монет · в городе",HudAction.Buy,new Color(.2f,.5f,.4f),touch);
                 Btn(ModalAction(2),"ВЕРНУТЬСЯ В ИГРУ",HudAction.Menu,new Color(.3f,.4f,.55f),touch);
             }
             GUI.matrix=old;
+        }
+        void DrawAtlas(float w,float h,bool touch)
+        {
+            Fill(new Rect(0,0,w,h),new Color(.035f,.055f,.08f,.96f));
+            GUI.Label(new Rect(10,8,w-125,35),"АТЛАС ЧЕТЫРЁХ ЦАРСТВ",title);
+            Btn(MapClose,"Закрыть",HudAction.Map,new Color(.40f,.35f,.3f),touch);
+            float cardWidth=(w-60)/4;float y=64;
+            for(int i=0;i<4;i++){
+                var k=(Kingdom)i;var r=new Rect(12+i*(cardWidth+12),y,cardWidth,90);Box(r);
+                GUI.Label(new Rect(r.x+5,r.y+4,r.width-10,23),RealmRules.Name(k),hint);
+                GUI.Label(new Rect(r.x+5,r.y+30,r.width-10,45),RealmRules.Capital(k)+(Game.Area==(DemoArea)((int)DemoArea.EarthCapital+i)?" · здесь":""),small);
+                Fill(new Rect(r.center.x-2,r.yMax,4,16),new Color(.75f,.57f,.30f));
+            }
+            Fill(new Rect(20+cardWidth*.5f,170,w-40-cardWidth,3),new Color(.75f,.57f,.30f));
+            var hub=new Rect(w*.35f,181,w*.30f,46);Box(hub);GUI.Label(hub,"Речная Гавань",hint);
+            float widths=(w-50)/3;
+            string[] nodes={"Лунные руины","Берёзовая слобода","Янтарная обитель"};
+            for(int i=0;i<3;i++){
+                Rect n=new Rect(10+i*(widths+12),245,widths,48);Box(n);
+                bool unlocked=i==0?Game.Progress.Accepted:i==1?Game.Progress.Completed:Game.Progress.VaultUnlocked;
+                GUI.Label(n,nodes[i]+(unlocked?"":" · закрыто"),small);
+            }
+            GUI.Label(new Rect(10,h-48,w-20,40),"Переходы через путевые камни. Это схема восьми доступных зон, не бесшовная карта.",small);
         }
         void OnDestroy(){if(bg)Destroy(bg);if(ring)Destroy(ring);if(orb)Destroy(orb);foreach(var t in icons)if(t)Destroy(t);foreach(var t in cooldownRings)if(t)Destroy(t);}
     }

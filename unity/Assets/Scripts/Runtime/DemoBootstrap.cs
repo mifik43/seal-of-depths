@@ -6,7 +6,7 @@ using UnityEngine.Rendering.Universal;
 
 namespace SealUnity
 {
-    public enum DemoArea { Town, Ruins, Forest, Vault }
+    public enum DemoArea { Town, Ruins, Forest, Vault, EarthCapital, SkyCapital, WaterCapital, UndergroundCapital }
     public sealed class DemoBootstrap : MonoBehaviour
     {
         [SerializeField] DemoPalette palette;
@@ -20,9 +20,19 @@ namespace SealUnity
         float blessingReady;
         public DemoArea Area {get;private set;}
         public bool InRuins=>Area==DemoArea.Ruins;
-        public bool InCombatZone=>Area!=DemoArea.Town;
-        public string AreaName=>Area==DemoArea.Ruins?"Лунные руины":Area==DemoArea.Forest?"Берёзовая слобода":Area==DemoArea.Vault?"Янтарная обитель":"Речная Гавань";
-        public string QuestText=>Progress.Completed?Progress.FrontierQuest:Progress.Quest;
+        public bool InCombatZone=>Area==DemoArea.Ruins||Area==DemoArea.Forest||Area==DemoArea.Vault;
+        public bool IsCapital=>(int)Area>=(int)DemoArea.EarthCapital;
+        public bool InWater=>Area==DemoArea.WaterCapital;
+        public bool CanFlyHere=>Area==DemoArea.Town||Area==DemoArea.Forest||Area==DemoArea.EarthCapital||Area==DemoArea.SkyCapital;
+        public bool CreationOpen=>Progress.Character==null;
+        public void CreateCharacter(RealmCharacter c)
+        {
+            if(!Progress.Choose(c))return;Hero.ApplyCharacter(c);
+            Enter(CapitalArea(c.Origin));Message="Добро пожаловать в "+RealmRules.Capital(c.Origin)+". Найди путевой камень в Речную Гавань.";
+        }
+        static DemoArea CapitalArea(Kingdom k)=>(DemoArea)((int)DemoArea.EarthCapital+(int)k);
+        public string AreaName=>IsCapital?RealmRules.Capital((Kingdom)((int)Area-(int)DemoArea.EarthCapital)):Area==DemoArea.Ruins?"Лунные руины":Area==DemoArea.Forest?"Берёзовая слобода":Area==DemoArea.Vault?"Янтарная обитель":"Речная Гавань";
+        public string QuestText=>IsCapital&&!Progress.Accepted?(!Progress.Enlisted&&Progress.Character!=null&&Area==CapitalArea(Progress.Character.Origin)?"Поговори с вербовщиком":"Путевой камень · Речная Гавань"):Progress.Completed?Progress.FrontierQuest:Progress.Quest;
         public string Message {get;private set;}="Добро пожаловать в Речную Гавань.";
         public string QualityName => quality==0?"Экономный":quality==1?"Сбалансированный":"Высокий";
         int quality=1;
@@ -35,7 +45,7 @@ namespace SealUnity
             Hero=FirstPersonHero.Create(this,palette);
             var vol=gameObject.AddComponent<Volume>();vol.isGlobal=true;vol.priority=1;
             vol.sharedProfile=Resources.Load<VolumeProfile>("Generated/DemoVolume");volume=vol;
-            Hud=gameObject.AddComponent<DemoHud>();Hud.Game=this;
+            Hud=gameObject.AddComponent<DemoHud>();Hud.Game=this;var creator=gameObject.AddComponent<RealmCreationHud>();creator.Game=this;
             enemies.Add(DemoEnemy.Create(this,palette,SceneWorld.Ruins.transform,new Vector3(-2.6f,0,-1.7f),false));
             enemies.Add(DemoEnemy.Create(this,palette,SceneWorld.Ruins.transform,new Vector3(3.0f,0,3.8f),false));
             guardian=DemoEnemy.Create(this,palette,SceneWorld.Ruins.transform,new Vector3(0,0,6.1f),true);enemies.Add(guardian);
@@ -50,7 +60,7 @@ namespace SealUnity
         }
         public void Interact(DemoInteractable item)
         {
-            if(!item||!Hero||Vector3.Distance(Hero.AimOrigin,item.transform.position)>4.4f)return;
+            if(CreationOpen||!item||!Hero||Vector3.Distance(Hero.AimOrigin,item.transform.position)>4.4f)return;
             switch(item.action)
             {
                 case DemoInteraction.Guide:
@@ -70,6 +80,21 @@ namespace SealUnity
                     if(Progress.OpenChest()){item.OpenLid();Message="Найдена древняя печать и 25 монет.";}
                     else Message=Progress.SealFound?"Реликварий уже пуст.":"Сначала возьми поручение.";
                     break;
+                case DemoInteraction.Recruit:
+                    if(!IsCapital)return;
+                    if(Progress.Enlist(item.targetRealm))Message="Ты присягнул "+RealmRules.Name(item.targetRealm)+" царству. 15 монет на дорогу; найди Арину в Речной Гавани.";
+                    else Message=item.targetRealm==Progress.Character.Origin?"Твоё царство ждёт вестей об исчезнувшем короле.":"В дни перемирия путники другого царства здесь желанные гости.";
+                    break;
+                case DemoInteraction.ToCapital:
+                    if(Area!=DemoArea.Town)return;
+                    Enter(CapitalArea(item.targetRealm));Message="Добро пожаловать в "+RealmRules.Capital(item.targetRealm);break;
+                case DemoInteraction.WingMerchant:
+                    if(Area!=DemoArea.SkyCapital)return;
+                    if(!RealmRules.CanFly(Progress.Character.Origin,item.offeredWing)){Message="Нужна большая подъёмная сила.";return;}
+                    if(Progress.BuyWings(item.offeredWing)){Hero.ApplyCharacter(Progress.Character);Message="Экипированы "+RealmRules.WingName(item.offeredWing)+" крылья.";}
+                    else Message="Недостаточно монет или крылья уже не лучше экипированных.";break;
+                case DemoInteraction.AirPocket:
+                    if(InWater){Hero.RefillAir();Message="Воздух восстановлен.";}break;
                 case DemoInteraction.Heal:
                     if(Time.time<blessingReady){Message="Алтарь восстанавливает силу.";return;}
                     Progress.Restore();blessingReady=Time.time+70;Message="Благословение: здоровье и мана восстановлены.";break;
@@ -93,6 +118,12 @@ namespace SealUnity
                     else Message="Реликварий уже пуст.";break;
             }
         }
+        public void Drown()
+        {
+            Progress.Hurt(8);
+            if(Progress.Defeated){Progress.Restore();Enter(DemoArea.Town);Message="Тебя вынесло к пристани Речной Гавани.";}
+            else Message="Не хватает воздуха! Найди источник или всплыви.";
+        }
         public void SetMessage(string text)=>Message=text;
         public void Drink()=>Message=Progress.DrinkPotion()?"Зелье выпито: здоровье восстановлено.":"Зелье сейчас не нужно или закончилось.";
         public void Train()=>Message=Progress.TrainStrength()?"Сила увеличена на 2.":"Нет свободных очков навыка.";
@@ -104,6 +135,15 @@ namespace SealUnity
             float elapsed=0;
             while(elapsed<.24f&&orb){elapsed+=Time.deltaTime;orb.transform.position=Vector3.Lerp(start,end,Mathf.Clamp01(elapsed/.24f));yield return null;}
             if(orb)Destroy(orb,.15f);
+        }
+        System.Collections.IEnumerator ShowArrow(Vector3 start,Vector3 end)
+        {
+            var n=Geometry.Group("Archer's arrow",transform,start);
+            n.transform.rotation=Quaternion.LookRotation(end-start);
+            Geometry.Cylinder("Arrow shaft",n.transform,new Vector3(0,0,.03f),.014f,.52f,palette.oak,new Vector3(90,0,0));
+            Geometry.Ball("Forged arrowhead",n.transform,new Vector3(0,0,.31f),new Vector3(.045f,.045f,.10f),palette.steel);
+            var trail=n.AddComponent<TrailRenderer>();trail.sharedMaterial=palette.pale;trail.startWidth=.045f;trail.endWidth=.006f;trail.time=.13f;
+            float age=0;while(age<.25f&&n){age+=Time.deltaTime;n.transform.position=Vector3.Lerp(start,end,Mathf.Clamp01(age/.25f));yield return null;}if(n)Destroy(n,.12f);
         }
         System.Collections.IEnumerator ShowSlash(Vector3 origin,Vector3 direction)
         {
@@ -157,12 +197,15 @@ namespace SealUnity
         }
         public void Attack(bool magic)
         {
-            var e=FindEnemy(magic?9f:2.9f,true);
+            var ch=Progress.Character;bool ranged=magic||ch?.Class==RealmClass.Archer;
+            if(magic&&ch?.Class==RealmClass.Healer){Progress.Heal(25+ch.Intellect*3);Message="Исцеляющий свет.";return;}
+            var e=FindEnemy(ranged?(ch?.Class==RealmClass.Archer?10f:9f):2.9f,true);
             if(!e){Message=magic?"Заклинание ушло в пустоту.":"Замах: противник вне досягаемости.";return;}
             if(Hero.Tactical)Hero.Face(e.transform.position);
-            if(!magic)StartCoroutine(ShowSlash(Hero.transform.position+Vector3.up*1.05f,e.transform.position-Hero.transform.position));
-            if(magic)StartCoroutine(ShowMagic(Hero.AimOrigin+Hero.transform.forward*.45f,e.transform.position+Vector3.up*1.3f));
+            if(!ranged)StartCoroutine(ShowSlash(Hero.transform.position+Vector3.up*1.05f,e.transform.position-Hero.transform.position));
+            if(ranged){var start=Hero.AimOrigin+Hero.transform.forward*.45f;var end=e.transform.position+Vector3.up*1.3f;StartCoroutine(magic?ShowMagic(start,end):ShowArrow(start,end));}
             int damage=(magic?31:24)+Progress.Strength+Progress.Level*2;
+            if(ch!=null)damage+=magic?(ch.Intellect+(ch.Class==RealmClass.Mage?8:ch.Class==RealmClass.Shaman?4:0)):ch.Class==RealmClass.Archer?ch.Awareness+ch.Agility/2:ch.Class==RealmClass.Duelist?ch.Agility:ch.Strength;
             Message=(magic?"Рунный удар: ":"Удар: ")+damage+" урона.";
             e.Hit(damage);Hud.ShowDamage(e.transform.position+Vector3.up*(e.Boss?2.45f:1.9f),damage);
         }
@@ -170,6 +213,7 @@ namespace SealUnity
         {
             if(Hero.Dodging){Message="Уворот!";return;}
             if(Hero.Guarding)damage=Mathf.Max(1,damage/4);
+            if(Progress.Character?.Class==RealmClass.Tank)damage=Mathf.Max(1,damage*3/4);
             Progress.Hurt(damage);Message="Получено "+damage+" урона"+(Hero.Guarding?" (блок).":".");
             if(Progress.Defeated){Progress.Restore();Enter(DemoArea.Town);Message="Ты пал в бою. Арина спасла тебя. Возвращайся в руины.";}
         }
@@ -180,12 +224,14 @@ namespace SealUnity
             if(frontierEnemies.Contains(e))Progress.FrontierKill();
             Message=e.Title+" повержен. "+(Progress.Level>before?"НОВЫЙ УРОВЕНЬ! Открой «Герой».":"Опыт и монеты получены.");
         }
-        public void ResetLocation(){Hero.Teleport(Area==DemoArea.Vault?DemoWorld.VaultSpawn:Area==DemoArea.Forest?DemoWorld.ForestSpawn:Area==DemoArea.Ruins?DemoWorld.RuinSpawn:DemoWorld.TownSpawn,0);}
+        public void ResetLocation(){Hero.Teleport(IsCapital?new Vector3(400+((int)Area-(int)DemoArea.EarthCapital)*100,.12f,-10):Area==DemoArea.Vault?DemoWorld.VaultSpawn:Area==DemoArea.Forest?DemoWorld.ForestSpawn:Area==DemoArea.Ruins?DemoWorld.RuinSpawn:DemoWorld.TownSpawn,0);}
         void Enter(DemoArea area)
         {
             Area=area;
             SceneWorld.Town.SetActive(area==DemoArea.Town);SceneWorld.Ruins.SetActive(area==DemoArea.Ruins);
             SceneWorld.Forest.SetActive(area==DemoArea.Forest);SceneWorld.Vault.SetActive(area==DemoArea.Vault);
+            if(IsCapital)SceneWorld.EnsureCapital((Kingdom)((int)area-(int)DemoArea.EarthCapital));
+            for(int i=0;i<4;i++)if(SceneWorld.Capitals[i])SceneWorld.Capitals[i].SetActive(area==CapitalArea((Kingdom)i));
             bool ruins=area==DemoArea.Ruins||area==DemoArea.Vault;
             RenderSettings.ambientMode=AmbientMode.Trilight;
             if(ruins){
@@ -202,6 +248,14 @@ namespace SealUnity
                 RenderSettings.ambientGroundColor=new Color(.22f,.20f,.15f);
                 RenderSettings.ambientIntensity=1f;RenderSettings.fog=true;
                 RenderSettings.fogColor=new Color(.60f,.70f,.80f);RenderSettings.fogDensity=.0075f;
+            }
+            if(InWater){
+                Hero.Eyes.clearFlags=CameraClearFlags.SolidColor;Hero.Eyes.backgroundColor=new Color(.025f,.15f,.23f);
+                RenderSettings.ambientSkyColor=new Color(.18f,.45f,.62f);RenderSettings.ambientEquatorColor=new Color(.15f,.34f,.45f);
+                RenderSettings.fogColor=new Color(.05f,.25f,.36f);RenderSettings.fogDensity=.025f;
+            }else if(area==DemoArea.UndergroundCapital){
+                Hero.Eyes.clearFlags=CameraClearFlags.SolidColor;Hero.Eyes.backgroundColor=new Color(.05f,.045f,.06f);
+                RenderSettings.ambientSkyColor=new Color(.34f,.31f,.40f);RenderSettings.fogColor=new Color(.12f,.10f,.15f);RenderSettings.fogDensity=.018f;
             }
             RenderSettings.fogMode=FogMode.ExponentialSquared;SceneWorld.SetTactical(Hero.Tactical);Physics.SyncTransforms();ResetLocation();
         }

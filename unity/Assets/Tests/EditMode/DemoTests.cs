@@ -87,6 +87,39 @@ namespace SealUnity.Tests
         {
             foreach(int z in new[]{-18,-9,0,9,18})Assert.AreEqual(0,ImperialFrontier.Height(0,z),.0001f);
         }
+        [Test] public void EveryClassCanStartInEveryRealmButOnlyNativeGetsBonus()
+        {
+            for(int realm=0;realm<4;realm++)for(int cls=0;cls<7;cls++){
+                var k=(Kingdom)realm;var c=(RealmClass)cls;
+                int bonus=RealmRules.Bonus(k,c);int[] points={bonus,0,0,0};
+                var hero=new RealmCharacter(k,c,points);
+                Assert.AreEqual(RealmRules.Native(k,c)?10:0,hero.InitialBonus);
+                Assert.AreEqual(4*RealmRules.BaseStat+2+bonus,hero.Strength+hero.Agility+hero.Intellect+hero.Awareness);
+            }
+            Assert.Throws<System.ArgumentException>(()=>new RealmCharacter(Kingdom.Water,RealmClass.Tank,new[]{10,0,0,0}));
+        }
+        [Test] public void RealmBreathAndLiftDoNotDependOnClass()
+        {
+            Assert.AreEqual(240,RealmRules.Breath(Kingdom.Water));Assert.AreEqual(60,RealmRules.Breath(Kingdom.Earth));Assert.AreEqual(30,RealmRules.Breath(Kingdom.Sky));
+            Assert.IsFalse(RealmRules.CanSwim(Kingdom.Underground));Assert.IsTrue(RealmRules.CanSwim(Kingdom.Sky));
+            Assert.IsFalse(RealmRules.CanFly(Kingdom.Underground,WingKind.Light));Assert.IsFalse(RealmRules.CanFly(Kingdom.Underground,WingKind.Royal));
+            Assert.IsTrue(RealmRules.CanFly(Kingdom.Underground,WingKind.Heavy));Assert.IsTrue(RealmRules.CanFly(Kingdom.Sky,WingKind.Light));
+            var h=new RealmCharacter(Kingdom.Sky,RealmClass.Tank,new int[4]);Assert.AreEqual(WingKind.Light,h.Wings);
+        }
+        [Test] public void WingsRespectPriceAndLiftAndDoNotDuplicate()
+        {
+            var progress=new DemoProgress();var h=new RealmCharacter(Kingdom.Underground,RealmClass.Tank,new[]{10,0,0,0});
+            Assert.IsTrue(progress.Choose(h));Assert.IsFalse(progress.Choose(h));
+            progress.Reward(0,120);Assert.IsFalse(progress.BuyWings(WingKind.Royal));Assert.AreEqual(120,progress.Gold);
+            Assert.IsTrue(progress.BuyWings(WingKind.Heavy));Assert.AreEqual(20,progress.Gold);
+            Assert.IsFalse(progress.BuyWings(WingKind.Heavy));
+        }
+        [Test] public void RecruitmentOnlyOwnRealmAndOnce()
+        {
+            var p=new DemoProgress();Assert.IsTrue(p.Choose(new RealmCharacter(Kingdom.Water,RealmClass.Mage,new int[4])));
+            Assert.IsFalse(p.Enlist(Kingdom.Earth));Assert.IsTrue(p.Enlist(Kingdom.Water));Assert.IsFalse(p.Enlist(Kingdom.Water));
+            Assert.AreEqual(15,p.Gold);Assert.AreEqual(10,p.Xp);
+        }
         [Test] public void RoofIsRealGable()
         {
             var mesh=Geometry.Gable(6,5,2);

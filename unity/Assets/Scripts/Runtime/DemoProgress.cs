@@ -5,6 +5,14 @@ namespace SealUnity
     // Independent demo state. Deliberately never reads or writes production saves.
     public sealed class DemoProgress
     {
+        public RealmCharacter Character {get;private set;}
+        public bool Enlisted {get;private set;}
+        public bool Enlist(Kingdom k){if(Character==null||k!=Character.Origin||Enlisted)return false;Enlisted=true;Reward(10,15);return true;}
+        public bool Choose(RealmCharacter c){if(c==null||Character!=null)return false;Character=c;Restore();return true;}
+        public bool BuyWings(WingKind wing){
+            if(Character==null||(int)wing<=(int)Character.Wings||!RealmRules.CanFly(Character.Origin,wing)||Gold<RealmRules.WingPrice(wing))return false;
+            if(!Character.Equip(wing))return false;Gold-=RealmRules.WingPrice(wing);return true;
+        }
         public bool Accepted { get; private set; }
         public bool SealFound { get; private set; }
         public bool Completed { get; private set; }
@@ -22,9 +30,9 @@ namespace SealUnity
         public int XpGoal => 80+Level*20;
         public int SkillPoints { get; private set; }
         public int Strength { get; private set; }=0;
-        public int MaxHp => 100+(Level-1)*15;
+        public int MaxHp => 100+(Level-1)*15+(Character!=null&&Character.Class==RealmClass.Tank?35:0);
         public int Hp { get; private set; }=100;
-        public int MaxMana => 60+(Level-1)*5;
+        public int MaxMana => 60+(Level-1)*5+(Character!=null?(Character.Intellect-5)*3:0);
         public int Mana { get; private set; }=60;
         public int Potions { get; private set; }=3;
         public bool Defeated => Hp<=0;
@@ -63,6 +71,7 @@ namespace SealUnity
         public bool DrinkPotion(){if(Potions<=0||Hp>=MaxHp||Defeated)return false;Potions--;Hp=Math.Min(MaxHp,Hp+45);return true;}
         public bool BuyPotion(){if(Gold<12)return false;Gold-=12;Potions++;return true;}
         public void Restore(){Hp=MaxHp;Mana=MaxMana;}
+        public bool Heal(int amount){if(amount<=0||Defeated||Hp>=MaxHp)return false;Hp=Math.Min(MaxHp,Hp+amount);return true;}
         public string Quest => !Accepted ? "Поговори с хранительницей Ариной" :
             !SealFound ? "Войди в руины и отыщи печать" :
             !Completed ? "Вернись к Арине с печатью" : "Печать возвращена!";

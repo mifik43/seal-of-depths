@@ -96,5 +96,16 @@ for width,height in [(640,360),(844,390),(390,844),(1920,1080),(2048,942),(360,6
         check(rw*scale>=40 and rh*scale>=40,f"touch target {width}x{height}")
         check(all(x+rw<=a or a+c<=x or y+rh<=b or b+d<=y for a,b,c,d in bounds),f"no HUD skill overlap {width}x{height}")
         bounds.append((x,y,rw,rh))
+rules=(root/"Assets/Scripts/Runtime/RealmRules.cs").read_text()
+for symbol in ["Earth","Sky","Water","Underground","Warrior","Mage","Archer","Healer","Tank","Shaman","Duelist","Bonus(","Breath(","CanSwim(","Weight(","CanFly(","ClassStatBonus(","RealmCharacter"]:
+    check(symbol in rules,f"kingdom rule {symbol}")
+for name in ["RealmCreationHud.cs","RealmWings.cs","RealmWorldArt.cs"]:
+    check((root/"Assets/Scripts/Runtime"/name).exists(),f"integrated realm asset {name}")
+for symbol in ["CreationOpen","CreateCharacter","CapitalArea","Drown","ShowArrow","DemoInteraction.Recruit","DemoInteraction.WingMerchant"]:
+    check(symbol in boot,f"realm runtime integration {symbol}")
+for symbol in ["ToggleTravel","RefillAir","Air-Time.deltaTime","Swimming","Flying","ApplyCharacter","RealmWings.Create"]:
+    check(symbol in hero,f"movement and survival integration {symbol}")
+for symbol in ["DrawAtlas","HudAction.Travel","Game.Hero.MaxAir"]:
+    check(symbol in hud,f"new mobile interface {symbol}")
 print(f"STRUCTURE CHECKS: {checks}/{checks} passed; C# syntax parser={'tree-sitter' if parser else 'basic braces only'}")
 print("Unity semantic compilation, Editor tests, player build and GPU rendering NOT executed.")
