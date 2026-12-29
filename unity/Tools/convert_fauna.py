@@ -204,6 +204,73 @@ def inspect(bpy, key, check_deform=False):
     return bounds
 
 
+def polish_distal_paw_weights(bpy, key, verify_only=False, rig=None, mesh=None):
+    """Repair the existing GLB's pathological distal heat weights.
+
+    Source inspection found paw soles weighted to head/body, so an otherwise
+    correct planted-ankle IK still sank into the floor when the torso lowered.
+    Only the below-knee geometry near a paw is affected. Distal pads are fully
+    foot-weighted, transitioning through lower-leg weights toward the original
+    normalized skin at the knee. Bone names, vertices, UV, topology and material
+    remain unchanged. FBX reimport verifies the correction survived export.
+    """
+    if key == "dragon":
+        return
+    rig = rig if rig is not None else next(o for o in bpy.context.scene.objects if o.type == "ARMATURE")
+    mesh = mesh if mesh is not None else next(o for o in bpy.context.scene.objects if o.type == "MESH" and
+                any(m.type == "ARMATURE" and m.object == rig for m in o.modifiers))
+    names = ("front_left", "front_right", "rear_left", "rear_right")
+    paws = []
+    for name in names:
+        foot = rig.matrix_world @ rig.data.bones[name + "_foot"].head_local
+        knee = rig.matrix_world @ rig.data.bones[name + "_lower"].head_local
+        length = knee.z - foot.z
+        require(length > .05, f"{key}: paw weights expected upright leg axis")
+        paws.append((name, foot, length))
+    def planar(a, b):
+        return math.hypot(a.x - b.x, a.y - b.y)
+    def smooth(x):
+        x = max(0., min(1., x))
+        return x*x*(3-2*x)
+    edited = soles = 0
+    for vertex in mesh.data.vertices:
+        p = mesh.matrix_world @ vertex.co
+        name, foot, length = min(paws, key=lambda row: planar(p, row[1]))
+        radius = min(planar(foot, other[1]) for other in paws if other[0] != name)*.92
+        if planar(p, foot) > radius or p.z >= foot.z + length*.82:
+            continue
+        foot_id = mesh.vertex_groups[name + "_foot"].index
+        lower_id = mesh.vertex_groups[name + "_lower"].index
+        y = (p.z - foot.z)/length
+        # Sole & toes are all rigidly tied to the correct paw joint. Raise
+        # alpha gradually through hock geometry, preserving upper transitions.
+        alpha = 1-smooth((y-.18)/.64)
+        foot_strength = 1-smooth((y-.06)/.50)
+        weights = {g.group: g.weight for g in vertex.groups if g.weight > 1e-8}
+        if y <= .06:
+            soles += 1
+            if verify_only:
+                require(weights.get(foot_id,0) > .985, f"{key}: distal paw not bound to its own joint")
+        if verify_only:
+            continue
+        merged = {g: w*(1-alpha) for g,w in weights.items()}
+        merged[foot_id] = merged.get(foot_id,0)+alpha*foot_strength
+        merged[lower_id] = merged.get(lower_id,0)+alpha*(1-foot_strength)
+        strongest = sorted(((g,w) for g,w in merged.items() if w>1e-6), key=lambda x:(-x[1],x[0]))[:4]
+        total = sum(w for _,w in strongest)
+        require(total>0, f"{key}: empty distal skin")
+        for g in weights:
+            mesh.vertex_groups[g].remove([vertex.index])
+        for g,w in strongest:
+            mesh.vertex_groups[g].add([vertex.index],w/total,"REPLACE")
+        edited += 1
+    require(soles > 100, f"{key}: insufficient distal paw samples")
+    if verify_only:
+        print(f"FAUNA PAWS VERIFIED {key}: {soles} sole vertices tied to correct foot after FBX roundtrip", flush=True)
+    else:
+        print(f"FAUNA PAWS POLISHED {key}: {edited} distal vertices, {soles} exact sole weights", flush=True)
+
+
 def convert_models(src: Path):
     import bpy
 
@@ -215,6 +282,8 @@ def convert_models(src: Path):
         clear_scene(bpy)
         bpy.ops.import_scene.gltf(filepath=str(source))
         before = inspect(bpy, key)
+        polish_distal_paw_weights(bpy, key)
+        inspect(bpy, key)
         target = out / f"fauna_{key}.fbx"
         # FBX deliberately contains only one placeholder material slot;
         # the Unity editor assigns the extracted PBR maps. Do not retain
@@ -255,6 +324,7 @@ def convert_models(src: Path):
         clear_scene(bpy)
         bpy.ops.import_scene.fbx(filepath=str(target), use_anim=False, automatic_bone_orientation=False)
         after = inspect(bpy, key, check_deform=True)
+        polish_distal_paw_weights(bpy, key, verify_only=True)
         for a, b in zip(before, after):
             require(abs(a - b) <= max(.015, a * .025), f"{key}: FBX changed round-trip bounds {before} -> {after}")
         print(

@@ -163,20 +163,21 @@ namespace SealUnity
             walkBlend=Mathf.MoveTowards(walkBlend,Mathf.Clamp01(speed/.85f),dt*5);
             // Animal strides are shorter than humanoid ones. Advance only
             // after real successful steps, not requested movement.
-            stridePhase=fauna!=null?(stridePhase+displacement.magnitude*10)%(2*Mathf.PI):RealmMotion.Advance(stridePhase,displacement.magnitude,new RealmMotion.Gait(speed,walkBlend,false));
+            stridePhase=fauna!=null?fauna.AdvanceStride(stridePhase,displacement.magnitude,speed,walkBlend):RealmMotion.Advance(stridePhase,displacement.magnitude,new RealmMotion.Gait(speed,walkBlend,false));
             float stride=Mathf.Sin(stridePhase)*31*walkBlend;
             if(warning.activeSelf!=(windup>0))warning.SetActive(windup>0);
             warning.transform.localScale=Vector3.one*(reach/1.95f);
             float desired=windup>0?-105:cooldown>(Boss?.92f:1.22f)?64:-stride*.48f;
             strikePose=Mathf.Lerp(strikePose,desired,1-Mathf.Exp(-dt*(windup>0?9:18)));
             var visualCombat=RealmMotion.Enemy(windup,visualWindupSpan,cooldown,visualCooldownSpan,stagger,Aggro);
-            if(fauna!=null)fauna.PoseLiving(age,walkBlend,stridePhase,visualCombat);
+            if(fauna!=null)fauna.PoseLiving(age,walkBlend,stridePhase,visualCombat,speed);
             else if(monster!=null)monster.PoseLiving(age,stridePhase,walkBlend,strikePose,visualCombat);
             else if(avatar){
                 avatar.PoseLocomotion(age,stridePhase,walkBlend,false,0,false,false,speed);
                 avatar.RightArm.localRotation=Quaternion.Euler(strikePose,0,-8);
             }
-            rig.localRotation=Quaternion.Slerp(rig.localRotation,Quaternion.Euler(stagger>0?-9:0,0,Mathf.Sin(stridePhase)*2*walkBlend),1-Mathf.Exp(-dt*12));
+            if(fauna!=null&&species!="dragon")rig.localRotation=Quaternion.identity; // quadruped root stays level; IK handles body recoil
+            else rig.localRotation=Quaternion.Slerp(rig.localRotation,Quaternion.Euler(stagger>0?-9:0,0,Mathf.Sin(stridePhase)*2*walkBlend),1-Mathf.Exp(-dt*12));
         }
     }
 }

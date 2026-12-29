@@ -208,13 +208,17 @@ namespace SealUnity
         {
             internal readonly Joint Upper, Lower, Foot;
             internal readonly Vector3 Ankle;
+            readonly Transform root,parent;
+            readonly Vector3 restAnkle,parentUp,parentForward;
             internal readonly float L1, L2, RestUpper, RestLower, Bend;
             internal Leg(Transform root, Joint upper, Joint lower, Joint foot, bool front)
             {
-                Upper = upper; Lower = lower; Foot = foot;
+                Upper = upper; Lower = lower; Foot = foot;this.root=root;parent=upper.Node.parent;
+                parentUp=parent.InverseTransformDirection(root.up);parentForward=parent.InverseTransformDirection(root.forward);
+                restAnkle=root.InverseTransformPoint(foot.Node.position);
                 Vector3 p = root.InverseTransformPoint(upper.Node.position);
                 Vector3 knee = root.InverseTransformPoint(lower.Node.position) - p;
-                Ankle = root.InverseTransformPoint(foot.Node.position) - p;
+                Ankle = restAnkle - p;
                 L1 = new Vector2(knee.y, knee.z).magnitude;
                 L2 = new Vector2(Ankle.y - knee.y, Ankle.z - knee.z).magnitude;
                 RestUpper = Mathf.Atan2(-knee.z, -knee.y);
@@ -224,27 +228,26 @@ namespace SealUnity
                 Bend = Mathf.Abs(diff) > .05f ? Mathf.Sign(diff) : front ? 1f : -1f;
             }
 
-            // Two-bone sagittal IK reproduces the authored alternating
-            // diagonal trot. Imported rest lengths and hock orientation
-            // determine the geometry, not an arbitrary rigid leg swing.
-            internal void Pose(float phase, float speed, float strike, float bob, float unit)
+            // Target the imported rest ankle in actor-root space. Unlike a
+            // fixed sinusoidal swing, the stance target remains on the ground
+            // even when the spine crouches, leans or lunges during an attack.
+            internal void Pose(RealmQuadrupedMotion.Foot step,float unit)
             {
-                if(L1 < .0001f || L2 < .0001f) return;
-                float dy = Ankle.y + Mathf.Max(0f, Mathf.Sin(phase))*.095f*unit*speed - bob;
-                float dz = Ankle.z + Mathf.Cos(phase)*.14f*unit*speed - .025f*unit*strike;
-                float margin = Mathf.Max(.0001f, .002f*unit);
-                float distance = Mathf.Clamp(new Vector2(dy,dz).magnitude,
-                    Mathf.Abs(L1-L2)+margin, L1+L2-margin);
-                float desired = Mathf.Atan2(-dz,-dy);
-                float bend = Mathf.Acos(Mathf.Clamp((L1*L1+distance*distance-L2*L2)/(2f*L1*distance),-1f,1f));
-                float upper = desired + Bend*bend;
-                float lower = Mathf.Atan2(-(dz + L1*Mathf.Sin(upper)), -(dy + L1*Mathf.Cos(upper)));
-                float delta1 = (upper-RestUpper)*Mathf.Rad2Deg;
-                float delta2 = (lower-RestLower)*Mathf.Rad2Deg;
-                Upper.Rotate(delta1);
-                Lower.Rotate(delta2-delta1);
-                Foot.Rotate(-delta2-4.5f*speed*Mathf.Max(0f,Mathf.Sin(phase)));
+                Vector3 wanted=restAnkle+new Vector3(0,step.Lift,step.Forward);
+                Vector3 hip=root.InverseTransformPoint(Upper.Node.position);
+                Vector3 delta=wanted-hip;
+                var up=root.InverseTransformDirection(parent.TransformDirection(parentUp)).normalized;
+                var forward=root.InverseTransformDirection(parent.TransformDirection(parentForward)).normalized;
+                float dy=Vector3.Dot(delta,up),dz=Vector3.Dot(delta,forward);
+                var solve=RealmQuadrupedMotion.Solve(dy,dz,L1,L2,Bend,Mathf.Max(.0001f,.0015f*unit));
+                float delta1=(solve.Upper-RestUpper)*Mathf.Rad2Deg,delta2=(solve.Lower-RestLower)*Mathf.Rad2Deg;
+                Upper.Rotate(delta1);Lower.Rotate(delta2-delta1);
+                // Subtract parent pitch to keep a planted paw flat; toe curl
+                // appears only in swing, not while bearing body weight.
+                float parentPitch=-Mathf.Atan2(forward.y,forward.z)*Mathf.Rad2Deg;
+                Foot.Rotate(-delta2-parentPitch+step.Toe);
             }
+
         }
 
         /// <summary>
@@ -310,23 +313,30 @@ namespace SealUnity
             {
                 PoseLiving(age,motion01,gaitPhase,new RealmMotion.Combat(0,attack01,0,hostile?1:0));
             }
-            public void PoseLiving(float age,float motion01,float gaitPhase,RealmMotion.Combat c)
+            public float AdvanceStride(float phase,float travelled,float speed,float motion)
+            {
+                if(Species=="dragon")return (phase+travelled*10)%(2*Mathf.PI);
+                return RealmQuadrupedMotion.Advance(phase,travelled,new RealmQuadrupedMotion.Stride(Species=="ram",speed,motion,unit));
+            }
+            public void PoseLiving(float age,float motion01,float gaitPhase,RealmMotion.Combat c,float speed=-1)
             {
                 if(!Valid)return;
                 if(!Finite(age))age=0;if(!Finite(gaitPhase))gaitPhase=0;
                 float motion=Finite(motion01)?Mathf.Clamp01(motion01):0;
                 float strike=Mathf.Clamp01(c.Strike),ready=Mathf.Clamp01(c.Anticipate),alert=Mathf.Clamp01(c.Alert),hit=Mathf.Clamp01(c.Recoil);
                 if(Species=="dragon"){DragonPose(age,motion,strike,gaitPhase,alert>.5f,ready,hit);return;}
-                float breath=Mathf.Sin(age*(Species=="ram"?1.7f:2.55f));
-                float bob=unit*(.007f*breath*(1-motion)+.023f*motion*Mathf.Sin(gaitPhase*2)-.055f*ready-.025f*strike);
+                bool ram=Species=="ram";
+                var gait=new RealmQuadrupedMotion.Stride(ram,speed<0?motion*1.35f:speed,motion,unit);
+                float breath=Mathf.Sin(age*(ram?1.7f:2.55f));
+                float bob=RealmQuadrupedMotion.BodyHeight(gaitPhase,age,gait,ram,ready,strike);
                 joints["body"].Offset(Root,new Vector3(0,bob,.054f*unit*strike-.024f*unit*ready));
-                joints["body"].Rotate(2f*ready-6f*strike+8f*hit,0,1.15f*motion*Mathf.Sin(gaitPhase)+2f*hit);
+                joints["body"].Rotate(2f*ready-6f*strike+8f*hit,0,.55f*motion*Mathf.Sin(gaitPhase)+1.2f*hit);
                 joints["neck"].Offset(Root,new Vector3(0,-unit*(.037f*ready+.02f*strike),unit*(.11f*strike-.04f*ready)));
                 joints["neck"].Rotate(-1.5f*breath-10f*strike+5f*ready+12f*hit,RealmMotion.Scan(age,Species=="ram"?51u:217u,alert)*(1-motion)*.44f);
                 joints["head"].Rotate(-1.9f*Mathf.Cos(age*2.1f)-(Species=="ram"?18f:9f)*strike+7*ready+11*hit,RealmMotion.Scan(age+1.1f,81u,alert)*(1-motion)*.57f);
                 joints["tail"].Rotate(3f*breath-12f*ready+4f*alert,Mathf.Sin(age*(alert>.5f?3.5f:2.4f))*(alert>.5f?5f:15f)*(1-strike*.6f));
                 joints["tail_tip"].Rotate(4f*Mathf.Cos(age*1.9f)-8*ready,8f*Mathf.Sin(age*2.5f-.6f));
-                for(int i=0;i<legs.Length;i++)legs[i].Pose(gaitPhase+(i==1||i==2?Mathf.PI:0f),motion,strike,bob,unit);
+                for(int i=0;i<legs.Length;i++)legs[i].Pose(RealmQuadrupedMotion.Sample(gaitPhase,i,gait),unit);
             }
 
             void DragonPose(float age,float motion,float strike,float gait,bool hostile,float ready,float hit)
