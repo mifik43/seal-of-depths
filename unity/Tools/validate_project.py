@@ -102,8 +102,41 @@ for symbol in ["Earth","Sky","Water","Underground","Warrior","Mage","Archer","He
     check(symbol in rules,f"kingdom rule {symbol}")
 for name in ["RealmCreationHud.cs","RealmWings.cs","RealmWorldArt.cs"]:
     check((root/"Assets/Scripts/Runtime"/name).exists(),f"integrated realm asset {name}")
-for symbol in ["CreationOpen","CreateCharacter","CapitalArea","Drown","ShowArrow","DemoInteraction.Recruit","DemoInteraction.WingMerchant"]:
+for symbol in ["CreationOpen","CreateCharacter","CapitalArea","Drown","DemoInteraction.Recruit","DemoInteraction.WingMerchant"]:
     check(symbol in boot,f"realm runtime integration {symbol}")
+# Ranged presentation now shares the bounded real combat-effect pool rather
+# than allocating a per-strike ShowArrow/ShowMagic coroutine. Check the actual
+# attack's endpoints, hit result, equipment, element and lifecycle wiring; do
+# not reduce this gate to the existence of an unused class or cosmetic symbol.
+attack=re.sub(r"\s+","",boot.split("public void Attack(bool magic",1)[1].split("public void EnemyStrike(",1)[0])
+for expression,label in [
+    ("bool ranged=magic||ch?.Class==RealmClass.Archer", "existing ranged class/magic rule"),
+    ("var visualStart=Hero.AimOrigin+Hero.transform.forward*.45f;", "actual hero aim origin"),
+    ("var visualTarget=e.CombatPoint(ranged?visualStart:Hero.AimOrigin);", "actual selected enemy endpoint"),
+    ("var visualWeapon=RealmWeaponLook.Key(ch.Class,Progress.EquippedWeapon);", "actual equipped weapon shape"),
+    ("if((ranged||dealt>0)&&Application.isPlaying&&isActiveAndEnabled)RealmCombatVisuals.For(transform).Strike(Hero.transform.position+Vector3.up*1.05f,visualStart,visualTarget,element,ranged,magic,critical,visualWeapon,dealt>0);", "guarded real strike with all visual arguments and impact result"),
+    ("if(Application.isPlaying&&isActiveAndEnabled)RealmCombatVisuals.For(transform).Heal(Hero.transform.position);", "guarded real heal effect")]:
+    check(re.sub(r"\s+","",expression) in attack,f"combat visual integration {label}")
+check(attack.index("varvisualTarget=")<attack.index("intdealt=e.Hit(damage)")<attack.index("RealmCombatVisuals.For(transform).Strike("),"visual endpoint captured before hit; impact invoked only after actual damage result")
+enter=re.sub(r"\s+","",boot.split("void Enter(DemoArea area)",1)[1])
+check("varcombatVisuals=GetComponent<RealmCombatVisuals>();if(combatVisuals)combatVisuals.Clear();" in enter,"real area transition clears previously pooled effects")
+vfx=re.sub(r"\s+","",(root/"Assets/Scripts/Runtime/RealmCombatVisuals.cs").read_text())
+for expression,label in [
+    ("public const int Capacity=12;", "bounded pool"),
+    ("readonly Slot[] slots=new Slot[Capacity];", "pool storage"),
+    ("cursor=(cursor+1)%Capacity;", "reuse rather than allocate per strike"),
+    ("arrow=Projectile(false);bolt=Projectile(true);", "shared distinct arrow and rune meshes"),
+    ("hitDelay=FlightTime(flight.magnitude,magic);", "shared projectile/impact timing"),
+    ("Spawn(magic?bolt:arrow,start,Quaternion.LookRotation(flight,up),col,magic?.78f:.84f,1f,hitDelay,0,target,magic);", "travel mesh uses actual start, target and delay"),
+    ("Spawn(burst,target,Quaternion.identity,col,critical?.65f:.45f,critical?1.55f:1.1f,critical?.40f:.29f,hitDelay);", "actual impact uses the same endpoint and delay")]:
+    check(re.sub(r"\s+","",expression) in vfx,f"native combat presentation {label}")
+check((root/"Assets/Resources/Shaders/CombatInk.shader").exists() and 'Resources.Load<Shader>("Shaders/CombatInk")' in vfx,"real combat shader packaged and loaded")
+combat_smoke=(root/"Assets/Editor/RealmCombatSmoke.cs").read_text()
+check("RealmCombatSmoke.Verify();" in (root/"Assets/Editor/DemoCiBuilder.cs").read_text(),"native combat smoke called before player build")
+for symbol in ["RealmCombatVisuals.Projectile(false)","RealmCombatVisuals.Projectile(true)","VerifyPool();","fx.Advance(","hero.Attack(false)","hero.Attack(magic)"]:
+    check(symbol in combat_smoke,f"native combat smoke exercises {symbol}")
+combat_host=(root/"Tests/CombatVisuals/CombatVisualsSmoke.csproj").read_text()
+check("Assets/Scripts/Runtime/RealmCombatVisuals.cs" in combat_host,"host combat tests compile actual production effects")
 for symbol in ["ToggleTravel","RefillAir","Air-Time.deltaTime","Swimming","Flying","ApplyCharacter","RealmWings.Create"]:
     check(symbol in hero,f"movement and survival integration {symbol}")
 for symbol in ["DrawAtlas","HudAction.Travel","Game.Hero.MaxAir"]:
