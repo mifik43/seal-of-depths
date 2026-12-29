@@ -6,6 +6,27 @@ namespace SealUnity.Editor
     public static class RealmLivingMotionSmoke
     {
         static void Check(bool yes,string message){if(!yes)throw new InvalidOperationException("Living motion: "+message);}
+        static bool BoundTo(BoneWeight w,int bone)=>(w.boneIndex0==bone&&w.weight0>.001f)||(w.boneIndex1==bone&&w.weight1>.001f)||(w.boneIndex2==bone&&w.weight2>.001f)||(w.boneIndex3==bone&&w.weight3>.001f);
+        static void VerifyAnatomy(RealmVisualAvatar a)
+        {
+            var mesh=a.BodyRenderer.sharedMesh;var vertices=mesh.vertices;var weights=mesh.boneWeights;
+            Check(a.BodyTriangleCount<4900,"mobile avatar anatomy budget");
+            Check(vertices.Length==weights.Length&&mesh.bindposes.Length==18,"rig and weight count unchanged");
+            int rightHandFaces=0;
+            foreach(var w in weights){
+                Check(w.boneIndex0>=0&&w.boneIndex0<18&&w.boneIndex1>=0&&w.boneIndex1<18,"valid weighted bones");
+                Check(Mathf.Abs(w.weight0+w.weight1+w.weight2+w.weight3-1)<.0001f,"normalized skin weights");
+            }
+            for(int sub=0;sub<mesh.subMeshCount;sub++){
+                var triangles=mesh.GetTriangles(sub);
+                for(int n=0;n<triangles.Length;n+=3){int i=triangles[n],j=triangles[n+1],k=triangles[n+2];
+                    float area=Vector3.Cross(vertices[j]-vertices[i],vertices[k]-vertices[i]).sqrMagnitude;
+                    Check(!float.IsNaN(area)&&!float.IsInfinity(area)&&area>1e-14f,"finite nondegenerate anatomy surface");
+                    if((sub==2||sub==6)&&BoundTo(weights[i],9)&&BoundTo(weights[j],9)&&BoundTo(weights[k],9))rightHandFaces++;
+                }
+            }
+            Check(rightHandFaces>=500,"sculpted palm/digits are present on existing wrist bone");
+        }
         public static void Verify()
         {
             var p=Resources.Load<DemoPalette>("Generated/DemoPalette");
@@ -35,7 +56,8 @@ namespace SealUnity.Editor
                 float previous=0;
                 foreach(var style in new[]{RealmVisualAvatar.Style.Scholar,RealmVisualAvatar.Style.Adventurer,RealmVisualAvatar.Style.Veteran,RealmVisualAvatar.Style.Artisan}){
                     var a=RealmVisualAvatar.Build(root.transform,p,false,style);
-                    Check(a.BodyRenderer.bones.Length==18,"18 bone skeleton");
+                    Check(a.BodyRenderer.bones.Length==18,"18 bone skeleton");VerifyAnatomy(a);
+                    var armored=RealmVisualAvatar.Build(root.transform,p,true,style);VerifyAnatomy(armored);
                     float width=Vector3.Distance(a.LeftArm.position,a.RightArm.position);Check(width>previous,"style-specific shoulder width");previous=width;
                     a.PoseResident(0,123,0,0,RealmMotion.Activity.Idle,0);a.BodyRenderer.BakeMesh(before);var wrist=a.RightHand.position;
                     a.PoseResident(1.37f,123,0,0,RealmMotion.Activity.Forge,1);a.BodyRenderer.BakeMesh(after);

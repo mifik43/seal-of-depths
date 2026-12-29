@@ -271,7 +271,7 @@ namespace SealUnity
             void Quad(M mat,int a,int b,int c,int d){Tri(mat,a,b,c);Tri(mat,a,c,d);}
             // Closed or open elliptic ring surface. Adjacent rows share mesh
             // vertices; the cuff, elbow and knee really deform together.
-            public void Profile(M mat,Row[] rows,int sides,Func<float,BoneWeight> weight,float fold=0,float start=-Mathf.PI,float end=Mathf.PI,bool reverse=false,float frontHem=0,bool hemShape=false,bool closeCaps=false)
+            public void Profile(M mat,Row[] rows,int sides,Func<float,BoneWeight> weight,float fold=0,float start=-Mathf.PI,float end=Mathf.PI,bool reverse=false,float frontHem=0,bool hemShape=false,bool closeCaps=false,Func<float,float,BoneWeight> surfaceWeight=null)
             {
                 int begin=v.Count;
                 for(int r=0;r<rows.Length;r++)
@@ -281,7 +281,7 @@ namespace SealUnity
                     float rip=1+fold*(Mathf.Sin(a*7+q.y*11)+.34f*Mathf.Sin(a*13-q.y*19));
                     float hem=hemShape?frontHem*Mathf.Cos(a)*(rows.Length==2?1:1-(float)r/(rows.Length-1)):0;
                     var pt=V(q.cx+Mathf.Sin(a)*q.x*rip,q.y+hem,q.cz+Mathf.Cos(a)*q.z*rip);
-                    Point(pt,UV(u,q.y*2),weight(q.y));
+                    Point(pt,UV(u,q.y*2),surfaceWeight==null?weight(q.y):surfaceWeight(q.y,a));
                 }
                 for(int r=0;r<rows.Length-1;r++)for(int j=0;j<sides;j++)
                 {
@@ -292,10 +292,28 @@ namespace SealUnity
                 }
                 if(closeCaps&&Mathf.Abs(end-start)>6.2f){
                     for(int cap=0;cap<2;cap++){
-                        int r=cap==0?0:rows.Length-1;var q=rows[r];int center=Point(V(q.cx,q.y,q.cz),UV(.5f,.5f),weight(q.y));
+                        int r=cap==0?0:rows.Length-1;var q=rows[r];int center=Point(V(q.cx,q.y,q.cz),UV(.5f,.5f),surfaceWeight==null?weight(q.y):surfaceWeight(q.y,0));
                         for(int j=0;j<sides;j++){int a=begin+r*(sides+1)+j; if(cap==0)Tri(mat,center,a+1,a);else Tri(mat,center,a,a+1);}
                     }
                 }
+            }
+            static Vector3 Cross(Vector3 a,Vector3 b)=>V(a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x);
+            static Vector3 Unit(Vector3 v)=>v/Mathf.Max(.000001f,v.magnitude);
+            // A rounded swept tube follows the actual bent digit centerline,
+            // including the undercut between phalanges. Same single hand bone
+            // as before: no new skeleton, deformers or runtime allocations.
+            public void Digit(M mat,Vector3[] center,float[] width,float[] depth,BoneWeight weight,int sides=8)
+            {
+                int first=v.Count;
+                for(int r=0;r<center.Length;r++){
+                    var tangent=Unit(center[Math.Min(r+1,center.Length-1)]-center[Math.Max(r-1,0)]);
+                    var normal=Unit(Cross(V(0,0,1),tangent));var across=Unit(Cross(tangent,normal));
+                    for(int j=0;j<=sides;j++){float a=2*Mathf.PI*j/sides;
+                        Point(center[r]+normal*(Mathf.Cos(a)*depth[r])+across*(Mathf.Sin(a)*width[r]),UV((float)j/sides,(float)r/(center.Length-1)),weight);}
+                }
+                for(int r=0;r<center.Length-1;r++)for(int j=0;j<sides;j++){int a=first+r*(sides+1)+j;Quad(mat,a,a+1,a+sides+2,a+sides+1);}
+                for(int cap=0;cap<2;cap++){int row=cap==0?0:center.Length-1;int c=Point(center[row],UV(.5f,.5f),weight);
+                    for(int j=0;j<sides;j++){int a=first+row*(sides+1)+j;if(cap==0)Tri(mat,c,a+1,a);else Tri(mat,c,a,a+1);}}
             }
             public void Ribbon(M mat,Vector3[] center,float[] widths,Func<float,BoneWeight> weight,Vector3 across)
             {
@@ -351,12 +369,12 @@ namespace SealUnity
             // Fitted waist, chest volume, shoulder slope and high collar.
             var chest=new[]{
                 R(.845f,.178f,.126f),R(.89f,.180f,.124f),R(.97f,.159f,.112f),
-                R(1.04f,.158f,.112f),R(1.13f,.181f,.129f,0,.005f),
+                R(1.00f,.161f,.115f),R(1.04f,.158f,.112f),R(1.13f,.181f,.129f,0,.005f),
                 R(1.24f,.204f,.136f,0,.007f),R(1.33f,.210f,.123f),
                 R(1.385f,.191f,.107f),R(1.43f,.145f,.086f),
                 R(1.46f,.079f,.065f),R(1.475f,.065f,.061f)
             };
-            d.Profile(M.Coat,chest,18,Torso,.027f);
+            d.Profile(M.Coat,chest,18,Torso,.046f);
             // Split, lined long coat: two independently weighted curved
             // skirts with asymmetric hem. The inner cloth is genuine volume.
             foreach(int side in new[]{-1,1})
@@ -370,11 +388,11 @@ namespace SealUnity
                 for(int i=0;i<hem.Length;i++)hem[i].y=HemY(hem[i].y);
                 var inner=new Row[hem.Length];
                 for(int i=0;i<hem.Length;i++){var r=hem[i];inner[i]=R(r.y+.006f,r.x-.006f,r.z-.006f,r.cx,r.cz);}
-                d.Profile(M.Coat,hem,9,Tail,.052f,start,end,false,.075f,true);
-                d.Profile(M.Accent,inner,9,Tail,.052f,start,end,true,.075f,true);
+                d.Profile(M.Coat,hem,11,Tail,.078f,start,end,false,.075f,true);
+                d.Profile(M.Accent,inner,11,Tail,.078f,start,end,true,.075f,true);
                 // Gold piping follows the hem itself, not a floating belt.
                 var lower=new[]{R(HemY(.446f),.285f,.194f,0,-.014f),R(HemY(.456f),.284f,.193f,0,-.014f)};
-                d.Profile(M.Gold,lower,10,Tail,.052f,start,end,false,.075f,true);
+                d.Profile(M.Gold,lower,11,Tail,.078f,start,end,false,.075f,true);
             }
             // Standing velvet collar with thin gilt crest, open at the throat.
             d.Profile(M.Skin,new[]{R(1.465f,.058f,.055f),R(1.50f,.064f,.059f),R(1.515f,.062f,.057f)},12,_=>Weight(B.Neck));
@@ -409,8 +427,9 @@ namespace SealUnity
             if(style==Style.Artisan)
             {
                 // Heavy curved leather smith/apothecary apron, stitched edges.
-                d.Profile(M.Leather,new[]{R(.49f,.252f,.192f,0,.011f),R(.68f,.257f,.185f,0,.011f),R(.86f,.240f,.166f,0,.009f),R(1.05f,.163f,.127f,0,.010f),R(1.22f,.140f,.147f,0,.010f)},12,Torso,.018f,-.89f,.89f);
-                foreach(int side in new[]{-1,1})d.Ribbon(M.Gold,new[]{V(side*.175f,.53f,.148f),V(side*.179f,.75f,.146f),V(side*.105f,1.05f,.113f),V(side*.091f,1.24f,.122f)},new[]{.006f,.006f,.005f,.005f},Torso,Vector3.right);
+                BoneWeight Apron(float y,float angle)=>y>.94f?Torso(y):Blend(angle<0?B.LTail:B.RTail,B.Pelvis,1-(1-Ease(.62f,.94f,y))*Ease(0,.40f,Mathf.Abs(angle)));
+                d.Profile(M.Leather,new[]{R(.49f,.273f,.218f,0,.014f),R(.68f,.274f,.212f,0,.013f),R(.86f,.246f,.186f,0,.012f),R(.94f,.205f,.159f,0,.012f),R(1.05f,.169f,.140f,0,.010f),R(1.22f,.140f,.153f,0,.010f)},12,Torso,.024f,-.89f,.89f,surfaceWeight:Apron);
+                foreach(int side in new[]{-1,1})d.Ribbon(M.Gold,new[]{V(side*.204f,.53f,.162f),V(side*.198f,.75f,.157f),V(side*.126f,1.05f,.114f),V(side*.103f,1.22f,.122f)},new[]{.006f,.006f,.005f,.005f},y=>Apron(y,side*.8f),Vector3.right);
             }
             else if(style==Style.Scholar)
             {
@@ -439,30 +458,56 @@ namespace SealUnity
             BoneWeight Arm(float y)=>Blend(fore,upper,Ease(1.045f,1.15f,y));
             BoneWeight Leg(float y)=>Blend(shin,thigh,Ease(.39f,.53f,y));
             BoneWeight Boot(float y)=>Blend(foot,shin,Ease(.09f,.19f,y));
-            d.Profile(M.Coat,new[]{R(.826f,.038f,.037f,sx+side*.023f,.015f),R(.87f,.047f,.045f,sx+side*.023f,.016f),R(.96f,.057f,.056f,sx+side*.022f,.016f),R(1.025f,.054f,.055f,sx+side*.020f,.017f),R(1.07f,.051f,.054f,sx+side*.018f,.012f),R(1.14f,.060f,.061f,sx+side*.014f,.008f),R(1.22f,.071f,.066f,sx+side*.010f,.005f),R(1.32f,.073f,.069f,sx,0),R(1.385f,.063f,.059f,sx-side*.012f,0),R(1.427f,.016f,.020f,sx-side*.029f,0)},12,Arm,.035f,closeCaps:true);
-            // Bendable shoulder sleeve transition prevents a visible hole when a hand raises.
-            d.Profile(M.Coat,new[]{R(1.235f,.050f,.058f,sx-side*.039f,.001f),R(1.32f,.068f,.067f,sx-side*.036f,.001f),R(1.385f,.066f,.060f,sx-side*.042f,.001f),R(1.43f,.023f,.023f,sx-side*.058f,.001f)},10,_=>Blend(B.Spine,upper,.54f),.015f,closeCaps:true);
+            BoneWeight Shoulder(float y,float angle)
+            {
+                if(y<=1.19f)return Arm(y);
+                // The inner armhole shares torso motion; outer deltoid stays
+                // with the arm. This smooth attachment replaces the old cap
+                // and secondary shoulder blob that separated at high poses.
+                float medial=1-Ease(-.85f,.15f,side*Mathf.Sin(angle));
+                float torso=Ease(1.19f,1.43f,y)*(.30f+.65f*medial);
+                return Blend(upper,B.Spine,torso);
+            }
+            d.Profile(M.Coat,new[]{R(.826f,.032f,.037f,sx+side*.023f,.015f),R(.87f,.041f,.043f,sx+side*.023f,.016f),R(.96f,.051f,.052f,sx+side*.022f,.016f),R(1.015f,.052f,.055f,sx+side*.020f,.017f),R(1.045f,.055f,.054f,sx+side*.019f,.014f),R(1.075f,.051f,.052f,sx+side*.018f,.012f),R(1.10f,.054f,.054f,sx+side*.016f,.009f),R(1.15f,.060f,.061f,sx+side*.014f,.008f),R(1.22f,.066f,.065f,sx+side*.010f,.005f),R(1.30f,.072f,.069f,sx,0),R(1.365f,.066f,.061f,sx-side*.014f,0),R(1.409f,.049f,.049f,sx-side*.040f,0),R(1.435f,.032f,.034f,sx-side*.067f,0)},12,Arm,.058f,closeCaps:true,surfaceWeight:Shoulder);
             // Layered cuffs and leather wrist, fitted to the deforming arm.
-            d.Profile(M.Accent,new[]{R(.829f,.051f,.049f,sx+side*.023f,.014f),R(.842f,.056f,.053f,sx+side*.023f,.014f),R(.887f,.061f,.058f,sx+side*.021f,.014f),R(.901f,.061f,.058f,sx+side*.021f,.014f)},10,_=>Weight(fore));
+            d.Profile(M.Accent,new[]{R(.829f,.036f,.041f,sx+side*.023f,.014f),R(.842f,.041f,.045f,sx+side*.023f,.014f),R(.887f,.048f,.051f,sx+side*.021f,.014f),R(.901f,.048f,.051f,sx+side*.021f,.014f)},10,_=>Weight(fore));
             foreach(float y in new[]{.837f,.892f})
-                d.Profile(M.Gold,new[]{R(y,.064f,.061f,sx+side*.023f,.014f),R(y+.007f,.063f,.060f,sx+side*.023f,.014f)},10,_=>Weight(fore));
-            // Tapered closed glove with a separate anatomically placed
-            // thumb. Fist geometry follows the actual wrist bone.
+                d.Profile(M.Gold,new[]{R(y,y<.86f?.044f:.052f,y<.86f?.047f:.055f,sx+side*.023f,.014f),R(y+.005f,y<.86f?.043f:.051f,y<.86f?.046f:.054f,sx+side*.023f,.014f)},10,_=>Weight(fore));
+            // Anatomical glove: a shallow palm, four individually visible
+            // curled phalanges and opposing thumb. At rest palms face inward
+            // and thumbs face +Z, rather than a flat mitten facing forward.
             float hx=sx+side*.023f;
-            d.Profile(M.Leather,new[]{R(.704f,.014f,.016f,hx,.017f),R(.722f,.034f,.028f,hx,.020f),R(.749f,.037f,.031f,hx,.026f),R(.787f,.036f,.032f,hx,.018f),R(.84f,.030f,.030f,hx,.015f)},10,_=>Weight(hand),.025f,closeCaps:true);
-            // Four small sculpted glove finger/knuckle ridges follow the real wrist.
-            for(int finger=0;finger<4;finger++){float fx=hx+(finger-1.5f)*.017f;float y=.716f+.004f*Mathf.Abs(finger-1.5f);d.Profile(M.Leather,new[]{R(y,.006f,.006f,fx,.033f),R(y+.019f,.009f,.011f,fx,.041f),R(y+.043f,.009f,.010f,fx,.039f),R(y+.065f,.004f,.005f,fx,.026f)},6,_=>Weight(hand),closeCaps:true);}
-            d.Profile(M.Leather,new[]{R(.743f,.005f,.007f,hx-side*.043f,.037f),R(.755f,.018f,.017f,hx-side*.035f,.036f),R(.794f,.016f,.017f,hx-side*.030f,.028f),R(.808f,.008f,.009f,hx-side*.022f,.022f)},8,_=>Weight(hand));
+            BoneWeight Wrist(float y)=>Blend(hand,fore,Ease(.803f,.851f,y));
+            d.Profile(M.Leather,new[]{R(.750f,.017f,.029f,hx,.017f),R(.765f,.024f,.039f,hx,.017f),R(.787f,.027f,.037f,hx,.017f),R(.813f,.025f,.031f,hx,.015f),R(.845f,.030f,.029f,hx,.015f)},10,Wrist,.015f,closeCaps:true);
+            for(int finger=0;finger<4;finger++){
+                float z=.047f-finger*.020f;float length=finger==1?1.00f:finger==2?.95f:finger==0?.89f:.77f;
+                float bottom=.761f-.056f*length;float radius=finger==3?.008f:.010f;
+                // Each centerline curls away from the back of the hand,
+                // across the knuckle and in toward the thumb/palm surface.
+                var path=new[]{V(hx+side*.009f,.768f,z),V(hx+side*.016f,.744f,z),V(hx+side*.011f,bottom+.007f,z),V(hx-side*.008f,bottom,z),V(hx-side*.023f,bottom+.012f,z),V(hx-side*.025f,bottom+.028f,z)};
+                d.Digit(M.Leather,path,new[]{radius*.87f,radius,radius*.98f,radius*.92f,radius*.84f,radius*.51f},new[]{.010f,.011f,.010f,.010f,.008f,.004f},Weight(hand),7);
+            }
+            // Thumb extends from medial-forward then opposes the curled
+            // index digit. Rounded pads leave the finger gap readable.
+            d.Digit(M.Leather,new[]{V(hx-side*.019f,.806f,.038f),V(hx-side*.031f,.789f,.050f),V(hx-side*.045f,.771f,.050f),V(hx-side*.040f,.752f,.043f),V(hx-side*.029f,.744f,.039f)},new[]{.014f,.014f,.012f,.011f,.006f},new[]{.014f,.013f,.012f,.009f,.004f},Weight(hand),8);
+            // Curved dorsal reinforcement seams sit on the back of leather,
+            // not sticker dots: trim follows the palm through wrist bends.
+            foreach(float z in new[]{.031f,.010f,-.010f})d.Ribbon(M.Dark,new[]{V(hx+side*.026f,.813f,z*.72f),V(hx+side*.028f,.793f,z),V(hx+side*.023f,.773f,z)},new[]{.003f,.003f,.002f},Wrist,V(0,0,side));
             // Soft, connected trousers: thigh -> narrowed knee -> calf.
             d.Profile(M.Trousers,new[]{R(.26f,.049f,.052f,lx+side*.008f,.009f),R(.33f,.062f,.068f,lx+side*.009f,.006f),R(.40f,.061f,.063f,lx+side*.009f,.009f),R(.46f,.058f,.065f,lx+side*.008f,.018f),R(.52f,.073f,.078f,lx+side*.005f,.018f),R(.63f,.088f,.087f,lx,.007f),R(.76f,.099f,.095f,lx,.004f),R(.865f,.096f,.089f,lx*.97f,0)},12,Leg,.032f);
             // Shaped leather riding boot with forward toe, arch and welt.
             d.Profile(M.Leather,new[]{R(.035f,.065f,.143f,lx+side*.009f,.057f),R(.055f,.074f,.152f,lx+side*.009f,.061f),R(.100f,.071f,.143f,lx+side*.009f,.052f),R(.145f,.065f,.095f,lx+side*.009f,.030f),R(.19f,.054f,.063f,lx+side*.009f,.008f),R(.27f,.058f,.065f,lx+side*.009f,.006f),R(.36f,.066f,.071f,lx+side*.009f,.006f),R(.385f,.065f,.069f,lx+side*.009f,.006f)},12,Boot,.022f);
             d.Profile(M.Dark,new[]{R(.014f,.064f,.142f,lx+side*.009f,.057f),R(.019f,.075f,.153f,lx+side*.009f,.061f),R(.042f,.075f,.153f,lx+side*.009f,.061f),R(.049f,.069f,.146f,lx+side*.009f,.060f)},10,_=>Weight(foot));
             d.Profile(M.Gold,new[]{R(.364f,.067f,.072f,lx+side*.009f,.006f),R(.371f,.067f,.072f,lx+side*.009f,.006f)},10,_=>Weight(shin));
-            // Layered rounded shoulder ornament grows from the shoulder
-            // shape. Armored uses steel scales instead of cloth epaulettes.
-            d.Profile(armored?M.Steel:M.Accent,new[]{R(1.305f,.077f,.076f,sx,0),R(1.33f,armored?.090f:.079f,.077f,sx-side*.002f,0),R(1.371f,armored?.093f:.078f,.074f,sx-side*.012f,0),R(1.408f,.058f,.053f,sx-side*.024f,0),R(1.431f,.020f,.022f,sx-side*.031f,0)},10,_=>Weight(upper),closeCaps:true);
-            d.Profile(M.Gold,new[]{R(1.321f,armored?.088f:.081f,.077f,sx,0),R(1.332f,armored?.092f:.082f,.078f,sx-side*.003f,0)},10,_=>Weight(upper));
+            // Only armour has raised shoulder plate; civilian tailoring
+            // follows the garment's deforming armhole instead of a ball cap.
+            if(armored){
+                d.Profile(M.Steel,new[]{R(1.29f,.078f,.077f,sx,0),R(1.325f,.090f,.079f,sx-side*.002f,0),R(1.363f,.091f,.074f,sx-side*.012f,0),R(1.405f,.064f,.056f,sx-side*.026f,0),R(1.43f,.024f,.026f,sx-side*.048f,0)},10,_=>Weight(upper),closeCaps:true);
+                d.Profile(M.Gold,new[]{R(1.316f,.090f,.081f,sx,0),R(1.326f,.092f,.082f,sx-side*.003f,0)},10,_=>Weight(upper));
+            }else{
+                d.Profile(M.Accent,new[]{R(1.285f,.075f,.073f,sx,0),R(1.305f,.077f,.074f,sx,0),R(1.329f,.077f,.073f,sx-side*.004f,0)},12,Arm,.041f,surfaceWeight:Shoulder);
+                d.Profile(M.Gold,new[]{R(1.296f,.079f,.076f,sx,0),R(1.302f,.078f,.075f,sx,0)},12,Arm,.041f,surfaceWeight:Shoulder);
+            }
         }
 
         /// <param name="stride">Signed foot swing in degrees, typically -32..32.</param>
