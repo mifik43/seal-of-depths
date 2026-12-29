@@ -114,5 +114,15 @@ for name in ["RealmDungeonArt.cs","RealmRegionArt.cs"]:
     check((root/"Assets/Scripts/Runtime"/name).exists(),f"authored expansion asset {name}")
 for symbol in ["PrepareArea","IsRealmDungeon","RealmRelic","Campaign.Recover","RealmLore.Recruiter","RealmLore.Evidence","ZoneOffset"]:
     check(symbol in boot,f"campaign runtime wiring {symbol}")
+for name in ["RealmEconomy.cs","RealmMarketActor.cs","RealmMarketClient.cs","RealmTradeHud.cs"]:
+    check((root/"Assets/Scripts/Runtime"/name).exists(),f"economy component {name}")
+for symbol in ["LoadEconomy","SaveEconomy","SpawnMarkets","TradeHud","Economy.Advance","AdvanceOffline","RealmReward"]:
+    check(symbol in boot,f"economy integration {symbol}")
+market=(root/"Assets/Scripts/Runtime/RealmMarketClient.cs").read_text()
+for symbol in ["Uri.UriSchemeHttps","redirectLimit=0","request_id","pendingBody","CreateOffer","StockAction","ListingAction"]:
+    check(symbol in market,f"mobile market contract {symbol}")
+for name in ["economy.py","server.py","test_economy.py","README.md"]:
+    check((root/"server"/name).exists(),f"server source {name}")
+check((root/"Tests/Domain/RealmEconomySmoke.csproj").exists(),"compiled domain test project present")
 print(f"STRUCTURE CHECKS: {checks}/{checks} passed; C# syntax parser={'tree-sitter' if parser else 'basic braces only'}")
 print("Unity semantic compilation, Editor tests, player build and GPU rendering NOT executed.")

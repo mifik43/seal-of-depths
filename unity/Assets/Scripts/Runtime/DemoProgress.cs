@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace SealUnity
 {
@@ -6,9 +7,29 @@ namespace SealUnity
     public sealed class DemoProgress
     {
         public RealmCharacter Character {get;private set;}
+        public Dictionary<string,int> Inventory {get;}=new Dictionary<string,int>();
+        public bool Buy(RealmEconomy world,string npc,Kingdom k,string item,int qty,int reputation)
+        {int gold=Gold;if(!world.TryBuy(npc,k,item,qty,Inventory,ref gold,reputation))return false;Gold=gold;return true;}
+        public bool Sell(RealmEconomy world,string npc,Kingdom k,string item,int qty)
+        {if(IsEquipped(item)&&Inventory.TryGetValue(item,out int n)&&qty>=n)return false;int gold=Gold;if(!world.TrySell(npc,k,item,qty,Inventory,ref gold))return false;Gold=gold;return true;}
+        public string EquippedWeapon{get;private set;}
+        public string EquippedArmor{get;private set;}
+        public bool IsEquipped(string item)=>!string.IsNullOrEmpty(item)&&(EquippedWeapon==item||EquippedArmor==item);
+        public int EquipmentAttack=>EquippedWeapon!=null&&RealmEconomy.Catalog.TryGetValue(EquippedWeapon,out var w)?w.Attack:0;
+        public int EquipmentDefense=>EquippedArmor!=null&&RealmEconomy.Catalog.TryGetValue(EquippedArmor,out var a)?a.Defense:0;
+        public bool ApplyItem(string item)
+        {
+            if(!Inventory.TryGetValue(item,out int n)||n<=0||!RealmEconomy.Catalog.TryGetValue(item,out var entry))return false;
+            if(entry.Healing>0){if(!Heal(entry.Healing))return false;if(n==1)Inventory.Remove(item);else Inventory[item]=n-1;return true;}
+            if(entry.Attack>0){EquippedWeapon=EquippedWeapon==item?null:item;return true;}
+            if(entry.Defense>0){EquippedArmor=EquippedArmor==item?null:item;return true;}
+            return false;
+        }
+        public bool GrantMaterials(Dictionary<string,int> stock)
+        {int gold=Gold;if(!RealmEconomy.TryGrantReward(Inventory,ref gold,stock,0))return false;Gold=gold;return true;}
         public bool Enlisted {get;private set;}
         public bool Enlist(Kingdom k){if(Character==null||k!=Character.Origin||Enlisted)return false;Enlisted=true;Reward(10,15);return true;}
-        public bool Choose(RealmCharacter c){if(c==null||Character!=null)return false;Character=c;Restore();return true;}
+        public bool Choose(RealmCharacter c){if(c==null||Character!=null)return false;Character=c;GrantMaterials(new Dictionary<string,int>{{"leather",3},{"wood",3},{"herbs",3}});Restore();return true;}
         public bool BuyWings(WingKind wing){
             if(Character==null||(int)wing<=(int)Character.Wings||!RealmRules.CanFly(Character.Origin,wing)||Gold<RealmRules.WingPrice(wing))return false;
             if(!Character.Equip(wing))return false;Gold-=RealmRules.WingPrice(wing);return true;
@@ -34,7 +55,8 @@ namespace SealUnity
         public int Hp { get; private set; }=100;
         public int MaxMana => 60+(Level-1)*5+(Character!=null?(Character.Intellect-5)*3:0);
         public int Mana { get; private set; }=60;
-        public int Potions { get; private set; }=3;
+        int basePotions=3;
+        public int Potions=>basePotions+(Inventory.TryGetValue("healing_potion",out int n)?n:0);
         public bool Defeated => Hp<=0;
         public bool Accept()
         {
@@ -68,8 +90,8 @@ namespace SealUnity
         }
         public void Hurt(int damage){Hp=Math.Max(0,Hp-Math.Max(0,damage));}
         public bool SpendMana(int amount){if(amount<0||Mana<amount)return false;Mana-=amount;return true;}
-        public bool DrinkPotion(){if(Potions<=0||Hp>=MaxHp||Defeated)return false;Potions--;Hp=Math.Min(MaxHp,Hp+45);return true;}
-        public bool BuyPotion(){if(Gold<12)return false;Gold-=12;Potions++;return true;}
+        public bool DrinkPotion(){if(Potions<=0||Hp>=MaxHp||Defeated)return false;if(Inventory.TryGetValue("healing_potion",out int n)&&n>0){if(n==1)Inventory.Remove("healing_potion");else Inventory["healing_potion"]=n-1;}else basePotions--;Hp=Math.Min(MaxHp,Hp+45);return true;}
+        public bool BuyPotion(){if(Gold<12)return false;Gold-=12;basePotions++;return true;}
         public void Restore(){Hp=MaxHp;Mana=MaxMana;}
         public bool Heal(int amount){if(amount<=0||Defeated||Hp>=MaxHp)return false;Hp=Math.Min(MaxHp,Hp+amount);return true;}
         public string Quest => !Accepted ? "Поговори с хранительницей Ариной" :

@@ -1,6 +1,7 @@
 using UnityEngine;
 using System;
 using System.Collections.Generic;
+using System.IO;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 
@@ -12,6 +13,64 @@ namespace SealUnity
         [SerializeField] DemoPalette palette;
         public DemoProgress Progress {get;}=new DemoProgress();
         public RealmCampaign Campaign {get;}=new RealmCampaign();
+        public RealmEconomy Economy {get;private set;}
+        public RealmTradeHud TradeHud {get;private set;}
+        public RealmMarketClient MarketClient {get;private set;}
+        [Serializable] sealed class PreviewSave {public long utc;public RealmEconomySave world;}
+        float economyElapsed,saveElapsed;long suspendedUtc;
+        string EconomyFile=>Path.Combine(Application.persistentDataPath,"economy-preview.json");
+        void LoadEconomy()
+        {
+            Economy=new RealmEconomy();
+            try{
+                if(!File.Exists(EconomyFile)||new FileInfo(EconomyFile).Length>2_000_000)return;
+                var save=JsonUtility.FromJson<PreviewSave>(File.ReadAllText(EconomyFile));
+                if(save?.world==null)return;var restored=RealmEconomy.RestoreState(save.world);
+                if(restored!=null){Economy=restored;Economy.AdvanceOffline(Math.Max(0,DateTimeOffset.UtcNow.ToUnixTimeSeconds()-save.utc));}
+            }catch(Exception){Debug.LogWarning("Local preview economy could not be restored.");}
+        }
+        void SaveEconomy()
+        {
+            if(Economy==null)return;
+            try{
+                var temp=EconomyFile+".tmp";File.WriteAllText(temp,JsonUtility.ToJson(new PreviewSave{utc=DateTimeOffset.UtcNow.ToUnixTimeSeconds(),world=Economy.ExportState()}));
+                if(File.Exists(EconomyFile))File.Replace(temp,EconomyFile,null);else File.Move(temp,EconomyFile);
+            }catch(Exception){Debug.LogWarning("Local preview economy save failed; prior copy retained.");}
+        }
+        void Update()
+        {
+            if(Economy==null)return;
+            economyElapsed+=Time.unscaledDeltaTime;saveElapsed+=Time.unscaledDeltaTime;
+            if(economyElapsed>=1){int minutes=Math.Min(60,(int)economyElapsed);economyElapsed-=minutes;Economy.Advance(minutes);}
+            if(saveElapsed>=60){saveElapsed=0;SaveEconomy();}
+        }
+        void OnApplicationQuit()=>SaveEconomy();
+        void OnApplicationPause(bool paused)
+        {
+            if(Economy==null)return;
+            if(paused){suspendedUtc=DateTimeOffset.UtcNow.ToUnixTimeSeconds();SaveEconomy();}
+            else if(suspendedUtc>0){Economy.AdvanceOffline(Math.Max(0,DateTimeOffset.UtcNow.ToUnixTimeSeconds()-suspendedUtc));suspendedUtc=0;SaveEconomy();}
+        }
+        void SpawnMarkets(Kingdom k)
+        {
+            var root=SceneWorld.Capitals[(int)k].transform;int i=0;
+            foreach(var npc in Economy.Npcs){
+                if(npc.Home!=k&&npc.Profession!=RealmProfession.Caravan)continue;
+                int side=i%2==0?-1:1;float z=-14+(i/2)*5.5f;i++;
+                RealmMarketActor.Build(this,palette,root,k,npc,new Vector3(side*4.30f,0,z));
+            }
+            var n=Geometry.Group("Auction house",root,new Vector3(0,0,-19.2f));
+            Geometry.MeshObject("Heraldic auction lectern",n.transform,Vector3.zero,Geometry.Lathe("Auction podium",new[]{new Vector2(.68f,0),new Vector2(.45f,.2f),new Vector2(.30f,.9f),new Vector2(.65f,1.14f)},28),palette.imperialGold);
+            ImperialFrontier.Crystal(n.transform,new Vector3(0,1.14f,0),.52f,palette);
+            DemoInteractable.Bind(n,DemoInteraction.AuctionHouse,RealmMarketClient.HouseNames[(int)k],new Vector3(0,1,0),new Vector3(1.8f,2.1f,1.8f));
+        }
+        static Dictionary<string,int> RealmReward(Kingdom k)
+        {
+            if(k==Kingdom.Sky)return new Dictionary<string,int>{{"feathers",4},{"web",2}};
+            if(k==Kingdom.Water)return new Dictionary<string,int>{{"scales",4},{"pearl",2}};
+            if(k==Kingdom.Underground)return new Dictionary<string,int>{{"iron_ore",5},{"charcoal",2}};
+            return new Dictionary<string,int>{{"ash",3},{"leather",2}};
+        }
         readonly DemoEnemy[] realmGuardians=new DemoEnemy[4];
         public FirstPersonHero Hero {get;private set;}
         public DemoWorld SceneWorld {get;private set;}
@@ -42,7 +101,7 @@ namespace SealUnity
         static DemoArea DungeonArea(Kingdom k)=>(DemoArea)((int)DemoArea.EarthDungeon+(int)k);
         void PrepareArea(DemoArea area)
         {
-            if(IsCapital){SceneWorld.EnsureCapital(LocalRealm);return;}
+            if(IsCapital){bool first=!SceneWorld.Capitals[(int)LocalRealm];SceneWorld.EnsureCapital(LocalRealm);if(first)SpawnMarkets(LocalRealm);return;}
             if(IsRegion){
                 int i=(int)Area-(int)DemoArea.Crossroads;
                 bool first=!SceneWorld.Regions[i];SceneWorld.EnsureRegion(i);
@@ -75,11 +134,11 @@ namespace SealUnity
         {
             if(!palette)palette=Resources.Load<DemoPalette>("Generated/DemoPalette");
             if(!palette){Debug.LogError("Seal of Depths: run Seal of Depths > Create demo in the Unity Editor.");enabled=false;return;}
-            SceneWorld=new DemoWorld(palette);SceneWorld.Build(transform);
+            LoadEconomy();SceneWorld=new DemoWorld(palette);SceneWorld.Build(transform);
             Hero=FirstPersonHero.Create(this,palette);
             var vol=gameObject.AddComponent<Volume>();vol.isGlobal=true;vol.priority=1;
             vol.sharedProfile=Resources.Load<VolumeProfile>("Generated/DemoVolume");volume=vol;
-            Hud=gameObject.AddComponent<DemoHud>();Hud.Game=this;var creator=gameObject.AddComponent<RealmCreationHud>();creator.Game=this;
+            Hud=gameObject.AddComponent<DemoHud>();Hud.Game=this;MarketClient=gameObject.AddComponent<RealmMarketClient>();TradeHud=gameObject.AddComponent<RealmTradeHud>();TradeHud.Game=this;TradeHud.Client=MarketClient;var creator=gameObject.AddComponent<RealmCreationHud>();creator.Game=this;
             enemies.Add(DemoEnemy.Create(this,palette,SceneWorld.Ruins.transform,new Vector3(-2.6f,0,-1.7f),false));
             enemies.Add(DemoEnemy.Create(this,palette,SceneWorld.Ruins.transform,new Vector3(3.0f,0,3.8f),false));
             guardian=DemoEnemy.Create(this,palette,SceneWorld.Ruins.transform,new Vector3(0,0,6.1f),true);enemies.Add(guardian);
@@ -114,6 +173,12 @@ namespace SealUnity
                     if(Progress.OpenChest()){item.OpenLid();Message="Найдена древняя печать и 25 монет.";}
                     else Message=Progress.SealFound?"Реликварий уже пуст.":"Сначала возьми поручение.";
                     break;
+                case DemoInteraction.Craftsman:
+                    if(!IsCapital)return;
+                    var npc=Economy.GetNpc(item.npcId);if(npc==null||npc.Travelling||npc.Location!=LocalRealm){Message="Торговец в пути.";return;}
+                    TradeHud.ShowLocal(npc.Id);break;
+                case DemoInteraction.AuctionHouse:
+                    if(IsCapital){MarketClient.SelectHouse((int)LocalRealm);TradeHud.ShowOnline();}break;
                 case DemoInteraction.Recruit:
                     if(!IsCapital&&Area!=DemoArea.Crossroads)return;
                     if(Area==DemoArea.Crossroads){
@@ -141,11 +206,11 @@ namespace SealUnity
                     if(!IsRealmDungeon||LocalRealm!=item.targetRealm)return;
                     var boss=realmGuardians[(int)item.targetRealm];
                     if(!Campaign.Recover(item.targetRealm,boss&&boss.Dead)){Message=boss&&boss.Dead?"Фрагмент уже взят.":"Печать охраняет "+RealmLore.Boss(item.targetRealm);return;}
-                    if(item.loot)item.loot.SetActive(false);Progress.Reward(125,75);
+                    if(item.loot)item.loot.SetActive(false);Progress.Reward(125,75);Progress.GrantMaterials(RealmReward(item.targetRealm));
                     Message=Campaign.SealComplete?"Дело №1: Печать собрана. Светомир I жив и заперт в Провале Короля.":"Часть Печати найдена: "+Campaign.Parts+"/4.";break;
                 case DemoInteraction.Evidence:
                     if(!IsOuter||LocalRealm!=item.targetRealm)return;
-                    if(Campaign.Discover(item.targetRealm,Progress.Enlisted)){Progress.Reward(45,22);Message=RealmLore.Evidence(item.targetRealm);}
+                    if(Campaign.Discover(item.targetRealm,Progress.Enlisted)){Progress.Reward(45,22);Progress.GrantMaterials(RealmReward(item.targetRealm));Message=RealmLore.Evidence(item.targetRealm);}
                     else Message="Улика уже записана в дело №1.";break;
                 case DemoInteraction.WingMerchant:
                     if(Area!=DemoArea.SkyCapital)return;
@@ -263,7 +328,7 @@ namespace SealUnity
             if(Hero.Tactical)Hero.Face(e.transform.position);
             if(!ranged)StartCoroutine(ShowSlash(Hero.transform.position+Vector3.up*1.05f,e.transform.position-Hero.transform.position));
             if(ranged){var start=Hero.AimOrigin+Hero.transform.forward*.45f;var end=e.transform.position+Vector3.up*1.3f;StartCoroutine(magic?ShowMagic(start,end):ShowArrow(start,end));}
-            int damage=(magic?31:24)+Progress.Strength+Progress.Level*2;
+            int damage=(magic?31:24)+Progress.Strength+Progress.Level*2+Progress.EquipmentAttack;
             if(ch!=null)damage+=magic?(ch.Intellect+(ch.Class==RealmClass.Mage?8:ch.Class==RealmClass.Shaman?4:0)):ch.Class==RealmClass.Archer?ch.Awareness+ch.Agility/2:ch.Class==RealmClass.Duelist?ch.Agility:ch.Strength;
             int dealt=e.Hit(damage);if(!e.Dead)Message=(magic?"Рунный удар: ":"Удар: ")+dealt+" урона."+(e.Armoured?" Броня поглотила часть.":"");
             Hud.ShowDamage(e.transform.position+Vector3.up*(e.Boss?2.45f:1.9f),dealt);
@@ -271,6 +336,7 @@ namespace SealUnity
         public void EnemyStrike(int damage)
         {
             if(Hero.Dodging){Message="Уворот!";return;}
+            damage=Mathf.Max(1,damage-Progress.EquipmentDefense);
             if(Hero.Guarding)damage=Mathf.Max(1,damage/4);
             if(Progress.Character?.Class==RealmClass.Tank)damage=Mathf.Max(1,damage*3/4);
             Progress.Hurt(damage);Message="Получено "+damage+" урона"+(Hero.Guarding?" (блок).":".");

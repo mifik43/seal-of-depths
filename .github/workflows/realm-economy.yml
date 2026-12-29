@@ -1,0 +1,26 @@
+name: Realm economy — domain and HTTP
+on:
+  push:
+    branches: ['engine/unity']
+    paths:
+      - 'unity/**'
+      - '.github/workflows/realm-economy.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  economy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Compiled C# rules, player ledger and NPC simulation
+        run: dotnet run --project unity/Tests/Domain/RealmEconomySmoke.csproj -c Release
+      - name: Server HTTP, persistent NPC ticks and atomic transactions
+        working-directory: unity/server
+        run: python3 -m unittest -v test_economy.py

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace SealUnity
 {
-    public enum HudAction { None, Blocked, Use, Attack, Magic, Dodge, Guard, Potion, Menu, Train, Buy, Quality, Camera, Travel, Map }
+    public enum HudAction { None, Blocked, Use, Attack, Magic, Dodge, Guard, Potion, Menu, Train, Buy, Quality, Camera, Travel, Map, Inventory }
     public sealed class DemoHud : MonoBehaviour
     {
         public DemoBootstrap Game;
@@ -32,7 +32,7 @@ namespace SealUnity
                 GUI.Label(new Rect(at.x-30,at.y-15,60,30),mark.damage.ToString(),title);GUI.color=prev;
             }
         }
-        public bool MenuOpen=>menu||map||Game.CreationOpen;
+        public bool MenuOpen=>menu||map||Game.CreationOpen||(Game.TradeHud!=null&&Game.TradeHud.InputBlocked);
         // Coordinates in a safe-area-relative logical canvas. Drawing and hit testing
         // use the same rectangles, including notches and orientation changes.
         Rect Safe=>Screen.safeArea.width>0&&Screen.safeArea.height>0?Screen.safeArea:new Rect(0,0,Screen.width,Screen.height);
@@ -71,8 +71,8 @@ namespace SealUnity
                 default:return new Rect(width-247,height-88,70,70);
             }
         }
-        Rect Modal=>new Rect((W-Mathf.Min(W-24,450))*.5f,(H-320)*.5f,Mathf.Min(W-24,450),320);
-        Rect ModalAction(int i){var m=Modal;return new Rect(m.x+14,m.y+150+i*51,m.width-28,44);}
+        Rect Modal=>new Rect((W-Mathf.Min(W-24,450))*.5f,(H-340)*.5f,Mathf.Min(W-24,450),340);
+        Rect ModalAction(int i){var m=Modal;return new Rect(m.x+14,m.y+128+i*50,m.width-28,44);}
         void CreateStyles()
         {
             bg=new Texture2D(1,1,TextureFormat.RGBA32,false);
@@ -153,10 +153,11 @@ namespace SealUnity
         }
         public HudAction TouchHit(Vector2 screen)
         {
+            if(Game.TradeHud!=null&&Game.TradeHud.InputBlocked)return HudAction.Blocked;
             var p=ToLogical(screen);
             if(map)return MapClose.Contains(p)?HudAction.Map:HudAction.Blocked;
             if(menu){
-                for(int i=0;i<3;i++)if(ModalAction(i).Contains(p))return new[]{HudAction.Train,HudAction.Buy,HudAction.Menu}[i];
+                for(int i=0;i<4;i++)if(ModalAction(i).Contains(p))return new[]{HudAction.Train,HudAction.Buy,HudAction.Inventory,HudAction.Menu}[i];
                 return HudAction.Blocked;
             }
             if(MenuButton.Contains(p))return HudAction.Menu;
@@ -178,6 +179,7 @@ namespace SealUnity
             if(a==HudAction.Camera){Game.Hero.ToggleCamera();return;}
             if(a==HudAction.Map){map=!map;return;}
             if(a==HudAction.Travel){Game.Hero.ToggleTravel();return;}
+            if(a==HudAction.Inventory){menu=false;Game.TradeHud.ShowInventory();return;}
             if(a==HudAction.Train){Game.Train();return;}
             if(a==HudAction.Buy){Game.BuyPotion();return;}
             if(menu)return;
@@ -205,7 +207,7 @@ namespace SealUnity
         }
         void OnGUI()
         {
-            if(Game==null||Game.Hero==null||Game.CreationOpen)return;
+            if(Game==null||Game.Hero==null||Game.CreationOpen||(Game.TradeHud!=null&&Game.TradeHud.Open))return;
             if(panel==null)CreateStyles();
             float s=Scale,w=W,h=H;var a=Safe;bool touch=Game.Hero.TouchMode;
             var old=GUI.matrix;GUI.matrix=Matrix4x4.TRS(new Vector3(a.x,Screen.height-a.yMax,0),Quaternion.identity,new Vector3(s,s,1))*old;
@@ -250,10 +252,11 @@ namespace SealUnity
             if(menu){
                 Fill(new Rect(0,0,w,h),new Color(0,0,0,.62f));r=Modal;Box(r);
                 GUI.Label(new Rect(r.x+14,r.y+10,r.width-28,31),"РЮКЗАК · ПЕРСОНАЖ",title);
-                GUI.Label(new Rect(r.x+14,r.y+50,r.width-28,91),RealmRules.ClassName(p.Character.Class)+" · "+RealmRules.Name(p.Character.Origin)+" • Сила "+(p.Strength+p.Character.Strength)+"\nЗелья: "+p.Potions+"   •   Монеты: "+p.Gold+"   •   Очки: "+p.SkillPoints+"\n"+(p.SealFound?"Печать Лунного камня":"Печать ещё не найдена"),body);
+                GUI.Label(new Rect(r.x+14,r.y+42,r.width-28,82),RealmRules.ClassName(p.Character.Class)+" · "+RealmRules.Name(p.Character.Origin)+" • Сила "+(p.Strength+p.Character.Strength)+"\nЗелья: "+p.Potions+"   •   Монеты: "+p.Gold+"   •   Очки: "+p.SkillPoints+"\n"+(p.SealFound?"Печать Лунного камня":"Печать ещё не найдена"),body);
                 Btn(ModalAction(0),"Прокачать силу ("+p.SkillPoints+")",HudAction.Train,new Color(.6f,.46f,.21f),touch);
                 Btn(ModalAction(1),"Купить зелье · 12 монет · в городе",HudAction.Buy,new Color(.2f,.5f,.4f),touch);
-                Btn(ModalAction(2),"ВЕРНУТЬСЯ В ИГРУ",HudAction.Menu,new Color(.3f,.4f,.55f),touch);
+                Btn(ModalAction(2),"РЮКЗАК И ЭКИПИРОВКА",HudAction.Inventory,new Color(.3f,.5f,.5f),touch);
+                Btn(ModalAction(3),"ВЕРНУТЬСЯ В ИГРУ",HudAction.Menu,new Color(.3f,.4f,.55f),touch);
             }
             GUI.matrix=old;
         }
