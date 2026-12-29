@@ -10,6 +10,8 @@ namespace SealUnity
         public Material rockScan, barrelScan, crateScan, statueScan, sky;
         public GameObject rockPrefab, barrelPrefab, cratePrefab, statuePrefab, stumpPrefab, doorPrefab, headPrefab;
         public Material stumpScan, doorScan;
+        public Material wolfSkin,ramSkin,dragonSkin;
+        public GameObject wolfPrefab,ramPrefab,dragonPrefab;
         public Material imperialTeal, imperialRose, ivory, roofTeal, roofRed, imperialGold, uniformBlue, imperialRed, windowBlue;
         public Material Require(Material value, string label)
         {

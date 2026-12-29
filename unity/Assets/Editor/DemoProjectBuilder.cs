@@ -239,6 +239,16 @@ namespace SealUnity.Editor
             if(!g)throw new InvalidOperationException("Missing native FBX "+key);
             return g;
         }
+        static GameObject FaunaModel(string key)
+        {
+            string path=Models+"/"+key+".fbx";
+            if(AssetImporter.GetAtPath(path) is ModelImporter importer){
+                importer.animationType=ModelImporterAnimationType.Generic;
+                importer.optimizeGameObjects=false;importer.importAnimation=false;
+                importer.addCollider=false;importer.SaveAndReimport();
+            }
+            return Model(key);
+        }
         static void BuildPalette()
         {
             var path=Generated+"/DemoPalette.asset";
@@ -250,6 +260,8 @@ namespace SealUnity.Editor
             p.rockScan=Pbr("rock_07","#ffffff");p.barrelScan=Pbr("wine_barrel_01","#ffffff");
             p.crateScan=Pbr("wooden_crate_01","#ffffff");p.statueScan=Pbr("gothic_statue","#ffffff");
             p.stumpScan=Pbr("tree_stump_01","#ffffff");p.doorScan=Pbr("large_castle_door","#ffffff");
+            p.wolfSkin=Pbr("fauna_wolf","#ffffff");p.ramSkin=Pbr("fauna_ram","#ffffff");p.dragonSkin=Pbr("fauna_dragon","#ffffff");
+            p.wolfPrefab=FaunaModel("fauna_wolf");p.ramPrefab=FaunaModel("fauna_ram");p.dragonPrefab=FaunaModel("fauna_dragon");
             p.stumpPrefab=Model("tree_stump_01");p.doorPrefab=Model("large_castle_door");p.headPrefab=Model("character_head");
             p.rockPrefab=Model("rock_07");p.barrelPrefab=Model("wine_barrel_01");p.cratePrefab=Model("wooden_crate_01");p.statuePrefab=Model("gothic_statue");
             p.steel=Flat("Steel","#aab8c2",.82f,.62f);p.brass=Flat("Bronze","#ae914f",.67f,.42f);

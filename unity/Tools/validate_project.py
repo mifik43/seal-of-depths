@@ -135,5 +135,20 @@ plugin=root/"Assets/Plugins/Android/RealmUpdater.androidlib"
 manifest=(plugin/"src/main/AndroidManifest.xml").read_text()
 check('android:exported="false"' in manifest and "REQUEST_INSTALL_PACKAGES" in manifest,"native updater provider not exported")
 check((plugin/"src/main/java/com/sealofdepths/updater/RealmUpdater.java").exists(),"native updater source")
+avatar=(root/"Assets/Scripts/Runtime/RealmVisualAvatar.cs").read_text()
+fauna=(root/"Assets/Scripts/Runtime/RealmFaunaArt.cs").read_text()
+for symbol in ["SkinnedMeshRenderer","RightHand","Pose(","boneWeights","bindposes"]:
+    check(symbol in avatar,f"continuous humanoid mesh {symbol}")
+for name in ["FirstPersonHero","DemoEnemy","DemoWorld","RealmMarketActor","RealmWorldArt"]:
+    check("RealmVisualAvatar.Build" in (root/"Assets/Scripts/Runtime"/(name+".cs")).read_text(),f"avatar wiring {name}")
+for name in ["wolf","ram","dragon"]:
+    check((root/"Assets/Resources/Models"/f"fauna_{name}.fbx").stat().st_size>10000,f"continuous native {name} FBX")
+    for suffix in ["albedo","normal","metal","ao"]:
+        with Image.open(textures/f"fauna_{name}_{suffix}.png") as im:
+            check(max(im.size)<=1024 and min(im.size)>=256,f"fauna {name} {suffix}")
+            im.verify()
+check((root/"Assets/Resources/Models/realm_avatar_head.fbx").stat().st_size>10000,"native mobile CC0 head")
+check("RealmFaunaArt.Build" in (root/"Assets/Scripts/Runtime/DemoEnemy.cs").read_text(),"fauna combat integration")
+check("convert_fauna.py" in workflow,"reproducible fauna conversion in Android build")
 print(f"STRUCTURE CHECKS: {checks}/{checks} passed; C# syntax parser={'tree-sitter' if parser else 'basic braces only'}")
 print("Unity semantic compilation, Editor tests, player build and GPU rendering NOT executed.")

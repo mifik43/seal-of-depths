@@ -1,3 +1,9 @@
+## 0.9 — обновлённые персонажи и живые существа
+
+- Герой, городские жители, ремесленники и человекоподобные противники получили оригинальные цельные скин-меши с 18 суставами, мягкими изгибами локтей/коленей, приталенными мундирами, подвижными полами, перчатками и бронёй. Оружие крепится к кисти; походка, удар, полёт, работа и тень используют один скелет. Голова — уменьшенная CC0 модель из исходного проекта.
+- Волки, бараны и небесные драконы используют исходные CC0 модели из `godot/assets/fauna`, преобразованные в нативные FBX со скелетами и PBR-картами. Их движения связаны с преследованием, предупреждением атаки и реальной боевой фазой. Баран реагирует на нападение, волки и драконы агрессивны.
+- Модели создаются в CI из локальных исходников; GPU и сенсорное управление проверяются на Android. Графика масштабируется существующими настройками качества.
+
 ## 0.8 — поселения, ремесло, обновление
 
 25 связанных областей, 52 местных поручения, 12 профессий игрока,
@@ -187,6 +193,7 @@ C# compiler; нет доступной подтверждённой Unity лиц
 python -m pip install Pillow
 python Tools/prepare_textures.py /path/to/godot/assets
 blender -b --python Tools/convert_models.py -- /path/to/godot/assets
+blender -b --python Tools/convert_fauna.py -- /path/to/godot/assets
 python Tools/validate_project.py
 ```
 
@@ -195,6 +202,7 @@ python Tools/validate_project.py
 ```bash
 python unity/Tools/prepare_textures.py godot/assets
 blender -b --python unity/Tools/convert_models.py -- godot/assets
+blender -b --python unity/Tools/convert_fauna.py -- godot/assets
 python unity/Tools/validate_project.py
 ```
 

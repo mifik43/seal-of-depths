@@ -23,3 +23,13 @@ else: bpy.ops.import_scene.obj(filepath=head_path,axis_forward="-Z",axis_up="Y")
 bpy.ops.object.select_all(action="SELECT")
 bpy.ops.export_scene.fbx(filepath=str(out/"character_head.fbx"),use_selection=True,object_types={"MESH","EMPTY"},axis_forward="-Z",axis_up="Y",bake_space_transform=False,add_leaf_bones=False,path_mode="STRIP")
 print("Exported CC0 human head")
+# Mobile anatomy: a reproducible decimation of the same CC0 human head.
+for obj in list(bpy.context.selected_objects):
+    if obj.type=="MESH":
+        bpy.context.view_layer.objects.active=obj
+        mod=obj.modifiers.new("Mobile anatomical detail","DECIMATE")
+        mod.ratio=min(1.,1450/max(1,sum(len(poly.vertices)-2 for poly in obj.data.polygons)))
+        bpy.ops.object.modifier_apply(modifier=mod.name)
+bpy.ops.object.select_all(action="SELECT")
+bpy.ops.export_scene.fbx(filepath=str(out/"realm_avatar_head.fbx"),use_selection=True,object_types={"MESH","EMPTY"},axis_forward="-Z",axis_up="Y",bake_space_transform=False,add_leaf_bones=False,path_mode="STRIP")
+print("Exported mobile anatomical CC0 head")

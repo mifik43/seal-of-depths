@@ -233,18 +233,8 @@ namespace SealUnity
         {
             var rig=Geometry.Group("Winged inhabitant of the celestial capital",r,at).transform;
             rig.localRotation=Quaternion.Euler(0,at.x>0?-90:90,0);
-            ImperialArt.Coat(rig,p,noble);ImperialArt.UniformDetails(rig,p,noble);
-            var head=Geometry.Scan("Resident face",p.headPrefab,rig,V(0,1.51f,0),.36f,p.skin);
-            head.transform.localRotation=Quaternion.Euler(0,180,0);
-            Geometry.Ball("Resident hair",rig,V(0,1.81f,-.04f),V(.29f,.22f,.28f),p.dark);
-            foreach(int side in new[]{-1,1})
-            {
-                Geometry.Ball("Tailored trouser leg",rig,V(side*.14f,.48f,0),V(.22f,.68f,.24f),p.uniformBlue);
-                Geometry.Ball("Riding boot",rig,V(side*.14f,.09f,.07f),V(.23f,.18f,.34f),p.leather);
-                var arm=Geometry.Group("Resident shoulder",rig,V(side*.33f,1.39f,0)).transform;
-                ImperialArt.Sleeve(arm,p,noble);
-                Geometry.Ball("Gloved hand",arm,V(0,-.55f,0),V(.13f,.19f,.15f),p.leather);
-            }
+            var avatar=RealmVisualAvatar.Build(rig,p,noble);
+            var idle=rig.gameObject.AddComponent<GuideIdle>();idle.avatar=avatar;
             RealmWings.Create(rig,p,noble);
             var c=rig.gameObject.AddComponent<CapsuleCollider>();c.center=V(0,.91f,0);c.radius=.32f;c.height=1.82f;
         }

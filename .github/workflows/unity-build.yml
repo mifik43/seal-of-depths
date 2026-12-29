@@ -84,6 +84,7 @@ jobs:
           blender -b --python-exit-code 1 --python-expr 'import numpy; print("Blender NumPy:", numpy.__version__)'
           /usr/bin/python3 unity/Tools/prepare_textures.py godot/assets
           blender -b --python-exit-code 1 --python unity/Tools/convert_models.py -- godot/assets
+          blender -b --python-exit-code 1 --python unity/Tools/convert_fauna.py -- godot/assets
           /usr/bin/python3 unity/Tools/validate_project.py
           df -h .
 

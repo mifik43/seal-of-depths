@@ -143,18 +143,9 @@ namespace SealUnity
                 var resident=RealmTowns.Resident(index,i);int side=i%2==0?-1:1;
                 var n=Geometry.Group(resident.Name,root.transform,V(side*2.25f,0,-10+(i/2)*6));
                 var rig=Geometry.Group("Resident rig",n.transform,Vector3.zero).transform;
-                ImperialArt.Coat(rig,p,kingdom==Kingdom.Underground||i%3==0);
-                ImperialArt.UniformDetails(rig,p,false);Geometry.Scan("Resident face",p.headPrefab,rig,V(0,1.51f,0),.37f,p.skin);
-                Geometry.Ball("Resident hair",rig,V(0,1.82f,.04f),V(.28f,.22f,.28f),p.dark);
+                var avatar=RealmVisualAvatar.Build(rig,p,kingdom==Kingdom.Underground||i%3==0);
                 if(kingdom==Kingdom.Sky)RealmWings.Create(rig,p,i==0);
-                var idle=n.AddComponent<GuideIdle>();idle.rig=rig;
-                foreach(int limb in new[]{-1,1}){
-                    Geometry.Ball("Leg",rig,V(limb*.15f,.45f,0),V(.20f,.75f,.23f),p.leather);
-                    Geometry.Ball("Boot",rig,V(limb*.15f,.11f,-.04f),V(.22f,.22f,.35f),p.dark);
-                    var arm=Geometry.Group("Shoulder",rig,V(limb*.33f,1.39f,0)).transform;ImperialArt.Sleeve(arm,p,false);
-                    Geometry.Ball("Hand",arm,V(0,-.58f,0),V(.14f,.19f,.15f),p.skin);
-                    if(limb<0)idle.left=arm;else idle.right=arm;
-                }
+                var idle=n.AddComponent<GuideIdle>();idle.rig=rig;idle.avatar=avatar;
                 var item=DemoInteractable.Bind(n,DemoInteraction.TownErrand,resident.Name+" · "+resident.Role,V(0,1,0),V(.95f,2.1f,1.05f));
                 item.townIndex=index;item.npcIndex=i;
                 var collider=n.AddComponent<CapsuleCollider>();collider.radius=.3f;collider.center=V(0,.9f,0);collider.height=1.8f;
@@ -179,18 +170,8 @@ namespace SealUnity
         void Recruiter(Transform root,Vector3 at,Kingdom kingdom)
         {
             var n=Geometry.Group("Realm recruiter",root,at);var rig=Geometry.Group("Recruiter's body",n.transform,Vector3.zero).transform;
-            ImperialArt.Coat(rig,p,kingdom==Kingdom.Underground);
-            ImperialArt.UniformDetails(rig,p,kingdom==Kingdom.Underground);
-            var head=Geometry.Scan("Officer face",p.headPrefab,rig,V(0,1.51f,0),.37f,p.skin);
-            Geometry.Ball("Officer hair",rig,V(0,1.81f,.04f),V(.29f,.22f,.28f),p.dark);
-            var idle=n.AddComponent<GuideIdle>();idle.rig=rig;idle.head=head.transform;
-            foreach(int side in new[]{-1,1}){
-                Geometry.Ball("Officer leg",rig,V(side*.15f,.45f,0),V(.20f,.77f,.23f),p.leather);
-                Geometry.Ball("Riding boot",rig,V(side*.15f,.11f,-.05f),V(.23f,.22f,.36f),p.dark);
-                var arm=Geometry.Group("Officer arm",rig,V(side*.33f,1.39f,0)).transform;
-                ImperialArt.Sleeve(arm,p,kingdom==Kingdom.Underground);Geometry.Ball("Hand",arm,V(0,-.58f,0),V(.14f,.19f,.15f),p.skin);
-                if(side<0)idle.left=arm;else idle.right=arm;
-            }
+            var avatar=RealmVisualAvatar.Build(rig,p,kingdom==Kingdom.Underground);
+            var idle=n.AddComponent<GuideIdle>();idle.rig=rig;idle.avatar=avatar;
             if(kingdom==Kingdom.Sky)RealmWings.Create(rig,p,false);
             var item=DemoInteractable.Bind(n,DemoInteraction.Recruit,RealmLore.Recruiter(kingdom)+" · "+RealmLore.RecruiterRank(kingdom),V(0,1,0),V(.9f,2.1f,.8f));item.targetRealm=kingdom;
             var col=n.AddComponent<CapsuleCollider>();col.radius=.30f;col.center=V(0,.9f,0);col.height=1.8f;
@@ -336,22 +317,8 @@ namespace SealUnity
         {
             var n=Geometry.Group("Arina | guide",root,pos);
             var body=Geometry.Group("Humanoid rig",n.transform,Vector3.zero).transform;
-            ImperialArt.Coat(body,p,false);
-            var head=Geometry.Scan("Anatomical CC0 head",p.headPrefab,body,V(0,1.51f,0),.37f,p.skin);
-            Geometry.Ball("Swept dark hair",body,V(0,1.79f,.045f),V(.29f,.22f,.27f),p.dark);
-            Geometry.Ball("Braided hair bun",body,V(0,1.73f,.17f),V(.18f,.19f,.17f),p.dark);
-            Geometry.Ball("Embroidered shawl",body,V(0,1.42f,0),V(.66f,.19f,.37f),p.imperialRed);
-            ImperialArt.UniformDetails(body,p,false);
-            var npc=n.AddComponent<GuideIdle>();npc.rig=body;npc.head=head.transform;
-            foreach(int side in new[]{-1,1}){
-                var x=side*.15f;
-                Geometry.Ball("Tailored trousers",body,V(x,.45f,0),V(.18f,.79f,.21f),p.uniformBlue);
-                Geometry.Ball("Leather boot",body,V(x,.12f,-.055f),V(.21f,.24f,.34f),p.leather);
-                var arm=Geometry.Group("Guide arm pivot",body,V(side*.33f,1.39f,0)).transform;
-                ImperialArt.Sleeve(arm,p,false);
-                Geometry.Ball("Hand",arm,V(0,-.58f,0),V(.13f,.19f,.15f),p.skin);
-                if(side<0)npc.left=arm;else npc.right=arm;
-            }
+            var avatar=RealmVisualAvatar.Build(body,p,false);
+            var npc=n.AddComponent<GuideIdle>();npc.rig=body;npc.avatar=avatar;
             DemoInteractable.Bind(n,DemoInteraction.Guide,"Арина · поговорить",V(0,1,0),V(.80f,2.1f,.70f));
             var col=n.AddComponent<CapsuleCollider>();col.center=V(0,.88f,0);col.height=1.76f;col.radius=.31f;
         }

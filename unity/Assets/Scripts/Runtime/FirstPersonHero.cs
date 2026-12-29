@@ -19,7 +19,8 @@ namespace SealUnity
         public float AttackCooldown=>attackCooldown;
         public float GuardTime=>guard;
         public float DodgeTime=>dodge;
-        Transform fullRig,bodyArm,bodyLegA,bodyLegB;
+        Transform fullRig,bodyArm;
+        RealmVisualAvatar avatar;
         DemoPalette palette;
         RealmWings wings;
         GameObject avatarWeapon;
@@ -72,7 +73,7 @@ namespace SealUnity
             if(avatarWeapon){avatarWeapon.SetActive(false);Destroy(avatarWeapon);}
             if(c.Class==RealmClass.Archer||c.Class==RealmClass.Mage||c.Class==RealmClass.Healer||c.Class==RealmClass.Shaman||c.Class==RealmClass.Tank){
                 string weaponName=c.Class==RealmClass.Archer?"Лук":c.Class==RealmClass.Tank?"Боевой молот":"Посох";
-                var n=Geometry.Group(weaponName,bodyArm,new Vector3(0,-.55f,.08f));avatarWeapon=n;
+                var n=Geometry.Group(weaponName,bodyArm,new Vector3(0,0,.08f));avatarWeapon=n;
                 if(c.Class==RealmClass.Archer){
                     // Two curved limbs meet at a wrapped hand grip.
                     for(int i=0;i<11;i++){float angle=(-70+i*14)*Mathf.Deg2Rad;var bow=Geometry.Ball("Carved bow stave",n.transform,new Vector3(Mathf.Cos(angle)*.34f-.18f,Mathf.Sin(angle)*.48f,0),new Vector3(.075f,.13f,.065f),palette.oak);bow.transform.localRotation=Quaternion.Euler(0,0,-angle*Mathf.Rad2Deg);}
@@ -83,7 +84,7 @@ namespace SealUnity
                     else ImperialFrontier.Crystal(n.transform,new Vector3(0,.73f,0),.32f,palette);
                 }
             }else{
-                avatarWeapon=Geometry.MeshObject("Class sabre",bodyArm,new Vector3(0,-.57f,.05f),ImperialArt.Sabre(),palette.steel);avatarWeapon.transform.localRotation=Quaternion.Euler(90,0,0);
+                avatarWeapon=Geometry.MeshObject("Class sabre",bodyArm,new Vector3(0,0,.05f),ImperialArt.Sabre(),palette.steel);avatarWeapon.transform.localRotation=Quaternion.Euler(90,0,0);
             }
             foreach(Transform child in weapon){child.gameObject.SetActive(false);}
             var view=Instantiate(avatarWeapon,weapon,false);view.name="Class view weapon";view.transform.localPosition=Vector3.zero;view.transform.localRotation=Quaternion.identity;view.SetActive(true);
@@ -124,21 +125,10 @@ namespace SealUnity
             // shadows only in the first-person camera to avoid clipping.
             var shadowRig=Geometry.Group("Hero's imperial avatar",n.transform,Vector3.zero).transform;
             hero.fullRig=shadowRig;
-            ImperialArt.Coat(shadowRig,palette,false);ImperialArt.UniformDetails(shadowRig,palette,false);
-            var head=Geometry.Scan("Character head",palette.headPrefab,shadowRig,new Vector3(0,1.51f,0),.36f,palette.skin);
-            head.transform.localRotation=Quaternion.Euler(0,180,0);
-            Geometry.Ball("Swept hair",shadowRig,new Vector3(0,1.81f,-.04f),new Vector3(.29f,.22f,.28f),palette.dark);
-            foreach(int side in new[]{-1,1}){
-                var leg=Geometry.Group("Hero leg pivot",shadowRig,new Vector3(side*.14f,.82f,0)).transform;
-                Geometry.Ball("Tailored trousers",leg,new Vector3(0,-.33f,0),new Vector3(.22f,.69f,.25f),palette.uniformBlue);
-                Geometry.Ball("Riding boot",leg,new Vector3(0,-.73f,.075f),new Vector3(.23f,.18f,.34f),palette.leather);
-                var arm=Geometry.Group("Hero shoulder",shadowRig,new Vector3(side*.33f,1.39f,0)).transform;
-                ImperialArt.Sleeve(arm,palette,false);Geometry.Ball("Gloved hand",arm,new Vector3(0,-.57f,0),new Vector3(.13f,.19f,.15f),palette.leather);
-                if(side>0){
-                    hero.bodyArm=arm;hero.bodyLegB=leg;
-                    var blade=Geometry.MeshObject("Avatar sabre",arm,new Vector3(0,-.57f,.05f),ImperialArt.Sabre(),palette.steel);blade.transform.localRotation=Quaternion.Euler(90,0,0);hero.avatarWeapon=blade;
-                }else hero.bodyLegA=leg;
-            }
+            hero.avatar=RealmVisualAvatar.Build(shadowRig,palette,false);
+            hero.bodyArm=hero.avatar.RightHand;
+            var blade=Geometry.MeshObject("Avatar sabre",hero.bodyArm,new Vector3(0,0,.05f),ImperialArt.Sabre(),palette.steel);
+            blade.transform.localRotation=Quaternion.Euler(90,0,0);hero.avatarWeapon=blade;
             hero.weapon=weapon.transform;hero.weapon.localRotation=Quaternion.Euler(12,0,-18);
             hero.TouchMode=Application.isMobilePlatform || (Application.platform==RuntimePlatform.WebGLPlayer&&Input.touchSupported);
             hero.SetTactical(hero.TouchMode&&PlayerPrefs.GetInt("seal_camera_mode",1)==1,false);
@@ -235,12 +225,9 @@ namespace SealUnity
             weapon.localRotation=Quaternion.Euler(Guarding?-26:12+Mathf.Sin((.35f-swing)/.35f*Mathf.PI)*(-72)*(swing>0?1:0),0,Guarding?38:-18);
             if(movement.sqrMagnitude>.01f&&Body.isGrounded)weapon.localPosition=new Vector3(.43f,-.41f+Mathf.Sin(Time.time*(Running?12:8))*.018f,.76f);
             else weapon.localPosition=new Vector3(.43f,-.41f,.76f);
-            if(Tactical){
-                gait+=Time.deltaTime*(Running?12:8);
-                float stride=Mathf.Sin(gait)*Mathf.Clamp01(speed/3)*30;
-                bodyLegA.localRotation=Quaternion.Euler(stride,0,0);bodyLegB.localRotation=Quaternion.Euler(-stride,0,0);
-                bodyArm.localRotation=Quaternion.Euler(swing>0?-Mathf.Sin((.35f-swing)/.35f*Mathf.PI)*110:stride*.5f,0,-12);
-            }
+            gait+=Time.deltaTime*(Running?12:8);
+            float stride=Mathf.Sin(gait)*Mathf.Clamp01(speed/3)*30;
+            avatar.Pose(stride,swing>0?1-swing/.35f:0,Guarding,Flying||Swimming);
             ApplyCamera();
             UpdateTarget();NearEnemy=Game.FindEnemy(8f,false);
             if(usePressed)UseTarget();

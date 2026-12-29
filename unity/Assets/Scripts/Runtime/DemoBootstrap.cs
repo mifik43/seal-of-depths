@@ -154,8 +154,8 @@ namespace SealUnity
                 bool first=!SceneWorld.Regions[i];SceneWorld.EnsureRegion(i);
                 if(first&&i>0){
                     var root=SceneWorld.Regions[i].transform;SpawnResources(root,(int)Area,LocalRealm);
-                    enemies.Add(DemoEnemy.Create(this,palette,root,new Vector3(-2,0,-1),false));
-                    enemies.Add(DemoEnemy.Create(this,palette,root,new Vector3(2,0,9),false));
+                    enemies.Add(DemoEnemy.Create(this,palette,root,new Vector3(-2,0,-1),false,species:LocalRealm==Kingdom.Earth?"wolf":LocalRealm==Kingdom.Sky?"dragon":null));
+                    enemies.Add(DemoEnemy.Create(this,palette,root,new Vector3(2,0,9),false,species:LocalRealm==Kingdom.Earth?"ram":null));
                 }
             }
             if(IsRealmDungeon){
@@ -190,7 +190,7 @@ namespace SealUnity
             enemies.Add(DemoEnemy.Create(this,palette,SceneWorld.Ruins.transform,new Vector3(3.0f,0,3.8f),false));
             guardian=DemoEnemy.Create(this,palette,SceneWorld.Ruins.transform,new Vector3(0,0,6.1f),true);enemies.Add(guardian);
             foreach(var pos in new[]{new Vector3(-2,0,1.8f),new Vector3(3,0,9.5f)}){
-                var scout=DemoEnemy.Create(this,palette,SceneWorld.Forest.transform,pos,false);frontierEnemies.Add(scout);enemies.Add(scout);
+                var scout=DemoEnemy.Create(this,palette,SceneWorld.Forest.transform,pos,false,species:"wolf");frontierEnemies.Add(scout);enemies.Add(scout);
             }
             enemies.Add(DemoEnemy.Create(this,palette,SceneWorld.Vault.transform,new Vector3(-2,0,-10),false));
             enemies.Add(DemoEnemy.Create(this,palette,SceneWorld.Vault.transform,new Vector3(2,0,0),false));
