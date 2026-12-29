@@ -423,7 +423,7 @@ namespace SealUnity
                 foreach(var collider in Physics.OverlapSphere(AimOrigin,3.2f,~0,QueryTriggerInteraction.Collide)){
                     var item=collider.GetComponentInParent<DemoInteractable>();if(!item)continue;
                     float dist=Vector3.Distance(AimOrigin,collider.ClosestPoint(AimOrigin));
-                    if(dist>best||!Game.ClearSight(AimOrigin,item.transform.position+Vector3.up*.8f,transform,item.transform))continue;
+                    if(dist>best||!Game.ClearSight(AimOrigin,item.InteractionPoint,transform,item.transform))continue;
                     best=dist;Target=item;
                 }
                 return;

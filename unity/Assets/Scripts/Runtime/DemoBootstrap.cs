@@ -357,7 +357,7 @@ namespace SealUnity
                     // gate. Keep a readable inscription in the dialogue journal.
                     if(SceneWorld==null||!item.gameObject.activeInHierarchy||!RealmStatueLore.InArea(item.statueKind,Area))return;
                     var statueRoot=Area==DemoArea.Town?SceneWorld.Town:SceneWorld.Ruins;
-                    if(!statueRoot||!item.transform.IsChildOf(statueRoot.transform)||!ClearSight(Hero.AimOrigin,item.transform.position+Vector3.up*.8f,Hero.transform,item.transform))return;
+                    if(!statueRoot||!item.transform.IsChildOf(statueRoot.transform)||!ClearSight(Hero.AimOrigin,item.InteractionPoint,Hero.transform,item.transform))return;
                     var inscription=RealmStatueLore.Read(item.statueKind,Area,Progress.Accepted,Progress.SealFound,Progress.Completed,guardian&&guardian.Dead);
                     if(!string.IsNullOrEmpty(inscription)){Message=inscription;if(Hud)Hud.RecordDialogue(Message);}
                     return;

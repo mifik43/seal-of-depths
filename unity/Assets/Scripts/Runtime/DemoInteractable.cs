@@ -16,6 +16,15 @@ namespace SealUnity
         [SerializeField] public string caption;
         public Transform lid;
         public GameObject loot;
+        // A tall fitted sculpture's readable point is its actual trigger
+        // centre, not the generic fixed 0.8 m point near its pedestal. Both
+        // tactical selection and the independent use-time sight check agree.
+        public Vector3 InteractionPoint {
+            get {
+                if(action==DemoInteraction.Statue&&TryGetComponent<BoxCollider>(out var trigger)&&trigger.isTrigger)return transform.TransformPoint(trigger.center);
+                return transform.position+Vector3.up*.8f;
+            }
+        }
         public bool Opened { get; private set; }
         float openAngle;
         public void OpenLid() { if (Opened) return; Opened=true; }
