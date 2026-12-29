@@ -150,5 +150,23 @@ for name in ["wolf","ram","dragon"]:
 check((root/"Assets/Resources/Models/realm_avatar_head.fbx").stat().st_size>10000,"native mobile CC0 head")
 check("RealmFaunaArt.Build" in (root/"Assets/Scripts/Runtime/DemoEnemy.cs").read_text(),"fauna combat integration")
 check("convert_fauna.py" in workflow,"reproducible fauna conversion in Android build")
+for key in ["rock_face_01","stone_fire_pit","fern_02","fabric"]:
+    for suffix in ["albedo","normal","metal","ao"]:
+        with Image.open(textures/f"{key}_{suffix}.png") as im:
+            check(max(im.size)<=2048 and min(im.size)>0,f"quality PBR image {key} {suffix}")
+            if suffix=="metal":check(im.mode=="RGBA",f"quality roughness alpha {key}")
+            if key=="fern_02" and suffix=="albedo":
+                check(im.mode=="RGBA" and im.getchannel("A").getextrema()[0]<128,"fern transparent silhouette")
+            im.load()
+    if key!="fabric":check((root/"Assets/Resources/Models"/f"{key}.fbx").stat().st_size>10000,f"native quality mesh {key}")
+for name in ["LivingNature","FlowingWater","SeafloorCaustics"]:
+    shader=(root/"Assets/Resources/Shaders"/(name+".shader")).read_text()
+    check("UniversalForward" in shader and "_Time.y" in shader,f"animated mobile shader {name}")
+environment=(root/"Assets/Scripts/Runtime/RealmEnvironmentArt.cs").read_text()
+for symbol in ["ClearAvenues","BuildCover","GardenTree","FountainFlow","Continuous distant rolling landscape","Dungeon","Caustics"]:
+    check(symbol in environment,f"quality environment component {symbol}")
+for name in ["RealmWorldArt","RealmRegionArt","MinorTownArt","RealmDungeonArt"]:
+    check("RealmEnvironmentArt." in (root/"Assets/Scripts/Runtime"/(name+".cs")).read_text(),f"quality environment wiring {name}")
+check("VerifyEnvironmentAssets" in (root/"Assets/Editor/DemoCiBuilder.cs").read_text(),"native CI geometry budget smoke")
 print(f"STRUCTURE CHECKS: {checks}/{checks} passed; C# syntax parser={'tree-sitter' if parser else 'basic braces only'}")
 print("Unity semantic compilation, Editor tests, player build and GPU rendering NOT executed.")

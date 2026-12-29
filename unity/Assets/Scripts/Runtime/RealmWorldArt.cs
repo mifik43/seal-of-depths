@@ -46,6 +46,7 @@ namespace SealUnity
                 case Water: BuildWater(root,p); break;
                 case Underground: BuildUnderground(root,p); break;
             }
+            RealmEnvironmentArt.Decorate(root,p,realm,Width,Depth,1000+realm,true);
         }
 
         static void Boundary(Transform parent, Vector3 center, Vector3 size)
@@ -149,7 +150,7 @@ namespace SealUnity
                     var n=Geometry.Group("Formal garden of the court",r,V(side*22,0,-17+i*13)).transform;
                     Geometry.Box("Ivory planter",n,V(0,.22f,0),V(3.5f,.44f,4.4f),p.ivory,true);
                     for(int j=0;j<3;j++)
-                        Geometry.Ball("Sculpted topiary",n,V(0,.9f,-1.3f+j*1.3f),V(1.05f,1.25f,1.05f),p.forest);
+                        RealmEnvironmentArt.GardenTree(n,p,V(0,.44f,-1.3f+j*1.3f),i*31+j*7+side+40,1.75f+j*.14f);
                 }
             }
             // Basin ornaments are off the avenue, preserving all arrival paths.
@@ -163,7 +164,8 @@ namespace SealUnity
             Profile("Round sculpted basin",n,Vector3.zero,stone,36,
                 new Vector2(1.15f,0),new Vector2(1.38f,.14f),new Vector2(1.42f,.29f),
                 new Vector2(1.26f,.37f),new Vector2(1.14f,.22f));
-            Geometry.Part("Inset water disc",PrimitiveType.Cylinder,n,V(0,.24f,0),V(2.24f,.025f,2.24f),basin);
+            Geometry.Part("Inset water disc",PrimitiveType.Cylinder,n,V(0,.24f,0),V(2.24f,.025f,2.24f),p.waterSurface?p.waterSurface:basin);
+            RealmEnvironmentArt.FountainFlow(n,p);
             Profile("Central carved stem",n,Vector3.zero,p.ivory,24,
                 new Vector2(.51f,.22f),new Vector2(.42f,.34f),new Vector2(.18f,.50f),
                 new Vector2(.18f,1.15f),new Vector2(.56f,1.25f),

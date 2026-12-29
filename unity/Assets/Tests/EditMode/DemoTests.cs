@@ -132,6 +132,15 @@ namespace SealUnity.Tests
             }
             Assert.AreEqual(4,c.Parts);Assert.IsTrue(c.SealComplete);
         }
+        [Test] public void EnvironmentalDetailRespectsBothAvenues()
+        {
+            Assert.IsFalse(RealmEnvironmentArt.ClearAvenues(1,12,5.3f,4.7f));
+            Assert.IsFalse(RealmEnvironmentArt.ClearAvenues(-20,3,5.3f,4.7f));
+            Assert.IsFalse(RealmEnvironmentArt.ClearAvenues(0,0,5.3f,4.7f));
+            Assert.IsTrue(RealmEnvironmentArt.ClearAvenues(20,12,5.3f,4.7f));
+            Assert.IsTrue(RealmEnvironmentArt.ClearAvenues(-20,-12,5.3f,4.7f));
+        }
+
         [Test] public void RoofIsRealGable()
         {
             var mesh=Geometry.Gable(6,5,2);

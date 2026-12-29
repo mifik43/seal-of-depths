@@ -44,6 +44,7 @@ namespace SealUnity
                 case CoralCathedrals: BuildCoral(root,p);break;
                 case RootMines: BuildRoots(root,p);break;
             }
+            RealmEnvironmentArt.Decorate(root,p,Mathf.Max(0,region-1),Width,Depth,1100+region,false);
         }
 
         static void Boundary(Transform parent,Vector3 center,Vector3 size)

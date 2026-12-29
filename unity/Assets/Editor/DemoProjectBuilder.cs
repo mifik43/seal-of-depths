@@ -116,16 +116,16 @@ namespace SealUnity.Editor
                 pipeline.name="Seal URP Forward";
                 AssetDatabase.CreateAsset(pipeline,assetPath);
             }
-            pipeline.renderScale=.90f;pipeline.msaaSampleCount=2;pipeline.shadowDistance=42f;
+            pipeline.renderScale=1f;pipeline.msaaSampleCount=4;pipeline.shadowDistance=65f;
             // Keep Forward, not Forward+ or HDRP. Properties that changed across
             // URP versions are optional serialized settings, not hard-coded calls.
             SetBool(pipeline,"m_MainLightShadowsSupported",true);
             SetBool(pipeline,"m_AdditionalLightShadowsSupported",false);
             SetBool(pipeline,"m_SoftShadowsSupported",true);
             SetBool(pipeline,"m_UseSRPBatcher",true);
-            SetInt(pipeline,"m_MainLightShadowmapResolution",2048);
+            SetInt(pipeline,"m_MainLightShadowmapResolution",4096);
             SetInt(pipeline,"m_AdditionalLightsPerObjectLimit",4);
-            SetInt(pipeline,"m_ShadowCascadeCount",2);
+            SetInt(pipeline,"m_ShadowCascadeCount",4);
             GraphicsSettings.defaultRenderPipeline=pipeline;
             QualitySettings.renderPipeline=pipeline;
             EditorUtility.SetDirty(pipeline);
@@ -195,9 +195,9 @@ namespace SealUnity.Editor
             else m.shader=shader;
             return m;
         }
-        static Material Pbr(string key,string tint)
+        static Material Pbr(string key,string tint,string variant=null)
         {
-            var m=MaterialAsset(key,"Universal Render Pipeline/Lit");
+            var m=MaterialAsset(variant??key,"Universal Render Pipeline/Lit");
             m.SetTexture("_BaseMap",Texture(key+"_albedo"));
             m.SetColor("_BaseColor",C(tint));m.SetTexture("_BumpMap",Texture(key+"_normal"));
             m.SetFloat("_BumpScale",.8f);m.EnableKeyword("_NORMALMAP");
@@ -260,6 +260,13 @@ namespace SealUnity.Editor
             p.rockScan=Pbr("rock_07","#ffffff");p.barrelScan=Pbr("wine_barrel_01","#ffffff");
             p.crateScan=Pbr("wooden_crate_01","#ffffff");p.statueScan=Pbr("gothic_statue","#ffffff");
             p.stumpScan=Pbr("tree_stump_01","#ffffff");p.doorScan=Pbr("large_castle_door","#ffffff");
+            p.cliffScan=Pbr("rock_face_01","#ffffff");p.firePitScan=Pbr("stone_fire_pit","#ffffff");p.fernScan=Pbr("fern_02","#ffffff");
+            p.fernScan.SetFloat("_Cutoff",.42f);p.fernScan.SetFloat("_AlphaClip",1);p.fernScan.SetFloat("_Cull",0);
+            p.fernScan.EnableKeyword("_ALPHATEST_ON");p.fernScan.renderQueue=(int)RenderQueue.AlphaTest;p.fernScan.SetOverrideTag("RenderType","TransparentCutout");
+            p.cliffPrefab=Model("rock_face_01");p.firePitPrefab=Model("stone_fire_pit");p.fernPrefab=Model("fern_02");
+            p.natureDetail=MaterialAsset("Living ground cover","Seal of Depths/Living Nature");
+            p.waterSurface=MaterialAsset("Flowing fountain water","Seal of Depths/Flowing Water");
+            p.causticOverlay=MaterialAsset("Underwater refracted light","Seal of Depths/Seafloor Caustics");
             p.wolfSkin=Pbr("fauna_wolf","#ffffff");p.ramSkin=Pbr("fauna_ram","#ffffff");p.dragonSkin=Pbr("fauna_dragon","#ffffff");
             p.wolfPrefab=FaunaModel("fauna_wolf");p.ramPrefab=FaunaModel("fauna_ram");p.dragonPrefab=FaunaModel("fauna_dragon");
             p.stumpPrefab=Model("tree_stump_01");p.doorPrefab=Model("large_castle_door");p.headPrefab=Model("character_head");
@@ -268,14 +275,14 @@ namespace SealUnity.Editor
             p.leather=Flat("Leather","#5e4d3d",.04f,.22f);p.cloth=Flat("Cloth","#97645a",0,.18f);
             p.skin=Painted("Skin","#d4a78e");p.pine=Foliage("Pine","foliage-pine","#b8c5a5");p.leaf=Foliage("Leaf","foliage-broadleaf","#c0cbaa");
             p.pale=Flat("Pale ceramic","#cdc1a1",.10f,.42f);p.dark=Flat("Dark iron","#333838",.13f,.24f);
-            p.imperialTeal=Painted("Imperial pastel turquoise","#77b9b1");
-            p.imperialRose=Painted("Imperial rose stucco","#ce9a88");
-            p.ivory=Flat("Ivory carved stucco","#f0e2c6",0,.26f);
-            p.roofTeal=Flat("Painted copper roof","#337d79",.22f,.46f);
-            p.roofRed=Flat("Oxblood roof","#994c4a",.13f,.36f);
+            p.imperialTeal=Pbr("plaster","#77b9b1","Imperial pastel turquoise");
+            p.imperialRose=Pbr("plaster","#ce9a88","Imperial rose stucco");
+            p.ivory=Pbr("plaster","#f0e2c6","Ivory carved stucco");
+            p.roofTeal=Pbr("slate","#579c91","Painted copper roof");
+            p.roofRed=Pbr("tile","#c47c6d","Oxblood roof");
             p.imperialGold=Flat("Worked gold","#e0b766",.48f,.52f);
-            p.uniformBlue=Painted("Midnight blue wool","#304e74");
-            p.imperialRed=Painted("Crimson velvet","#963c58");
+            p.uniformBlue=Pbr("fabric","#496891","Midnight blue wool");
+            p.imperialRed=Pbr("fabric","#aa5268","Crimson velvet");
             p.windowBlue=Flat("Blue glass","#4b7797",.19f,.64f);
             p.glow=Flat("Warm glow","#f0bf79",.0f,.35f);
             p.glow.EnableKeyword("_EMISSION");p.glow.SetColor("_EmissionColor",C("#e9a754")*1.30f);EditorUtility.SetDirty(p.glow);
@@ -292,7 +299,7 @@ namespace SealUnity.Editor
             profile=ScriptableObject.CreateInstance<VolumeProfile>();AssetDatabase.CreateAsset(profile,path);
             var bloom=profile.Add<Bloom>(true);bloom.intensity.Override(.16f);bloom.threshold.Override(1.05f);bloom.scatter.Override(.63f);
             var tone=profile.Add<Tonemapping>(true);tone.mode.Override(TonemappingMode.ACES);
-            var grade=profile.Add<ColorAdjustments>(true);grade.contrast.Override(8);grade.saturation.Override(12);grade.postExposure.Override(.05f);
+            var grade=profile.Add<ColorAdjustments>(true);grade.contrast.Override(12);grade.saturation.Override(7);grade.postExposure.Override(-.05f);
             var vignette=profile.Add<Vignette>(true);vignette.intensity.Override(.13f);vignette.smoothness.Override(.35f);
             foreach(var c in profile.components)AssetDatabase.AddObjectToAsset(c,profile);
             EditorUtility.SetDirty(profile);AssetDatabase.SaveAssets();

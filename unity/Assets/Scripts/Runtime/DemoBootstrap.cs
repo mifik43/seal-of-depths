@@ -175,7 +175,7 @@ namespace SealUnity
             IsOuter?RealmLore.FieldMission(LocalRealm)+(Campaign.HasEvidence(LocalRealm)?" · выполнено":""):Progress.Completed?Progress.FrontierQuest:Progress.Quest;
         public string Message {get;private set;}="Добро пожаловать в Речную Гавань.";
         public string QualityName => quality==0?"Экономный":quality==1?"Сбалансированный":"Высокий";
-        int quality=1;
+        int quality=2;
         Volume volume;
         void Awake()
         {
@@ -196,7 +196,7 @@ namespace SealUnity
             enemies.Add(DemoEnemy.Create(this,palette,SceneWorld.Vault.transform,new Vector3(2,0,0),false));
             amberGuardian=DemoEnemy.Create(this,palette,SceneWorld.Vault.transform,new Vector3(0,0,10.6f),true,true);enemies.Add(amberGuardian);
             Enter(DemoArea.Crossroads);
-            ApplyQuality(1);MainMenu=gameObject.AddComponent<RealmMainMenu>();MainMenu.Game=this;MainMenu.Show();
+            ApplyQuality(PlayerPrefs.GetInt("seal_graphic_quality",2));MainMenu=gameObject.AddComponent<RealmMainMenu>();MainMenu.Game=this;MainMenu.Show();
         }
         public void Interact(DemoInteractable item)
         {
@@ -475,12 +475,23 @@ namespace SealUnity
                 Hero.Eyes.clearFlags=CameraClearFlags.SolidColor;Hero.Eyes.backgroundColor=new Color(.05f,.045f,.06f);
                 RenderSettings.ambientSkyColor=new Color(.34f,.31f,.40f);RenderSettings.fogColor=new Color(.12f,.10f,.15f);RenderSettings.fogDensity=.018f;
             }
-            RenderSettings.fogMode=FogMode.ExponentialSquared;SceneWorld.SetTactical(Hero.Tactical);Physics.SyncTransforms();ResetLocation();
+            RefreshSceneLights();RenderSettings.fogMode=FogMode.ExponentialSquared;SceneWorld.SetTactical(Hero.Tactical);Physics.SyncTransforms();ResetLocation();
+        }
+        void RefreshSceneLights()
+        {
+            Light main=null;
+            foreach(var l in GetComponentsInChildren<Light>(false))if(l.type==LightType.Directional){
+                if(!main||l.intensity>main.intensity)main=l;
+                l.shadows=quality==0?LightShadows.Hard:LightShadows.Soft;
+                l.shadowStrength=.91f;l.shadowBias=.035f;l.shadowNormalBias=.21f;
+            }
+            if(main)RenderSettings.sun=main;
         }
         public void CycleQuality()=>ApplyQuality((quality+1)%3);
         public void ApplyQuality(int level)
         {
-            quality=Mathf.Clamp(level,0,2);
+            quality=Mathf.Clamp(level,0,2);PlayerPrefs.SetInt("seal_graphic_quality",quality);RealmEnvironmentArt.Quality=quality;
+            foreach(var detail in GetComponentsInChildren<RealmDetailDensity>(true))detail.Refresh();
             // All profiles use the same portable URP Forward pipeline.
             var pu=GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
             if(pu){
@@ -488,7 +499,7 @@ namespace SealUnity
                 pu.msaaSampleCount=quality==0?1:quality==1?2:4;
                 pu.shadowDistance=quality==0?25:quality==1?42:65;
             }
-            if(SceneWorld?.Sun)SceneWorld.Sun.shadows=quality==0?LightShadows.Hard:LightShadows.Soft;
+            RefreshSceneLights();
             if(volume)volume.enabled=quality!=0;
             if(Hero?.Eyes)Hero.Eyes.GetUniversalAdditionalCameraData().renderPostProcessing=quality!=0;
             Application.targetFrameRate=60;

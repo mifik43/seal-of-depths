@@ -57,6 +57,7 @@ namespace SealUnity
                 case 6: OreBorough(root,p);break;
                 case 7: HammerGarrison(root,p);break;
             }
+            RealmEnvironmentArt.Decorate(root,p,realm,Width,Depth,1200+town,false);
         }
 
         static void Boundary(Transform r,Vector3 at,Vector3 size)

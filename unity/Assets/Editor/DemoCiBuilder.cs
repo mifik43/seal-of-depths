@@ -44,11 +44,33 @@ namespace SealUnity.Editor
             return fallback;
         }
 
+        static void VerifyEnvironmentAssets()
+        {
+            var palette=Resources.Load<DemoPalette>("Generated/DemoPalette");
+            if(!palette||!palette.fernPrefab||!palette.cliffPrefab||!palette.firePitPrefab||
+               !palette.natureDetail||!palette.waterSurface||!palette.causticOverlay)
+                throw new InvalidOperationException("Environment material or imported model missing.");
+            var probe=new GameObject("CI environment geometry probe");
+            try{
+                RealmEnvironmentArt.Decorate(probe.transform,palette,0,66,62,1000,true);
+                if(probe.GetComponentsInChildren<Collider>().Length!=0)
+                    throw new InvalidOperationException("Scenic geometry must never create gameplay collision.");
+                int vertices=0;
+                foreach(var f in probe.GetComponentsInChildren<MeshFilter>(true)){
+                    if(!f.sharedMesh)throw new InvalidOperationException("Missing environment mesh.");
+                    vertices+=f.sharedMesh.vertexCount;
+                }
+                if(vertices<1000||vertices>350000)throw new InvalidOperationException("Environment mobile geometry budget exceeded or empty: "+vertices);
+                Debug.Log("Environment asset and geometry smoke passed; batched and imported vertices: "+vertices);
+            }finally{UnityEngine.Object.DestroyImmediate(probe);}
+        }
+
         static void BuildPlayer()
         {
             string projectRoot = Directory.GetParent(Application.dataPath).FullName;
             Directory.SetCurrentDirectory(projectRoot);
             DemoProjectBuilder.GenerateDemo();
+            VerifyEnvironmentAssets();
             BuildTarget target = EditorUserBuildSettings.activeBuildTarget;
             if (target != BuildTarget.Android && target != BuildTarget.WebGL)
                 throw new InvalidOperationException("CI demo only supports Android or WebGL.");
@@ -57,7 +79,7 @@ namespace SealUnity.Editor
 
             string output;
             BuildOptions options = BuildOptions.None;
-            PlayerSettings.bundleVersion = "0.9.0";
+            PlayerSettings.bundleVersion = "0.10.0";
             if (target == BuildTarget.Android)
             {
                 // Unique demo app ID: installing this must not overwrite
@@ -67,7 +89,7 @@ namespace SealUnity.Editor
                 PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
                 PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
                 PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevelAuto;
-                PlayerSettings.Android.bundleVersionCode = 9;
+                PlayerSettings.Android.bundleVersionCode = 10;
                 PlayerSettings.Android.useCustomKeystore = false;
                 EditorUserBuildSettings.buildAppBundle = false;
                 PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;

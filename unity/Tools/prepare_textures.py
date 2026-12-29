@@ -28,7 +28,7 @@ for name in ["foliage-broadleaf","foliage-pine"]:
     Image.open(src/f"{name}.webp").convert("RGBA").save(out/f"{name}.png",optimize=True)
 # Unpack the original single-material CC0 models. PBR metallic-roughness
 # uses G roughness and B metallic in glTF; AO uses R of separate/packed map.
-for model in ["rock_07","wine_barrel_01","wooden_crate_01","gothic_statue","tree_stump_01","large_castle_door"]:
+for model in ["rock_07","wine_barrel_01","wooden_crate_01","gothic_statue","tree_stump_01","large_castle_door","rock_face_01","stone_fire_pit","fern_02"]:
     data=(src/"scanned"/f"{model}.glb").read_bytes()
     length,typ=struct.unpack_from("<II",data,12)
     doc=json.loads(data[20:20+length]); offset=20+length
@@ -36,13 +36,24 @@ for model in ["rock_07","wine_barrel_01","wooden_crate_01","gothic_statue","tree
     def img(tex):
         image=doc["images"][doc["textures"][tex]["source"]]
         view=doc["bufferViews"][image["bufferView"]]
-        return Image.open(io.BytesIO(blob[view.get("byteOffset",0):view.get("byteOffset",0)+view["byteLength"]])).convert("RGB")
+        return Image.open(io.BytesIO(blob[view.get("byteOffset",0):view.get("byteOffset",0)+view["byteLength"]])).copy()
     mat=doc["materials"][0]; pbr=mat["pbrMetallicRoughness"]
-    save_rgb(img(pbr["baseColorTexture"]["index"]),out/f"{model}_albedo.png")
+    base=img(pbr["baseColorTexture"]["index"])
+    if model=="fern_02":base.convert("RGBA").save(out/f"{model}_albedo.png",optimize=True)
+    else:save_rgb(base,out/f"{model}_albedo.png")
     save_rgb(img(mat["normalTexture"]["index"]),out/f"{model}_normal.png")
-    mr=img(pbr["metallicRoughnessTexture"]["index"])
+    mr=img(pbr["metallicRoughnessTexture"]["index"]).convert("RGB")
     if "occlusionTexture" in mat:
         ao=img(mat["occlusionTexture"]["index"]).getchannel("R").resize(mr.size)
     else:ao=Image.new("L",mr.size,255)
     pack(Image.merge("RGB",(ao,mr.getchannel("G"),mr.getchannel("B"))),model)
+# Cloth texture already exists in the project; monotone cloth detail
+# preserves each uniform's authored color palette, with actual roughness.
+fabric=Image.open(src/"material-cloth-v1.webp").convert("L")
+fabric=ImageOps.autocontrast(fabric,cutoff=2).point(lambda x: int(145+x*.40))
+save_rgb(fabric,out/"fabric_albedo.png")
+save_rgb(Image.open(src/"normal-cloth-v1.webp"),out/"fabric_normal.png")
+rough=Image.open(src/"roughness-cloth.webp").convert("L").resize(fabric.size)
+ao=Image.new("L",fabric.size,240);metal=Image.new("L",fabric.size,0)
+pack(Image.merge("RGB",(ao,rough,metal)),"fabric")
 print("Repacked",len(list(out.glob("*.png"))),"Unity textures")

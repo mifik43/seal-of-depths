@@ -45,6 +45,7 @@ namespace SealUnity
                 case Kingdom.Water: BuildSenate(root,p);break;
                 case Kingdom.Underground: BuildFoundry(root,p);break;
             }
+            RealmEnvironmentArt.Dungeon(root,p,(int)realm);
         }
 
         static GameObject Profile(string name,Transform root,Vector3 pos,Material mat,int sides,params Vector2[] rows)

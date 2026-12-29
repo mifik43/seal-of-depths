@@ -11,6 +11,8 @@ namespace SealUnity
         public GameObject rockPrefab, barrelPrefab, cratePrefab, statuePrefab, stumpPrefab, doorPrefab, headPrefab;
         public Material stumpScan, doorScan;
         public Material wolfSkin,ramSkin,dragonSkin;
+        public Material cliffScan,firePitScan,fernScan,natureDetail,waterSurface,causticOverlay;
+        public GameObject cliffPrefab,firePitPrefab,fernPrefab;
         public GameObject wolfPrefab,ramPrefab,dragonPrefab;
         public Material imperialTeal, imperialRose, ivory, roofTeal, roofRed, imperialGold, uniformBlue, imperialRed, windowBlue;
         public Material Require(Material value, string label)
