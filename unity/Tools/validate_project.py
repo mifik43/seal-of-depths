@@ -86,11 +86,11 @@ for symbol in ["DrawMiniMap","DrawOrb","cooldownRings","CircleContains","DrawWor
 # Extract authored button offsets and dimensions; evaluate safe-area layouts
 # without pretending this is a native touch or GPU test.
 rects=re.findall(r"return new Rect\(width-(\d+),height-(\d+),(\d+),(\d+)\);",hud)
-check(len(rects)==6,"six authored radial control slots")
+check(len(rects)==12,"six portrait and six compact landscape radial control slots")
 for width,height in [(640,360),(844,390),(390,844),(1920,1080),(2048,942),(360,640)]:
     scale=min(width/620,height/360);w=width/scale;h=height/scale
     bounds=[]
-    for dx,dy,rw,rh in rects:
+    for dx,dy,rw,rh in (rects[:6] if h>w else rects[6:]):
         x=w-int(dx);y=h-int(dy);rw=int(rw);rh=int(rh)
         check(x>=0 and y>=0 and x+rw<=w and y+rh<=h,f"safe-area {width}x{height}")
         check(rw*scale>=40 and rh*scale>=40,f"touch target {width}x{height}")
@@ -124,5 +124,15 @@ for symbol in ["Uri.UriSchemeHttps","redirectLimit=0","request_id","pendingBody"
 for name in ["economy.py","server.py","test_economy.py","README.md"]:
     check((root/"server"/name).exists(),f"server source {name}")
 check((root/"Tests/Domain/RealmEconomySmoke.csproj").exists(),"compiled domain test project present")
+for name in ["RealmTowns.cs","MinorTownArt.cs","PlayerCrafting.cs","RealmCraftHud.cs","RealmResourceNode.cs","RealmMainMenu.cs","RealmMobileUpdater.cs"]:
+    check((root/"Assets/Scripts/Runtime"/name).exists(),f"0.8 component {name}")
+check("Progress.Enlist(c.Origin)" in boot and "Enter(CapitalArea(c.Origin))" in boot,"new hero begins directly in selected capital")
+for name in ["Ascend","Descend","MainMenu","ClosePanels"]:
+    check(name in hud,f"compact HUD control {name}")
+check((root/"Tests/Crafting/CraftingSmoke.csproj").exists(),"compiled crafting test project present")
+plugin=root/"Assets/Plugins/Android/RealmUpdater.androidlib"
+manifest=(plugin/"src/main/AndroidManifest.xml").read_text()
+check('android:exported="false"' in manifest and "REQUEST_INSTALL_PACKAGES" in manifest,"native updater provider not exported")
+check((plugin/"src/main/java/com/sealofdepths/updater/RealmUpdater.java").exists(),"native updater source")
 print(f"STRUCTURE CHECKS: {checks}/{checks} passed; C# syntax parser={'tree-sitter' if parser else 'basic braces only'}")
 print("Unity semantic compilation, Editor tests, player build and GPU rendering NOT executed.")

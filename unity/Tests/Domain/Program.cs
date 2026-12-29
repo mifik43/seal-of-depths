@@ -138,6 +138,20 @@ public static class Program
         progress.GrantMaterials(new Dictionary<string,int>{{"leather_armor",1}});
         Check(progress.ApplyItem("leather_armor")&&progress.EquipmentDefense>0&&!progress.Sell(shop,merchant.Id,Kingdom.Earth,"leather_armor",1),"equipped armor cannot be sold");
         Check(progress.ApplyItem("leather_armor")&&!progress.IsEquipped("leather_armor"),"equipment can be removed");
+        var errands=new TownErrands();int citizens=0;
+        for(int town=0;town<8;town++)for(int npc=0;npc<RealmTowns.Population(town);npc++){
+            var resident=RealmTowns.Resident(town,npc);citizens++;
+            Check(RealmEconomy.Catalog.ContainsKey(resident.Material),"town resource "+resident.Name);
+            var supply=new Dictionary<string,int>{{resident.Material,resident.Amount}};
+            Check(errands.Talk(town,npc,supply)==1&&errands.Talk(town,npc,supply)==2&&supply.Count==0&&errands.Talk(town,npc,supply)==4,"resident quest once "+resident.Name);
+        }
+        Check(citizens==52,"eight villages, 52 named resident quests");
+        Check(RealmCombatRules.Vulnerability(Kingdom.Earth,DamageKind.Water)==1.30f&&RealmCombatRules.Vulnerability(Kingdom.Sky,DamageKind.Heavy)==1.30f&&RealmCombatRules.Vulnerability(Kingdom.Water,DamageKind.Fire)==1.30f&&RealmCombatRules.Vulnerability(Kingdom.Underground,DamageKind.Light)==1.30f,"four realm weaknesses");
+        Check(RealmCombatRules.DodgeCost(15)<RealmCombatRules.DodgeCost(5)&&RealmCombatRules.DodgeDuration(15)>RealmCombatRules.DodgeDuration(5),"agility affects dodge");
+        Check(RealmCombatRules.DeathXpLoss(0,100)==0&&RealmCombatRules.DeathXpLoss(5,100)==5,"death XP loss bounded");
+        progress.Reward(40,0);Check(progress.ApplyDeath()==10&&progress.Xp==30,"death retains level and deducts XP");
+        var fallen=progress.DropCorpse();Check(fallen.Count>0&&progress.Inventory.ContainsKey("leather_armor")&&progress.GrantMaterials(fallen),"corpse materials recover once through caller");
+        Check(campaign.ChooseParty(SenateParty.ReturnEmperor)&&!campaign.ChooseParty(SenateParty.Victory),"Senate branch chooses once after four fragments");
         Console.WriteLine($"REALM ECONOMY {checks-failures}/{checks} passed ({failures} failed)");
         return failures==0?0:1;
     }

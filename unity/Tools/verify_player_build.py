@@ -15,6 +15,12 @@ if target == "Android":
                        "lib/arm64-v8a/libil2cpp.so"):
             assert member in apk.namelist(), f"missing required native APK file: {member}"
         assert apk.read("lib/arm64-v8a/libunity.so")[:4] == b"\x7fELF", "not a native Unity library"
+        dex = [apk.read(n) for n in apk.namelist() if n.startswith("classes") and n.endswith(".dex")]
+        for cls in (b"RealmUpdater;", b"UpdateProvider;"):
+            assert any(cls in d for d in dex), f"native updater class missing: {cls!r}"
+        manifest = apk.read("AndroidManifest.xml")
+        for value in ("android.permission.REQUEST_INSTALL_PACKAGES", "com.sealofdepths.unitydemo.realm-update"):
+            assert value.encode("utf-16le") in manifest or value.encode() in manifest, f"updater manifest missing: {value}"
     print(f"Native ARM64 Unity APK: {path.stat().st_size:,} bytes")
     print("Cryptographic verification is performed by apksigner next.")
 elif target == "WebGL":

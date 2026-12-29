@@ -9,7 +9,7 @@ from pathlib import Path
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError
 
-from economy import Economy, EconomyError, MERCHANTS, HOUSES, buyer_fee, seller_fee, GAME_HOUR_SECONDS, HISTORY_SECONDS
+from economy import Economy, EconomyError, MERCHANTS, HOUSES, buyer_fee, seller_fee, GAME_HOUR_SECONDS, HISTORY_SECONDS, ACTIVE_WINDOW_SECONDS, ACTIVE_RATE_UNITS
 from server import LocalServer
 
 
@@ -59,6 +59,7 @@ class EconomyTests(unittest.TestCase):
             for row in db.execute("SELECT high_bid FROM listings WHERE status='open' AND bidder IS NOT NULL"):
                 gold+=row[0]+buyer_fee(row[0])
             gold+=db.execute("SELECT COALESCE(SUM(offered_gold),0) FROM offers WHERE status='open'").fetchone()[0]
+            gold+=db.execute("SELECT COALESCE(SUM(reward),0) FROM contracts WHERE status='open'").fetchone()[0]
             fees=db.execute("SELECT COALESCE(SUM(seller_fee+buyer_fee),0) FROM auction_history").fetchone()[0]
             items={}
             for sql in ("SELECT item,qty FROM inventory","SELECT item,qty FROM merchant_inventory","SELECT item,qty FROM listings WHERE status='open'"):
@@ -188,9 +189,12 @@ class EconomyTests(unittest.TestCase):
         self.assertEqual(self.assets(),before)
 
     def test_bounded_persistent_world_independent_of_players(self):
-        self.clock.advance(4*GAME_HOUR_SECONDS)
-        self.e.sweep()  # no player request
-        world=self.e.read(self.a["token"],"world")
+        # A client is active for this period. World simulation is still
+        # autonomous between requests, not triggered by crafting actions.
+        for _ in range(4):
+            self.clock.advance(GAME_HOUR_SECONDS)
+            self.e.sweep()
+            world=self.e.read(self.a["token"],"world")
         staff={n["id"]:n for n in world["workshops"]}
         self.assertIn("reinforced_armor",staff["earth_smith_ivan"]["known"])
         self.assertIn("wooden_armor",staff["under_smith_krom"]["known"])
@@ -199,19 +203,21 @@ class EconomyTests(unittest.TestCase):
         self.assertTrue(any(e["action"]=="transport" for e in world["events"]))
         reopened=Economy(self.path,self.clock)
         self.assertEqual(reopened.read(self.a["token"],"world")["tick"],4)
-        self.clock.advance(500*GAME_HOUR_SECONDS)
+        self.clock.advance(500*GAME_HOUR_SECONDS*ACTIVE_RATE_UNITS)
         reopened.sweep()
-        self.assertEqual(reopened.read(self.a["token"],"world")["tick"],52)
-        self.assertEqual(reopened.read(self.a["token"],"world")["tick"],52)
+        active=reopened.login("alice","sample-password-one")
+        self.assertEqual(reopened.read(active["token"],"world")["tick"],52)
+        self.assertEqual(reopened.read(active["token"],"world")["tick"],52)
         db=reopened.connect()
         try:
             self.assertFalse(db.execute("SELECT 1 FROM merchant_inventory WHERE qty<0").fetchone())
         finally:db.close()
 
     def test_background_worker_advances_without_http_or_player(self):
+        for player in (self.a,self.b,self.c):self.e.logout(player["token"])
         server=LocalServer(("127.0.0.1",0),self.e,sweep_interval=.02)
         try:
-            self.clock.advance(4*GAME_HOUR_SECONDS)
+            self.clock.advance(4*GAME_HOUR_SECONDS*ACTIVE_RATE_UNITS)
             deadline=time.monotonic()+2
             tick=0
             while time.monotonic()<deadline:
@@ -241,6 +247,169 @@ class EconomyTests(unittest.TestCase):
         self.assertEqual(offer["id"],oid)
         self.assertEqual(offer["offered_stacks"],[{"item":"leather","qty":1}])
         self.assertEqual(offer["requested_stacks"],[{"item":"wood","qty":1}])
+
+    def _clock_state(self,e=None):
+        db=(e or self.e).connect()
+        try:
+            tick=db.execute("SELECT tick FROM world_state").fetchone()[0]
+            actual,remainder=db.execute("SELECT real_at,remainder_units FROM world_clock").fetchone()
+            return tick,actual,remainder
+        finally:db.close()
+
+    def test_idle_01_percent_fraction_persists_across_restart_and_token_not_presence(self):
+        # Unexpired signed-in tokens are NOT equivalent to active clients.
+        self.clock.advance(ACTIVE_WINDOW_SECONDS)
+        self.e.sweep()
+        whole,_,remainder=self._clock_state()
+        self.assertEqual(whole,ACTIVE_WINDOW_SECONDS//GAME_HOUR_SECONDS)
+        self.assertEqual(remainder,0)
+        self.clock.advance(GAME_HOUR_SECONDS*ACTIVE_RATE_UNITS//2)
+        self.e.sweep()
+        self.assertEqual(self._clock_state()[0],whole)
+        self.assertEqual(self._clock_state()[2],GAME_HOUR_SECONDS*ACTIVE_RATE_UNITS//2)
+        reopened=Economy(self.path,self.clock)
+        self.assertEqual(self._clock_state(reopened),self._clock_state())
+        self.clock.advance(GAME_HOUR_SECONDS*ACTIVE_RATE_UNITS//2)
+        reopened.sweep()
+        self.assertEqual(self._clock_state(reopened)[0],whole+1)
+        self.assertEqual(self._clock_state(reopened)[2],0)
+        # Re-authentication starts normal future accrual; does not retroactively
+        # turn past idle wall time into normal-speed work.
+        state=reopened.read(self.a["token"],"world")
+        self.assertEqual(state["active_players"],1)
+        self.assertEqual(state["tick"],whole+1)
+        self.clock.advance(GAME_HOUR_SECONDS)
+        reopened.sweep()
+        self.assertEqual(self._clock_state(reopened)[0],whole+2)
+
+    def test_last_player_logout_stops_normal_rate_but_others_keep_world_active(self):
+        self.e.logout(self.a["token"]);self.e.logout(self.b["token"])
+        self.clock.advance(GAME_HOUR_SECONDS)
+        self.e.sweep()
+        self.assertEqual(self._clock_state()[0],1)
+        self.e.logout(self.c["token"])
+        self.clock.advance(GAME_HOUR_SECONDS)
+        self.e.sweep()
+        self.assertEqual(self._clock_state()[0],1)
+        self.assertEqual(self._clock_state()[2],GAME_HOUR_SECONDS)
+
+    def test_world_clock_backwards_wall_time_does_not_duplicate_ticks(self):
+        self.clock.advance(GAME_HOUR_SECONDS)
+        self.e.sweep()
+        before=self._clock_state()
+        self.clock.value-=30
+        self.e.sweep()
+        self.assertEqual(self._clock_state(),before)
+        self.clock.advance(30)
+        self.e.sweep()
+        self.assertEqual(self._clock_state(),before)
+
+    def test_delivery_escrow_exact_transfer_and_replay(self):
+        initial=self.assets()
+        cid=self.do(self.a,"contracts/create",item="wood",qty=3,reward=27,duration_hours=2)["id"]
+        self.assertEqual(self.state(self.a)["gold"],73)
+        self.assertEqual(self.assets(),initial)
+        open_contract=self.e.read(self.c["token"],"contracts")["contracts"][0]
+        self.assertEqual(open_contract["id"],cid)
+        self.assertFalse(open_contract["mine"])
+        self.assertIn("wood",open_contract["title"])
+        self.expect("forbidden",self.do,self.a,"contracts/fulfill",id=cid)
+        self.expect("forbidden",self.do,self.b,"contracts/cancel",id=cid)
+        receipt=self.do(self.b,"contracts/fulfill",id=cid,request_id="contract_retry_1")
+        self.assertEqual(receipt["reward"],27)
+        self.assertEqual(self.do(self.b,"contracts/fulfill",id=cid,request_id="contract_retry_1"),receipt)
+        self.expect("request_conflict",self.do,self.b,"contracts/cancel",id=cid,request_id="contract_retry_1")
+        self.expect("contract_closed",self.do,self.c,"contracts/fulfill",id=cid)
+        self.expect("contract_closed",self.do,self.a,"contracts/cancel",id=cid)
+        self.assertEqual(self.state(self.b)["gold"],127)
+        self.assertEqual(self.state(self.b)["inventory"]["wood"],1)
+        self.assertEqual(self.state(self.a)["inventory"]["wood"],7)
+        self.assertEqual(self.e.read(self.c["token"],"contracts")["contracts"],[])
+        closed=self.e.read(self.a["token"],"contracts")["contracts"][0]
+        self.assertEqual(closed["status"],"fulfilled")
+        self.assertEqual(closed["fulfiller"],self.b["account_id"])
+        self.assertEqual(initial,self.assets())
+
+    def test_delivery_validation_no_grants_and_failed_fulfillment_rollback(self):
+        before=self.assets()
+        base={"item":"wood","qty":3,"reward":15,"duration_hours":2}
+        for fields,code in [
+            ({"reward":101},"insufficient_gold"),({"reward":0},"invalid_value"),
+            ({"qty":-1},"invalid_value"),({"qty":True},"invalid_value"),
+            ({"duration_hours":49},"invalid_value"),({"item":"seal_fragment"},"invalid_item"),
+            ({"title":"fake free gold"},"invalid_fields"),({"gold":500},"invalid_fields"),
+        ]:
+            self.expect(code,self.do,self.a,"contracts/create",**{**base,**fields})
+        self.assertEqual(self.assets(),before)
+        cid=self.do(self.a,"contracts/create",item="wood",qty=5,reward=10,duration_hours=3)["id"]
+        escrowed=self.assets()
+        self.expect("insufficient_items",self.do,self.b,"contracts/fulfill",id=cid)
+        self.expect("invalid_fields",self.do,self.b,"contracts/fulfill",id=cid,qty=1,reward=10000)
+        self.assertEqual(escrowed,self.assets())
+        self.assertEqual(self.state(self.b)["inventory"]["wood"],4)
+        one=self.do(self.a,"contracts/cancel",id=cid,request_id="contract_cancel_1")
+        self.assertEqual(self.do(self.a,"contracts/cancel",id=cid,request_id="contract_cancel_1"),one)
+        self.assertEqual(self.state(self.a)["gold"],100)
+        self.assertEqual(before,self.assets())
+
+    def test_delivery_expires_refunds_once_even_if_replayed_after_restart(self):
+        cid=self.do(self.a,"contracts/create",item="leather",qty=2,reward=35,duration_hours=1,request_id="contract_create_1")["id"]
+        self.clock.advance(GAME_HOUR_SECONDS)
+        with self.e.transaction() as db:self.e.expire(db)
+        self.assertEqual(self.state(self.a)["gold"],100)
+        reopened=Economy(self.path,self.clock)
+        reopened.sweep()
+        self.assertEqual(reopened.read(self.a["token"],"me")["gold"],100)
+        same=reopened.mutate(self.a["token"],"contracts/create",{"request_id":"contract_create_1","item":"leather","qty":2,"reward":35,"duration_hours":1})
+        self.assertEqual(same["id"],cid)
+        self.assertEqual(reopened.read(self.a["token"],"contracts")["contracts"][0]["status"],"expired")
+        self.assertEqual(reopened.read(self.b["token"],"contracts")["contracts"],[])
+        self.expect("contract_closed",self.do,self.b,"contracts/fulfill",id=cid)
+
+    def test_concurrent_delivery_only_one_reward_and_exact_stack(self):
+        before=self.assets()
+        cid=self.do(self.a,"contracts/create",item="wood",qty=2,reward=20,duration_hours=1)["id"]
+        def complete(player,req):
+            try:return self.e.mutate(player["token"],"contracts/fulfill",{"id":cid,"request_id":req})["status"]
+            except EconomyError as e:return e.code
+        with concurrent.futures.ThreadPoolExecutor(2) as pool:
+            f1=pool.submit(complete,self.b,"contract_race_1")
+            f2=pool.submit(complete,self.c,"contract_race_2")
+            self.assertCountEqual([f1.result(),f2.result()],["fulfilled","contract_closed"])
+        self.assertEqual(self.state(self.a)["inventory"]["wood"],6)
+        self.assertEqual(self.state(self.a)["gold"],80)
+        self.assertCountEqual([self.state(self.b)["gold"],self.state(self.c)["gold"]],[100,120])
+        self.assertEqual(before,self.assets())
+
+    def test_cancel_vs_delivery_atomic(self):
+        before=self.assets()
+        cid=self.do(self.a,"contracts/create",item="wood",qty=2,reward=25,duration_hours=1)["id"]
+        def execute(player,action,request_id):
+            try:return self.e.mutate(player["token"],action,{"id":cid,"request_id":request_id})["status"]
+            except EconomyError as e:return e.code
+        with concurrent.futures.ThreadPoolExecutor(2) as pool:
+            f1=pool.submit(execute,self.a,"contracts/cancel","contract_race_cancel")
+            f2=pool.submit(execute,self.b,"contracts/fulfill","contract_race_fulfill")
+            self.assertIn([f1.result(),f2.result()],[["cancelled","contract_closed"],["contract_closed","fulfilled"]])
+        self.assertEqual(before,self.assets())
+
+    def test_legacy_db_upgrade_adds_contract_table_without_profile_reset(self):
+        # Simulate the old initialized schema: legacy tables already contain
+        # real balance/inventory and the new table has not been installed.
+        self.do(self.a,"merchants/sell",merchant="earth_market",item="leather",qty=1)
+        before=self.state(self.a)
+        db=self.e.connect()
+        try:
+            db.execute("DROP TABLE contracts")
+            db.execute("DROP TABLE world_presence")
+            db.execute("DROP TABLE world_clock")
+        finally:db.close()
+        reopened=Economy(self.path,self.clock)
+        self.assertEqual(reopened.read(self.a["token"],"me"),before)
+        self.assertEqual(reopened.read(self.a["token"],"contracts")["contracts"],[])
+        cid=reopened.mutate(self.a["token"],"contracts/create",{
+            "request_id":"migration_contract","item":"wood","qty":1,"reward":15,"duration_hours":1})["id"]
+        self.assertEqual(reopened.read(self.b["token"],"contracts")["contracts"][0]["id"],cid)
 
     def test_expired_offer_refund_and_history_retention(self):
         oid=self.do(self.a,"offers/create",target=self.b["account_id"],
@@ -282,6 +451,14 @@ class HttpTests(unittest.TestCase):
                 self.assertEqual(call("listings?house=wind_exchange",token=b["token"])[1]["listings"][0]["id"],lid)
                 self.assertEqual(call("listings/buy",{"request_id":"http_buy_0001","id":lid},b["token"])[0],200)
                 self.assertEqual(call("me",token=b["token"])[1]["inventory"]["leather"],5)
+                code,job=call("contracts/create",{"request_id":"http_contract_1","item":"wood","qty":2,
+                                                  "reward":12,"duration_hours":4},a["token"])
+                self.assertEqual(code,200)
+                cid=job["id"]
+                self.assertEqual(call("contracts",token=b["token"])[1]["contracts"][0]["id"],cid)
+                self.assertEqual(call("contracts/fulfill",{"request_id":"http_complete_1","id":cid},b["token"])[0],200)
+                self.assertEqual(call("me",token=b["token"])[1]["inventory"]["wood"],2)
+                self.assertEqual(call("me",token=a["token"])[1]["inventory"]["wood"],6)
                 self.assertEqual(call("logout",{},b["token"])[0],200)
                 self.assertEqual(call("me",token=b["token"])[0],401)
             finally:

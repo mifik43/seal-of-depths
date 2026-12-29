@@ -11,7 +11,8 @@ namespace SealUnity
         public bool Boss {get;private set;}
         public Kingdom? RealmBoss {get;private set;}
         public bool Armoured=>RealmBoss==Kingdom.Underground&&armour>0;
-        float armour,armourCycle=3;
+        float armour,armourCycle=3,slow;
+        public void SlowFor(float seconds){slow=Mathf.Max(slow,seconds);}
         public bool Dead => Hp<=0;
         public bool Aggro {get;private set;}
         public bool WindingUp => windup>0;
@@ -86,11 +87,11 @@ namespace SealUnity
         }
         void Update()
         {
-            if(!game||!game.Hero)return;
+            if(!game||!game.Hero||game.MainMenu!=null&&game.MainMenu.Open)return;
             float dt=Time.deltaTime;
             if(Dead){if(warning.activeSelf)warning.SetActive(false);fall=Mathf.MoveTowards(fall,85,dt*230);rig.localRotation=Quaternion.Euler(0,0,fall);return;}
             var hero=game.Hero;
-            age+=dt;cooldown=Mathf.Max(0,cooldown-dt);stagger=Mathf.Max(0,stagger-dt);
+            age+=dt;slow=Mathf.Max(0,slow-dt);cooldown=Mathf.Max(0,cooldown-dt);stagger=Mathf.Max(0,stagger-dt);
             if(RealmBoss==Kingdom.Underground){armour=Mathf.Max(0,armour-dt);armourCycle-=dt;if(armourCycle<=0){armourCycle=8;armour=2.7f;}}
             Vector3 delta=hero.transform.position-transform.position;float altitude=Mathf.Abs(delta.y);delta.y=0;
             float distance=delta.magnitude;float reach=RealmBoss==Kingdom.Earth?3.2f:RealmBoss==Kingdom.Water?2.8f:2.25f;bool visible=distance<9f&&game.ClearSight(transform.position+Vector3.up*1.3f,hero.AimOrigin,transform,hero.transform);
@@ -111,6 +112,7 @@ namespace SealUnity
             }else if(chasing&&distance<reach-.38f&&altitude<(RealmBoss==Kingdom.Water?3.5f:2.0f)&&cooldown<=0&&visible){windup=RealmBoss==Kingdom.Sky?.46f:RealmBoss==Kingdom.Earth?1.1f:Boss?.8f:.62f;}
             else if(stagger<=0&&direction.magnitude>(chasing?1.5f:.25f)){walk=chasing?(Boss?2.1f:2.5f):.7f;}
             if(body.isGrounded&&gravity<0)gravity=-1.5f;gravity=Mathf.Max(-15,gravity-18*dt);
+            if(slow>0)walk*=.55f;
             body.Move((direction.normalized*walk+Vector3.up*gravity)*dt);
             walkBlend=Mathf.MoveTowards(walkBlend,walk>0?1:0,dt*5);
             stridePhase+=dt*Mathf.Lerp(3,10,Mathf.Clamp01(walk/2.5f));

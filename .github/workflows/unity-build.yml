@@ -4,9 +4,15 @@ on:
     branches: ['engine/unity']
     paths:
       - 'unity/**'
+      - '!unity/mobile-update.json'
       - 'godot/assets/**'
       - '.github/workflows/unity-build.yml'
   workflow_dispatch:
+    inputs:
+      publish_signed:
+        description: Publish a verified stable-signed Android release
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -139,3 +145,69 @@ jobs:
           if-no-files-found: error
           retention-days: 7
           compression-level: 0
+
+
+  publish-signed:
+    needs: build
+    if: github.ref == 'refs/heads/engine/unity' && (vars.SEAL_AUTOPUBLISH_SIGNED == 'true' || github.event.inputs.publish_signed == 'true')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: SealOfDepths-Unity-Android-${{ github.run_number }}
+          path: release-input
+      - name: Stable signature and APK verification
+        env:
+          SEAL_ANDROID_KEYSTORE: ${{ secrets.SEAL_ANDROID_KEYSTORE }}
+          SEAL_ANDROID_SIGN_PASSWORD: ${{ secrets.SEAL_ANDROID_SIGN_PASSWORD }}
+          EXPECTED_CERT: ${{ vars.SEAL_ANDROID_SIGN_CERT_SHA256 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          test -n "$SEAL_ANDROID_KEYSTORE"
+          test -n "$SEAL_ANDROID_SIGN_PASSWORD"
+          [[ "$EXPECTED_CERT" =~ ^[0-9a-f]{64}$ ]]
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends apksigner aapt
+          key="$RUNNER_TEMP/seal-mobile.p12"
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$SEAL_ANDROID_KEYSTORE" | base64 --decode > "$key"
+          mkdir -p release
+          test -f release-input/SealOfDepths-Unity-demo.apk
+          apksigner sign --ks "$key" --ks-type PKCS12 --ks-key-alias seal-mobile --ks-pass env:SEAL_ANDROID_SIGN_PASSWORD --key-pass env:SEAL_ANDROID_SIGN_PASSWORD --out release/signed.apk release-input/SealOfDepths-Unity-demo.apk
+          cert="$(apksigner verify --verbose --print-certs release/signed.apk | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')"
+          test "$cert" = "$EXPECTED_CERT"
+          if grep -q "^application-debuggable" <<< "$(aapt dump badging release/signed.apk)"; then echo "::error::Public APK must not be debuggable"; exit 1; fi
+          python3 unity/Tools/verify_player_build.py Android release/signed.apk
+          CERT="$cert" python3 - <<'PY_RELEASE'
+          import hashlib,json,os,pathlib,re,subprocess
+          p=pathlib.Path("release/signed.apk")
+          badging=subprocess.check_output(["aapt","dump","badging",str(p)],text=True)
+          m=re.search(r"^package: name='com.sealofdepths.unitydemo' versionCode='([0-9]+)' versionName='([0-9]+\.[0-9]+\.[0-9]+)'",badging,re.M)
+          if not m:raise SystemExit("APK package/version mismatch")
+          code,version=int(m.group(1)),m.group(2)
+          name=f"SealOfDepths-Unity-{version}.apk";target=p.with_name(name);p.rename(target)
+          manifest={"versionCode":code,"versionName":version,"packageName":"com.sealofdepths.unitydemo",
+                    "apkUrl":f"https://github.com/mifik43/seal-of-depths/releases/download/mobile-v{code}/{name}",
+                    "sha256":hashlib.sha256(target.read_bytes()).hexdigest(),"sizeBytes":target.stat().st_size,
+                    "certSha256":os.environ["CERT"],"commit":os.environ["GITHUB_SHA"]}
+          pathlib.Path("release/mobile-update.json").write_text(json.dumps(manifest,indent=2)+"\n")
+          PY_RELEASE
+          rm -f "$key"
+      - name: Publish immutable signed APK and update feed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk="$(find release -maxdepth 1 -name 'SealOfDepths-Unity-*.apk' -print)"
+          test -f "$apk"
+          python3 unity/Tools/publish_mobile_release.py "$apk" release/mobile-update.json

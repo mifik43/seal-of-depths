@@ -92,6 +92,12 @@ WORKSHOP_SEED={
     "water_market":{"herbs":16,"salt":8},
 }
 MAX_CATCHUP=48
+# One active second = 1000 units; one fully idle second = 1 unit.
+# Presence expires even while a token itself remains valid.
+ACTIVE_WINDOW_SECONDS=120
+ACTIVE_RATE_UNITS=1000
+OFFLINE_RATE_UNITS=1
+WORLD_TICK_UNITS=GAME_HOUR_SECONDS*ACTIVE_RATE_UNITS
 MAX_AMOUNT = 1_000_000_000
 MAX_QUANTITY = 1_000
 MAX_STACKS = 12
@@ -142,9 +148,33 @@ CREATE TABLE IF NOT EXISTS offers(
  status TEXT NOT NULL CHECK(status IN ('open','accepted','cancelled','expired'))
 );
 CREATE INDEX IF NOT EXISTS offers_expiry ON offers(status,expires);
+-- Player material-delivery contracts. Adding this table is compatible
+-- with all previously created market databases; no legacy table is altered.
+CREATE TABLE IF NOT EXISTS contracts(
+ id TEXT PRIMARY KEY, requester TEXT NOT NULL REFERENCES accounts(id),
+ item TEXT NOT NULL, qty INTEGER NOT NULL CHECK(typeof(qty)='integer' AND qty>0),
+ reward INTEGER NOT NULL CHECK(typeof(reward)='integer' AND reward>0),
+ created INTEGER NOT NULL, expires INTEGER NOT NULL,
+ fulfiller TEXT REFERENCES accounts(id),
+ status TEXT NOT NULL CHECK(status IN ('open','fulfilled','cancelled','expired')),
+ CHECK ((status='fulfilled' AND fulfiller IS NOT NULL AND fulfiller<>requester)
+     OR (status<>'fulfilled' AND fulfiller IS NULL))
+);
+CREATE INDEX IF NOT EXISTS contracts_expiry ON contracts(status,expires);
+CREATE INDEX IF NOT EXISTS contracts_requester ON contracts(requester,status,created);
+CREATE INDEX IF NOT EXISTS contracts_fulfiller ON contracts(fulfiller);
 CREATE TABLE IF NOT EXISTS world_state(
  singleton INTEGER PRIMARY KEY CHECK(singleton=1), tick_at INTEGER NOT NULL, tick INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS world_clock(
+ singleton INTEGER PRIMARY KEY CHECK(singleton=1), real_at INTEGER NOT NULL,
+ remainder_units INTEGER NOT NULL CHECK(typeof(remainder_units)='integer' AND remainder_units>=0)
+);
+CREATE TABLE IF NOT EXISTS world_presence(
+ token_hash TEXT PRIMARY KEY REFERENCES sessions(token_hash) ON DELETE CASCADE,
+ active_until INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS presence_expiry ON world_presence(active_until);
 CREATE TABLE IF NOT EXISTS workshop(
  id TEXT PRIMARY KEY, merchant TEXT NOT NULL REFERENCES merchant(id), role TEXT NOT NULL,
  skill INTEGER NOT NULL CHECK(skill>=0), known TEXT NOT NULL, crafted INTEGER NOT NULL CHECK(crafted>=0)
@@ -237,6 +267,8 @@ class Economy:
             if db.execute("INSERT OR IGNORE INTO world_state VALUES(1,?,0)",(self.now(),)).rowcount:
                 for merchant,stock in WORKSHOP_SEED.items():
                     for item,qty in stock.items():self.merchant_stack(db,merchant,item,qty)
+            db.execute("INSERT OR IGNORE INTO world_clock(singleton,real_at,remainder_units) "
+                       "SELECT 1,tick_at,0 FROM world_state WHERE singleton=1")
             for actor,merchant,role,choices in WORKSHOPS:
                 db.execute("INSERT OR IGNORE INTO workshop VALUES(?,?,?,0,?,0)",(actor,merchant,role,json_value([choices[0]])))
             db.commit()
@@ -306,8 +338,11 @@ class Economy:
     def issue_token(self, db, account):
         token = secrets.token_urlsafe(32)
         expires = self.now() + TOKEN_TTL
+        # Account for elapsed time before changing the set of active sessions.
+        self.advance_world(db)
         db.execute("DELETE FROM sessions WHERE expires<=?", (self.now(),))
         db.execute("INSERT INTO sessions VALUES(?,?,?)", (token_hash(token), account, expires))
+        self.mark_presence(db,token)
         return {"account_id": account, "token": token, "expires": expires}
 
     def register(self, username, password):
@@ -352,6 +387,7 @@ class Economy:
     def logout(self, token):
         with self.transaction() as db:
             self.authenticate(db, token)
+            self.advance_world(db)
             db.execute("DELETE FROM sessions WHERE token_hash=?", (token_hash(token),))
         return {"ok": True}
 
@@ -369,6 +405,11 @@ class Economy:
         for row in db.execute("SELECT * FROM offers WHERE status='open' AND expires<=?", (now,)).fetchall():
             self.transfer_assets(db, row["sender"], json.loads(row["offered"]), row["offered_gold"], 1)
             db.execute("UPDATE offers SET status='expired' WHERE id=?", (row["id"],))
+
+        # Reward was escrowed at creation. Release only once for an open contract.
+        for row in db.execute("SELECT id,requester,reward FROM contracts WHERE status='open' AND expires<=?",(now,)).fetchall():
+            self.credit(db,row["requester"],row["reward"])
+            db.execute("UPDATE contracts SET status='expired' WHERE id=?",(row["id"],))
 
     def settle_listing(self, db, row, buyer, amount):
         # Bid or buy already removed price and buyer fee from spendable funds.
@@ -388,10 +429,33 @@ class Economy:
         else:
             db.execute("DELETE FROM merchant_inventory WHERE merchant=? AND item=?",(merchant,item))
 
+    def mark_presence(self,db,token):
+        # Called only after successful token authentication (or issuance).
+        # Never backdate the presence interval on wall-clock corrections.
+        t=token_hash(token)
+        row=db.execute("SELECT expires FROM sessions WHERE token_hash=?",(t,)).fetchone()
+        until=min(row["expires"],self.now()+ACTIVE_WINDOW_SECONDS)
+        db.execute("INSERT INTO world_presence VALUES(?,?) ON CONFLICT(token_hash) "
+                   "DO UPDATE SET active_until=MAX(active_until,excluded.active_until)",(t,until))
+
     def advance_world(self, db):
         state=db.execute("SELECT tick_at,tick FROM world_state WHERE singleton=1").fetchone()
-        elapsed=max(0,(self.now()-state["tick_at"])//GAME_HOUR_SECONDS)
+        wc=db.execute("SELECT real_at,remainder_units FROM world_clock WHERE singleton=1").fetchone()
+        now=max(wc["real_at"],self.now())
+        # All new presence records are established only after accounting
+        # through 'now'. Thus every extant presence interval began at or
+        # before this clock's real_at; their union ends at the latest expiry.
+        last_online=db.execute("SELECT MAX(MIN(p.active_until,s.expires)) FROM world_presence p "
+                               "JOIN sessions s ON s.token_hash=p.token_hash").fetchone()[0]
+        active_seconds=max(0,min(now,last_online or wc["real_at"])-wc["real_at"])
+        idle_seconds=now-wc["real_at"]-active_seconds
+        units=wc["remainder_units"]+active_seconds*ACTIVE_RATE_UNITS+idle_seconds*OFFLINE_RATE_UNITS
+        elapsed,remainder=divmod(units,WORLD_TICK_UNITS)
         steps=min(MAX_CATCHUP,elapsed)
+        # Persist fractions and elapsed wall time even when zero ticks were
+        # completed. Long downtime discards only full ticks above the cap.
+        db.execute("UPDATE world_clock SET real_at=?,remainder_units=? WHERE singleton=1",(now,remainder))
+        db.execute("UPDATE world_state SET tick_at=? WHERE singleton=1",(now,))
         if not steps:return
         tick=state["tick"]
         for _ in range(steps):
@@ -426,7 +490,7 @@ class Economy:
                     db.execute("INSERT INTO world_log(tick,actor,action,detail) VALUES(?,?,?,?)",(tick,"caravan","transport",json_value({"from":source,"to":target,"item":item,"qty":qty})))
         # Retain fractional time; when offline longer than the cap, discard
         # excess elapsed hours rather than creating an unbounded crafting burst.
-        db.execute("UPDATE world_state SET tick_at=?,tick=? WHERE singleton=1",(state["tick_at"]+elapsed*GAME_HOUR_SECONDS,tick))
+        db.execute("UPDATE world_state SET tick=? WHERE singleton=1",(tick,))
         db.execute("DELETE FROM world_log WHERE tick<?",(max(0,tick-720),))
 
     def sweep(self):
@@ -439,8 +503,30 @@ class Economy:
             account = self.authenticate(db, token)
             self.expire(db)
             self.advance_world(db)
+            self.mark_presence(db,token)
+            if resource == "contracts":
+                # Active jobs are public to authenticated players. Finished
+                # history is visible only to the requesting/delivering account.
+                rows=db.execute(
+                    "SELECT c.id,c.requester,a.username AS requester_name,c.item,c.qty,c.reward,"
+                    "c.created,c.expires,c.fulfiller,c.status FROM contracts c JOIN accounts a ON a.id=c.requester "
+                    "WHERE c.status='open' OR c.requester=? OR c.fulfiller=? "
+                    "ORDER BY CASE WHEN c.requester=? OR c.fulfiller=? THEN 0 ELSE 1 END,"
+                    "CASE WHEN c.status='open' THEN 0 ELSE 1 END,c.created DESC,c.id LIMIT 200",
+                    (account,account,account,account))
+                result=[]
+                for row in rows:
+                    contract=dict(row)
+                    # No player-controlled quest descriptions; client may localize the item.
+                    contract["title"]="Доставка: "+row["item"]+" ×"+str(row["qty"])
+                    contract["mine"]=row["requester"]==account
+                    result.append(contract)
+                return {"contracts":result}
             if resource == "world":
                 state=dict(db.execute("SELECT tick_at,tick FROM world_state WHERE singleton=1").fetchone())
+                state["clock_remainder_units"]=db.execute("SELECT remainder_units FROM world_clock WHERE singleton=1").fetchone()[0]
+                state["active_players"]=db.execute("SELECT COUNT(DISTINCT s.account) FROM world_presence p JOIN sessions s ON s.token_hash=p.token_hash WHERE p.active_until>? AND s.expires>?",(self.now(),self.now())).fetchone()[0]
+                state["offline_rate_permille"]=OFFLINE_RATE_UNITS
                 state["workshops"]=[dict(row) for row in db.execute("SELECT * FROM workshop ORDER BY id")]
                 for npc in state["workshops"]:
                     npc["known"]=json.loads(npc["known"])
@@ -525,6 +611,9 @@ class Economy:
             "offers/create": self.offer_create,
             "offers/accept": self.offer_accept,
             "offers/cancel": self.offer_cancel,
+            "contracts/create": self.contract_create,
+            "contracts/fulfill": self.contract_fulfill,
+            "contracts/cancel": self.contract_cancel,
             "merchants/sell": self.merchant_sell,
             "merchants/buy": self.merchant_buy,
         }
@@ -534,6 +623,7 @@ class Economy:
             account = self.authenticate(db, token)
             self.expire(db)
             self.advance_world(db)
+            self.mark_presence(db,token)
             receipt = db.execute("SELECT * FROM receipts WHERE account=? AND request_id=?",
                                  (account, request_id)).fetchone()
             if receipt:
@@ -674,6 +764,52 @@ class Economy:
         self.transfer_assets(db, row["sender"], json.loads(row["offered"]), row["offered_gold"], 1)
         db.execute("UPDATE offers SET status='cancelled' WHERE id=?", (row["id"],))
         return {"id": row["id"], "status": "cancelled"}
+
+    @staticmethod
+    def get_contract(db, body):
+        cid=string(body.get("id"),"contract ID",r"[a-f0-9]{32}")
+        row=db.execute("SELECT * FROM contracts WHERE id=? AND status='open'",(cid,)).fetchone()
+        if not row:
+            fail(409,"contract_closed","Delivery contract is unavailable")
+        return row
+
+    def contract_create(self, db, account, body):
+        self.exact_fields(body,("item","qty","reward","duration_hours"))
+        item=item_id(body["item"])
+        qty=number(body["qty"],1,MAX_QUANTITY,"quantity")
+        reward=number(body["reward"],1,MAX_AMOUNT,"reward")
+        duration=number(body["duration_hours"],1,48,"in-game duration")*GAME_HOUR_SECONDS
+        if db.execute("SELECT COUNT(*) FROM contracts WHERE requester=? AND status='open'",(account,)).fetchone()[0]>=100:
+            fail(409,"limit","Too many open contracts")
+        # Reward is spendable server currency, not client-granted gold.
+        self.credit(db,account,-reward)
+        cid=uuid.uuid4().hex;now=self.now()
+        db.execute("INSERT INTO contracts(id,requester,item,qty,reward,created,expires,status) VALUES(?,?,?,?,?,?,?,'open')",
+                   (cid,account,item,qty,reward,now,now+duration))
+        return {"id":cid,"status":"open","item":item,"qty":qty,"reward":reward}
+
+    def contract_fulfill(self,db,account,body):
+        self.exact_fields(body,("id",))
+        row=self.get_contract(db,body)
+        if row["requester"]==account:
+            fail(403,"forbidden","Requester cannot fulfill their own delivery contract")
+        # Only the exact registered server-owned stack is accepted, and the
+        # exact escrowed reward is released. One BEGIN IMMEDIATE transaction
+        # serializes fulfillment/cancellation/expiry and receipt creation.
+        self.stack(db,account,row["item"],-row["qty"])
+        self.stack(db,row["requester"],row["item"],row["qty"])
+        self.credit(db,account,row["reward"])
+        db.execute("UPDATE contracts SET status='fulfilled',fulfiller=? WHERE id=?",(account,row["id"]))
+        return {"id":row["id"],"status":"fulfilled","item":row["item"],"qty":row["qty"],"reward":row["reward"]}
+
+    def contract_cancel(self,db,account,body):
+        self.exact_fields(body,("id",))
+        row=self.get_contract(db,body)
+        if row["requester"]!=account:
+            fail(403,"forbidden","Only the requester can cancel a delivery contract")
+        self.credit(db,account,row["reward"])
+        db.execute("UPDATE contracts SET status='cancelled' WHERE id=?",(row["id"],))
+        return {"id":row["id"],"status":"cancelled","reward":row["reward"]}
 
     @staticmethod
     def merchant_fields(body):

@@ -7,17 +7,22 @@ using UnityEngine.Rendering.Universal;
 
 namespace SealUnity
 {
-    public enum DemoArea { Town, Ruins, Forest, Vault, EarthCapital, SkyCapital, WaterCapital, UndergroundCapital, Crossroads, AshSteppe, SkyFragments, CoralCathedrals, RootMines, EarthDungeon, SkyDungeon, WaterDungeon, UndergroundDungeon }
+    public enum DemoArea { Town, Ruins, Forest, Vault, EarthCapital, SkyCapital, WaterCapital, UndergroundCapital, Crossroads, AshSteppe, SkyFragments, CoralCathedrals, RootMines, EarthDungeon, SkyDungeon, WaterDungeon, UndergroundDungeon, SaltFord, HoneyOutpost, WindHarbor, CloudGardens, PearlTown, SaltCupolas, OreTown, HammerGarrison }
     public sealed class DemoBootstrap : MonoBehaviour
     {
         [SerializeField] DemoPalette palette;
         public DemoProgress Progress {get;}=new DemoProgress();
         public RealmCampaign Campaign {get;}=new RealmCampaign();
+        public TownErrands Errands {get;}=new TownErrands();
+        public RealmCraftHud CraftHud {get;private set;}
+        public RealmMainMenu MainMenu {get;private set;}
+        public void RestartCampaign(){SaveEconomy();Time.timeScale=1;UnityEngine.SceneManagement.SceneManager.LoadScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex);}
         public RealmEconomy Economy {get;private set;}
         public RealmTradeHud TradeHud {get;private set;}
         public RealmMarketClient MarketClient {get;private set;}
-        [Serializable] sealed class PreviewSave {public long utc;public RealmEconomySave world;}
-        float economyElapsed,saveElapsed;long suspendedUtc;
+        [Serializable] sealed class PreviewSave {public long utc;public int offlineRemainder;public RealmEconomySave world;}
+        float economyElapsed,saveElapsed;long suspendedUtc;int offlineRemainder;
+        void AdvanceIdle(long seconds){long scaled=Math.Min(86400000L,Math.Max(0,seconds))+offlineRemainder;Economy.AdvanceOffline(scaled/1000);offlineRemainder=(int)(scaled%1000);}
         string EconomyFile=>Path.Combine(Application.persistentDataPath,"economy-preview.json");
         void LoadEconomy()
         {
@@ -26,14 +31,14 @@ namespace SealUnity
                 if(!File.Exists(EconomyFile)||new FileInfo(EconomyFile).Length>2_000_000)return;
                 var save=JsonUtility.FromJson<PreviewSave>(File.ReadAllText(EconomyFile));
                 if(save?.world==null)return;var restored=RealmEconomy.RestoreState(save.world);
-                if(restored!=null){Economy=restored;Economy.AdvanceOffline(Math.Max(0,DateTimeOffset.UtcNow.ToUnixTimeSeconds()-save.utc));}
+                if(restored!=null){Economy=restored;offlineRemainder=Mathf.Clamp(save.offlineRemainder,0,999);AdvanceIdle(DateTimeOffset.UtcNow.ToUnixTimeSeconds()-save.utc);}
             }catch(Exception){Debug.LogWarning("Local preview economy could not be restored.");}
         }
         void SaveEconomy()
         {
             if(Economy==null)return;
             try{
-                var temp=EconomyFile+".tmp";File.WriteAllText(temp,JsonUtility.ToJson(new PreviewSave{utc=DateTimeOffset.UtcNow.ToUnixTimeSeconds(),world=Economy.ExportState()}));
+                var temp=EconomyFile+".tmp";File.WriteAllText(temp,JsonUtility.ToJson(new PreviewSave{utc=DateTimeOffset.UtcNow.ToUnixTimeSeconds(),world=Economy.ExportState(),offlineRemainder=offlineRemainder}));
                 if(File.Exists(EconomyFile))File.Replace(temp,EconomyFile,null);else File.Move(temp,EconomyFile);
             }catch(Exception){Debug.LogWarning("Local preview economy save failed; prior copy retained.");}
         }
@@ -49,7 +54,7 @@ namespace SealUnity
         {
             if(Economy==null)return;
             if(paused){suspendedUtc=DateTimeOffset.UtcNow.ToUnixTimeSeconds();SaveEconomy();}
-            else if(suspendedUtc>0){Economy.AdvanceOffline(Math.Max(0,DateTimeOffset.UtcNow.ToUnixTimeSeconds()-suspendedUtc));suspendedUtc=0;SaveEconomy();}
+            else if(suspendedUtc>0){AdvanceIdle(DateTimeOffset.UtcNow.ToUnixTimeSeconds()-suspendedUtc);suspendedUtc=0;SaveEconomy();}
         }
         void SpawnMarkets(Kingdom k)
         {
@@ -86,27 +91,69 @@ namespace SealUnity
         public bool IsRegion=>(int)Area>=(int)DemoArea.Crossroads&&(int)Area<=(int)DemoArea.RootMines;
         public bool IsOuter=>IsRegion&&Area!=DemoArea.Crossroads;
         public bool IsRealmDungeon=>(int)Area>=(int)DemoArea.EarthDungeon&&(int)Area<=(int)DemoArea.UndergroundDungeon;
-        public Kingdom LocalRealm=>IsCapital?(Kingdom)((int)Area-(int)DemoArea.EarthCapital):IsRealmDungeon?(Kingdom)((int)Area-(int)DemoArea.EarthDungeon):IsOuter?(Kingdom)((int)Area-(int)DemoArea.AshSteppe):(Progress.Character?.Origin??Kingdom.Earth);
-        public float ZoneOffset=>IsCapital?400+(int)LocalRealm*100:IsRegion?800+((int)Area-(int)DemoArea.Crossroads)*100:IsRealmDungeon?1300+(int)LocalRealm*100:Area==DemoArea.Ruins?100:Area==DemoArea.Forest?200:Area==DemoArea.Vault?300:0;
-        public bool InWater=>Area==DemoArea.WaterCapital||Area==DemoArea.CoralCathedrals||Area==DemoArea.WaterDungeon;
-        public bool CanFlyHere=>Area==DemoArea.Town||Area==DemoArea.Forest||Area==DemoArea.EarthCapital||Area==DemoArea.SkyCapital||Area==DemoArea.SkyFragments||Area==DemoArea.Crossroads||Area==DemoArea.AshSteppe;
+        public bool IsMinorTown=>(int)Area>=(int)DemoArea.SaltFord&&(int)Area<=(int)DemoArea.HammerGarrison;
+        public int CurrentTown=>IsMinorTown?(int)Area-(int)DemoArea.SaltFord:-1;
+        public Kingdom LocalRealm=>IsMinorTown?RealmTowns.Realm(CurrentTown):IsCapital?(Kingdom)((int)Area-(int)DemoArea.EarthCapital):IsRealmDungeon?(Kingdom)((int)Area-(int)DemoArea.EarthDungeon):IsOuter?(Kingdom)((int)Area-(int)DemoArea.AshSteppe):(Progress.Character?.Origin??Kingdom.Earth);
+        public float ZoneOffset=>IsMinorTown?1700+CurrentTown*100:IsCapital?400+(int)LocalRealm*100:IsRegion?800+((int)Area-(int)DemoArea.Crossroads)*100:IsRealmDungeon?1300+(int)LocalRealm*100:Area==DemoArea.Ruins?100:Area==DemoArea.Forest?200:Area==DemoArea.Vault?300:0;
+        public bool InWater=>Area==DemoArea.WaterCapital||Area==DemoArea.CoralCathedrals||Area==DemoArea.WaterDungeon||(IsMinorTown&&LocalRealm==Kingdom.Water);
+        public bool CanFlyHere=>Area==DemoArea.Town||Area==DemoArea.Forest||Area==DemoArea.EarthCapital||Area==DemoArea.SkyCapital||Area==DemoArea.SkyFragments||Area==DemoArea.Crossroads||Area==DemoArea.AshSteppe||(IsMinorTown&&(LocalRealm==Kingdom.Earth||LocalRealm==Kingdom.Sky));
         public bool CreationOpen=>Progress.Character==null;
         public void CreateCharacter(RealmCharacter c)
         {
-            if(!Progress.Choose(c))return;Hero.ApplyCharacter(c);
-            Enter(DemoArea.Crossroads);Message="Перекрёсток Вербовщиков. Найди "+RealmLore.Recruiter(c.Origin)+" и прими первый приказ.";
+            if(!Progress.Choose(c))return;Progress.Enlist(c.Origin);Hero.ApplyCharacter(c);
+            Enter(CapitalArea(c.Origin));Message="Добро пожаловать в "+RealmRules.Capital(c.Origin)+". Получи тайный приказ у "+RealmLore.Recruiter(c.Origin)+".";
         }
         static DemoArea CapitalArea(Kingdom k)=>(DemoArea)((int)DemoArea.EarthCapital+(int)k);
         static DemoArea RegionArea(int i)=>(DemoArea)((int)DemoArea.Crossroads+i);
         static DemoArea DungeonArea(Kingdom k)=>(DemoArea)((int)DemoArea.EarthDungeon+(int)k);
+        static DemoArea MinorArea(int i)=>(DemoArea)((int)DemoArea.SaltFord+i);
+        void SpawnResources(Transform root,int zone,Kingdom kingdom)
+        {
+            string[][] materials={
+                new[]{"wood","herbs","grain","stone","leather","ash"},
+                new[]{"feathers","herbs","web","wood","crystal","grain"},
+                new[]{"pearl","scales","salt","sand","herbs","wood"},
+                new[]{"iron_ore","stone","charcoal","crystal","resin","ash"}
+            };
+            var list=materials[(int)kingdom];
+            for(int i=0;i<list.Length;i++){
+                string mat=list[i];if(!PlayerCrafting.Gathering.ContainsKey(mat)||!RealmEconomy.Catalog.ContainsKey(mat))continue;
+                RealmResourceNode.Build(this,palette,root,new Vector3(i%2==0?-4.1f:4.1f,0,-12+(i/2)*10),zone+"-"+i+"-"+mat,mat);
+            }
+        }
+        GameObject ActiveRoot()
+        {
+            if(IsMinorTown)return SceneWorld.MinorTowns[CurrentTown];
+            if(IsCapital)return SceneWorld.Capitals[(int)LocalRealm];
+            if(IsRegion)return SceneWorld.Regions[(int)Area-(int)DemoArea.Crossroads];
+            if(IsRealmDungeon)return SceneWorld.RealmDungeons[(int)LocalRealm];
+            return Area==DemoArea.Ruins?SceneWorld.Ruins:Area==DemoArea.Vault?SceneWorld.Vault:Area==DemoArea.Forest?SceneWorld.Forest:SceneWorld.Town;
+        }
+        readonly Dictionary<DemoInteractable,Dictionary<string,int>> corpses=new Dictionary<DemoInteractable,Dictionary<string,int>>();
+        void HandleDeath()
+        {
+            int lost=Progress.ApplyDeath();
+            var root=ActiveRoot();var bag=Progress.DropCorpse();
+            if(root&&bag.Count>0){
+                var pos=Hero.transform.position;pos.y=.12f;
+                if(Area==DemoArea.Forest)pos.y=ImperialFrontier.Height(pos.x-200,pos.z)+.12f;
+                var corpse=Geometry.Group("Satchel of the fallen hero",root.transform,root.transform.InverseTransformPoint(pos));
+                Geometry.Ball("Fallen adventurer's satchel",corpse.transform,new Vector3(0,.15f,0),new Vector3(.65f,.30f,.44f),palette.leather);
+                var marker=DemoInteractable.Bind(corpse,DemoInteraction.Corpse,"Вернуть снаряжение с места гибели",new Vector3(0,.45f,0),new Vector3(1.6f,1.3f,1.6f));corpses[marker]=bag;
+            }
+            Progress.Restore();Enter(Progress.Enlisted?CapitalArea(Progress.Character.Origin):DemoArea.Crossroads);
+            if(IsCapital)Hero.Teleport(new Vector3(ZoneOffset,.12f,-22.3f),0);
+            Message="Возрождение в храме · потеряно опыта "+lost+". Вернись за вещами.";
+        }
         void PrepareArea(DemoArea area)
         {
+            if(IsMinorTown){bool first=!SceneWorld.MinorTowns[CurrentTown];SceneWorld.EnsureMinorTown(CurrentTown);if(first)SpawnResources(SceneWorld.MinorTowns[CurrentTown].transform,(int)Area,LocalRealm);return;}
             if(IsCapital){bool first=!SceneWorld.Capitals[(int)LocalRealm];SceneWorld.EnsureCapital(LocalRealm);if(first)SpawnMarkets(LocalRealm);return;}
             if(IsRegion){
                 int i=(int)Area-(int)DemoArea.Crossroads;
                 bool first=!SceneWorld.Regions[i];SceneWorld.EnsureRegion(i);
                 if(first&&i>0){
-                    var root=SceneWorld.Regions[i].transform;
+                    var root=SceneWorld.Regions[i].transform;SpawnResources(root,(int)Area,LocalRealm);
                     enemies.Add(DemoEnemy.Create(this,palette,root,new Vector3(-2,0,-1),false));
                     enemies.Add(DemoEnemy.Create(this,palette,root,new Vector3(2,0,9),false));
                 }
@@ -122,8 +169,8 @@ namespace SealUnity
                 }
             }
         }
-        public string AreaName=>IsCapital?RealmRules.Capital(LocalRealm):IsRegion?RealmLore.Region((int)Area-(int)DemoArea.Crossroads):IsRealmDungeon?RealmLore.Dungeon(LocalRealm):Area==DemoArea.Ruins?"Лунные руины":Area==DemoArea.Forest?"Берёзовая слобода":Area==DemoArea.Vault?"Янтарная обитель":"Речная Гавань";
-        public string QuestText=>Area==DemoArea.Crossroads?"Присяга: "+RealmLore.Recruiter(Progress.Character?.Origin??Kingdom.Earth):
+        public string AreaName=>IsMinorTown?RealmTowns.Names[CurrentTown]:IsCapital?RealmRules.Capital(LocalRealm):IsRegion?RealmLore.Region((int)Area-(int)DemoArea.Crossroads):IsRealmDungeon?RealmLore.Dungeon(LocalRealm):Area==DemoArea.Ruins?"Лунные руины":Area==DemoArea.Forest?"Берёзовая слобода":Area==DemoArea.Vault?"Янтарная обитель":"Речная Гавань";
+        public string QuestText=>IsMinorTown?"Местные жители · репутация "+Errands.Reputation(CurrentTown):Area==DemoArea.Crossroads?"Присяга: "+RealmLore.Recruiter(Progress.Character?.Origin??Kingdom.Earth):
             IsCapital||IsRealmDungeon?Campaign.Quest(LocalRealm):
             IsOuter?RealmLore.FieldMission(LocalRealm)+(Campaign.HasEvidence(LocalRealm)?" · выполнено":""):Progress.Completed?Progress.FrontierQuest:Progress.Quest;
         public string Message {get;private set;}="Добро пожаловать в Речную Гавань.";
@@ -138,7 +185,7 @@ namespace SealUnity
             Hero=FirstPersonHero.Create(this,palette);
             var vol=gameObject.AddComponent<Volume>();vol.isGlobal=true;vol.priority=1;
             vol.sharedProfile=Resources.Load<VolumeProfile>("Generated/DemoVolume");volume=vol;
-            Hud=gameObject.AddComponent<DemoHud>();Hud.Game=this;MarketClient=gameObject.AddComponent<RealmMarketClient>();TradeHud=gameObject.AddComponent<RealmTradeHud>();TradeHud.Game=this;TradeHud.Client=MarketClient;var creator=gameObject.AddComponent<RealmCreationHud>();creator.Game=this;
+            Hud=gameObject.AddComponent<DemoHud>();Hud.Game=this;MarketClient=gameObject.AddComponent<RealmMarketClient>();TradeHud=gameObject.AddComponent<RealmTradeHud>();TradeHud.Game=this;TradeHud.Client=MarketClient;CraftHud=gameObject.AddComponent<RealmCraftHud>();CraftHud.Game=this;var creator=gameObject.AddComponent<RealmCreationHud>();creator.Game=this;
             enemies.Add(DemoEnemy.Create(this,palette,SceneWorld.Ruins.transform,new Vector3(-2.6f,0,-1.7f),false));
             enemies.Add(DemoEnemy.Create(this,palette,SceneWorld.Ruins.transform,new Vector3(3.0f,0,3.8f),false));
             guardian=DemoEnemy.Create(this,palette,SceneWorld.Ruins.transform,new Vector3(0,0,6.1f),true);enemies.Add(guardian);
@@ -149,7 +196,7 @@ namespace SealUnity
             enemies.Add(DemoEnemy.Create(this,palette,SceneWorld.Vault.transform,new Vector3(2,0,0),false));
             amberGuardian=DemoEnemy.Create(this,palette,SceneWorld.Vault.transform,new Vector3(0,0,10.6f),true,true);enemies.Add(amberGuardian);
             Enter(DemoArea.Crossroads);
-            ApplyQuality(1);
+            ApplyQuality(1);MainMenu=gameObject.AddComponent<RealmMainMenu>();MainMenu.Game=this;MainMenu.Show();
         }
         public void Interact(DemoInteractable item)
         {
@@ -172,6 +219,31 @@ namespace SealUnity
                     if(guardian&&!guardian.Dead){Message="Печать защищена стражем. Победи его.";return;}
                     if(Progress.OpenChest()){item.OpenLid();Message="Найдена древняя печать и 25 монет.";}
                     else Message=Progress.SealFound?"Реликварий уже пуст.":"Сначала возьми поручение.";
+                    break;
+                case DemoInteraction.Corpse:
+                    if(corpses.TryGetValue(item,out var bag)&&Progress.GrantMaterials(bag)){corpses.Remove(item);Destroy(item.gameObject);Message="Вещи возвращены."; }else Message="Рюкзак переполнен.";
+                    break;
+                case DemoInteraction.Temple:
+                    Progress.Restore();Hero.RefillAir();Message="Храм восстановил силы.";break;
+                case DemoInteraction.SenateChoice:
+                    if(Area!=DemoArea.EarthCapital)return;
+                    if(Campaign.ChooseParty(item.senateParty))Message="Ты принял сторону в деле Сената. Новый политический путь начат.";
+                    else Message=Campaign.SealComplete?"Сторона уже выбрана.":"Сначала собери четыре законных фрагмента Печати.";
+                    break;
+                case DemoInteraction.Resource:
+                    var node=Progress.Crafting.GetNode(item.resourceId);
+                    if(Progress.Crafting.TryGather(item.resourceId,Economy.GameMinutes,Progress.Inventory,out int gathered)){Message="Добыто: "+RealmEconomy.Catalog[item.materialId].Name+" ×"+gathered;}
+                    else Message=node!=null&&node.ReadyAt>Economy.GameMinutes?"Ресурс ещё восстанавливается.":node!=null&&node.Rule.Tool!=CraftTool.None?"Инструмент: "+RealmCraftHud.ToolName(node.Rule.Tool):"Нет свободного места.";
+                    break;
+                case DemoInteraction.ToMinorTown:
+                    if(item.townIndex<0||item.townIndex>=8||!Progress.Enlisted||(!IsOuter&&!IsMinorTown)||RealmTowns.Realm(item.townIndex)!=LocalRealm)return;
+                    Economy.Advance(RealmTowns.TravelMinutes(item.townIndex));Enter(MinorArea(item.townIndex));Message="Дорожный переход · "+AreaName+" · "+RealmTowns.TravelMinutes(item.townIndex)+" игровых мин.";break;
+                case DemoInteraction.TownErrand:
+                    if(!IsMinorTown||CurrentTown!=item.townIndex)return;
+                    var resident=RealmTowns.Resident(item.townIndex,item.npcIndex);int state=Errands.Talk(item.townIndex,item.npcIndex,Progress.Inventory);
+                    if(state==2){Progress.Reward(25,resident.Reward);Campaign.AdjustReputation(LocalRealm,2);if(item.npcIndex==0)Campaign.AdjustReputation((Kingdom)(((int)LocalRealm+2)%4),-1);Message=resident.Name+": благодарю. Награда "+resident.Reward+" марок.";}
+                    else if(state==4)Message=resident.Name+": доброе дело не забудется.";
+                    else Message=resident.Name+": "+resident.Story+" Принеси "+RealmEconomy.Catalog[resident.Material].Name+" ×"+resident.Amount+".";
                     break;
                 case DemoInteraction.Craftsman:
                     if(!IsCapital)return;
@@ -196,7 +268,7 @@ namespace SealUnity
                     if(!Progress.Enlisted){Message="Нельзя покинуть заставу без первого приказа.";return;}
                     Enter(CapitalArea(item.targetRealm));Message="Добро пожаловать в "+RealmRules.Capital(item.targetRealm);break;
                 case DemoInteraction.ToRegion:
-                    if(!IsCapital||!Progress.Enlisted||item.regionIndex<0||item.regionIndex>4)return;
+                    if((!IsCapital&&!IsMinorTown)||!Progress.Enlisted||item.regionIndex<0||item.regionIndex>4)return;
                     Enter(RegionArea(item.regionIndex));Message=AreaName;break;
                 case DemoInteraction.ToRealmDungeon:
                     if(!IsCapital||LocalRealm!=item.targetRealm)return;
@@ -207,7 +279,7 @@ namespace SealUnity
                     var boss=realmGuardians[(int)item.targetRealm];
                     if(!Campaign.Recover(item.targetRealm,boss&&boss.Dead)){Message=boss&&boss.Dead?"Фрагмент уже взят.":"Печать охраняет "+RealmLore.Boss(item.targetRealm);return;}
                     if(item.loot)item.loot.SetActive(false);Progress.Reward(125,75);Progress.GrantMaterials(RealmReward(item.targetRealm));
-                    Message=Campaign.SealComplete?"Дело №1: Печать собрана. Светомир I жив и заперт в Провале Короля.":"Часть Печати найдена: "+Campaign.Parts+"/4.";break;
+                    Message=Campaign.SealComplete?"Дело №1: Печать собрана и подтверждает право на власть. Светомира предали; он обещал вернуться. След ведёт в Сенат.":"Часть Печати найдена: "+Campaign.Parts+"/4.";break;
                 case DemoInteraction.Evidence:
                     if(!IsOuter||LocalRealm!=item.targetRealm)return;
                     if(Campaign.Discover(item.targetRealm,Progress.Enlisted)){Progress.Reward(45,22);Progress.GrantMaterials(RealmReward(item.targetRealm));Message=RealmLore.Evidence(item.targetRealm);}
@@ -245,7 +317,7 @@ namespace SealUnity
         public void Drown()
         {
             Progress.Hurt(8);
-            if(Progress.Defeated){Progress.Restore();Enter(Progress.Enlisted?CapitalArea(Progress.Character.Origin):DemoArea.Crossroads);Message="Ты спасён и вернулся к своей заставе.";}
+            if(Progress.Defeated)HandleDeath();
             else Message="Не хватает воздуха! Найди источник или всплыви.";
         }
         public void SetMessage(string text)=>Message=text;
@@ -330,17 +402,27 @@ namespace SealUnity
             if(ranged){var start=Hero.AimOrigin+Hero.transform.forward*.45f;var end=e.transform.position+Vector3.up*1.3f;StartCoroutine(magic?ShowMagic(start,end):ShowArrow(start,end));}
             int damage=(magic?31:24)+Progress.Strength+Progress.Level*2+Progress.EquipmentAttack;
             if(ch!=null)damage+=magic?(ch.Intellect+(ch.Class==RealmClass.Mage?8:ch.Class==RealmClass.Shaman?4:0)):ch.Class==RealmClass.Archer?ch.Awareness+ch.Agility/2:ch.Class==RealmClass.Duelist?ch.Agility:ch.Strength;
-            int dealt=e.Hit(damage);if(!e.Dead)Message=(magic?"Рунный удар: ":"Удар: ")+dealt+" урона."+(e.Armoured?" Броня поглотила часть.":"");
+            bool critical=UnityEngine.Random.value<Mathf.Min(.22f,.03f+(ch.Awareness-5)*.012f);
+            var rune=Progress.Crafting.RuneEffect(Progress.EquippedWeapon,Progress.Inventory,true,critical);
+            var element=RealmCombatRules.DefaultDamage(ch.Class,magic);
+            if(rune.Element==CraftElement.Fire)element=DamageKind.Fire;
+            else if(rune.Element==CraftElement.Frost)element=DamageKind.Water;
+            else if(rune.Element==CraftElement.Lightning)element=DamageKind.Wind;
+            else if(rune.Element==CraftElement.Ward)element=DamageKind.Light;
+            float modifier=IsOuter||IsRealmDungeon?RealmCombatRules.Vulnerability(e.RealmBoss??LocalRealm,element):1f;
+            damage=Mathf.Max(1,Mathf.RoundToInt((damage+rune.BonusDamage)*modifier*(critical?1.5f:1f)));
+            if(rune.Heal>0)Progress.Heal(rune.Heal);if(rune.SlowSeconds>0)e.SlowFor(rune.SlowSeconds);
+            Progress.Crafting.WearGear(Progress.EquippedWeapon,Progress.Inventory);int dealt=e.Hit(damage);if(!e.Dead)Message=(critical?"Критический удар: ":magic?"Рунный удар: ":"Удар: ")+dealt+" урона."+(e.Armoured?" Броня поглотила часть.":"");
             Hud.ShowDamage(e.transform.position+Vector3.up*(e.Boss?2.45f:1.9f),dealt);
         }
         public void EnemyStrike(int damage)
         {
             if(Hero.Dodging){Message="Уворот!";return;}
-            damage=Mathf.Max(1,damage-Progress.EquipmentDefense);
+            damage=Mathf.Max(1,damage-Progress.EquipmentDefense);Progress.Crafting.WearGear(Progress.EquippedArmor,Progress.Inventory);
             if(Hero.Guarding)damage=Mathf.Max(1,damage/4);
             if(Progress.Character?.Class==RealmClass.Tank)damage=Mathf.Max(1,damage*3/4);
             Progress.Hurt(damage);Message="Получено "+damage+" урона"+(Hero.Guarding?" (блок).":".");
-            if(Progress.Defeated){Progress.Restore();Enter(Progress.Enlisted?CapitalArea(Progress.Character.Origin):DemoArea.Crossroads);Message="Ты пал в бою. Тебя спасли дозорные.";}
+            if(Progress.Defeated)HandleDeath();
         }
         public void EnemyDefeated(DemoEnemy e)
         {
@@ -351,7 +433,7 @@ namespace SealUnity
         }
         public void ResetLocation()
         {
-            Vector3 at=IsCapital?new Vector3(ZoneOffset,.12f,-10):IsRegion||IsRealmDungeon?new Vector3(ZoneOffset,.12f,-13):
+            Vector3 at=IsMinorTown?new Vector3(ZoneOffset,.12f,-14):IsCapital?new Vector3(ZoneOffset,.12f,-10):IsRegion||IsRealmDungeon?new Vector3(ZoneOffset,.12f,-13):
                 Area==DemoArea.Vault?DemoWorld.VaultSpawn:Area==DemoArea.Forest?DemoWorld.ForestSpawn:Area==DemoArea.Ruins?DemoWorld.RuinSpawn:DemoWorld.TownSpawn;
             Hero.Teleport(at,0);
         }
@@ -362,8 +444,10 @@ namespace SealUnity
             SceneWorld.Forest.SetActive(area==DemoArea.Forest);SceneWorld.Vault.SetActive(area==DemoArea.Vault);
             for(int i=0;i<4;i++){if(SceneWorld.Capitals[i])SceneWorld.Capitals[i].SetActive(false);if(SceneWorld.RealmDungeons[i])SceneWorld.RealmDungeons[i].SetActive(false);}
             for(int i=0;i<5;i++)if(SceneWorld.Regions[i])SceneWorld.Regions[i].SetActive(false);
+            for(int i=0;i<8;i++)if(SceneWorld.MinorTowns[i])SceneWorld.MinorTowns[i].SetActive(false);
             PrepareArea(area);
             if(IsCapital)SceneWorld.Capitals[(int)LocalRealm].SetActive(true);
+            if(IsMinorTown)SceneWorld.MinorTowns[CurrentTown].SetActive(true);
             if(IsRegion)SceneWorld.Regions[(int)area-(int)DemoArea.Crossroads].SetActive(true);
             if(IsRealmDungeon)SceneWorld.RealmDungeons[(int)LocalRealm].SetActive(true);
             bool ruins=area==DemoArea.Ruins||area==DemoArea.Vault||IsRealmDungeon;
@@ -387,7 +471,7 @@ namespace SealUnity
                 Hero.Eyes.clearFlags=CameraClearFlags.SolidColor;Hero.Eyes.backgroundColor=new Color(.025f,.15f,.23f);
                 RenderSettings.ambientSkyColor=new Color(.18f,.45f,.62f);RenderSettings.ambientEquatorColor=new Color(.15f,.34f,.45f);
                 RenderSettings.fogColor=new Color(.05f,.25f,.36f);RenderSettings.fogDensity=.025f;
-            }else if(area==DemoArea.UndergroundCapital||area==DemoArea.RootMines||area==DemoArea.UndergroundDungeon){
+            }else if(area==DemoArea.UndergroundCapital||area==DemoArea.RootMines||area==DemoArea.UndergroundDungeon||(IsMinorTown&&LocalRealm==Kingdom.Underground)){
                 Hero.Eyes.clearFlags=CameraClearFlags.SolidColor;Hero.Eyes.backgroundColor=new Color(.05f,.045f,.06f);
                 RenderSettings.ambientSkyColor=new Color(.34f,.31f,.40f);RenderSettings.fogColor=new Color(.12f,.10f,.15f);RenderSettings.fogDensity=.018f;
             }

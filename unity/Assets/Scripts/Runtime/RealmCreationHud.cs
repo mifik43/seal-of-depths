@@ -22,10 +22,12 @@ namespace SealUnity
         Rect MinusRect(int i)=>new Rect(W*.78f,H*.295f+i*47,43,43);
         Rect PlusRect(int i)=>new Rect(W-51,H*.295f+i*47,43,43);
         Rect Start=>new Rect(W*.28f,H-53,W*.44f,45);
+        Rect Exit=>new Rect(W-92,5,84,43);
         Rect Intro=>new Rect(W*.26f,H-68,W*.48f,52);
         void Change(Kingdom k,RealmClass c){if(realm==k&&cls==c)return;realm=k;cls=c;points=new int[4];}
         void Click(Vector2 p)
         {
+            if(Exit.Contains(p)){Game.MainMenu.Show();return;}
             if(lore){if(Intro.Contains(p))lore=false;return;}
             for(int i=0;i<4;i++)if(RealmRect(i).Contains(p)){Change((Kingdom)i,cls);return;}
             for(int i=0;i<7;i++)if(ClassRect(i).Contains(p)){Change(realm,(RealmClass)i);return;}
@@ -37,7 +39,7 @@ namespace SealUnity
         }
         void Update()
         {
-            if(Game==null||!Game.CreationOpen)return;
+            if(Game==null||!Game.CreationOpen||Game.MainMenu!=null&&Game.MainMenu.InputBlocked)return;
             foreach(Touch t in Input.touches)
                 if(t.phase==TouchPhase.Began)Click(new Vector2((t.position.x-Safe.x)/Scale,(Safe.yMax-t.position.y)/Scale));
             if(!Game.Hero.TouchMode&&Input.GetMouseButtonDown(0))Click(new Vector2((Input.mousePosition.x-Safe.x)/Scale,(Safe.yMax-Input.mousePosition.y)/Scale));
@@ -56,11 +58,12 @@ namespace SealUnity
         }
         void OnGUI()
         {
-            if(Game==null||!Game.CreationOpen)return;
+            if(Game==null||!Game.CreationOpen||Game.MainMenu!=null&&Game.MainMenu.InputBlocked)return;
             if(title==null)Styles();
             var old=GUI.matrix;GUI.matrix=Matrix4x4.TRS(new Vector3(Safe.x,Screen.height-Safe.yMax,0),Quaternion.identity,new Vector3(Scale,Scale,1))*old;
             var color=GUI.color;GUI.color=new Color(.025f,.055f,.095f,.965f);GUI.DrawTexture(new Rect(0,0,W,H),Texture2D.whiteTexture);GUI.color=color;
-            GUI.Label(new Rect(0,8,W,34),lore?"ПЕЧАТЬ ЧЕТЫРЁХ ЦАРСТВ · ВЕК ПЕРЕМИРИЯ":"ПРОИСХОЖДЕНИЕ И ПРИЗВАНИЕ",title);
+            GUI.Label(new Rect(0,8,W-98,34),lore?"ПЕЧАТЬ ЧЕТЫРЁХ ЦАРСТВ · ВЕК ПЕРЕМИРИЯ":"ПРОИСХОЖДЕНИЕ И ПРИЗВАНИЕ",title);
+            Box(Exit,"Меню");
             if(lore){
                 GUI.Label(new Rect(W*.10f,H*.20f,W*.80f,H*.55f),RealmLore.Prologue,label);
                 Box(Intro,"СОЗДАТЬ ГЕРОЯ",true);
@@ -73,7 +76,7 @@ namespace SealUnity
                     var r=PlusRect(i);GUI.Label(new Rect(W*.59f,r.y,W*.185f,43),names[i]+"\n"+(RealmRules.BaseStat+RealmRules.ClassStatBonus(cls,i)+points[i]),label);
                     Box(MinusRect(i),"−");Box(r,"+",Left>0);
                 }
-                Box(Start,Left==0?"НА ПЕРЕКРЁСТОК":"Распредели ещё "+Left,Left==0);
+                Box(Start,Left==0?"НАЧАТЬ В "+RealmRules.Capital(realm).ToUpperInvariant():"Распредели ещё "+Left,Left==0);
             }
             GUI.matrix=old;
         }

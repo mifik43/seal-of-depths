@@ -3,11 +3,12 @@ using System.Collections.Generic;
 
 namespace SealUnity
 {
-    public enum HudAction { None, Blocked, Use, Attack, Magic, Dodge, Guard, Potion, Menu, Train, Buy, Quality, Camera, Travel, Map, Inventory }
+    public enum HudAction { None, Blocked, Use, Attack, Magic, Dodge, Guard, Potion, Menu, Train, Buy, Quality, Camera, Travel, Map, Inventory, Ascend, Descend, MainMenu }
     public sealed class DemoHud : MonoBehaviour
     {
         public DemoBootstrap Game;
-        GUIStyle panel,title,body,small,hint,button;
+        GUIStyle panel,title,body,small,hint,button,micro;
+        string lastMessage;float toastUntil;
         Texture2D bg,ring,orb;
         Texture2D[] icons=new Texture2D[6], cooldownRings=new Texture2D[13];
         bool menu,map;
@@ -32,7 +33,8 @@ namespace SealUnity
                 GUI.Label(new Rect(at.x-30,at.y-15,60,30),mark.damage.ToString(),title);GUI.color=prev;
             }
         }
-        public bool MenuOpen=>menu||map||Game.CreationOpen||(Game.TradeHud!=null&&Game.TradeHud.InputBlocked);
+        public bool MenuOpen=>menu||map||Game.CreationOpen||(Game.MainMenu!=null&&Game.MainMenu.InputBlocked)||(Game.TradeHud!=null&&Game.TradeHud.InputBlocked)||(Game.CraftHud!=null&&Game.CraftHud.InputBlocked);
+        public void ClosePanels(){menu=map=false;}
         // Coordinates in a safe-area-relative logical canvas. Drawing and hit testing
         // use the same rectangles, including notches and orientation changes.
         Rect Safe=>Screen.safeArea.width>0&&Screen.safeArea.height>0?Screen.safeArea:new Rect(0,0,Screen.width,Screen.height);
@@ -47,28 +49,40 @@ namespace SealUnity
         float W=>Safe.width/Scale;
         float H=>Safe.height/Scale;
         Vector2 ToLogical(Vector2 p)=>new Vector2((p.x-Safe.x)/Scale,(Safe.yMax-p.y)/Scale);
-        Rect Stats=>new Rect(8,108,Mathf.Min(178,W*.32f),100);
-        Rect MiniMap=>new Rect(8,8,96,96);
-        Rect Quest=>new Rect(116,8,Mathf.Max(160,W-330),74);
-        Rect MenuButton=>new Rect(W-92,8,84,48);
-        Rect QualityButton=>new Rect(W-187,8,88,48);
-        Rect CameraButton=>new Rect(W-92,62,84,48);
-        Rect TravelButton=>new Rect(W-92,114,84,48);
-        Rect MapButton=>new Rect(W-187,62,88,48);
+        Rect Stats=>new Rect(80,8,138,72);
+        Rect MiniMap=>new Rect(8,8,68,68);
+        Rect Quest=>new Rect(222,5,Mathf.Max(80,W-426),46);
+        Rect MenuButton=>new Rect(W-49,8,41,44);
+        Rect HeroButton=>new Rect(W-96,8,44,44);
+        Rect CameraButton=>new Rect(W-190,8,44,44);
+        Rect TravelButton=>new Rect(12,H-160,98,40);
+        Rect MapButton=>new Rect(W-143,8,44,44);
         Rect MapClose=>new Rect(W-105,12,95,48);
-        Rect Joy=>new Rect(12,H-144,128,128);
-        Rect Target=>new Rect(190,128,Mathf.Max(170,W-430),46);
-        Rect Message=>Game.Hero.TouchMode?new Rect(144,H-55,Mathf.Max(116,W-411),48):new Rect(W*.26f,H-105,W*.48f,61);
+        Rect Joy=>new Rect(12,H-112,100,100);
+        Rect Ascend=>new Rect(122,H-120,54,54);
+        Rect Descend=>new Rect(122,H-62,54,54);
+        Rect Target=>new Rect(W*.5f-102,H*.51f,204,32);
+        Rect Message=>new Rect(Mathf.Max(180,W*.23f),H-51,Mathf.Max(108,W-416),45);
         Rect Action(int index)=>ActionRect(W,H,index);
         public static Rect ActionRect(float width,float height,int index)
         {
-            switch(index){
+            // Portrait fallback retains larger physical targets. Normal Android
+            // gameplay is landscape and uses a smaller, less obstructive arc.
+            if(height>width)switch(index){
                 case 0:return new Rect(width-232,height-180,70,70);
                 case 1:return new Rect(width-98,height-98,86,86);
                 case 2:return new Rect(width-84,height-180,70,70);
                 case 3:return new Rect(width-158,height-180,70,70);
                 case 4:return new Rect(width-173,height-88,70,70);
                 default:return new Rect(width-247,height-88,70,70);
+            }
+            switch(index){
+                case 0:return new Rect(width-204,height-151,58,58);
+                case 1:return new Rect(width-86,height-86,76,76);
+                case 2:return new Rect(width-76,height-161,60,60);
+                case 3:return new Rect(width-140,height-151,58,58);
+                case 4:return new Rect(width-151,height-79,58,58);
+                default:return new Rect(width-215,height-70,58,58);
             }
         }
         Rect Modal=>new Rect((W-Mathf.Min(W-24,450))*.5f,(H-340)*.5f,Mathf.Min(W-24,450),340);
@@ -98,7 +112,7 @@ namespace SealUnity
             panel.padding=new RectOffset(10,10,8,8);
             title=new GUIStyle(GUI.skin.label){fontSize=18,fontStyle=FontStyle.Bold};title.normal.textColor=new Color(.97f,.81f,.46f);
             body=new GUIStyle(GUI.skin.label){fontSize=16,wordWrap=true};body.normal.textColor=new Color(.93f,.96f,.98f);
-            small=new GUIStyle(body){fontSize=13};
+            small=new GUIStyle(body){fontSize=13};micro=new GUIStyle(body){fontSize=11,alignment=TextAnchor.MiddleCenter,wordWrap=false};
             hint=new GUIStyle(body){alignment=TextAnchor.MiddleCenter,fontStyle=FontStyle.Bold};
             button=new GUIStyle(GUI.skin.button){fontSize=18,fontStyle=FontStyle.Bold,wordWrap=true,alignment=TextAnchor.MiddleCenter};
             button.normal.textColor=Color.white;
@@ -134,46 +148,47 @@ namespace SealUnity
             GUI.color=Color.white;GUI.DrawTexture(r,ring);
             GUI.DrawTexture(new Rect(r.x+r.width*.16f,r.y+r.height*.12f,r.width*.68f,r.height*.68f),icons[index]);
             int step=Mathf.RoundToInt(Mathf.Clamp01(ready)*12);GUI.DrawTexture(r,cooldownRings[step]);
-            GUI.Label(new Rect(r.x,r.y+r.height*.66f,r.width,r.height*.3f),label,hint);GUI.color=old;
+            if(!string.IsNullOrEmpty(label))GUI.Label(new Rect(r.x,r.y+r.height*.66f,r.width,r.height*.3f),label,micro);GUI.color=old;
         }
         void DrawMiniMap()
         {
-            var r=MiniMap;Box(r);
+            var r=MiniMap;Fill(r,new Color(.025f,.05f,.08f,.50f));
             var position=Game.Hero.transform.position;
             float offset=Game.ZoneOffset;
-            float span=Game.IsCapital?66:Game.IsRegion?48:Game.IsRealmDungeon?36:Game.Area==DemoArea.Town?70:Game.Area==DemoArea.Forest?44:Game.Area==DemoArea.Vault?36:24;
+            float span=Game.IsMinorTown?42:Game.IsCapital?66:Game.IsRegion?48:Game.IsRealmDungeon?36:Game.Area==DemoArea.Town?70:Game.Area==DemoArea.Forest?44:Game.Area==DemoArea.Vault?36:24;
             Vector2 Point(Vector3 at)=>new Vector2(r.center.x+(at.x-offset)/span*(r.width-12),r.center.y-at.z/span*(r.height-12));
-            Fill(new Rect(r.x+5,r.y+5,r.width-10,r.height-10),new Color(.14f,.26f,.31f,.8f));
+            Fill(new Rect(r.x+5,r.y+5,r.width-10,r.height-10),new Color(.14f,.26f,.31f,.55f));
             var lane=new Rect(r.center.x-7,r.y+7,14,r.height-14);Fill(lane,new Color(.61f,.54f,.39f,.8f));
             if(Game.Area==DemoArea.Vault)foreach(float z in new[]{-6f,4f}){var point=Point(new Vector3(offset,0,z));Fill(new Rect(r.x+7,point.y-1,r.width*.31f,3),Color.gray);Fill(new Rect(r.xMax-7-r.width*.31f,point.y-1,r.width*.31f,3),Color.gray);}
             foreach(var e in Game.VisibleEnemies()){
                 var q=Point(e.transform.position);Fill(new Rect(q.x-3,q.y-3,6,6),new Color(.95f,.25f,.24f));
             }
-            var p=Point(position);Fill(new Rect(p.x-4,p.y-4,8,8),new Color(.28f,.96f,.86f));GUI.Label(new Rect(r.x+5,r.y+2,r.width-10,15),"СЕВЕР ↑",small);
+            var p=Point(position);Fill(new Rect(p.x-4,p.y-4,8,8),new Color(.28f,.96f,.86f));GUI.Label(new Rect(r.x+5,r.y+2,r.width-10,15),"↑",micro);
         }
         public HudAction TouchHit(Vector2 screen)
         {
-            if(Game.TradeHud!=null&&Game.TradeHud.InputBlocked)return HudAction.Blocked;
+            if(Game.TradeHud!=null&&Game.TradeHud.InputBlocked||Game.CraftHud!=null&&Game.CraftHud.InputBlocked||Game.MainMenu!=null&&Game.MainMenu.InputBlocked)return HudAction.Blocked;
             var p=ToLogical(screen);
             if(map)return MapClose.Contains(p)?HudAction.Map:HudAction.Blocked;
             if(menu){
                 for(int i=0;i<4;i++)if(ModalAction(i).Contains(p))return new[]{HudAction.Train,HudAction.Buy,HudAction.Inventory,HudAction.Menu}[i];
                 return HudAction.Blocked;
             }
-            if(MenuButton.Contains(p))return HudAction.Menu;
-            if(QualityButton.Contains(p))return HudAction.Quality;
+            if(MenuButton.Contains(p))return HudAction.MainMenu;
+            if(HeroButton.Contains(p))return HudAction.Menu;
             if(CameraButton.Contains(p))return HudAction.Camera;
-            if(MapButton.Contains(p))return HudAction.Map;
-            if(TravelButton.Contains(p))return HudAction.Travel;
+            if(MapButton.Contains(p)||MiniMap.Contains(p)||Quest.Contains(p))return HudAction.Map;
+            if(Game.Hero.CanAdjustHeight){if(Ascend.Contains(p))return HudAction.Ascend;if(Descend.Contains(p))return HudAction.Descend;if(TravelButton.Contains(p))return HudAction.Travel;}
             if(Game.Hero.TouchMode){
-                for(int i=0;i<6;i++)if(CircleContains(Action(i),p))return new[]{HudAction.Use,HudAction.Attack,HudAction.Magic,HudAction.Guard,HudAction.Dodge,HudAction.Potion}[i];
+                for(int i=0;i<6;i++)if((i!=0||Game.Hero.Target)&&CircleContains(Action(i),p))return new[]{HudAction.Use,HudAction.Attack,HudAction.Magic,HudAction.Guard,HudAction.Dodge,HudAction.Potion}[i];
             }
-            if(Stats.Contains(p)||MiniMap.Contains(p)||Quest.Contains(p)||Message.Contains(p))return HudAction.Blocked;
+            if(Stats.Contains(p))return HudAction.Blocked;
             return HudAction.None;
         }
         public bool InJoystick(Vector2 screen)=>Joy.Contains(ToLogical(screen));
         public void Dispatch(HudAction a)
         {
+            if(a==HudAction.MainMenu){Game.MainMenu.Show();return;}
             if(a==HudAction.Menu){menu=!menu;if(menu)Cursor.lockState=CursorLockMode.None;return;}
             if(a==HudAction.Quality){Game.CycleQuality();Game.SetMessage("Графика: "+Game.QualityName);return;}
             if(a==HudAction.Camera){Game.Hero.ToggleCamera();return;}
@@ -199,6 +214,11 @@ namespace SealUnity
             Fill(r,new Color(.11f,.16f,.21f));Fill(new Rect(r.x,r.y,r.width*Mathf.Clamp01(value/Mathf.Max(1,max)),r.height),c);
             GUI.Label(r,caption,hint);
         }
+        void CompactBar(Rect r,float value,float max,Color c,string caption)
+        {
+            Fill(r,new Color(.06f,.09f,.13f,.64f));Fill(new Rect(r.x,r.y,r.width*Mathf.Clamp01(value/Mathf.Max(1,max)),r.height),c);
+            GUI.Label(r,caption,micro);
+        }
         void Btn(Rect r,string label,HudAction a,Color tint,bool touch)
         {
             Color previous=GUI.backgroundColor;GUI.backgroundColor=tint;
@@ -207,46 +227,54 @@ namespace SealUnity
         }
         void OnGUI()
         {
-            if(Game==null||Game.Hero==null||Game.CreationOpen||(Game.TradeHud!=null&&Game.TradeHud.Open))return;
+            if(Game==null||Game.Hero==null||Game.CreationOpen||(Game.TradeHud!=null&&Game.TradeHud.Open)||(Game.CraftHud!=null&&Game.CraftHud.Open)||(Game.MainMenu!=null&&Game.MainMenu.Open))return;
             if(panel==null)CreateStyles();
             float s=Scale,w=W,h=H;var a=Safe;bool touch=Game.Hero.TouchMode;
             var old=GUI.matrix;GUI.matrix=Matrix4x4.TRS(new Vector3(a.x,Screen.height-a.yMax,0),Quaternion.identity,new Vector3(s,s,1))*old;
-            var p=Game.Progress;DrawWorldCombat();DrawMiniMap();Rect r=Stats;Box(r);
-            GUI.Label(new Rect(r.x+9,r.y+3,r.width-18,20),"Герой · ур. "+p.Level+"  ◈ "+p.Gold,title);
-            Bar(new Rect(r.x+9,r.y+25,r.width-18,16),p.Hp,p.MaxHp,new Color(.72f,.13f,.19f),"HP "+p.Hp+"/"+p.MaxHp);
-            Bar(new Rect(r.x+9,r.y+43,r.width-18,16),p.Mana,p.MaxMana,new Color(.15f,.44f,.83f),"MP "+p.Mana+"/"+p.MaxMana);
-            Bar(new Rect(r.x+9,r.y+61,r.width-18,16),Game.Hero.Stamina,100,new Color(.15f,.59f,.38f),"Силы "+Mathf.RoundToInt(Game.Hero.Stamina));
-            Bar(new Rect(r.x+9,r.y+79,r.width-18,16),p.Xp,p.XpGoal,new Color(.66f,.46f,.15f),"XP "+p.Xp+"/"+p.XpGoal);
-            r=Quest;Box(r);GUI.Label(new Rect(r.x+8,r.y+3,r.width-16,24),Game.AreaName,title);
-            GUI.Label(new Rect(r.x+8,r.y+25,r.width-16,48),Game.QuestText,body);
-            Btn(MenuButton,p.SkillPoints>0?"ГЕРОЙ +"+p.SkillPoints:"ГЕРОЙ",HudAction.Menu,new Color(.55f,.39f,.20f),touch);
-            Btn(QualityButton,"Графика",HudAction.Quality,new Color(.25f,.37f,.50f),touch);
-            Btn(CameraButton,Game.Hero.Tactical?"1-е лицо":"Камера",HudAction.Camera,new Color(.27f,.47f,.56f),touch);
-            Btn(MapButton,"Карта",HudAction.Map,new Color(.25f,.46f,.40f),touch);
-            Btn(TravelButton,Game.Hero.TravelAction,HudAction.Travel,new Color(.32f,.50f,.65f),touch);
-            if(Game.InWater)Bar(new Rect(w*.50f-100,84,200,25),Game.Hero.Air,Game.Hero.MaxAir,new Color(.20f,.75f,.89f),"Воздух "+Mathf.CeilToInt(Game.Hero.Air)+" с");
+            var p=Game.Progress;DrawWorldCombat();DrawMiniMap();Rect r=Stats;
+            Fill(r,new Color(.03f,.055f,.08f,.35f));
+            GUI.Label(new Rect(r.x+3,r.y+1,r.width-6,19),"Ур. "+p.Level+"  ◈ "+p.Gold,small);
+            CompactBar(new Rect(r.x+3,r.y+20,r.width-6,12),p.Hp,p.MaxHp,new Color(.70f,.12f,.18f,.90f),"HP "+p.Hp);
+            CompactBar(new Rect(r.x+3,r.y+33,r.width-6,12),p.Mana,p.MaxMana,new Color(.15f,.44f,.83f,.90f),"MP "+p.Mana);
+            CompactBar(new Rect(r.x+3,r.y+46,r.width-6,12),Game.Hero.Stamina,100,new Color(.18f,.60f,.39f,.90f),"Силы "+Mathf.RoundToInt(Game.Hero.Stamina));
+            CompactBar(new Rect(r.x+3,r.y+59,r.width-6,10),p.Xp,p.XpGoal,new Color(.66f,.46f,.15f,.90f),"XP");
+            r=Quest;GUI.Label(new Rect(r.x,r.y,r.width,19),Game.AreaName,small);
+            GUI.Label(new Rect(r.x,r.y+19,r.width,26),Game.QuestText,micro);
+            Btn(MenuButton,"☰",HudAction.MainMenu,new Color(.20f,.30f,.39f,.75f),touch);
+            Btn(HeroButton,p.SkillPoints>0?"+"+p.SkillPoints:"Герой",HudAction.Menu,new Color(.55f,.39f,.20f,.75f),touch);
+            Btn(CameraButton,"Вид",HudAction.Camera,new Color(.27f,.47f,.56f,.75f),touch);
+            Btn(MapButton,"Карта",HudAction.Map,new Color(.25f,.46f,.40f,.75f),touch);
+            if(Game.InWater)CompactBar(new Rect(w*.50f-72,52,144,15),Game.Hero.Air,Game.Hero.MaxAir,new Color(.20f,.75f,.89f,.92f),"Воздух "+Mathf.CeilToInt(Game.Hero.Air)+" с");
             if(Game.Hero.NearEnemy){
-                var e=Game.Hero.NearEnemy;
-                var enemyRect=new Rect(w*.5f-105,84,210,41);Box(enemyRect);
-                GUI.Label(new Rect(enemyRect.x+3,enemyRect.y+1,enemyRect.width-6,20),e.Title+(e.Armoured?" · БРОНЯ":e.WindingUp?"  !!":""),hint);
-                Bar(new Rect(enemyRect.x+6,enemyRect.y+23,enemyRect.width-12,19),e.Hp,e.MaxHp,new Color(.73f,.16f,.23f),e.Hp+"/"+e.MaxHp);
+                var e=Game.Hero.NearEnemy;var er=new Rect(w*.5f-90,Game.InWater?72:52,180,28);
+                GUI.Label(new Rect(er.x,er.y,er.width,15),e.Title+(e.Armoured?" · БРОНЯ":e.WindingUp?" !!":""),micro);
+                CompactBar(new Rect(er.x+5,er.y+15,er.width-10,12),e.Hp,e.MaxHp,new Color(.73f,.16f,.23f,.90f),e.Hp+"/"+e.MaxHp);
             }
             if(!Game.Hero.Tactical)GUI.Label(new Rect(w*.5f-14,h*.5f-14,28,28),"+",hint);
-            if(Game.Hero.Target){Box(Target);GUI.Label(Target,Game.Hero.Target.caption+(touch?"":" · E"),hint);}
-            Box(Message);GUI.Label(new Rect(Message.x+5,Message.y+2,Message.width-10,Message.height-4),Game.Message,small);
+            if(Game.Hero.Target)GUI.Label(Target,Game.Hero.Target.caption+(touch?"":" · E"),hint);
+            if(lastMessage!=Game.Message){lastMessage=Game.Message;toastUntil=Time.unscaledTime+4f;}
+            if(Time.unscaledTime<toastUntil&&!string.IsNullOrEmpty(lastMessage)){
+                Fill(Message,new Color(.03f,.05f,.08f,.35f));
+                GUI.Label(new Rect(Message.x+3,Message.y+1,Message.width-6,Message.height-2),lastMessage,small);
+            }
             if(touch){
                 var j=Joy;GUI.DrawTexture(j,ring);
-                var stick=Game.Hero.TouchJoystick;
-                var center=j.center+new Vector2(stick.x,-stick.y)*35;
-                GUI.DrawTexture(new Rect(center.x-23,center.y-23,46,46),ring);
-                string[] labels={"Действие","Удар","Магия","Щит","Уворот","Зелье "+p.Potions};
+                var stick=Game.Hero.TouchJoystick;var center=j.center+new Vector2(stick.x,-stick.y)*28;
+                GUI.DrawTexture(new Rect(center.x-20,center.y-20,40,40),ring);
+                if(Game.Hero.CanAdjustHeight){
+                    Btn(TravelButton,Game.Hero.TravelAction,HudAction.Travel,new Color(.32f,.50f,.65f,.7f),touch);
+                    Btn(Ascend,"↑",HudAction.Ascend,new Color(.30f,.48f,.65f,.7f),touch);
+                    Btn(Descend,"↓",HudAction.Descend,new Color(.30f,.48f,.65f,.7f),touch);
+                    GUI.Label(new Rect(115,h-177,100,38),Game.Hero.HeightCaption,small);
+                }
                 Color[] colors={new Color(.31f,.53f,.48f),new Color(.71f,.24f,.22f),new Color(.45f,.34f,.78f),new Color(.22f,.44f,.65f),new Color(.37f,.49f,.31f),new Color(.62f,.35f,.48f)};
                 for(int i=0;i<6;i++){
+                    if(i==0&&!Game.Hero.Target)continue;
                     float ready=(i==1||i==2)?1-Mathf.Clamp01(Game.Hero.AttackCooldown/.8f):1;
                     if(i==2&&p.Mana<12||i==5&&p.Potions==0)ready=0;
-                    DrawOrb(i,colors[i],labels[i],ready);
+                    DrawOrb(i,colors[i],i==5?p.Potions.ToString():"",ready);
                 }
-            }else GUI.Label(new Rect(12,h-40,w-24,31),"WASD · Shift бег · ЛКМ удар · E действие · Q магия · R блок · Space уворот · H зелье · Tab герой · Esc",body);
+            }else GUI.Label(new Rect(12,h-40,w-24,31),"WASD · Shift бег · ЛКМ удар · E действие · Q магия · PageUp/PageDown высота · Esc меню",body);
             if(Game.Hero.Guarding)GUI.Label(new Rect(w*.5f-90,h*.5f-28,180,25),"ЗАЩИТА",hint);
             if(map)DrawAtlas(w,h,touch);
             if(menu){
@@ -276,8 +304,8 @@ namespace SealUnity
                 Rect dungeon=new Rect(x,202,cardWidth,63);Box(dungeon);
                 GUI.Label(new Rect(x+5,206,cardWidth-10,55),RealmLore.Dungeon(k)+(Game.Campaign.HasFragment(k)?" ✓":Game.Campaign.Briefed(k)?" · открыт":" · приказ"),small);
             }
-            GUI.Label(new Rect(12,271,w-24,24),"Перекрёсток Вербовщиков · Речная Гавань · Берёзовая слобода",small);
-            GUI.Label(new Rect(12,h-50,w-24,44),"Путевые камни соединяют зоны. Речной маршрут и прежние руины сохранены. Акты III–IV в разработке.",small);
+            GUI.Label(new Rect(12,269,w-24,38),Game.IsMinorTown?"Поселение: "+RealmTowns.Names[Game.CurrentTown]+" · дороги ведут в соседний город и область.":"8 малых поселений · по 2 в каждой внешней области.",small);
+            GUI.Label(new Rect(12,h-50,w-24,44),"Путевые камни соединяют зоны. Речной маршрут и прежние руины сохранены. Первая развилка Сената доступна после Печати.",small);
         }
         void OnDestroy(){if(bg)Destroy(bg);if(ring)Destroy(ring);if(orb)Destroy(orb);foreach(var t in icons)if(t)Destroy(t);foreach(var t in cooldownRings)if(t)Destroy(t);}
     }

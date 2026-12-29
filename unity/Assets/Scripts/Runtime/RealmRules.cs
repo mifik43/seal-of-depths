@@ -24,7 +24,11 @@ namespace SealUnity
         public static bool CanFly(Kingdom realm,WingKind wing)=>(int)wing>=1&&(int)wing<=3&&(int)wing>=Weight(realm);
         public static int WingPrice(WingKind wing)=>wing==WingKind.Light?30:wing==WingKind.Royal?60:wing==WingKind.Heavy?100:0;
         public static int ClassStatBonus(RealmClass c,int index)
-            =>index==(c==RealmClass.Archer?3:c==RealmClass.Duelist?1:c==RealmClass.Mage||c==RealmClass.Shaman||c==RealmClass.Healer?2:0)?2:0;
+        {
+            if(c==RealmClass.Archer)return index==1||index==3?1:0;
+            if(c==RealmClass.Healer||c==RealmClass.Shaman)return index==2||index==3?1:0;
+            return index==(c==RealmClass.Duelist?1:c==RealmClass.Mage?2:0)?2:0;
+        }
         public static string Traits(Kingdom k)=>k==Kingdom.Sky?"Родные лучники и лекари · крылья · дыхание 30 с":k==Kingdom.Water?"Шаманы и фехтовальщики · дыхание 240 с":k==Kingdom.Underground?"Тяжёлые стражи · ходьба по дну · усиленные крылья":"Воины и маги · дыхание 60 с";
         public static string Specialty(RealmClass c)=>c==RealmClass.Archer?"Дальний обычный выстрел":c==RealmClass.Healer?"Заклинание восстановления":c==RealmClass.Tank?"Дополнительное здоровье и защита":c==RealmClass.Duelist?"Быстрая лёгкая атака":c==RealmClass.Mage?"Усиленная боевая магия":c==RealmClass.Shaman?"Смешанная магия и лёгкое оружие":"Сильный удар в ближнем бою";
     }

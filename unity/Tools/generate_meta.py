@@ -5,7 +5,7 @@ root=Path(__file__).resolve().parents[1]
 def guid(p):
     return hashlib.sha256(("seal-unity-vertical-v1:"+p.relative_to(root).as_posix()).encode()).hexdigest()[:32]
 for p in sorted((root/"Assets").rglob("*")):
-    if p.name.endswith(".meta"):continue
+    if p.name.endswith(".meta") or any(a.suffix==".androidlib" for a in p.parents):continue
     dest=Path(str(p)+".meta")
     if dest.exists():continue
     header=f"fileFormatVersion: 2\nguid: {guid(p)}\n"

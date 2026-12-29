@@ -27,3 +27,6 @@ Assets/Resources/Models/*.fbx
 Assets/Resources/Generated/*.asset
 Assets/Resources/Generated/*.mat
 Assets/Scenes/SealOfDepths.unity
+
+__pycache__/
+*.pyc

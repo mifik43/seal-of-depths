@@ -7,7 +7,7 @@ namespace SealUnity
     public static class RealmLore
     {
         public const string Title="Печать Четырёх Царств";
-        public const string Prologue="В год Великого Разлома император Светомир I ушёл в Провал Короля и не вернулся. Сенат подписывает указы от имени пропавшего. Крон-Чернобог поднял легионы, а Небо и Вода вступили в войну. У Пепельного Столба заключили Пепельное перемирие. Теперь четыре посланца ждут новобранцев на нейтральном Перекрёстке Вербовщиков.";
+        public const string Prologue="Светомир I был предан. Император ушёл и обещал вернуться, чтобы свершилась справедливость. Крон-Чернобог мстит за проигранную первую войну, причины которой забыты. После нового раскола у Пепельного Столба заключили перемирие. Четыре части Печати подтверждают законность престола; каждое царство хранит свою часть. Посланцы тайно соперничают за власть.";
         public static string Recruiter(Kingdom k)=>k==Kingdom.Earth?"Иван Береслав":k==Kingdom.Sky?"Сирин":k==Kingdom.Water?"Айгуль Приливная":"Кром";
         public static string RecruiterRank(Kingdom k)=>k==Kingdom.Earth?"Ротмистр Тайной канцелярии":k==Kingdom.Sky?"Крылатый дьяк":k==Kingdom.Water?"Шаманка":"Тяжёлый страж";
         public static string Dungeon(Kingdom k)=>k==Kingdom.Earth?"Провал Короля":k==Kingdom.Sky?"Небесная Кузня":k==Kingdom.Water?"Затонувший Сенат":"Крон-Литейня";
@@ -20,12 +20,20 @@ namespace SealUnity
         public static string BossMechanic(Kingdom k)=>k==Kingdom.Earth?"Теневая волна — отойди от кольца":k==Kingdom.Sky?"Быстрые взмахи — уклоняйся":k==Kingdom.Water?"Прилив — следи за воздухом":"Броня восстанавливается — дождись открытого окна";
     }
 
+    public enum SenateParty { None, PeaceWithKron, Victory, ReturnEmperor }
     public sealed class RealmCampaign
     {
         readonly bool[] briefing=new bool[4],fragments=new bool[4],evidence=new bool[4];
         readonly int[] reputation=new int[4];
         public int Parts{get{int n=0;foreach(bool found in fragments)if(found)n++;return n;}}
         public bool SealComplete=>Parts==4;
+        public SenateParty Party{get;private set;}
+        public bool ChooseParty(SenateParty party){if(!SealComplete||Party!=SenateParty.None||party==SenateParty.None||!Enum.IsDefined(typeof(SenateParty),party))return false;Party=party;
+            if(party==SenateParty.PeaceWithKron){AdjustReputation(Kingdom.Underground,10);AdjustReputation(Kingdom.Sky,-5);}
+            else if(party==SenateParty.Victory){AdjustReputation(Kingdom.Earth,10);AdjustReputation(Kingdom.Underground,-10);}
+            else{AdjustReputation(Kingdom.Earth,10);AdjustReputation(Kingdom.Sky,5);AdjustReputation(Kingdom.Underground,-5);}
+            return true;}
+        public void AdjustReputation(Kingdom k,int amount){reputation[(int)k]=Math.Max(-100,Math.Min(100,reputation[(int)k]+amount));}
         public bool Briefed(Kingdom k)=>briefing[(int)k];
         public bool HasFragment(Kingdom k)=>fragments[(int)k];
         public bool HasEvidence(Kingdom k)=>evidence[(int)k];
@@ -41,6 +49,6 @@ namespace SealUnity
             if(!enlisted||HasEvidence(k))return false;
             evidence[(int)k]=true;reputation[(int)k]+=10;return true;
         }
-        public string Quest(Kingdom k)=>SealComplete?"Дело №1: все четыре фрагмента найдены":!Briefed(k)?"Поручение: "+RealmLore.Mission(k):!HasFragment(k)?"В данж: "+RealmLore.Dungeon(k):"Фрагмент найден · Печать "+Parts+"/4";
+        public string Quest(Kingdom k)=>SealComplete?(Party==SenateParty.None?"Дело Сената: выбери партию":"Дело Сената: партия выбрана"):!Briefed(k)?"Поручение: "+RealmLore.Mission(k):!HasFragment(k)?"В данж: "+RealmLore.Dungeon(k):"Фрагмент найден · Печать "+Parts+"/4";
     }
 }

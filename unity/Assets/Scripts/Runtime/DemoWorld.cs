@@ -15,6 +15,7 @@ namespace SealUnity
         public GameObject[] Capitals {get;}=new GameObject[4];
         public GameObject[] Regions {get;}=new GameObject[5];
         public GameObject[] RealmDungeons {get;}=new GameObject[4];
+        public GameObject[] MinorTowns {get;}=new GameObject[8];
         public Light Sun {get;private set;}
         public static readonly Vector3 TownSpawn = new Vector3(0,0.12f,-12.5f);
         public static readonly Vector3 RuinSpawn = new Vector3(100,0.12f,-8.5f);
@@ -58,6 +59,13 @@ namespace SealUnity
                 int i=(int)k;var capital=Geometry.Group(RealmRules.Capital(k),parent,V(400+i*100,0,0));Capitals[i]=capital;
                 RealmWorldArt.Build(capital.transform,p,i);
                 Recruiter(capital.transform,V(2.4f,0,2.0f),k);
+                BuildTemple(capital.transform,V(1.8f,0,-23),k);
+                if(k==Kingdom.Earth)for(int faction=1;faction<=3;faction++){
+                    var n=Geometry.Group("Senate emissary",capital.transform,V(-2.2f,0,-12+faction*3.5f));
+                    Geometry.Ball("Seal of political party",n.transform,V(0,1.2f,0),V(.53f,.53f,.25f),p.imperialGold);
+                    var name=faction==1?"Мир с Кроном":faction==2?"Война до конца":"Вернуть Императора";
+                    var factionMarker=DemoInteractable.Bind(n,DemoInteraction.SenateChoice,name,V(0,1,0),V(1.4f,2,1.4f));factionMarker.senateParty=(SenateParty)faction;
+                }
                 var dungeon=CapitalGate(capital.transform,V(-2.3f,0,8),k,DemoInteraction.ToRealmDungeon,RealmLore.Dungeon(k));
                 var region=CapitalGate(capital.transform,V(2.3f,0,8),k,DemoInteraction.ToRegion,RealmLore.Region(i+1));
                 region.GetComponent<DemoInteractable>().regionIndex=i+1;
@@ -101,6 +109,10 @@ namespace SealUnity
                 Geometry.MeshObject("Carved witness lectern",clue.transform,Vector3.zero,Geometry.Lathe("Evidence pedestal",new[]{new Vector2(.48f,0),new Vector2(.35f,.2f),new Vector2(.22f,.45f),new Vector2(.31f,1.08f),new Vector2(.52f,1.21f)},28),p.wall);
                 ImperialFrontier.Crystal(clue.transform,V(0,1.21f,0),.55f,p);
                 var item=DemoInteractable.Bind(clue,DemoInteraction.Evidence,RealmLore.FieldMission(k),V(0,1,0),V(1.6f,2,1.6f));item.targetRealm=k;
+                for(int j=0;j<2;j++){
+                    int town=(i-1)*2+j;var way=CapitalGate(region.transform,V(j==0?-2.3f:2.3f,0,7),k,DemoInteraction.ToMinorTown,"Дорога: "+RealmTowns.Names[town]);
+                    way.GetComponent<DemoInteractable>().townIndex=town;
+                }
                 if(k==Kingdom.Water)for(int j=0;j<4;j++)AirStation(region.transform,V(2.5f,0,-12+j*8));
             }
             region.SetActive(false);
@@ -117,6 +129,45 @@ namespace SealUnity
             var item=DemoInteractable.Bind(relic,DemoInteraction.RealmRelic,"Фрагмент Печати Четырёх",V(0,1,0),V(1.6f,2,1.6f));item.targetRealm=k;item.loot=gem;
             if(k==Kingdom.Water)for(int j=0;j<5;j++)AirStation(root.transform,V(2.6f,0,-12+j*6.5f));
             root.SetActive(false);
+        }
+        public void EnsureMinorTown(int index)
+        {
+            if(MinorTowns[index])return;var kingdom=RealmTowns.Realm(index);
+            var root=Geometry.Group(RealmTowns.Names[index],Town.transform.parent,V(1700+index*100,0,0));MinorTowns[index]=root;
+            MinorTownArt.Build(root.transform,p,index);
+            var back=CapitalGate(root.transform,V(0,0,-17.5f),kingdom,DemoInteraction.ToRegion,"Дорога: "+RealmLore.Region((int)kingdom+1));
+            back.GetComponent<DemoInteractable>().regionIndex=(int)kingdom+1;
+            var next=CapitalGate(root.transform,V(0,0,17),kingdom,DemoInteraction.ToMinorTown,"Дорога: "+RealmTowns.Names[index^1]);
+            next.GetComponent<DemoInteractable>().townIndex=index^1;
+            for(int i=0;i<RealmTowns.Population(index);i++){
+                var resident=RealmTowns.Resident(index,i);int side=i%2==0?-1:1;
+                var n=Geometry.Group(resident.Name,root.transform,V(side*2.25f,0,-10+(i/2)*6));
+                var rig=Geometry.Group("Resident rig",n.transform,Vector3.zero).transform;
+                ImperialArt.Coat(rig,p,kingdom==Kingdom.Underground||i%3==0);
+                ImperialArt.UniformDetails(rig,p,false);Geometry.Scan("Resident face",p.headPrefab,rig,V(0,1.51f,0),.37f,p.skin);
+                Geometry.Ball("Resident hair",rig,V(0,1.82f,.04f),V(.28f,.22f,.28f),p.dark);
+                if(kingdom==Kingdom.Sky)RealmWings.Create(rig,p,i==0);
+                var idle=n.AddComponent<GuideIdle>();idle.rig=rig;
+                foreach(int limb in new[]{-1,1}){
+                    Geometry.Ball("Leg",rig,V(limb*.15f,.45f,0),V(.20f,.75f,.23f),p.leather);
+                    Geometry.Ball("Boot",rig,V(limb*.15f,.11f,-.04f),V(.22f,.22f,.35f),p.dark);
+                    var arm=Geometry.Group("Shoulder",rig,V(limb*.33f,1.39f,0)).transform;ImperialArt.Sleeve(arm,p,false);
+                    Geometry.Ball("Hand",arm,V(0,-.58f,0),V(.14f,.19f,.15f),p.skin);
+                    if(limb<0)idle.left=arm;else idle.right=arm;
+                }
+                var item=DemoInteractable.Bind(n,DemoInteraction.TownErrand,resident.Name+" · "+resident.Role,V(0,1,0),V(.95f,2.1f,1.05f));
+                item.townIndex=index;item.npcIndex=i;
+                var collider=n.AddComponent<CapsuleCollider>();collider.radius=.3f;collider.center=V(0,.9f,0);collider.height=1.8f;
+            }
+            if(kingdom==Kingdom.Water){AirStation(root.transform,V(2.3f,0,-14));AirStation(root.transform,V(-2.3f,0,14));}
+            root.SetActive(false);
+        }
+        void BuildTemple(Transform root,Vector3 at,Kingdom kingdom)
+        {
+            var n=Geometry.Group("Храм возрождения",root,at);
+            Geometry.MeshObject("Carved sacred pedestal",n.transform,Vector3.zero,Geometry.Lathe("Temple shrine",new[]{new Vector2(.9f,0),new Vector2(.72f,.24f),new Vector2(.4f,.55f),new Vector2(.4f,1.1f),new Vector2(.8f,1.3f)},36),p.ivory);
+            ImperialFrontier.Crystal(n.transform,V(0,1.3f,0),.75f,p);
+            DemoInteractable.Bind(n,DemoInteraction.Temple,"Храм царства · восстановление",V(0,1,0),V(2,2.4f,2));
         }
         void AirStation(Transform root,Vector3 at)
         {

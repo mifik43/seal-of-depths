@@ -20,7 +20,11 @@ jobs:
         with:
           dotnet-version: '8.0.x'
       - name: Compiled C# rules, player ledger and NPC simulation
-        run: dotnet run --project unity/Tests/Domain/RealmEconomySmoke.csproj -c Release
+        run: |
+          dotnet run --project unity/Tests/Domain/RealmEconomySmoke.csproj -c Release
+          dotnet run --project unity/Tests/Crafting/CraftingSmoke.csproj -c Release
       - name: Server HTTP, persistent NPC ticks and atomic transactions
         working-directory: unity/server
         run: python3 -m unittest -v test_economy.py
+      - name: Signed mobile release policy
+        run: python3 unity/Tools/test_mobile_release.py

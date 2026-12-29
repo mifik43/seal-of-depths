@@ -18,6 +18,7 @@ namespace SealUnity
         [Serializable] public sealed class Listing {public string id,seller,item,kind,house,bidder,status,category;public int qty,price,buyout,high_bid,minimum_bid;public long expires;}
         [Serializable] public sealed class Offer {public string id,sender,target,status;public int offered_gold,requested_gold;public long expires;public Stack[] offered_stacks,requested_stacks;}
         [Serializable] public sealed class Merchant {public string id;public Stack[] stacks,price_table;}
+        [Serializable] public sealed class Contract {public string id,requester,requester_name,item,fulfiller,status,title;public int qty,reward;public long created,expires;public bool mine;}
         [Serializable] public sealed class History {public string item,house;public int qty,price,seller_fee,buyer_fee;public long sold_at;}
         [Serializable] public sealed class WorldEvent {public int tick;public string actor,action,detail;}
         [Serializable] sealed class Auth {public string username,password;}
@@ -32,6 +33,8 @@ namespace SealUnity
         [Serializable] sealed class CatalogResponse{public CatalogItem[] items;}
         [Serializable] sealed class WorldResponse {public int tick;public WorldEvent[] events;}
         [Serializable] sealed class ListingCreate {public string request_id,item,kind,house;public int qty,price,duration_hours,buyout;}
+        [Serializable] sealed class ContractResponse {public Contract[] contracts;}
+        [Serializable] sealed class ContractCreate {public string request_id,item;public int qty,reward,duration_hours;}
         [Serializable] sealed class IdRequest {public string request_id,id;}
         [Serializable] sealed class BidRequest {public string request_id,id;public int amount;}
         [Serializable] sealed class StockRequest {public string request_id,merchant,item;public int qty;}
@@ -41,6 +44,7 @@ namespace SealUnity
         public Account Me{get;private set;}
         public Listing[] Listings{get;private set;}=Array.Empty<Listing>();
         public Offer[] Offers{get;private set;}=Array.Empty<Offer>();
+        public Contract[] Contracts{get;private set;}=Array.Empty<Contract>();
         public Player[] Players{get;private set;}=Array.Empty<Player>();
         public Merchant[] Markets{get;private set;}=Array.Empty<Merchant>();
         public History[] Prices{get;private set;}=Array.Empty<History>();
@@ -49,6 +53,9 @@ namespace SealUnity
         public int House{get;private set;}
         public string Status{get;private set;}="Сервер торговли ещё не подключён.";
         string root,token,pendingPath,pendingBody;
+        float heartbeat;
+        void Update(){if(!Connected){heartbeat=0;return;}heartbeat+=Time.unscaledDeltaTime;if(heartbeat>=60&&!Busy&&!Uncertain){heartbeat=0;StartCoroutine(Heartbeat());}}
+        IEnumerator Heartbeat(){Busy=true;yield return Request("world",null,true,(s,_)=>{if(s!=null)Events=Parse<WorldResponse>(s)?.events??Array.Empty<WorldEvent>();});Busy=false;}
         public bool Connected=>!string.IsNullOrEmpty(token);
         public bool Busy{get;private set;}
         public bool Uncertain=>pendingBody!=null;
@@ -88,13 +95,14 @@ namespace SealUnity
             if(Catalog.Length==0)yield return Request("catalog",null,true,(s,_)=>{if(s!=null)Catalog=Parse<CatalogResponse>(s)?.items??Array.Empty<CatalogItem>();});
             yield return Request("listings?house="+Houses[House],null,true,(s,_)=>{if(s!=null)Listings=Parse<ListingResponse>(s)?.listings??Array.Empty<Listing>();});
             yield return Request("offers",null,true,(s,_)=>{if(s!=null)Offers=Parse<OfferResponse>(s)?.offers??Array.Empty<Offer>();});
+            yield return Request("contracts",null,true,(s,_)=>{if(s!=null)Contracts=Parse<ContractResponse>(s)?.contracts??Array.Empty<Contract>();});
             yield return Request("players",null,true,(s,_)=>{if(s!=null)Players=Parse<PlayerResponse>(s)?.players??Array.Empty<Player>();});
             yield return Request("merchants",null,true,(s,_)=>{if(s!=null)Markets=Parse<MerchantResponse>(s)?.merchants??Array.Empty<Merchant>();});
             yield return Request("history?house="+Houses[House],null,true,(s,_)=>{if(s!=null)Prices=Parse<HistoryResponse>(s)?.history??Array.Empty<History>();});
             yield return Request("world",null,true,(s,_)=>{if(s!=null)Events=Parse<WorldResponse>(s)?.events??Array.Empty<WorldEvent>();});
         }
         public void Logout(){if(!Busy&&Connected)StartCoroutine(LogoutRoutine());}
-        void ClearSession(){token=null;Me=null;pendingPath=pendingBody=null;Listings=Array.Empty<Listing>();Offers=Array.Empty<Offer>();Players=Array.Empty<Player>();Markets=Array.Empty<Merchant>();Prices=Array.Empty<History>();Events=Array.Empty<WorldEvent>();Catalog=Array.Empty<CatalogItem>();}
+        void ClearSession(){token=null;Me=null;pendingPath=pendingBody=null;Listings=Array.Empty<Listing>();Offers=Array.Empty<Offer>();Contracts=Array.Empty<Contract>();Players=Array.Empty<Player>();Markets=Array.Empty<Merchant>();Prices=Array.Empty<History>();Events=Array.Empty<WorldEvent>();Catalog=Array.Empty<CatalogItem>();}
         IEnumerator LogoutRoutine(){Busy=true;bool revoked=false;yield return Request("logout","{}",true,(s,_)=>revoked=s!=null);ClearSession();Status=revoked?"Сеанс закрыт сервером.":"Выход на телефоне; отзыв серверного токена не подтверждён.";Busy=false;}
         IEnumerator Request(string path,string body,bool auth,Action<string,bool> done)
         {
@@ -124,6 +132,8 @@ namespace SealUnity
             else if(action=="buy"||action=="cancel")Mutate("listings/"+action,JsonUtility.ToJson(new IdRequest{request_id=RequestId(),id=id}));
         }
         public void StockAction(string merchant,string item,int qty,bool buy)=>Mutate("merchants/"+(buy?"buy":"sell"),JsonUtility.ToJson(new StockRequest{request_id=RequestId(),merchant=merchant,item=item,qty=qty}));
+        public void CreateContract(string item,int qty,int reward,int hours)=>Mutate("contracts/create",JsonUtility.ToJson(new ContractCreate{request_id=RequestId(),item=item,qty=qty,reward=reward,duration_hours=hours}));
+        public void ContractAction(string id,bool fulfill)=>Mutate("contracts/"+(fulfill?"fulfill":"cancel"),JsonUtility.ToJson(new IdRequest{request_id=RequestId(),id=id}));
         public void OfferAction(string id,bool accept)=>Mutate("offers/"+(accept?"accept":"cancel"),JsonUtility.ToJson(new IdRequest{request_id=RequestId(),id=id}));
         public void CreateOffer(string target,string give,int giveQty,int giveGold,string want,int wantQty,int wantGold)
         {

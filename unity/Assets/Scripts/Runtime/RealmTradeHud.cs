@@ -12,7 +12,7 @@ namespace SealUnity
         public DemoBootstrap Game;
         public RealmMarketClient Client;
         public bool Open{get;private set;}
-        bool online,selling,inventoryOnly,auction=true;
+        bool online,selling,inventoryOnly,contractCreate,auction=true;
         float blockedUntil;
         public bool InputBlocked=>Open||Time.unscaledTime<blockedUntil;
         string npcId,selected,endpoint="",username="",password="",number="1",price="20",buyout="0";
@@ -112,7 +112,7 @@ namespace SealUnity
             if(npc==null||npc.Travelling||npc.Location!=Game.LocalRealm){GUI.Label(new Rect(12,58,W-24,80),"Этот ремесленник сейчас в пути.",text);return;}
             Btn(new Rect(12,47,W*.23f,45),"Купить",()=>{selling=false;selected=null;page=0;},!selling);
             Btn(new Rect(17+W*.23f,47,W*.23f,45),"Продать",()=>{selling=true;selected=null;page=0;},selling);
-            Btn(new Rect(W*.51f,47,W*.27f,45),"Общий рынок",ShowOnline);
+            Btn(new Rect(W*.51f,47,W*.27f,45),"Мастерская",()=>{Close();Game.CraftHud.Show(npcId);});
             GUI.Label(new Rect(W*.79f,55,W*.20f,36),"◈ "+Game.Progress.Gold,text);
             var stock=selling?Game.Progress.Inventory.Where(x=>x.Value>0).ToArray():npc.Stock.Where(x=>x.Value>0).ToArray();
             List(stock.Select(x=>NameOf(x.Key)+" ×"+x.Value).ToArray(),k=>{selected=stock[k].Key;qty=1;});
@@ -145,7 +145,7 @@ namespace SealUnity
                 Btn(new Rect(x+loginWidth*.52f,226,loginWidth*.48f,48),"Регистрация",()=>{Client.Connect(endpoint,username,password,true);password="";});
                 GUI.Label(new Rect(x,280,loginWidth,60),Client.Status,text);return;
             }
-            string[] tabs={"Лоты","Выставить","Обмен","Предложить","Лавки","Цены","Мир"};
+            string[] tabs={"Лоты","Выставить","Обмен","Предложить","Лавки","Цены","Мир","Заказы"};
             float tw=(W-20)/tabs.Length;
             for(int i=0;i<tabs.Length;i++){int j=i;Btn(new Rect(10+i*tw,43,tw-3,45),tabs[i],()=>{tab=j;page=0;selected=null;},tab==i);}
             GUI.Label(new Rect(10,H-111,W*.49f,54),"Серверные марки: "+(Client.Me?.gold??0)+"\n"+Client.Status,text);
@@ -218,9 +218,28 @@ namespace SealUnity
                     float bh=120f*prices[i].price/Mathf.Max(1,max);float bw=(rw-4)/prices.Length;
                     GUI.DrawTexture(new Rect(x0+i*bw,264-bh,bw-2,bh),Texture2D.whiteTexture);GUI.color=previous;
                 }
-            }else{
+            }else if(tab==6){
                 var e=Client.Events;List(e.Select(v=>v.actor+" · "+v.action).ToArray(),i=>selected=i.ToString());
                 int idx=Num(selected,0,Mathf.Max(0,e.Length-1));if(e.Length>0)GUI.Label(new Rect(x0,104,rw,145),e[idx].detail,text);
+            }
+            if(tab==7){
+                var orders=Client.Contracts;
+                if(!contractCreate){
+                    List(orders.Select(o=>NameOf(o.item)+" ×"+o.qty+" · "+o.reward+" · "+o.status).ToArray(),i=>selected=orders[i].id);
+                    Btn(new Rect(x0,99,rw,43),"Создать заказ",()=>{contractCreate=true;selected=null;page=0;});
+                    var contract=orders.FirstOrDefault(v=>v.id==selected);
+                    if(contract!=null){
+                        GUI.Label(new Rect(x0,146,rw,75),contract.requester_name+" · "+NameOf(contract.item)+" ×"+contract.qty+" · награда "+contract.reward,text);
+                        if(contract.status=="open")Btn(new Rect(x0,223,rw,47),contract.mine?"Отменить заказ":"Сдать материалы",()=>Client.ContractAction(contract.id,!contract.mine),true);
+                    }
+                }else{
+                    var catalog=Client.Catalog;List(catalog.Select(v=>NameOf(v.id)).ToArray(),i=>selected=catalog[i].id);
+                    Btn(new Rect(x0,99,rw,43),"К списку заказов",()=>{contractCreate=false;selected=null;page=0;});
+                    GUI.Label(new Rect(x0,146,rw,30),NameOf(selected),title);
+                    Field(new Rect(x0,178,rw*.48f,43),"Кол-во",number,v=>number=v,false,true);
+                    Field(new Rect(x0+rw*.52f,178,rw*.48f,43),"Награда",price,v=>price=v,false,true);
+                    Btn(new Rect(x0,225,rw,47),"Выдать заказ · резерв награды",()=>{if(selected!=null)Client.CreateContract(selected,Num(number,1,1000),Num(price,1,1000000000),24);},true);
+                }
             }
             Btn(new Rect(x0,H-47,rw*.49f,42),Client.Uncertain?"Повторить запрос":"Обновить",()=>{if(Client.Uncertain)Client.Retry();else Client.Refresh();});
             Btn(new Rect(x0+rw*.51f,H-47,rw*.49f,42),"Выйти",Client.Logout);

@@ -8,15 +8,43 @@ namespace SealUnity
     {
         public RealmCharacter Character {get;private set;}
         public Dictionary<string,int> Inventory {get;}=new Dictionary<string,int>();
+        public PlayerCrafting Crafting {get;}=new PlayerCrafting();
+        public bool LearnCraft(RealmProfession profession,RealmEconomy economy,string trainer,Kingdom at)
+        {int gold=Gold;if(!Crafting.TryLearn(profession,economy,trainer,at,ref gold))return false;Gold=gold;return true;}
+        public bool CraftItem(string recipe,out CraftResult result)
+        {
+            result=null;var r=System.Linq.Enumerable.FirstOrDefault(RealmEconomy.Recipes,v=>v.Id==recipe);
+            if(r==null)return false;
+            foreach(var need in r.Need)if(IsEquipped(need.Key)&&Inventory.TryGetValue(need.Key,out int n)&&n<=need.Value)return false;
+            int gold=Gold;if(!Crafting.TryCraft(recipe,Inventory,ref gold,out result))return false;Gold=gold;return true;
+        }
+        public bool CraftBuyTool(CraftTool tool){int gold=Gold;if(!Crafting.TryBuyTool(tool,ref gold))return false;Gold=gold;return true;}
+        public bool CraftRepairTool(CraftTool tool){int gold=Gold;if(!Crafting.TryRepairTool(tool,Inventory,ref gold))return false;Gold=gold;return true;}
+        public bool CraftUpgrade(string item){int gold=Gold;if(!Crafting.TryUpgradeGear(item,Inventory,ref gold))return false;Gold=gold;return true;}
+        public bool CraftRepair(string item){int gold=Gold;if(!Crafting.TryRepairGear(item,Inventory,ref gold))return false;Gold=gold;return true;}
+        public bool CraftEnchant(string item,CraftElement element){int gold=Gold;if(!Crafting.TryEnchantGear(item,element,Inventory,ref gold))return false;Gold=gold;return true;}
+        public bool UpgradeWing(){int gold=Gold;if(Character==null||!Crafting.TryUpgradeWings(Character.Origin,Character.Wings,Inventory,ref gold))return false;Gold=gold;return true;}
+        public bool RepairWing(){int gold=Gold;if(Character==null||!Crafting.TryRepairWings(Character.Wings,Inventory,ref gold))return false;Gold=gold;return true;}
+        public bool UpgradeAir(){int gold=Gold;if(!Crafting.TryUpgradeAirGear(Inventory,ref gold))return false;Gold=gold;return true;}
+        public bool RepairAir(){int gold=Gold;if(!Crafting.TryRepairAirGear(Inventory,ref gold))return false;Gold=gold;return true;}
+        public int ApplyDeath(){int loss=RealmCombatRules.DeathXpLoss(Xp,XpGoal);Xp-=loss;Crafting.WearGear(EquippedArmor,Inventory,6);Crafting.WearGear(EquippedWeapon,Inventory,4);return loss;}
+        public Dictionary<string,int> DropCorpse()
+        {
+            var result=new Dictionary<string,int>();foreach(var pair in new List<KeyValuePair<string,int>>(Inventory)){
+                if(!RealmEconomy.Catalog.TryGetValue(pair.Key,out var item)||!item.Tradable||item.Attack>0||item.Defense>0)continue;
+                result[pair.Key]=pair.Value;Inventory.Remove(pair.Key);
+            }
+            return result;
+        }
         public bool Buy(RealmEconomy world,string npc,Kingdom k,string item,int qty,int reputation)
         {int gold=Gold;if(!world.TryBuy(npc,k,item,qty,Inventory,ref gold,reputation))return false;Gold=gold;return true;}
         public bool Sell(RealmEconomy world,string npc,Kingdom k,string item,int qty)
-        {if(IsEquipped(item)&&Inventory.TryGetValue(item,out int n)&&qty>=n)return false;int gold=Gold;if(!world.TrySell(npc,k,item,qty,Inventory,ref gold))return false;Gold=gold;return true;}
+        {if(IsEquipped(item)&&Inventory.TryGetValue(item,out int n)&&qty>=n)return false;int gold=Gold;if(!world.TrySell(npc,k,item,qty,Inventory,ref gold))return false;Gold=gold;Crafting.ForgetMissingGear(Inventory);return true;}
         public string EquippedWeapon{get;private set;}
         public string EquippedArmor{get;private set;}
         public bool IsEquipped(string item)=>!string.IsNullOrEmpty(item)&&(EquippedWeapon==item||EquippedArmor==item);
-        public int EquipmentAttack=>EquippedWeapon!=null&&RealmEconomy.Catalog.TryGetValue(EquippedWeapon,out var w)?w.Attack:0;
-        public int EquipmentDefense=>EquippedArmor!=null&&RealmEconomy.Catalog.TryGetValue(EquippedArmor,out var a)?a.Defense:0;
+        public int EquipmentAttack=>Crafting.EffectiveAttack(EquippedWeapon,Inventory);
+        public int EquipmentDefense=>Crafting.EffectiveDefense(EquippedArmor,Inventory);
         public bool ApplyItem(string item)
         {
             if(!Inventory.TryGetValue(item,out int n)||n<=0||!RealmEconomy.Catalog.TryGetValue(item,out var entry))return false;
@@ -29,10 +57,10 @@ namespace SealUnity
         {int gold=Gold;if(!RealmEconomy.TryGrantReward(Inventory,ref gold,stock,0))return false;Gold=gold;return true;}
         public bool Enlisted {get;private set;}
         public bool Enlist(Kingdom k){if(Character==null||k!=Character.Origin||Enlisted)return false;Enlisted=true;Reward(10,15);return true;}
-        public bool Choose(RealmCharacter c){if(c==null||Character!=null)return false;Character=c;GrantMaterials(new Dictionary<string,int>{{"leather",3},{"wood",3},{"herbs",3}});Restore();return true;}
+        public bool Choose(RealmCharacter c){if(c==null||Character!=null)return false;Character=c;Crafting.SyncWing(c.Wings);GrantMaterials(new Dictionary<string,int>{{"leather",3},{"wood",3},{"herbs",3}});Restore();return true;}
         public bool BuyWings(WingKind wing){
             if(Character==null||(int)wing<=(int)Character.Wings||!RealmRules.CanFly(Character.Origin,wing)||Gold<RealmRules.WingPrice(wing))return false;
-            if(!Character.Equip(wing))return false;Gold-=RealmRules.WingPrice(wing);return true;
+            if(!Character.Equip(wing))return false;Gold-=RealmRules.WingPrice(wing);Crafting.SyncWing(wing);return true;
         }
         public bool Accepted { get; private set; }
         public bool SealFound { get; private set; }

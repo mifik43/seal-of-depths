@@ -24,23 +24,44 @@ namespace SealUnity
         RealmWings wings;
         GameObject avatarWeapon;
         public float Air {get;private set;}=60;
-        public float MaxAir=>Game.Progress.Character!=null?RealmRules.Breath(Game.Progress.Character.Origin):60;
+        public float MaxAir=>Game.Progress.Character!=null?RealmRules.Breath(Game.Progress.Character.Origin)+Game.Progress.Crafting.AirBreathBonus:60;
         public bool Flying{get;private set;}
         public bool Swimming{get;private set;}
-        float flightHeight,airTick,creationInputBlockUntil;
+        float flightHeight,swimHeight,airTick,creationInputBlockUntil,flightWear,airWear;
+        bool landing;
+        int ascendFinger=-1,descendFinger=-1;
+        public bool CanAdjustHeight=>Game.Progress.Character!=null&&(Game.InWater?RealmRules.CanSwim(Game.Progress.Character.Origin):Game.CanFlyHere&&Game.Progress.Crafting.WingLift(Game.Progress.Character.Origin,Game.Progress.Character.Wings)>0);
+        public string HeightCaption=>Game.InWater?"Глубина "+Mathf.Max(0,4.2f-transform.position.y).ToString("0.0")+" м":"Высота "+Mathf.Max(0,transform.position.y).ToString("0.0")+" м";
+        float FloorHeight()=>Game.Area==DemoArea.Forest?ImperialFrontier.Height(transform.position.x-200,transform.position.z):Game.Area==DemoArea.Town?DemoWorld.Height(transform.position.x,transform.position.z):0;
+        float MaxFlightHeight=>Game.Area==DemoArea.Town||Game.Area==DemoArea.Forest?3f:Game.IsMinorTown?5f:12f;
+        public void ClearInput(){moveFinger=lookFinger=attackFinger=ascendFinger=descendFinger=-1;moveVector=Vector2.zero;}
+        void VerticalCommand(int direction,float step)
+        {
+            if(direction==0||!CanAdjustHeight)return;
+            if(Game.InWater){
+                if(!Swimming){Swimming=true;swimHeight=Mathf.Clamp(transform.position.y,.13f,4.8f);}
+                swimHeight=Mathf.Clamp(swimHeight+direction*step,.13f,4.8f);
+            }else{
+                if(!Flying&&direction>0){ToggleTravel();if(!Flying)return;}
+                if(!Flying)return;
+                landing=false;flightHeight=Mathf.Clamp(flightHeight+direction*step,FloorHeight()+.13f,MaxFlightHeight);
+                if(direction<0&&flightHeight<=FloorHeight()+.18f)landing=true;
+            }
+        }
         public void RefillAir(){Air=MaxAir;airTick=0;}
-        public string TravelAction=>Game.InWater?(Swimming?"Нырнуть":"Всплыть"):(Flying?"Сесть":"Взлететь");
+        public string TravelAction=>Game.InWater?(Swimming?"На дно":"Плыть"):(Flying?"Сесть":"Взлететь");
         public void ToggleTravel()
         {
             var c=Game.Progress.Character;if(c==null)return;
             if(Game.InWater){
                 if(!RealmRules.CanSwim(c.Origin)){Game.SetMessage("Жители Глубин ходят по дну. Ищи воздушный источник.");return;}
-                Swimming=!Swimming;return;
+                Swimming=!Swimming;swimHeight=Mathf.Clamp(transform.position.y,.13f,4.8f);return;
             }
-            if(Flying){Flying=false;vertical=0;return;}
+            if(Flying){landing=true;flightHeight=FloorHeight()+.13f;return;}
             if(!Game.CanFlyHere){Game.SetMessage("Здесь полёт невозможен.");return;}
-            if(!RealmRules.CanFly(c.Origin,c.Wings)){Game.SetMessage("Нужны крылья достаточной подъёмной силы.");return;}
-            Flying=true;flightHeight=Mathf.Min(3.2f,transform.position.y+2.7f);vertical=0;
+            if(Game.Progress.Crafting.WingLift(c.Origin,c.Wings)<=0){Game.SetMessage("Нужны крылья достаточной подъёмной силы.");return;}
+            if(Stamina<10){Game.SetMessage("Мало сил для взлёта.");return;}
+            Flying=true;landing=false;flightHeight=Mathf.Min(MaxFlightHeight,transform.position.y+1.6f*Game.Progress.Crafting.WingLift(c.Origin,c.Wings));vertical=0;
         }
         public void ApplyCharacter(RealmCharacter c)
         {
@@ -150,11 +171,11 @@ namespace SealUnity
         public void Teleport(Vector3 at,float yaw)
         {
             Body.enabled=false;transform.SetPositionAndRotation(at,Quaternion.Euler(0,yaw,0));Body.enabled=true;
-            vertical=0;speed=0;guard=dodge=0;Flying=Swimming=false;RefillAir();Pitch=0;moveFinger=lookFinger=attackFinger=-1;moveVector=Vector2.zero;NearEnemy=null;ApplyCamera();Target=null;
+            vertical=0;speed=0;guard=dodge=0;Flying=Swimming=landing=false;RefillAir();Pitch=0;ClearInput();NearEnemy=null;ApplyCamera();Target=null;
         }
         void Update()
         {
-            if(Game==null||Body==null||Eyes==null||Game.CreationOpen||Time.unscaledTime<creationInputBlockUntil)return;
+            if(Game==null||Body==null||Eyes==null||Game.CreationOpen||Game.MainMenu!=null&&Game.MainMenu.InputBlocked||Time.unscaledTime<creationInputBlockUntil)return;
             TouchMode=TouchMode || Input.touchCount>0;
             attackCooldown=Mathf.Max(0,attackCooldown-Time.deltaTime);
             guard=Mathf.Max(0,guard-Time.deltaTime);dodge=Mathf.Max(0,dodge-Time.deltaTime);
@@ -168,6 +189,7 @@ namespace SealUnity
             Vector2 look=Vector2.zero; bool usePressed=!paused&&Input.GetKeyDown(KeyCode.E);
             if(!TouchMode&&!paused&&Cursor.lockState==CursorLockMode.Locked)look=new Vector2(Input.GetAxisRaw("Mouse X"),Input.GetAxisRaw("Mouse Y"))*2.15f;
             if(TouchMode)HandleTouch(ref movement,ref look,ref usePressed);
+            if(!Game.Hud.MenuOpen){int rise=(ascendFinger>=0||Input.GetKey(KeyCode.PageUp)?1:0)-(descendFinger>=0||Input.GetKey(KeyCode.PageDown)?1:0);VerticalCommand(rise,Time.deltaTime*2.7f);}
             if(!Game.Hud.MenuOpen){
                 if(mouseDown&&alreadyLocked)Attack(false);
                 if(Input.GetKeyDown(KeyCode.Q))Attack(true);
@@ -181,15 +203,22 @@ namespace SealUnity
             movement=Vector2.ClampMagnitude(movement,1);
             Running=movement.sqrMagnitude>.01f && Stamina>3 && (Input.GetKey(KeyCode.LeftShift)||Input.GetKey(KeyCode.RightShift)||(TouchMode&&movement.magnitude>.95f));
             float wanted=Running?6.0f:3.3f;
-            if(Flying)wanted*=1.24f;
+            if(Game.Progress.Character.Class==RealmClass.Tank)wanted*=.86f;
+            if(Game.Progress.Character.Class==RealmClass.Duelist)wanted*=1.08f;
+            if(Flying)wanted*=1.24f*Game.Progress.Crafting.WingLift(Game.Progress.Character.Origin,Game.Progress.Character.Wings);
             if(Game.InWater)wanted*=Game.Progress.Character.Origin==Kingdom.Water?.92f:.72f;
-            Stamina=Mathf.Clamp(Stamina+Time.deltaTime*(Running?-19f:13f),0,100);
+            if(Flying){
+                var craft=Game.Progress.Crafting;var w=Game.Progress.Character.Wings;
+                Stamina=Mathf.Max(0,Stamina-Time.deltaTime*(8f-.8f*(craft.WingGear(w)?.Upgrade??0)));
+                flightWear+=Time.deltaTime;if(flightWear>15){flightWear=0;craft.WearWings(w);}
+                if(Stamina<=0||craft.WingLift(Game.Progress.Character.Origin,w)<=0){Flying=false;vertical=0;Game.SetMessage("Крылья устали. Посадка.");}
+            }else Stamina=Mathf.Clamp(Stamina+Time.deltaTime*(Running?-19f:13f),0,100);
             speed=Mathf.MoveTowards(speed,wanted*movement.magnitude,Time.deltaTime*14f);
             if(Body.isGrounded&&vertical<0)vertical=-1.8f;
             vertical=Mathf.Max(-30,vertical-18f*Time.deltaTime);
             if(!Game.CanFlyHere)Flying=false;
-            if(Flying)vertical=Mathf.Clamp((flightHeight-transform.position.y)*3,-3,3);
-            if(Game.InWater&&Swimming)vertical=Mathf.Clamp((4.8f-transform.position.y)*2,-2.5f,2.5f);
+            if(Flying){vertical=Mathf.Clamp((flightHeight-transform.position.y)*3,-3,3);if(landing&&(transform.position.y<=FloorHeight()+.22f||Body.isGrounded&&vertical<=0)){Flying=false;landing=false;vertical=-1.8f;}}
+            if(Game.InWater&&Swimming){vertical=Mathf.Clamp((swimHeight-transform.position.y)*2,-2.5f,2.5f);if(swimHeight<=.15f&&transform.position.y<.24f){Swimming=false;vertical=-1.8f;}}
             if(!Game.InWater)Swimming=false;
             if(wings)wings.Flying=Flying;
             Vector3 direction=Tactical?Quaternion.Euler(0,orbit,0)*new Vector3(movement.x,0,movement.y):transform.right*movement.x+transform.forward*movement.y;
@@ -199,6 +228,7 @@ namespace SealUnity
             if(transform.position.y<-9)Game.ResetLocation();
             if(Game.InWater&&transform.position.y<4.2f){
                 Air=Mathf.Max(0,Air-Time.deltaTime);
+                airWear+=Time.deltaTime;if(airWear>25){airWear=0;Game.Progress.Crafting.WearAirGear();Air=Mathf.Min(Air,MaxAir);}
                 if(Air<=0){airTick+=Time.deltaTime;if(airTick>1){airTick=0;Game.Drown();}}
             }else RefillAir();
             swing=Mathf.Max(0,swing-Time.deltaTime);
@@ -224,11 +254,17 @@ namespace SealUnity
                 if(touch.phase==TouchPhase.Began)
                 {
                     var action=Game.Hud.TouchHit(pos);
-                    if(action!=HudAction.None){Game.Hud.Dispatch(action);if(action==HudAction.Attack&&!Game.Hud.MenuOpen)attackFinger=touch.fingerId;continue;}
+                    if(action!=HudAction.None){
+                        if(action==HudAction.Ascend){ascendFinger=touch.fingerId;VerticalCommand(1,.22f);}
+                        else if(action==HudAction.Descend){descendFinger=touch.fingerId;VerticalCommand(-1,.22f);}
+                        else{Game.Hud.Dispatch(action);if(action==HudAction.Attack&&!Game.Hud.MenuOpen)attackFinger=touch.fingerId;}
+                        continue;
+                    }
                     if(Game.Hud.MenuOpen)continue;
                     if((Game.Hud.InJoystick(pos)||pos.x<Screen.width*.40f)&&moveFinger<0){moveFinger=touch.fingerId;moveOrigin=pos;moveVector=Vector2.zero;}
                     else if(lookFinger<0)lookFinger=touch.fingerId;
                 }
+                if(touch.fingerId==ascendFinger||touch.fingerId==descendFinger){if(touch.phase==TouchPhase.Ended||touch.phase==TouchPhase.Canceled){if(touch.fingerId==ascendFinger)ascendFinger=-1;else descendFinger=-1;}continue;}
                 if(touch.fingerId==attackFinger){if(touch.phase==TouchPhase.Ended||touch.phase==TouchPhase.Canceled)attackFinger=-1;continue;}
                 if(touch.fingerId==moveFinger)
                 {
@@ -276,17 +312,17 @@ namespace SealUnity
             if(!magic&&Stamina<cost)return;
             if(magic&&!Game.Progress.SpendMana(12)){Game.SetMessage("Мало маны.");return;}
             if(!magic)Stamina=Mathf.Max(0,Stamina-cost);
-            attackCooldown=magic ? .8f : (Game.Progress.Character?.Class==RealmClass.Duelist ? .32f : .48f);swing=.35f;guard=0;
+            attackCooldown=RealmCombatRules.AttackCooldown(Game.Progress.Character.Agility,Game.Progress.Character.Class==RealmClass.Duelist,magic);swing=.35f;guard=0;
             Game.Attack(magic);
         }
         public void Guard(){if(Stamina>=8&&!Dodging){Stamina-=8;guard=1.5f;}}
         public void Dodge()
         {
-            if(Stamina<20||Dodging)return;
-            Stamina-=20;guard=0;dodge=.27f;
+            float cost=RealmCombatRules.DodgeCost(Game.Progress.Character.Agility);if(Stamina<cost||Dodging)return;
+            Stamina-=cost;guard=0;dodge=RealmCombatRules.DodgeDuration(Game.Progress.Character.Agility);
             dodgeDirection=moveVector.sqrMagnitude>.04f?(Tactical?Quaternion.Euler(0,orbit,0)*new Vector3(moveVector.x,0,moveVector.y):transform.right*moveVector.x+transform.forward*moveVector.y).normalized:-transform.forward;
         }
-        void OnDisable(){Cursor.lockState=CursorLockMode.None;moveFinger=lookFinger=attackFinger=-1;moveVector=Vector2.zero;}
-        void OnApplicationFocus(bool focused){if(!focused){moveFinger=lookFinger=attackFinger=-1;moveVector=Vector2.zero;}}
+        void OnDisable(){Cursor.lockState=CursorLockMode.None;ClearInput();}
+        void OnApplicationFocus(bool focused){if(!focused)ClearInput();}
     }
 }

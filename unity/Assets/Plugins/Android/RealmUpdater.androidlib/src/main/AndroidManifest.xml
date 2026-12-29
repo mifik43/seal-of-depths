@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.INSTALL_PACKAGE" />
+            <data android:mimeType="application/vnd.android.package-archive" />
+        </intent>
+    </queries>
+    <application>
+        <provider android:name="com.sealofdepths.updater.UpdateProvider"
+                  android:authorities="${applicationId}.realm-update"
+                  android:exported="false"
+                  android:grantUriPermissions="true" />
+    </application>
+</manifest>

@@ -1,0 +1,2 @@
+-keep public class com.sealofdepths.updater.RealmUpdater { public static *; }
+-keep public class com.sealofdepths.updater.UpdateProvider { *; }
