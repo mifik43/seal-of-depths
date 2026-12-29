@@ -34,7 +34,7 @@ namespace SealUnity
             enemies.Add(DemoEnemy.Create(this,palette,SceneWorld.Ruins.transform,new Vector3(3.0f,0,3.8f),false));
             guardian=DemoEnemy.Create(this,palette,SceneWorld.Ruins.transform,new Vector3(0,0,6.1f),true);enemies.Add(guardian);
             Enter(false);
-            ApplyQuality(Application.isMobilePlatform?0:1);
+            ApplyQuality(1);
         }
         public void Interact(DemoInteractable item)
         {
@@ -141,11 +141,11 @@ namespace SealUnity
                 RenderSettings.fogColor=new Color(.10f,.13f,.19f);RenderSettings.fogDensity=.029f;
             }else{
                 RenderSettings.skybox=palette.sky;Hero.Eyes.clearFlags=CameraClearFlags.Skybox;
-                RenderSettings.ambientSkyColor=new Color(.56f,.64f,.75f);
+                RenderSettings.ambientSkyColor=new Color(.64f,.72f,.88f);
                 RenderSettings.ambientEquatorColor=new Color(.38f,.43f,.43f);
                 RenderSettings.ambientGroundColor=new Color(.22f,.20f,.15f);
                 RenderSettings.ambientIntensity=1f;RenderSettings.fog=true;
-                RenderSettings.fogColor=new Color(.57f,.62f,.65f);RenderSettings.fogDensity=.0075f;
+                RenderSettings.fogColor=new Color(.60f,.70f,.80f);RenderSettings.fogDensity=.0075f;
             }
             RenderSettings.fogMode=FogMode.ExponentialSquared;Physics.SyncTransforms();ResetLocation();
         }

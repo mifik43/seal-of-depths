@@ -14,9 +14,9 @@ namespace SealUnity
         public bool WindingUp => windup>0;
         DemoBootstrap game;
         CharacterController body;
-        Transform rig,arm,legA,legB;
+        Transform rig,arm,offArm,legA,legB,kneeA,kneeB,coat;
         Vector3 home;
-        float age,windup,cooldown,stagger,fall,gravity;
+        float age,windup,cooldown,stagger,fall,gravity,stridePhase,walkBlend,strikePose;
         public static DemoEnemy Create(DemoBootstrap game,DemoPalette p,Transform zone,Vector3 position,bool boss)
         {
             var n=Geometry.Group(boss?"Moonstone guardian":"Crypt sentinel",zone,position);
@@ -26,27 +26,27 @@ namespace SealUnity
             e.rig=Geometry.Group("Armoured enemy rig",n.transform,Vector3.zero).transform;
             if(boss)e.rig.localScale=Vector3.one*1.25f;
             var r=e.rig;
-            Geometry.MeshObject("Overlapping armour cuirass",r,new Vector3(0,.84f,0),Geometry.Lathe("Forged torso",new[]{new Vector2(.18f,0),new Vector2(.26f,.12f),new Vector2(.23f,.25f),new Vector2(.32f,.52f),new Vector2(.23f,.62f)},24),p.steel);
-            Geometry.Ball("Helmet",r,new Vector3(0,1.66f,0),new Vector3(.38f,.43f,.37f),p.steel);
-            Geometry.Box("Visor slit",r,new Vector3(0,1.67f,.18f),new Vector3(.24f,.045f,.035f),p.dark);
-            Geometry.Ball("Spectral eyes",r,new Vector3(0,1.67f,.205f),new Vector3(.19f,.032f,.018f),p.glow);
-            Geometry.Cylinder("Belt",r,new Vector3(0,.96f,0),.24f,.11f,p.leather);
-            Geometry.Box("Crest",r,new Vector3(0,1.23f,.245f),new Vector3(.16f,.19f,.045f),p.brass);
+            e.coat=ImperialArt.Coat(r,p,boss);
+            ImperialArt.UniformDetails(r,p,boss);
+            ImperialArt.Helmet(r,p,boss);
             for(int i=-1;i<=1;i+=2)
             {
                 var leg=Geometry.Group("Articulated leg",r,new Vector3(i*.15f,.84f,0)).transform;
-                Geometry.Ball("Greave",leg,new Vector3(0,-.39f,0),new Vector3(.22f,.72f,.24f),p.steel);
-                Geometry.Ball("Boot",leg,new Vector3(0,-.73f,.075f),new Vector3(.22f,.20f,.34f),p.leather);
+                Geometry.Ball("Tapered thigh",leg,new Vector3(0,-.17f,0),new Vector3(.23f,.40f,.24f),p.uniformBlue);
+                var knee=Geometry.Group("Knee joint",leg,new Vector3(0,-.36f,0)).transform;
+                Geometry.Ball("Shaped leather gaiter",knee,new Vector3(0,-.19f,0),new Vector3(.18f,.41f,.21f),p.leather);
+                Geometry.Ball("Boot",knee,new Vector3(0,-.39f,.075f),new Vector3(.22f,.17f,.34f),p.leather);
+                if(i<0)e.kneeA=knee;else e.kneeB=knee;
                 var a=Geometry.Group("Articulated arm",r,new Vector3(i*.34f,1.37f,0)).transform;
-                Geometry.Ball("Pauldron",a,Vector3.zero,new Vector3(.27f,.25f,.31f),p.steel);
-                Geometry.Ball("Vambrace",a,new Vector3(0,-.32f,0),new Vector3(.19f,.50f,.20f),p.steel);
+                ImperialArt.Sleeve(a,p,boss);
                 Geometry.Ball("Gauntlet",a,new Vector3(0,-.59f,0),new Vector3(.16f,.20f,.18f),p.leather);
                 if(i==1){
                     e.arm=a;
                     Geometry.Cylinder("Sword grip",a,new Vector3(0,-.57f,.12f),.035f,.25f,p.leather,new Vector3(90,0,0));
                     Geometry.Box("Sword guard",a,new Vector3(0,-.57f,.24f),new Vector3(.25f,.05f,.06f),p.brass);
-                    Geometry.Box("Iron blade",a,new Vector3(0,-.57f,.56f),new Vector3(.07f,.045f,.63f),p.steel);
-                }else Geometry.Ball("Round shield",a,new Vector3(-.05f,-.2f,.17f),new Vector3(.48f,.65f,.14f),p.oak);
+                    var blade=Geometry.MeshObject("Curved cavalry blade",a,new Vector3(0,-.57f,.12f),ImperialArt.Sabre(),p.steel);
+                    blade.transform.localRotation=Quaternion.Euler(90,0,0);
+                }else {e.offArm=a;Geometry.Ball("Rounded shield",a,new Vector3(-.05f,-.2f,.17f),new Vector3(.48f,.65f,.14f),p.oak);}
                 if(i<0)e.legA=leg;else e.legB=leg;
             }
             return e;
@@ -84,10 +84,18 @@ namespace SealUnity
             else if(stagger<=0&&direction.magnitude>(chasing?1.5f:.25f)){walk=chasing?(Boss?2.1f:2.5f):.7f;}
             if(body.isGrounded&&gravity<0)gravity=-1.5f;gravity=Mathf.Max(-15,gravity-18*dt);
             body.Move((direction.normalized*walk+Vector3.up*gravity)*dt);
-            float stride=Mathf.Sin(age*9)*30*(walk>0?1:0);
+            walkBlend=Mathf.MoveTowards(walkBlend,walk>0?1:0,dt*5);
+            stridePhase+=dt*Mathf.Lerp(3,10,Mathf.Clamp01(walk/2.5f));
+            float stride=Mathf.Sin(stridePhase)*31*walkBlend;
             legA.localRotation=Quaternion.Euler(stride,0,0);legB.localRotation=Quaternion.Euler(-stride,0,0);
-            arm.localRotation=Quaternion.Euler(windup>0?-90:cooldown>1.0f?50:0,0,0);
-            rig.localRotation=Quaternion.Euler(stagger>0?-9:0,0,0);
+            kneeA.localRotation=Quaternion.Euler(Mathf.Max(0,-stride)*.95f,0,0);
+            kneeB.localRotation=Quaternion.Euler(Mathf.Max(0,stride)*.95f,0,0);
+            float desired=windup>0?-105:cooldown>(Boss?.92f:1.22f)?64:-stride*.48f;
+            strikePose=Mathf.Lerp(strikePose,desired,1-Mathf.Exp(-dt*(windup>0?9:18)));
+            arm.localRotation=Quaternion.Euler(strikePose,0,-8);
+            offArm.localRotation=Quaternion.Euler(stride*.54f,0,8);
+            coat.localRotation=Quaternion.Euler(-stride*.028f,0,Mathf.Sin(stridePhase)*1.5f*walkBlend);
+            rig.localRotation=Quaternion.Slerp(rig.localRotation,Quaternion.Euler(stagger>0?-9:0,0,Mathf.Sin(stridePhase)*2*walkBlend),1-Mathf.Exp(-dt*12));
         }
     }
 }

@@ -213,6 +213,12 @@ namespace SealUnity.Editor
             m.SetColor("_BaseColor",C(tint));m.SetFloat("_Metallic",metallic);m.SetFloat("_Smoothness",smooth);
             m.enableInstancing=true;EditorUtility.SetDirty(m);return m;
         }
+        static Material Painted(string key,string tint)
+        {
+            var m=MaterialAsset(key,"Seal of Depths/Imperial Cel");
+            m.SetColor("_BaseColor",C(tint));EditorUtility.SetDirty(m);
+            return m;
+        }
         static Material Foliage(string key,string texture,string tint)
         {
             var m=Flat(key,tint,0,.2f);
@@ -248,8 +254,17 @@ namespace SealUnity.Editor
             p.rockPrefab=Model("rock_07");p.barrelPrefab=Model("wine_barrel_01");p.cratePrefab=Model("wooden_crate_01");p.statuePrefab=Model("gothic_statue");
             p.steel=Flat("Steel","#aab8c2",.82f,.62f);p.brass=Flat("Bronze","#ae914f",.67f,.42f);
             p.leather=Flat("Leather","#5e4d3d",.04f,.22f);p.cloth=Flat("Cloth","#97645a",0,.18f);
-            p.skin=Flat("Skin","#ba9276",0,.28f);p.pine=Foliage("Pine","foliage-pine","#b8c5a5");p.leaf=Foliage("Leaf","foliage-broadleaf","#c0cbaa");
+            p.skin=Painted("Skin","#d4a78e");p.pine=Foliage("Pine","foliage-pine","#b8c5a5");p.leaf=Foliage("Leaf","foliage-broadleaf","#c0cbaa");
             p.pale=Flat("Pale ceramic","#cdc1a1",.10f,.42f);p.dark=Flat("Dark iron","#333838",.13f,.24f);
+            p.imperialTeal=Painted("Imperial pastel turquoise","#77b9b1");
+            p.imperialRose=Painted("Imperial rose stucco","#ce9a88");
+            p.ivory=Flat("Ivory carved stucco","#f0e2c6",0,.26f);
+            p.roofTeal=Flat("Painted copper roof","#337d79",.22f,.46f);
+            p.roofRed=Flat("Oxblood roof","#994c4a",.13f,.36f);
+            p.imperialGold=Flat("Worked gold","#e0b766",.48f,.52f);
+            p.uniformBlue=Painted("Midnight blue wool","#304e74");
+            p.imperialRed=Painted("Crimson velvet","#963c58");
+            p.windowBlue=Flat("Blue glass","#4b7797",.19f,.64f);
             p.glow=Flat("Warm glow","#f0bf79",.0f,.35f);
             p.glow.EnableKeyword("_EMISSION");p.glow.SetColor("_EmissionColor",C("#e9a754")*1.30f);EditorUtility.SetDirty(p.glow);
             p.sky=MaterialAsset("Day panorama","Skybox/Panoramic");
@@ -265,7 +280,7 @@ namespace SealUnity.Editor
             profile=ScriptableObject.CreateInstance<VolumeProfile>();AssetDatabase.CreateAsset(profile,path);
             var bloom=profile.Add<Bloom>(true);bloom.intensity.Override(.16f);bloom.threshold.Override(1.05f);bloom.scatter.Override(.63f);
             var tone=profile.Add<Tonemapping>(true);tone.mode.Override(TonemappingMode.ACES);
-            var grade=profile.Add<ColorAdjustments>(true);grade.contrast.Override(7);grade.saturation.Override(-7);grade.postExposure.Override(.15f);
+            var grade=profile.Add<ColorAdjustments>(true);grade.contrast.Override(8);grade.saturation.Override(12);grade.postExposure.Override(.05f);
             var vignette=profile.Add<Vignette>(true);vignette.intensity.Override(.13f);vignette.smoothness.Override(.35f);
             foreach(var c in profile.components)AssetDatabase.AddObjectToAsset(c,profile);
             EditorUtility.SetDirty(profile);AssetDatabase.SaveAssets();

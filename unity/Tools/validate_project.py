@@ -64,5 +64,13 @@ for symbol in ["UniversalRenderPipelineAsset.Create","EditorSceneManager.SaveSce
 boot=(root/"Assets/Scripts/Runtime/DemoBootstrap.cs").read_text()
 for symbol in ["DemoWorld","FirstPersonHero","OpenChest","ToRuins","ToTown"]:
     check(symbol in boot,f"demo runtime wiring {symbol}")
+imperial=(root/"Assets/Scripts/Runtime/ImperialArt.cs").read_text()
+for symbol in ["TailoredMesh","ArchTrim","Mansion","Belfry","LanternPost","Sabre","Helmet"]:
+    check(symbol in imperial,f"imperial visual component {symbol}")
+shader=(root/"Assets/Resources/Shaders/ImperialCel.shader").read_text()
+for symbol in ["UniversalForward","GetMainLight","GetAdditionalLight","MixFog","ShadowCaster","smoothstep"]:
+    check(symbol in shader,f"mobile cel shader structural wiring {symbol}")
+workflow=(root.parent/".github/workflows/unity-build.yml").read_text()
+check("- target: Android" in workflow and "- target: WebGL" not in workflow,"Android-only Unity delivery")
 print(f"STRUCTURE CHECKS: {checks}/{checks} passed; C# syntax parser={'tree-sitter' if parser else 'basic braces only'}")
 print("Unity semantic compilation, Editor tests, player build and GPU rendering NOT executed.")

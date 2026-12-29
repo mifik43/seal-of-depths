@@ -39,13 +39,9 @@ namespace SealUnity
             var weapon=Geometry.Group("View weapon",eyes.transform,new Vector3(.43f,-.41f,.76f));
             var hilt=Geometry.Cylinder("Wound grip",weapon.transform,new Vector3(0,.02f,0),.043f,.27f,palette.leather);
             Geometry.Box("Crossguard",weapon.transform,new Vector3(0,.165f,0),new Vector3(.27f,.05f,.06f),palette.brass);
-            // Actual blade profile; no billboard.
-            var m=Geometry.Make("Forged blade",new System.Collections.Generic.List<Vector3>{
-                new Vector3(-.052f,.18f,0),new Vector3(.052f,.18f,0),new Vector3(.043f,.70f,0),new Vector3(0,.84f,0),new Vector3(-.043f,.70f,0),
-                new Vector3(0,.18f,.024f),new Vector3(0,.70f,.019f)},new System.Collections.Generic.List<Vector2>{
-                Vector2.zero,Vector2.right,new Vector2(1,.8f),new Vector2(.5f,1),new Vector2(0,.8f),new Vector2(.5f,0),new Vector2(.5f,.8f)},
-                new System.Collections.Generic.List<int>{0,4,6,0,6,5,5,6,2,5,2,1,4,3,6,6,3,2,0,1,2,0,2,4,4,2,3});
-            Geometry.MeshObject("Blade",weapon.transform,Vector3.zero,m,palette.steel);
+            Geometry.MeshObject("Curved cavalry sabre",weapon.transform,Vector3.zero,ImperialArt.Sabre(),palette.steel);
+            Geometry.Ball("Gloved sword hand",weapon.transform,new Vector3(0,.025f,-.015f),new Vector3(.15f,.20f,.17f),palette.leather);
+            Geometry.Ball("Tailored cuff",weapon.transform,new Vector3(0,-.12f,-.02f),new Vector3(.19f,.16f,.19f),palette.uniformBlue);
             // Full-body caster for first-person shadows; keep mesh out of the camera.
             var shadowRig=Geometry.Group("Hero's visible shadow",n.transform,Vector3.zero).transform;
             Geometry.Ball("Hero torso",shadowRig,new Vector3(0,1.15f,0),new Vector3(.49f,.65f,.35f),palette.cloth);

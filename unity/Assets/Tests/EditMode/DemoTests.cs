@@ -57,6 +57,24 @@ namespace SealUnity.Tests
             Assert.AreEqual(mesh.vertexCount,mesh.uv.Length);Assert.Greater(mesh.bounds.size.y,1.9f);
             Object.DestroyImmediate(mesh);
         }
+        [Test] public void ImperialCoatIsCurvedAndTailored()
+        {
+            var mesh=ImperialArt.TailoredMesh("cloth",new[]{new Vector2(.35f,0),new Vector2(.22f,.5f),new Vector2(.28f,1)},.7f,.06f);
+            Assert.AreEqual(99,mesh.vertexCount);
+            Assert.Greater(mesh.bounds.size.x,.65f);
+            Assert.Less(mesh.bounds.size.z,mesh.bounds.size.x);
+            foreach(var normal in mesh.normals)Assert.IsFalse(float.IsNaN(normal.x));
+            Object.DestroyImmediate(mesh);
+        }
+        [Test] public void CurvedArchAndSabreHaveGenuineVolume()
+        {
+            var arch=ImperialArt.ArchTrim(.8f,.2f,.17f);
+            var sabre=ImperialArt.Sabre();
+            Assert.Greater(arch.bounds.size.z,.16f);Assert.AreEqual(1.6f,arch.bounds.size.x,.01f);
+            Assert.Greater(sabre.bounds.size.x,.14f);Assert.Greater(sabre.bounds.size.z,.03f);
+            Assert.Greater(sabre.bounds.size.y,.69f);
+            Object.DestroyImmediate(arch);Object.DestroyImmediate(sabre);
+        }
         [Test] public void RoofIsRealGable()
         {
             var mesh=Geometry.Gable(6,5,2);

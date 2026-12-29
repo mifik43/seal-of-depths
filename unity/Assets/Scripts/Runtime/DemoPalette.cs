@@ -10,6 +10,7 @@ namespace SealUnity
         public Material rockScan, barrelScan, crateScan, statueScan, sky;
         public GameObject rockPrefab, barrelPrefab, cratePrefab, statuePrefab, stumpPrefab, doorPrefab, headPrefab;
         public Material stumpScan, doorScan;
+        public Material imperialTeal, imperialRose, ivory, roofTeal, roofRed, imperialGold, uniformBlue, imperialRed, windowBlue;
         public Material Require(Material value, string label)
         {
             if (value == null) throw new System.InvalidOperationException("Missing demo material " + label + ". Run Seal of Depths > Create demo.");

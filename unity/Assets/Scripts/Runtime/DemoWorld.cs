@@ -39,8 +39,10 @@ namespace SealUnity
             Boundary(root,V(-35,2.4f,0),V(.7f,4.8f,62));Boundary(root,V(35,2.4f,0),V(.7f,4.8f,62));
             Boundary(root,V(0,2.4f,-31),V(70,4.8f,.7f));Boundary(root,V(0,2.4f,31),V(70,4.8f,.7f));
             // Welcoming market and timber/stone silhouettes on both sides.
-            House(root,V(-7,0,-6),false);House(root,V(7,0,-6),true);
-            House(root,V(-11,0,5),true);House(root,V(10,0,7),false);
+            ImperialArt.Mansion(root,V(-7,0,-6),false,p);ImperialArt.Mansion(root,V(7,0,-6),true,p);
+            ImperialArt.Mansion(root,V(-11,0,5),true,p);ImperialArt.Mansion(root,V(10,0,7),false,p);
+            ImperialArt.Belfry(root,V(-7,0,23),p);ImperialArt.Belfry(root,V(8,0,24),p);
+            foreach(float z in new[]{-10f,2f,11f})foreach(int side in new[]{-1,1})ImperialArt.LanternPost(root,V(side*3.0f,Height(side*3.0f,z),z),p);
             Bridge(root,V(0,0,16));
             Market(root,V(-5,0,.4f));
             DistantArch(root,V(0,0,22));
@@ -86,42 +88,12 @@ namespace SealUnity
             }
             var sunlight=Geometry.Group("Golden late-afternoon sun",root,Vector3.zero);
             sunlight.transform.rotation=Quaternion.Euler(48,-28,0);
-            Sun=sunlight.AddComponent<Light>();Sun.type=LightType.Directional;Sun.color=new Color(1,.82f,.62f);Sun.intensity=2.1f;
+            Sun=sunlight.AddComponent<Light>();Sun.type=LightType.Directional;Sun.color=new Color(1,.91f,.80f);Sun.intensity=1.7f;
             Sun.shadows=LightShadows.Soft;Sun.shadowStrength=.88f;Sun.shadowBias=.045f;Sun.shadowNormalBias=.28f;
         }
         void Boundary(Transform root,Vector3 pos,Vector3 size)
         {
             var n=Geometry.Group("Boundary collider",root,pos);n.AddComponent<BoxCollider>().size=size;
-        }
-        void House(Transform root,Vector3 at,bool tall)
-        {
-            var n=Geometry.Group("Timber framed house",root,at).transform;
-            float h=tall?4.7f:3.75f;
-            Geometry.Box("Stone base",n,V(0,.56f,0),V(5.2f,1.12f,5.7f),p.wall,true);
-            Geometry.Box("Plaster upper",n,V(0,(h+.9f)*.5f,0),V(4.95f,h-.9f,5.45f),p.plaster,true);
-            foreach(float x in new[]{-2.37f,0,2.37f}){
-                foreach(float z in new[]{-2.77f,2.77f}) Geometry.Box("Oak upright",n,V(x,h*.5f+.25f,z),V(.19f,h-.35f,.18f),p.oak);
-            }
-            foreach(float y in new[]{1.14f,h-0.18f}){
-                foreach(float z in new[]{-2.78f,2.78f}) Geometry.Box("Timber rail",n,V(0,y,z),V(5.10f,.20f,.18f),p.oak);
-                foreach(float x in new[]{-2.5f,2.5f}) Geometry.Box("Timber rail",n,V(x,y,0),V(.18f,.20f,5.5f),p.oak);
-            }
-            foreach(int side in new[]{-1,1}) foreach(float x in new[]{-1.42f,1.42f}){
-                var z=side*2.83f;
-                Geometry.Box("Window recess",n,V(x,2.05f,z),V(.82f,1.08f,.13f),p.dark);
-                Geometry.Box("Warm linen window",n,V(x,2.05f,z+side*.08f),V(.64f,.88f,.09f),p.glow);
-                Geometry.Box("Window jamb",n,V(x,2.05f,z+side*.14f),V(.08f,.90f,.11f),p.oak);
-                Geometry.Box("Window crossbar",n,V(x,2.05f,z+side*.14f),V(.68f,.075f,.11f),p.oak);
-                Geometry.Box("Window sill",n,V(x,1.53f,z+side*.15f),V(.95f,.13f,.24f),p.wall);
-            }
-            var roof=Geometry.MeshObject("Tiled pitched roof",n,V(0,h,0),Geometry.Gable(5.8f,6.1f,1.8f),tall?p.slate:p.tile);
-            // Close the gable ends and give the eaves real thickness.
-            var gv=new List<Vector3>{V(-2.51f,0,-2.74f),V(0,1.72f,-2.74f),V(2.51f,0,-2.74f),V(-2.51f,0,2.74f),V(2.51f,0,2.74f),V(0,1.72f,2.74f)};
-            Geometry.MeshObject("Gable stucco",n,V(0,h,0),Geometry.Make("Gable ends",gv,new List<Vector2>{Vector2.zero,Vector2.up,Vector2.right,Vector2.zero,Vector2.right,Vector2.up},new List<int>{0,1,2,3,4,5}),p.plaster);
-            Geometry.Box("Ridge timber",n,V(0,h+1.79f,0),V(.17f,.17f,6.12f),p.oak);
-            Geometry.Box("Stone chimney",n,V(1.40f,h+1.32f,-1.0f),V(.58f,1.92f,.65f),p.wall);
-            Geometry.Box("Chimney cap",n,V(1.4f,h+2.35f,-1),V(.76f,.19f,.81f),p.wall);
-            Geometry.Scan("Carved photogrammetric doorway",p.doorPrefab,n,V(0,0,-2.97f),2.28f,p.doorScan);
         }
         void Tree(Transform root,Vector3 pos,float h,System.Random rng)
         {
@@ -192,22 +164,22 @@ namespace SealUnity
         {
             var n=Geometry.Group("Arina | guide",root,pos);
             var body=Geometry.Group("Humanoid rig",n.transform,Vector3.zero).transform;
-            // Original human-shaped articulated proportions, cloth and armor.
-            Geometry.MeshObject("Tunic",body,V(0,.87f,0),Geometry.Lathe("Tunic profile",new[]{new Vector2(.22f,0),new Vector2(.25f,.22f),new Vector2(.30f,.56f),new Vector2(.24f,.72f)},24),p.cloth);
-            Geometry.Ball("Shoulder mantle",body,V(0,1.48f,0),V(.68f,.28f,.42f),p.leather);
-            Geometry.Scan("Anatomical CC0 head",p.headPrefab,body,V(0,1.52f,0),.40f,p.skin);
-            Geometry.Ball("Hair",body,V(0,1.84f,.03f),V(.27f,.25f,.28f),p.dark);
-            Geometry.Cylinder("Belt",body,V(0,1.11f,0),.26f,.11f,p.leather);
-            Geometry.Box("Buckle",body,V(0,1.12f,-.265f),V(.14f,.11f,.06f),p.brass);
+            ImperialArt.Coat(body,p,false);
+            var head=Geometry.Scan("Anatomical CC0 head",p.headPrefab,body,V(0,1.51f,0),.37f,p.skin);
+            Geometry.Ball("Swept dark hair",body,V(0,1.79f,.045f),V(.29f,.22f,.27f),p.dark);
+            Geometry.Ball("Braided hair bun",body,V(0,1.73f,.17f),V(.18f,.19f,.17f),p.dark);
+            Geometry.Ball("Embroidered shawl",body,V(0,1.42f,0),V(.66f,.19f,.37f),p.imperialRed);
+            ImperialArt.UniformDetails(body,p,false);
+            var npc=n.AddComponent<GuideIdle>();npc.rig=body;npc.head=head.transform;
             foreach(int side in new[]{-1,1}){
-                var x=side*.16f;
-                Geometry.Cylinder("Leg",body,V(x,.48f,0),.12f,.78f,p.leather);
-                Geometry.Ball("Boot",body,V(x,.12f,-.06f),V(.22f,.24f,.36f),p.dark);
-                Geometry.Cylinder("Arm",body,V(side*.34f,1.14f,.03f),.083f,.58f,p.cloth,V(0,0,-side*9));
-                Geometry.Ball("Hand",body,V(side*.39f,.83f,.04f),V(.15f,.23f,.16f),p.skin);
-                Geometry.Ball("Eye",body,V(side*.045f,1.78f,-.122f),V(.026f,.024f,.012f),p.dark);
+                var x=side*.15f;
+                Geometry.Ball("Tailored trousers",body,V(x,.45f,0),V(.18f,.79f,.21f),p.uniformBlue);
+                Geometry.Ball("Leather boot",body,V(x,.12f,-.055f),V(.21f,.24f,.34f),p.leather);
+                var arm=Geometry.Group("Guide arm pivot",body,V(side*.33f,1.39f,0)).transform;
+                ImperialArt.Sleeve(arm,p,false);
+                Geometry.Ball("Hand",arm,V(0,-.58f,0),V(.13f,.19f,.15f),p.skin);
+                if(side<0)npc.left=arm;else npc.right=arm;
             }
-            var npc=n.AddComponent<GuideIdle>();npc.rig=body;
             DemoInteractable.Bind(n,DemoInteraction.Guide,"Арина · поговорить",V(0,1,0),V(.80f,2.1f,.70f));
             var col=n.AddComponent<CapsuleCollider>();col.center=V(0,.88f,0);col.height=1.76f;col.radius=.31f;
         }
@@ -226,7 +198,8 @@ namespace SealUnity
                     Geometry.MeshObject("Stone column",n,Vector3.zero,Geometry.Lathe("Column",new[]{new Vector2(.47f,0),new Vector2(.40f,.35f),new Vector2(.29f,.48f),new Vector2(.30f,3.82f),new Vector2(.49f,4.0f),new Vector2(.52f,4.18f)},20),p.wall);
                     Geometry.Box("Capital",n,V(0,4.05f,0),V(.94f,.19f,.94f),p.brass);
                 }
-                Geometry.Box("Stone ceiling rib",root,V(0,4.10f,z),V(10,.32f,.62f),p.wall);
+                var vault=Geometry.MeshObject("Rounded imperial crypt vault",root,V(0,2.1f,z),ImperialArt.ArchTrim(2.15f,.18f,.65f),p.wall);
+                vault.transform.localScale=V(2.23f,1,1);
             }
             for(int i=0;i<6;i++){
                 float z=-9.2f+i*3.6f; Lantern(root,V(i%2==0?-7.46f:7.46f,2.14f,z),i%2==0?90:-90);
