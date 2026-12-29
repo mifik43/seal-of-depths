@@ -225,6 +225,12 @@ namespace SealUnity
             for(int i=0;i<13;i++){
                 float angle=i*Mathf.PI*2/13;
                 float x=Mathf.Cos(angle)*29,z=Mathf.Sin(angle)*24;
+                // The north-ring rock at (3.50,23.83) enclosed the sentinel
+                // and crossed the ruin entrance. Reserve the entire arch and
+                // sculpture approach; place this one in the clear NE perimeter
+                // pocket instead. Keep all 13 rocks and the exact seeded size
+                // and yaw draws (including later vegetation's RNG sequence).
+                if(i==3){x=27;z=24;}
                 Geometry.Scan("Weathered boulder",p.rockPrefab,root,V(x,Height(x,z),z),1.2f+(float)rng.NextDouble()*1.6f,p.rockScan,true)
                     .transform.localRotation=Quaternion.Euler(0,(float)rng.NextDouble()*360,0);
             }

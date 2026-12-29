@@ -8,6 +8,13 @@ namespace SealUnity.Editor
     {
         static void Set(object obj,string name,object value)=>obj.GetType().GetProperty(name,BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic).SetValue(obj,value);
         static void Check(bool good,string message){if(!good)throw new InvalidOperationException("Native statue smoke: "+message);}
+        static float HorizontalGap(Bounds bounds,Vector3 point){
+            float dx=Mathf.Max(0,Mathf.Max(bounds.min.x-point.x,point.x-bounds.max.x));
+            float dz=Mathf.Max(0,Mathf.Max(bounds.min.z-point.z,point.z-bounds.max.z));
+            return Mathf.Sqrt(dx*dx+dz*dz);
+        }
+        static bool HorizontalOverlap(Bounds bounds,float minX,float maxX,float minZ,float maxZ)
+            =>bounds.min.x<maxX&&bounds.max.x>minX&&bounds.min.z<maxZ&&bounds.max.z>minZ;
         // Match the production teleport's CharacterController placement;
         // never rely on a stale enabled controller's internal physics pose.
         static void PlaceHero(FirstPersonHero hero,Vector3 position){
@@ -102,6 +109,23 @@ namespace SealUnity.Editor
                         float clearance=box.bounds.center.x>nearPillar.bounds.center.x?box.bounds.min.x-nearPillar.bounds.max.x:nearPillar.bounds.min.x-box.bounds.max.x;
                         Check(clearance>.10f,"actual fitted trigger has positive pillar clearance: "+item.statueKind);
                         Debug.Log("Native harbor statue fitted size="+box.bounds.size+" · prior clearance="+(clearance-.45f).ToString("0.000")+"m · new clearance="+clearance.ToString("0.000")+"m");
+                        // CI identified the seeded solid Weathered boulder as
+                        // the real blocker. Check every rotated native collider
+                        // (not just one chosen ray) and the whole approach ring.
+                        var boulders=world.Town.GetComponentsInChildren<BoxCollider>(true).Where(c=>c.name=="Weathered boulder"&&!c.isTrigger).ToArray();
+                        Check(boulders.Length==13&&boulders.All(c=>c.enabled&&c.gameObject.activeInHierarchy),"all thirteen authored perimeter rocks remain solid and active");
+                        Check(boulders.All(c=>!c.bounds.Intersects(box.bounds)),"no real boulder intersects the fitted harbor sculpture: "+item.statueKind);
+                        float rockGap=boulders.Min(c=>HorizontalGap(c.bounds,item.transform.position));
+                        Check(rockGap>3f+hero.Body.radius,"all real boulder bounds clear the complete statue approach ring: "+item.statueKind+" · nearest="+rockGap.ToString("0.00")+"m");
+                        var gate=world.Town.transform.TransformPoint(new Vector3(0,0,22));
+                        Check(boulders.All(c=>!HorizontalOverlap(c.bounds,gate.x-2.5f,gate.x+2.5f,gate.z-34.5f,gate.z+3.6f)),"real boulders clear passage from town spawn through ruin gate");
+                        var corner=world.Town.transform.TransformPoint(new Vector3(27,0,24));
+                        var relocated=boulders.Single(c=>Mathf.Abs(c.transform.position.x-corner.x)<.01f&&Mathf.Abs(c.transform.position.z-corner.z)<.01f);
+                        Check(relocated.bounds.size.x>1f&&relocated.bounds.size.z>1f,"relocated original boulder retained real physical footprint");
+                        Check(boulders.Where(c=>c!=relocated).All(c=>!c.bounds.Intersects(relocated.bounds)),"relocated boulder does not overlap another perimeter rock");
+                        var townOrigin=world.Town.transform.position;
+                        Check(relocated.bounds.min.x>townOrigin.x-34.65f&&relocated.bounds.max.x<townOrigin.x+34.65f&&relocated.bounds.min.z>townOrigin.z-30.65f&&relocated.bounds.max.z<townOrigin.z+30.65f,"relocated boulder stays inside physical town boundary");
+                        Debug.Log("Native harbor boulder clearance: "+item.statueKind+" · nearest="+rockGap.ToString("0.00")+"m · relocated rotated size="+relocated.bounds.size);
                     }else{
                         var masonry=world.Ruins.GetComponentsInChildren<BoxCollider>(true).Where(c=>!c.isTrigger&&(c.name=="Long masonry wall"||c.name=="End wall"||c.name=="Plinth")).ToArray();
                         Check(masonry.Length==10&&masonry.All(c=>!c.bounds.Intersects(box.bounds)),"original crypt sculpture has no real wall/plinth overlap");
