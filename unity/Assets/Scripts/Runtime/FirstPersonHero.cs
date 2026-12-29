@@ -14,6 +14,13 @@ namespace SealUnity
         public float Pitch {get;private set;}
         public bool TouchMode {get;private set;}
         public bool Running {get;private set;}
+        public bool Tactical {get;private set;}
+        public Vector3 AimOrigin=>transform.position+Vector3.up*1.50f;
+        public float AttackCooldown=>attackCooldown;
+        public float GuardTime=>guard;
+        public float DodgeTime=>dodge;
+        Transform fullRig,bodyArm,bodyLegA,bodyLegB;
+        float gait,orbit;
         public DemoInteractable Target {get;private set;}
         public DemoEnemy NearEnemy {get;private set;}
         public bool Guarding => guard>0;
@@ -22,7 +29,7 @@ namespace SealUnity
         Vector3 dodgeDirection;
         Transform weapon;
         float speed,vertical,swing;
-        int moveFinger=-1,lookFinger=-1;
+        int moveFinger=-1,lookFinger=-1,attackFinger=-1;
         Vector2 moveOrigin,moveVector;
         public Vector2 TouchJoystick=>moveVector;
         public static FirstPersonHero Create(DemoBootstrap game,DemoPalette palette)
@@ -42,23 +49,58 @@ namespace SealUnity
             Geometry.MeshObject("Curved cavalry sabre",weapon.transform,Vector3.zero,ImperialArt.Sabre(),palette.steel);
             Geometry.Ball("Gloved sword hand",weapon.transform,new Vector3(0,.025f,-.015f),new Vector3(.15f,.20f,.17f),palette.leather);
             Geometry.Ball("Tailored cuff",weapon.transform,new Vector3(0,-.12f,-.02f),new Vector3(.19f,.16f,.19f),palette.uniformBlue);
-            // Full-body caster for first-person shadows; keep mesh out of the camera.
-            var shadowRig=Geometry.Group("Hero's visible shadow",n.transform,Vector3.zero).transform;
-            Geometry.Ball("Hero torso",shadowRig,new Vector3(0,1.15f,0),new Vector3(.49f,.65f,.35f),palette.cloth);
-            Geometry.Ball("Hero head",shadowRig,new Vector3(0,1.68f,0),new Vector3(.26f,.34f,.27f),palette.leather);
+            // Visible full-body hero in tactical mode; the same meshes cast
+            // shadows only in the first-person camera to avoid clipping.
+            var shadowRig=Geometry.Group("Hero's imperial avatar",n.transform,Vector3.zero).transform;
+            hero.fullRig=shadowRig;
+            ImperialArt.Coat(shadowRig,palette,false);ImperialArt.UniformDetails(shadowRig,palette,false);
+            var head=Geometry.Scan("Character head",palette.headPrefab,shadowRig,new Vector3(0,1.51f,0),.36f,palette.skin);
+            head.transform.localRotation=Quaternion.Euler(0,180,0);
+            Geometry.Ball("Swept hair",shadowRig,new Vector3(0,1.81f,-.04f),new Vector3(.29f,.22f,.28f),palette.dark);
             foreach(int side in new[]{-1,1}){
-                Geometry.Ball("Hero leg",shadowRig,new Vector3(side*.14f,.45f,0),new Vector3(.21f,.80f,.25f),palette.leather);
-                Geometry.Ball("Hero arm",shadowRig,new Vector3(side*.32f,1.12f,0),new Vector3(.16f,.67f,.18f),palette.leather);
+                var leg=Geometry.Group("Hero leg pivot",shadowRig,new Vector3(side*.14f,.82f,0)).transform;
+                Geometry.Ball("Tailored trousers",leg,new Vector3(0,-.33f,0),new Vector3(.22f,.69f,.25f),palette.uniformBlue);
+                Geometry.Ball("Riding boot",leg,new Vector3(0,-.73f,.075f),new Vector3(.23f,.18f,.34f),palette.leather);
+                var arm=Geometry.Group("Hero shoulder",shadowRig,new Vector3(side*.33f,1.39f,0)).transform;
+                ImperialArt.Sleeve(arm,palette,false);Geometry.Ball("Gloved hand",arm,new Vector3(0,-.57f,0),new Vector3(.13f,.19f,.15f),palette.leather);
+                if(side>0){
+                    hero.bodyArm=arm;hero.bodyLegB=leg;
+                    var blade=Geometry.MeshObject("Avatar sabre",arm,new Vector3(0,-.57f,.05f),ImperialArt.Sabre(),palette.steel);blade.transform.localRotation=Quaternion.Euler(90,0,0);
+                }else hero.bodyLegA=leg;
             }
-            foreach(var r in shadowRig.GetComponentsInChildren<Renderer>())r.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
             hero.weapon=weapon.transform;hero.weapon.localRotation=Quaternion.Euler(12,0,-18);
             hero.TouchMode=Application.isMobilePlatform || (Application.platform==RuntimePlatform.WebGLPlayer&&Input.touchSupported);
+            hero.SetTactical(hero.TouchMode&&PlayerPrefs.GetInt("seal_camera_mode",1)==1,false);
             return hero;
         }
+        public void ToggleCamera()=>SetTactical(!Tactical,true);
+        void SetTactical(bool value,bool persist)
+        {
+            Tactical=value;
+            if(persist)PlayerPrefs.SetInt("seal_camera_mode",value?1:0);
+            foreach(var r in fullRig.GetComponentsInChildren<Renderer>())r.shadowCastingMode=value?UnityEngine.Rendering.ShadowCastingMode.On:UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
+            weapon.gameObject.SetActive(!value);
+            Game.SceneWorld.SetTactical(value);
+            ApplyCamera();
+        }
+        void ApplyCamera()
+        {
+            if(Tactical){
+                var offset=Quaternion.Euler(0,orbit,0)*new Vector3(0,8.9f,-5.7f);
+                Eyes.transform.position=transform.position+offset;
+                Eyes.transform.rotation=Quaternion.LookRotation(transform.position+Vector3.up*.62f-Eyes.transform.position,Vector3.up);
+                Eyes.fieldOfView=57;
+            }else{
+                Eyes.transform.localPosition=new Vector3(0,1.58f,0);
+                Eyes.transform.localRotation=Quaternion.Euler(Pitch,0,0);
+                Eyes.fieldOfView=73;
+            }
+        }
+        public void Face(Vector3 target){var d=target-transform.position;d.y=0;if(d.sqrMagnitude>.001f)transform.rotation=Quaternion.LookRotation(d);}
         public void Teleport(Vector3 at,float yaw)
         {
             Body.enabled=false;transform.SetPositionAndRotation(at,Quaternion.Euler(0,yaw,0));Body.enabled=true;
-            vertical=0;speed=0;guard=dodge=0;Pitch=0;moveFinger=lookFinger=-1;moveVector=Vector2.zero;NearEnemy=null;Eyes.transform.localRotation=Quaternion.identity;Target=null;
+            vertical=0;speed=0;guard=dodge=0;Pitch=0;moveFinger=lookFinger=attackFinger=-1;moveVector=Vector2.zero;NearEnemy=null;ApplyCamera();Target=null;
         }
         void Update()
         {
@@ -83,8 +125,9 @@ namespace SealUnity
                 if(Input.GetKeyDown(KeyCode.Space))Dodge();
                 if(Input.GetKeyDown(KeyCode.H))Game.Drink();
             }else{movement=Vector2.zero;look=Vector2.zero;usePressed=false;}
-            transform.Rotate(0,look.x,0);
-            Pitch=Mathf.Clamp(Pitch-look.y,-82,82);Eyes.transform.localRotation=Quaternion.Euler(Pitch,0,0);
+            if(Tactical)orbit+=look.x;
+            else{transform.Rotate(0,look.x,0);Pitch=Mathf.Clamp(Pitch-look.y,-82,82);}
+
             movement=Vector2.ClampMagnitude(movement,1);
             Running=movement.sqrMagnitude>.01f && Stamina>3 && (Input.GetKey(KeyCode.LeftShift)||Input.GetKey(KeyCode.RightShift)||(TouchMode&&movement.magnitude>.95f));
             float wanted=Running?6.0f:3.3f;
@@ -92,13 +135,22 @@ namespace SealUnity
             speed=Mathf.MoveTowards(speed,wanted*movement.magnitude,Time.deltaTime*14f);
             if(Body.isGrounded&&vertical<0)vertical=-1.8f;
             vertical=Mathf.Max(-30,vertical-18f*Time.deltaTime);
-            var horizontal=(transform.right*movement.x+transform.forward*movement.y).normalized*speed;
+            Vector3 direction=Tactical?Quaternion.Euler(0,orbit,0)*new Vector3(movement.x,0,movement.y):transform.right*movement.x+transform.forward*movement.y;
+            if(Tactical&&direction.sqrMagnitude>.01f&&!Dodging&&swing<=0)transform.rotation=Quaternion.RotateTowards(transform.rotation,Quaternion.LookRotation(direction),Time.deltaTime*650);
+            var horizontal=direction.normalized*speed;
             Body.Move(((Dodging?dodgeDirection*7.5f:horizontal)+Vector3.up*vertical)*Time.deltaTime);
             if(transform.position.y<-9)Game.ResetLocation();
             swing=Mathf.Max(0,swing-Time.deltaTime);
             weapon.localRotation=Quaternion.Euler(Guarding?-26:12+Mathf.Sin((.35f-swing)/.35f*Mathf.PI)*(-72)*(swing>0?1:0),0,Guarding?38:-18);
             if(movement.sqrMagnitude>.01f&&Body.isGrounded)weapon.localPosition=new Vector3(.43f,-.41f+Mathf.Sin(Time.time*(Running?12:8))*.018f,.76f);
             else weapon.localPosition=new Vector3(.43f,-.41f,.76f);
+            if(Tactical){
+                gait+=Time.deltaTime*(Running?12:8);
+                float stride=Mathf.Sin(gait)*Mathf.Clamp01(speed/3)*30;
+                bodyLegA.localRotation=Quaternion.Euler(stride,0,0);bodyLegB.localRotation=Quaternion.Euler(-stride,0,0);
+                bodyArm.localRotation=Quaternion.Euler(swing>0?-Mathf.Sin((.35f-swing)/.35f*Mathf.PI)*110:stride*.5f,0,-12);
+            }
+            ApplyCamera();
             UpdateTarget();NearEnemy=Game.FindEnemy(8f,false);
             if(usePressed)UseTarget();
             if(Input.GetKeyDown(KeyCode.F2))Game.CycleQuality();
@@ -111,11 +163,12 @@ namespace SealUnity
                 if(touch.phase==TouchPhase.Began)
                 {
                     var action=Game.Hud.TouchHit(pos);
-                    if(action!=HudAction.None){Game.Hud.Dispatch(action);continue;}
+                    if(action!=HudAction.None){Game.Hud.Dispatch(action);if(action==HudAction.Attack&&!Game.Hud.MenuOpen)attackFinger=touch.fingerId;continue;}
                     if(Game.Hud.MenuOpen)continue;
                     if((Game.Hud.InJoystick(pos)||pos.x<Screen.width*.40f)&&moveFinger<0){moveFinger=touch.fingerId;moveOrigin=pos;moveVector=Vector2.zero;}
                     else if(lookFinger<0)lookFinger=touch.fingerId;
                 }
+                if(touch.fingerId==attackFinger){if(touch.phase==TouchPhase.Ended||touch.phase==TouchPhase.Canceled)attackFinger=-1;continue;}
                 if(touch.fingerId==moveFinger)
                 {
                     moveVector=Vector2.ClampMagnitude((pos-moveOrigin)/Mathf.Max(36,Screen.height*.12f),1);
@@ -127,11 +180,22 @@ namespace SealUnity
                     if(touch.phase==TouchPhase.Ended||touch.phase==TouchPhase.Canceled)lookFinger=-1;
                 }
             }
+            if(attackFinger>=0&&!Game.Hud.MenuOpen)Attack(false);
             movement+=moveVector;
         }
         void UpdateTarget()
         {
             Target=null;
+            if(Tactical){
+                float best=3.1f;
+                foreach(var collider in Physics.OverlapSphere(AimOrigin,3.2f,~0,QueryTriggerInteraction.Collide)){
+                    var item=collider.GetComponentInParent<DemoInteractable>();if(!item)continue;
+                    float dist=Vector3.Distance(AimOrigin,collider.ClosestPoint(AimOrigin));
+                    if(dist>best||!Game.ClearSight(AimOrigin,item.transform.position+Vector3.up*.8f,transform,item.transform))continue;
+                    best=dist;Target=item;
+                }
+                return;
+            }
             // Respect intervening actual colliders, including walls.
             var hits=Physics.RaycastAll(Eyes.transform.position,Eyes.transform.forward,3.15f,~0,QueryTriggerInteraction.Collide);
             Array.Sort(hits,(a,b)=>a.distance.CompareTo(b.distance));
@@ -158,8 +222,9 @@ namespace SealUnity
         {
             if(Stamina<20||Dodging)return;
             Stamina-=20;guard=0;dodge=.27f;
-            dodgeDirection=moveVector.sqrMagnitude>.04f?(transform.right*moveVector.x+transform.forward*moveVector.y).normalized:-transform.forward;
+            dodgeDirection=moveVector.sqrMagnitude>.04f?(Tactical?Quaternion.Euler(0,orbit,0)*new Vector3(moveVector.x,0,moveVector.y):transform.right*moveVector.x+transform.forward*moveVector.y).normalized:-transform.forward;
         }
-        void OnDisable(){Cursor.lockState=CursorLockMode.None;}
+        void OnDisable(){Cursor.lockState=CursorLockMode.None;moveFinger=lookFinger=attackFinger=-1;moveVector=Vector2.zero;}
+        void OnApplicationFocus(bool focused){if(!focused){moveFinger=lookFinger=attackFinger=-1;moveVector=Vector2.zero;}}
     }
 }

@@ -72,5 +72,29 @@ for symbol in ["UniversalForward","GetMainLight","GetAdditionalLight","MixFog","
     check(symbol in shader,f"mobile cel shader structural wiring {symbol}")
 workflow=(root.parent/".github/workflows/unity-build.yml").read_text()
 check("- target: Android" in workflow and "- target: WebGL" not in workflow,"Android-only Unity delivery")
+frontier=(root/"Assets/Scripts/Runtime/ImperialFrontier.cs").read_text()
+for symbol in ["Forest(","Vault(","ToForest","ToVault","VaultChest","Crystal(","Birch("]:
+    check(symbol in frontier,f"frontier geometry/interaction {symbol}")
+for symbol in ["DemoArea.Forest","DemoArea.Vault","VaultUnlocked","RecoverAmber","FrontierKill","ShowSlash"]:
+    check(symbol in boot,f"frontier progression wiring {symbol}")
+hero=(root/"Assets/Scripts/Runtime/FirstPersonHero.cs").read_text()
+for symbol in ["SetTactical","ApplyCamera","AimOrigin","attackFinger","moveFinger","lookFinger","OverlapSphere"]:
+    check(symbol in hero,f"mobile camera and control wiring {symbol}")
+hud=(root/"Assets/Scripts/Runtime/DemoHud.cs").read_text()
+for symbol in ["DrawMiniMap","DrawOrb","cooldownRings","CircleContains","DrawWorldCombat"]:
+    check(symbol in hud,f"mobile HUD component {symbol}")
+# Extract authored button offsets and dimensions; evaluate safe-area layouts
+# without pretending this is a native touch or GPU test.
+rects=re.findall(r"return new Rect\(width-(\d+),height-(\d+),(\d+),(\d+)\);",hud)
+check(len(rects)==6,"six authored radial control slots")
+for width,height in [(640,360),(844,390),(390,844),(1920,1080),(2048,942),(360,640)]:
+    scale=min(width/620,height/360);w=width/scale;h=height/scale
+    bounds=[]
+    for dx,dy,rw,rh in rects:
+        x=w-int(dx);y=h-int(dy);rw=int(rw);rh=int(rh)
+        check(x>=0 and y>=0 and x+rw<=w and y+rh<=h,f"safe-area {width}x{height}")
+        check(rw*scale>=40 and rh*scale>=40,f"touch target {width}x{height}")
+        check(all(x+rw<=a or a+c<=x or y+rh<=b or b+d<=y for a,b,c,d in bounds),f"no HUD skill overlap {width}x{height}")
+        bounds.append((x,y,rw,rh))
 print(f"STRUCTURE CHECKS: {checks}/{checks} passed; C# syntax parser={'tree-sitter' if parser else 'basic braces only'}")
 print("Unity semantic compilation, Editor tests, player build and GPU rendering NOT executed.")

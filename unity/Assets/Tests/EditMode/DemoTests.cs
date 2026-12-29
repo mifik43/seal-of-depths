@@ -75,6 +75,18 @@ namespace SealUnity.Tests
             Assert.Greater(sabre.bounds.size.y,.69f);
             Object.DestroyImmediate(arch);Object.DestroyImmediate(sabre);
         }
+        [Test] public void FrontierStoryRequiresOriginalQuestAndBothScouts()
+        {
+            var p=new DemoProgress();Assert.IsFalse(p.VaultUnlocked);
+            p.FrontierKill();p.FrontierKill();p.FrontierKill();Assert.AreEqual(2,p.FrontierKills);
+            Assert.IsFalse(p.RecoverAmber());Assert.IsFalse(p.DeliverAmber());
+            p.Accept();p.OpenChest();p.Complete();Assert.IsTrue(p.VaultUnlocked);
+            Assert.IsTrue(p.RecoverAmber());Assert.IsFalse(p.RecoverAmber());Assert.IsTrue(p.DeliverAmber());Assert.IsFalse(p.DeliverAmber());
+        }
+        [Test] public void FrontierPathIsGrounded()
+        {
+            foreach(int z in new[]{-18,-9,0,9,18})Assert.AreEqual(0,ImperialFrontier.Height(0,z),.0001f);
+        }
         [Test] public void RoofIsRealGable()
         {
             var mesh=Geometry.Gable(6,5,2);

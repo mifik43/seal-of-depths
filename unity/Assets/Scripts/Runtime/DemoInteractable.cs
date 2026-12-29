@@ -1,7 +1,7 @@
 using UnityEngine;
 namespace SealUnity
 {
-    public enum DemoInteraction { Guide, Chest, ToRuins, ToTown, Heal }
+    public enum DemoInteraction { Guide, Chest, ToRuins, ToTown, Heal, ToForest, ToVault, VaultChest }
     public sealed class DemoInteractable : MonoBehaviour
     {
         public DemoInteraction action;

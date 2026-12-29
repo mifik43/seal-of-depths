@@ -15,20 +15,26 @@ namespace SealUnity
         DemoBootstrap game;
         CharacterController body;
         Transform rig,arm,offArm,legA,legB,kneeA,kneeB,coat;
+        GameObject warning;
         Vector3 home;
         float age,windup,cooldown,stagger,fall,gravity,stridePhase,walkBlend,strikePose;
-        public static DemoEnemy Create(DemoBootstrap game,DemoPalette p,Transform zone,Vector3 position,bool boss)
+        public static DemoEnemy Create(DemoBootstrap game,DemoPalette p,Transform zone,Vector3 position,bool boss,bool amber=false)
         {
             var n=Geometry.Group(boss?"Moonstone guardian":"Crypt sentinel",zone,position);
-            var e=n.AddComponent<DemoEnemy>();e.game=game;e.Boss=boss;e.Title=boss?"Страж Лунного камня":"Проклятый часовой";
-            e.Hp=e.MaxHp=boss?155:68;e.home=n.transform.position;
+            var e=n.AddComponent<DemoEnemy>();e.game=game;e.Boss=boss;e.Title=amber?"Янтарный колосс":boss?"Страж Лунного камня":"Проклятый часовой";
+            e.Hp=e.MaxHp=amber?235:boss?155:68;e.home=n.transform.position;
             e.body=n.GetComponent<CharacterController>();e.body.height=boss?2.36f:1.88f;e.body.radius=.32f;e.body.center=Vector3.up*(e.body.height*.5f);
             e.rig=Geometry.Group("Armoured enemy rig",n.transform,Vector3.zero).transform;
-            if(boss)e.rig.localScale=Vector3.one*1.25f;
+            if(boss)e.rig.localScale=Vector3.one*(amber?1.38f:1.25f);
             var r=e.rig;
             e.coat=ImperialArt.Coat(r,p,boss);
             ImperialArt.UniformDetails(r,p,boss);
             ImperialArt.Helmet(r,p,boss);
+            if(amber){
+                ImperialFrontier.Crystal(r,new Vector3(0,1.05f,-.27f),.95f,p);
+                Geometry.Ball("Obsidian crystal breastplate",r,new Vector3(0,1.20f,.22f),new Vector3(.66f,.55f,.34f),p.steel);
+                ImperialFrontier.Crystal(r,new Vector3(0,1.21f,.4f),.27f,p);
+            }
             for(int i=-1;i<=1;i+=2)
             {
                 var leg=Geometry.Group("Articulated leg",r,new Vector3(i*.15f,.84f,0)).transform;
@@ -49,6 +55,9 @@ namespace SealUnity
                 }else {e.offArm=a;Geometry.Ball("Rounded shield",a,new Vector3(-.05f,-.2f,.17f),new Vector3(.48f,.65f,.14f),p.oak);}
                 if(i<0)e.legA=leg;else e.legB=leg;
             }
+            e.warning=Geometry.MeshObject("Attack warning ring",n.transform,new Vector3(0,.035f,0),
+                Geometry.Lathe("Ground attack warning",new[]{new Vector2(1.95f,0),new Vector2(1.95f,.035f),new Vector2(1.78f,.035f),new Vector2(1.78f,0)},48),p.glow);
+            e.warning.SetActive(false);
             return e;
         }
         public void Hit(int damage)
@@ -61,11 +70,11 @@ namespace SealUnity
         {
             if(!game||!game.Hero)return;
             float dt=Time.deltaTime;
-            if(Dead){fall=Mathf.MoveTowards(fall,85,dt*230);rig.localRotation=Quaternion.Euler(0,0,fall);return;}
+            if(Dead){if(warning.activeSelf)warning.SetActive(false);fall=Mathf.MoveTowards(fall,85,dt*230);rig.localRotation=Quaternion.Euler(0,0,fall);return;}
             var hero=game.Hero;
             age+=dt;cooldown=Mathf.Max(0,cooldown-dt);stagger=Mathf.Max(0,stagger-dt);
             Vector3 delta=hero.transform.position-transform.position;delta.y=0;
-            float distance=delta.magnitude;bool visible=distance<9f&&game.ClearSight(transform.position+Vector3.up*1.3f,hero.Eyes.transform.position,transform,hero.transform);
+            float distance=delta.magnitude;bool visible=distance<9f&&game.ClearSight(transform.position+Vector3.up*1.3f,hero.AimOrigin,transform,hero.transform);
             if(visible)Aggro=true;
             if(distance>15){Aggro=false;windup=0;}
             bool chasing=Aggro&&!game.Progress.Defeated;
@@ -76,7 +85,7 @@ namespace SealUnity
             if(windup>0){
                 windup-=dt;
                 if(windup<=0){
-                    if(chasing&&distance<2.25f&&game.ClearSight(transform.position+Vector3.up*1.3f,hero.Eyes.transform.position,transform,hero.transform))game.EnemyStrike(Boss?24:12);
+                    if(chasing&&distance<2.25f&&game.ClearSight(transform.position+Vector3.up*1.3f,hero.AimOrigin,transform,hero.transform))game.EnemyStrike(Boss?24:12);
                     if(!gameObject.activeInHierarchy)return;
                     cooldown=Boss?1.15f:1.45f;
                 }
@@ -90,6 +99,7 @@ namespace SealUnity
             legA.localRotation=Quaternion.Euler(stride,0,0);legB.localRotation=Quaternion.Euler(-stride,0,0);
             kneeA.localRotation=Quaternion.Euler(Mathf.Max(0,-stride)*.95f,0,0);
             kneeB.localRotation=Quaternion.Euler(Mathf.Max(0,stride)*.95f,0,0);
+            if(warning.activeSelf!=(windup>0))warning.SetActive(windup>0);
             float desired=windup>0?-105:cooldown>(Boss?.92f:1.22f)?64:-stride*.48f;
             strikePose=Mathf.Lerp(strikePose,desired,1-Mathf.Exp(-dt*(windup>0?9:18)));
             arm.localRotation=Quaternion.Euler(strikePose,0,-8);

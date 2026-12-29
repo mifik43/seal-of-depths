@@ -10,9 +10,13 @@ namespace SealUnity
         readonly DemoPalette p;
         public GameObject Town { get; private set; }
         public GameObject Ruins { get; private set; }
+        public GameObject Forest {get;private set;}
+        public GameObject Vault {get;private set;}
         public Light Sun {get;private set;}
         public static readonly Vector3 TownSpawn = new Vector3(0,0.12f,-12.5f);
         public static readonly Vector3 RuinSpawn = new Vector3(100,0.12f,-8.5f);
+        public static readonly Vector3 ForestSpawn = new Vector3(200,.12f,-15.5f);
+        public static readonly Vector3 VaultSpawn = new Vector3(300,.12f,-13.5f);
 
         public DemoWorld(DemoPalette palette) { p=palette; }
         static Vector3 V(float x,float y,float z)=>new Vector3(x,y,z);
@@ -28,7 +32,17 @@ namespace SealUnity
             Ruins=Geometry.Group("Moonstone ruin | 3D dungeon",parent,V(100,0,0));
             BuildTown(Town.transform);
             BuildRuins(Ruins.transform);
-            Ruins.SetActive(false);
+            Forest=Geometry.Group("Birch frontier",parent,V(200,0,0));
+            Vault=Geometry.Group("Amber sanctum",parent,V(300,0,0));
+            ImperialFrontier.Forest(Forest.transform,p);ImperialFrontier.Vault(Vault.transform,p);
+            ImperialFrontier.TownExit(Town.transform,p);
+            Ruins.SetActive(false);Forest.SetActive(false);Vault.SetActive(false);
+        }
+        public void SetTactical(bool tactical)
+        {
+            foreach(var renderer in Ruins.GetComponentsInChildren<Renderer>(true))
+                if(renderer.gameObject.name=="Roof"||renderer.gameObject.name=="Rounded imperial crypt vault")renderer.enabled=!tactical;
+
         }
         void BuildTown(Transform root)
         {

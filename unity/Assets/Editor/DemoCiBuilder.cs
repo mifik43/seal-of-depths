@@ -57,7 +57,7 @@ namespace SealUnity.Editor
 
             string output;
             BuildOptions options = BuildOptions.None;
-            PlayerSettings.bundleVersion = "0.3.0";
+            PlayerSettings.bundleVersion = "0.4.0";
             if (target == BuildTarget.Android)
             {
                 // Unique demo app ID: installing this must not overwrite
@@ -67,10 +67,14 @@ namespace SealUnity.Editor
                 PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
                 PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
                 PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevelAuto;
-                PlayerSettings.Android.bundleVersionCode = 3;
+                PlayerSettings.Android.bundleVersionCode = 4;
                 PlayerSettings.Android.useCustomKeystore = false;
                 EditorUserBuildSettings.buildAppBundle = false;
-                PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
+                PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
+                PlayerSettings.allowedAutorotateToPortrait=false;
+                PlayerSettings.allowedAutorotateToPortraitUpsideDown=false;
+                PlayerSettings.allowedAutorotateToLandscapeLeft=true;
+                PlayerSettings.allowedAutorotateToLandscapeRight=true;
                 PlayerSettings.Android.buildApkPerCpuArchitecture = false;
                 PlayerSettings.Android.splitApplicationBinary = false;
                 output = Path.Combine(projectRoot, "Builds", "SealOfDepths-Unity-demo.apk");

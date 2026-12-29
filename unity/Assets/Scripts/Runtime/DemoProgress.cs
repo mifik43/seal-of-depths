@@ -8,6 +8,14 @@ namespace SealUnity
         public bool Accepted { get; private set; }
         public bool SealFound { get; private set; }
         public bool Completed { get; private set; }
+        public int FrontierKills {get;private set;}
+        public bool AmberFound {get;private set;}
+        public bool AmberDelivered {get;private set;}
+        public void FrontierKill(){FrontierKills=Math.Min(2,FrontierKills+1);}
+        public bool VaultUnlocked=>Completed&&FrontierKills>=2;
+        public bool RecoverAmber(){if(!VaultUnlocked||AmberFound)return false;AmberFound=true;Gold+=60;return true;}
+        public bool DeliverAmber(){if(!AmberFound||AmberDelivered)return false;AmberDelivered=true;Reward(140,90);return true;}
+        public string FrontierQuest=>!Completed?"Сначала верни печать Арине":FrontierKills<2?"Берёзовая слобода: победить разведчиков "+FrontierKills+"/2":!AmberFound?"Янтарная обитель: сокрушить стража":!AmberDelivered?"Отнести янтарь Арине":"Янтарь возвращён!";
         public int Gold { get; private set; }
         public int Level { get; private set; }=1;
         public int Xp { get; private set; }
