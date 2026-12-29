@@ -502,6 +502,14 @@ namespace SealUnity
             }
             return true;
         }
+        public bool HasActiveCombat{
+            get{
+                if(!InCombatZone||!Hero||Progress.Defeated)return false;
+                foreach(var e in enemies)
+                    if(e&&!e.Dead&&e.Aggro&&e.gameObject.activeInHierarchy&&Vector3.Distance(Hero.transform.position,e.transform.position)<15f)return true;
+                return false;
+            }
+        }
         public IEnumerable<DemoEnemy> VisibleEnemies()
         {
             if(!Hero)yield break;

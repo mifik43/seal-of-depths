@@ -175,6 +175,22 @@ namespace SealUnity.Editor
                         throw new InvalidOperationException("Mobile combat target or status overlaps.");
                     for(int j=0;j<i;j++)if(a.Overlaps(DemoHud.ActionRect(w,h,j)))throw new InvalidOperationException("Combat buttons overlap.");
                 }
+                var context=DemoHud.ContextRect(w,h);
+                if(context.height*scale<40||context.xMin<0||context.yMin<80||context.xMax>w||context.Overlaps(target)||context.Overlaps(stats))
+                    throw new InvalidOperationException("Context interaction overlaps a fixed action.");
+                for(int i=0;i<6;i++)if(context.Overlaps(DemoHud.ActionRect(w,h,i)))throw new InvalidOperationException("Context overlaps skill.");
+                for(int i=0;i<4;i++){
+                    var n=DemoHud.NavigationRect(w,h,i);
+                    if(n.width!=n.height||n.width*scale<40||n.xMin<98||n.yMin<0||n.xMax>w||n.yMax>h||n.Overlaps(context))
+                        throw new InvalidOperationException("Circular navigation unsafe.");
+                    for(int j=0;j<i;j++)if(n.Overlaps(DemoHud.NavigationRect(w,h,j)))throw new InvalidOperationException("Round menu icons overlap.");
+                }
+                foreach(bool vertical in new[]{false,true}){
+                    var chat=DemoHud.ChatRect(w,h,vertical);
+                    if(chat.xMin<0||chat.yMin<98||chat.xMax>w||chat.yMax>h||chat.Overlaps(DemoHud.RunRect(w,h,vertical))||chat.Overlaps(stats)||chat.Overlaps(context)||chat.Overlaps(target))
+                        throw new InvalidOperationException("Dialogue history overlaps controls.");
+                    for(int i=0;i<6;i++)if(chat.Overlaps(DemoHud.ActionRect(w,h,i)))throw new InvalidOperationException("Chat overlaps action.");
+                }
                 for(int i=0;i<DemoProgress.TalentCount;i++){
                     var a=DemoHud.TalentNodeRect(w,h,i);
                     if(a.width*scale<30||a.xMin<0||a.yMin<54||a.xMax>w*.70f||a.yMax>h-35)throw new InvalidOperationException("Circular talent layout failed.");
@@ -185,6 +201,15 @@ namespace SealUnity.Editor
                     if(a.width*scale<38||a.xMax>w*.58f||a.yMax>h-53)throw new InvalidOperationException("Inventory cell outside safe area.");
                 }
             }
+            if(DemoHud.ShowAction(4,false)||DemoHud.ShowAction(3,false)||!DemoHud.ShowAction(4,true)||!DemoHud.ShowAction(1,false)||DemoHud.ShowAction(0,true))
+                throw new InvalidOperationException("Combat-only action visibility failed.");
+            if(DemoHud.InteractionTitle(DemoInteraction.Resource,"","Серая руда")!="Собрать: Серая руда"||
+                DemoHud.InteractionTitle(DemoInteraction.Guide,"Арина",null)!="Диалог"||DemoHud.InteractionTitle(DemoInteraction.Chest,"",null)!="Открыть сундук")
+                throw new InvalidOperationException("Context label is not action-specific.");
+            var disk=new Rect(8,8,90,90);
+            if(!DemoHud.MapDotFits(disk,disk.center,4)||DemoHud.MapDotFits(disk,new Vector2(disk.xMin,disk.yMin),4)||DemoHud.MapDotFits(disk,new Vector2(disk.xMax,disk.center.y),4))
+                throw new InvalidOperationException("Minimap marker crosses circular clipping.");
+            Debug.Log("Native mobile HUD smoke: circular clipped map, four circular illustrated navigation buttons, context labels, combat-only dodge/guard, separate left-side dialogue, 5 screen profiles.");
             var p=Resources.Load<DemoPalette>("Generated/DemoPalette");var root=new GameObject("Forge-native validation");
             try{
                 foreach(var key in new[]{"saber","bow","hammer","staff","shield","helmet","anvil","glove"}){
@@ -360,7 +385,7 @@ namespace SealUnity.Editor
 
             string output;
             BuildOptions options = BuildOptions.None;
-            PlayerSettings.bundleVersion = "0.15.0";
+            PlayerSettings.bundleVersion = "0.16.0";
             if (target == BuildTarget.Android)
             {
                 // Unique demo app ID: installing this must not overwrite
@@ -370,7 +395,7 @@ namespace SealUnity.Editor
                 PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
                 PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
                 PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevelAuto;
-                PlayerSettings.Android.bundleVersionCode = 15;
+                PlayerSettings.Android.bundleVersionCode = 16;
                 PlayerSettings.Android.useCustomKeystore = false;
                 EditorUserBuildSettings.buildAppBundle = false;
                 PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
