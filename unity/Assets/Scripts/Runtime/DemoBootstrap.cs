@@ -513,9 +513,9 @@ namespace SealUnity
         {
             if(!InCombatZone||!Hero)return null;
             var locked=Hero.LockedEnemy;
-            if(aiming&&Hero.Tactical&&locked&&!locked.Dead&&locked.gameObject.activeInHierarchy){
+            if(aiming&&locked&&!locked.Dead&&locked.gameObject.activeInHierarchy){
                 var p=locked.transform.position+Vector3.up*(locked.Boss?1.5f:1.15f);
-                if(Vector3.Distance(Hero.AimOrigin,p)<=range&&ClearSight(Hero.AimOrigin,p,Hero.transform,locked.transform))return locked;
+                if(Vector3.Distance(Hero.AimOrigin,p)<=range&&(Hero.Tactical||Vector3.Dot(Hero.Eyes.transform.forward,(p-Hero.AimOrigin).normalized)>=.66f)&&ClearSight(Hero.AimOrigin,p,Hero.transform,locked.transform))return locked;
                 return null; // A deliberate target must not redirect to a different enemy.
             }
             DemoEnemy nearest=null;float best=range;

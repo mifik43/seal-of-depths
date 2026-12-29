@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <DefineConstants>UNITY_ANDROID</DefineConstants>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="BridgeTests.cs" />
+    <Compile Include="../../Assets/Scripts/Runtime/RealmMobileUpdater.cs" Link="RealmMobileUpdater.cs" />
+  </ItemGroup>
+</Project>

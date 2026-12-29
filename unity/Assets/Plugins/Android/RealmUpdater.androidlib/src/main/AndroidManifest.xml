@@ -5,10 +5,14 @@
     <queries>
         <intent>
             <action android:name="android.intent.action.INSTALL_PACKAGE" />
-            <data android:mimeType="application/vnd.android.package-archive" />
+            <data android:scheme="content" android:mimeType="application/vnd.android.package-archive" />
         </intent>
     </queries>
     <application>
+        <activity android:name="com.sealofdepths.updater.UpdateInstallActivity"
+                  android:exported="false"
+                  android:theme="@android:style/Theme.Material.NoActionBar"
+                  android:configChanges="orientation|screenSize|keyboardHidden" />
         <provider android:name="com.sealofdepths.updater.UpdateProvider"
                   android:authorities="${applicationId}.realm-update"
                   android:exported="false"

@@ -36,6 +36,7 @@ namespace SealUnity
         GameObject warning;
         Vector3 home;
         float age,windup,cooldown,stagger,fall,gravity,stridePhase,walkBlend,strikePose,nextReplan;Vector3 waypoint;
+        float visualWindupSpan,visualCooldownSpan;
         public static DemoEnemy Create(DemoBootstrap game,DemoPalette p,Transform zone,Vector3 position,bool boss,bool amber=false,Kingdom? realmBoss=null,string species=null)
         {
             var n=Geometry.Group(boss?"Moonstone guardian":"Crypt sentinel",zone,position);
@@ -97,7 +98,7 @@ namespace SealUnity
         // Restoration is not combat; no XP, coins, sounds or reward callbacks.
         public void RestoreHealth(int health)
         {
-            Hp=Mathf.Clamp(health,0,MaxHp);Aggro=false;windup=cooldown=stagger=0;
+            Hp=Mathf.Clamp(health,0,MaxHp);Aggro=false;windup=cooldown=stagger=0;visualWindupSpan=visualCooldownSpan=0;
             if(Dead){body.enabled=false;if(warning)warning.SetActive(false);fall=85;rig.localRotation=Quaternion.Euler(0,0,fall);}
         }
         public int Hit(int damage)
@@ -137,9 +138,9 @@ namespace SealUnity
                         game.EnemyStrike(night?Mathf.CeilToInt(strike*1.15f):strike);
                     }
                     if(!gameObject.activeInHierarchy)return;
-                    cooldown=RealmBoss==Kingdom.Sky?.78f:Boss||EliteGuard?1.15f:1.45f;
+                    cooldown=RealmBoss==Kingdom.Sky?.78f:Boss||EliteGuard?1.15f:1.45f;visualCooldownSpan=cooldown;
                 }
-            }else if(chasing&&distance<reach-.38f&&altitude<(RealmBoss==Kingdom.Water?3.5f:2.0f)&&cooldown<=0&&visible){windup=RealmBoss==Kingdom.Sky?.46f:RealmBoss==Kingdom.Earth?1.1f:Boss||EliteGuard?.8f:.62f;}
+            }else if(chasing&&distance<reach-.38f&&altitude<(RealmBoss==Kingdom.Water?3.5f:2.0f)&&cooldown<=0&&visible){windup=RealmBoss==Kingdom.Sky?.46f:RealmBoss==Kingdom.Earth?1.1f:Boss||EliteGuard?.8f:.62f;visualWindupSpan=windup;}
             else if(stagger<=0&&direction.magnitude>(chasing?1.5f:.25f)){walk=chasing?(Boss?2.1f:2.5f):.7f;}
             if(body.isGrounded&&gravity<0)gravity=-1.5f;gravity=Mathf.Max(-15,gravity-18*dt);
             if(night&&chasing)walk*=1.1f;if(slow>0)walk*=.55f;
@@ -151,10 +152,11 @@ namespace SealUnity
             warning.transform.localScale=Vector3.one*(reach/1.95f);
             float desired=windup>0?-105:cooldown>(Boss?.92f:1.22f)?64:-stride*.48f;
             strikePose=Mathf.Lerp(strikePose,desired,1-Mathf.Exp(-dt*(windup>0?9:18)));
-            if(fauna!=null)fauna.Pose(age,walkBlend,windup>0?Mathf.Clamp01(1-windup):cooldown>1.0f?.8f:0,stridePhase,Aggro);
-            else if(monster!=null)monster.Pose(age,stridePhase,walkBlend,strikePose,windup>0,Aggro);
+            var visualCombat=RealmMotion.Enemy(windup,visualWindupSpan,cooldown,visualCooldownSpan,stagger,Aggro);
+            if(fauna!=null)fauna.PoseLiving(age,walkBlend,stridePhase,visualCombat);
+            else if(monster!=null)monster.PoseLiving(age,stridePhase,walkBlend,strikePose,visualCombat);
             else if(avatar){
-                avatar.Pose(stride,0,false,false);
+                avatar.PoseLocomotion(age,stridePhase,walkBlend,false,0,false,false);
                 avatar.RightArm.localRotation=Quaternion.Euler(strikePose,0,-8);
             }
             rig.localRotation=Quaternion.Slerp(rig.localRotation,Quaternion.Euler(stagger>0?-9:0,0,Mathf.Sin(stridePhase)*2*walkBlend),1-Mathf.Exp(-dt*12));

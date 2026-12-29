@@ -35,6 +35,6 @@ for key in ('sentinel','moon','ember','tide'):
  print(key,tris,'triangles',len(m.data.vertices),'vertices',len(rig.data.bones),'bones',len(mats),'PBR slots')
 code=(ROOT/'unity/Assets/Scripts/Runtime/RealmMonsterArt.cs').read_text();enemy=(ROOT/'unity/Assets/Scripts/Runtime/DemoEnemy.cs').read_text();build=(ROOT/'unity/Assets/Editor/DemoProjectBuilder.cs').read_text()
 for phrase in ('SkinQuality.Bone2','p.rockScan','p.slate','Quaternion.AngleAxis','guardian_','joints["jaw"].Move','public void Pose(float time,float stridePhase,float walk,float strikePose,bool winding,bool aggro)'):check(phrase in code,'visual API '+phrase)
-for phrase in ('RealmMonsterArt.Build(r,p','RealmMonsterArt.Recognized(species)','monster.Pose(age,stridePhase,walkBlend,strikePose,windup>0,Aggro)','e.fauna==null&&e.monster==null'):check(phrase in enemy,'enemy entry point '+phrase)
+for phrase in ('RealmMonsterArt.Build(r,p','RealmMonsterArt.Recognized(species)','monster.PoseLiving(age,stridePhase,walkBlend,strikePose,visualCombat)','e.fauna==null&&e.monster==null'):check(phrase in enemy,'enemy entry point '+phrase)
 check('FaunaModel("guardian_"+kind)' in build,'generic imported bones preserved')
 print(count,'guardian geometry, deformation and integration checks passed')

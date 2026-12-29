@@ -3,24 +3,18 @@ package com.sealofdepths.updater;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.ProgressDialog;
-import android.content.ClipData;
+import android.widget.Toast;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
-import android.content.pm.ApplicationInfo;
-import android.content.pm.ResolveInfo;
-import android.content.ComponentName;
 import android.content.pm.PackageManager;
 import android.content.pm.Signature;
-import android.net.Uri;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
-import android.provider.Settings;
 import org.json.JSONObject;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
@@ -42,7 +36,10 @@ public final class RealmUpdater {
     static final long MAX_APK = 512L * 1024 * 1024;
     private static final Handler ui = new Handler(Looper.getMainLooper());
     private static final ExecutorService worker = Executors.newSingleThreadExecutor();
-    private static boolean busy; // UI-thread only, one operation or prompt at a time.
+    private static boolean busy;
+    private static boolean foreground=true;
+    private static Runnable deferred;
+    private static String phase="Проверка обновлений"; // UI-thread only, one operation or prompt at a time.
     private RealmUpdater() {}
     static final class Release {
         final long code,size; final String version,sha,url;
@@ -51,7 +48,6 @@ public final class RealmUpdater {
     static final class Problem extends IOException {
         Problem(String message){super(message);}
     }
-    static final class Cancelled extends IOException {}
     static final class Cancel { volatile boolean stopped; }
     static boolean live(Activity a){return a != null && !a.isFinishing() && !a.isDestroyed();}
     static long code(PackageInfo p){return Build.VERSION.SDK_INT>=28?p.getLongVersionCode():p.versionCode;}
@@ -105,28 +101,30 @@ public final class RealmUpdater {
         c.setRequestProperty("User-Agent","SealOfDepths-Unity-Updater");
         return c;
     }
-    static HttpsURLConnection apkConnection(Release r)throws Exception{
+    static HttpsURLConnection apkConnection(Release r,long offset)throws Exception{
         String address=r.url;
         for(int i=0;i<4;i++){
             HttpsURLConnection c=connect(address);boolean retained=false;
+            if(offset>0)c.setRequestProperty("Range","bytes="+offset+"-");
             try{
                 int status=c.getResponseCode();
-                if(status==200){retained=true;return c;}
+                if(status==200||status==206||status==416||UpdateTransfer.retryable(status)){retained=true;return c;}
                 if(status==301||status==302||status==303||status==307||status==308){
                     String location=c.getHeaderField("Location");
                     URI dest=location==null?null:new URI(location);
-                    if(dest==null||!allowedRedirect(dest))throw new Problem("Недопустимое перенаправление APK.");
+                    if(dest==null||!allowedRedirect(dest))throw new UpdateTransfer.Rejected("Недопустимое перенаправление APK.");
                     address=dest.toASCIIString();
-                }else throw new Problem("Загрузка APK: HTTP "+status+".");
+                }else throw new UpdateTransfer.Rejected("Загрузка APK: HTTP "+status+".");
             }finally{if(!retained)c.disconnect();}
         }
-        throw new Problem("Слишком много перенаправлений APK.");
+        throw new UpdateTransfer.Rejected("Слишком много перенаправлений APK.");
     }
-    static Release fetch()throws Exception{
+    static Release fetchOnce()throws Exception{
         HttpsURLConnection c=connect(MANIFEST);
         try{
             int status=c.getResponseCode();
             if(status==404)return null; // No published update channel yet.
+            if(UpdateTransfer.retryable(status))throw new UpdateTransfer.Retry("Проверка обновления: HTTP "+status+".");
             if(status!=200)throw new Problem("Проверка обновления: HTTP "+status+".");
             ByteArrayOutputStream out=new ByteArrayOutputStream();
             try(InputStream in=c.getInputStream()){
@@ -136,12 +134,31 @@ public final class RealmUpdater {
             return parse(new String(out.toByteArray(),StandardCharsets.UTF_8));
         }finally{c.disconnect();}
     }
+    static Release fetch()throws Exception{
+        for(int i=0;;i++){
+            try{return fetchOnce();}
+            catch(Exception e){
+                if(i>=2||e instanceof Problem||!UpdateTransfer.temporary(e))throw e;
+                Thread.sleep(1000*(i+1));
+            }
+        }
+    }
+    static void whenActive(Activity a,Runnable action){
+        if(!live(a)){busy=false;deferred=null;return;}
+        if(foreground)action.run();else deferred=()->{if(live(a))action.run();else busy=false;};
+    }
+    public static void onPaused(Activity a,boolean paused){
+        ui.post(()->{
+            foreground=!paused;
+            if(!paused&&deferred!=null){Runnable r=deferred;deferred=null;r.run();}
+        });
+    }
     static void message(Activity a,String title,String body){
         if(!live(a))return;
         new AlertDialog.Builder(a).setTitle(title).setMessage(body).setPositiveButton("OK",null).show();
     }
     static String diagnostic(Exception e,String stage){
-        return e instanceof Problem?e.getMessage():stage+": "+e.getClass().getSimpleName()+".";
+        return e instanceof Problem||e instanceof UpdateTransfer.Retry||e instanceof UpdateTransfer.Rejected?e.getMessage():stage+": "+e.getClass().getSimpleName()+".";
     }
     public static void check(Activity activity,boolean manual){
         ui.post(()-> {
@@ -150,24 +167,26 @@ public final class RealmUpdater {
                 if(manual)message(activity,"Обновление","Поддерживается Android 8+ и официальная версия игры.");
                 return;
             }
-            if(busy)return;
-            busy=true;
+            if(busy){if(manual)Toast.makeText(activity,phase,Toast.LENGTH_SHORT).show();return;}
+            busy=true;phase="Проверка обновлений…";
             worker.execute(()->{
                 try{
                     PackageInfo installed=activity.getPackageManager().getPackageInfo(APP,signatureFlags());
                     Release release=fetch();
+                    if(release!=null&&release.code<=code(installed))cleanOther(activity,null,null);
                     ui.post(()->{
                         if(!live(activity)){busy=false;return;}
                         if(release==null||release.code<=code(installed)){
                             busy=false;
                             if(manual)message(activity,"Обновление",release==null?"Канал обновлений пока не опубликован.":"Установлена актуальная версия.");
-                        }else offer(activity,release);
+                        }else whenActive(activity,()->offer(activity,release));
                     });
-                }catch(Exception e){ui.post(()->{busy=false;if(manual)message(activity,"Не удалось проверить",diagnostic(e,"Проверка обновлений"));});}
+                }catch(Exception e){ui.post(()->{busy=false;if(manual)whenActive(activity,()->message(activity,"Не удалось проверить",diagnostic(e,"Проверка обновлений")));});}
             });
         });
     }
     static void offer(Activity a,Release r){
+        phase="Доступно обновление "+r.version;
         AlertDialog dialog=new AlertDialog.Builder(a).setTitle("Доступна новая версия")
             .setMessage("Версия "+r.version+" · "+String.format(Locale.ROOT,"%.1f",r.size/1048576.0)+" МБ.\nОбновление будет скачано в игре. Android попросит подтвердить установку. Сохранения и данные не удаляются.")
             .setNegativeButton("Позже",(d,w)->busy=false)
@@ -177,63 +196,83 @@ public final class RealmUpdater {
     }
     static File directory(Activity a){return new File(a.getCacheDir(),UpdateProvider.DIRECTORY);}
     static File candidate(Activity a,Release r){return new File(directory(a),"candidate-"+r.sha+".apk");}
-    static void cleanOwn(Activity a){
+    static void cleanOther(Activity a,File keep,File partial){
         File[] files=directory(a).listFiles();
         if(files!=null)for(File f:files)
-            if("candidate.partial.apk".equals(f.getName())||f.getName().matches("candidate-[0-9a-f]{64}\\.apk"))deleteOwn(f);
+            if(!f.equals(keep)&&!f.equals(partial)&&("candidate.partial.apk".equals(f.getName())||
+                f.getName().matches("candidate-[0-9a-f]{64}(\\.partial)?\\.apk")))deleteOwn(f);
     }
     static void deleteOwn(File file){if(file.exists())file.delete();}
+    static UpdateTransfer.Response open(Release r,long offset)throws Exception{
+        HttpsURLConnection c=apkConnection(r,offset);
+        int status=c.getResponseCode();
+        return new UpdateTransfer.Response(){
+            public int status(){return status;}
+            public long contentLength(){return c.getContentLengthLong();}
+            public String contentRange(){return c.getHeaderField("Content-Range");}
+            public InputStream body()throws Exception{return c.getInputStream();}
+            public void close(){c.disconnect();}
+        };
+    }
     static void download(Activity a,Release release){
         if(!live(a)){busy=false;return;}
+        phase="Загрузка / проверка обновления…";
         Cancel cancel=new Cancel();
         ProgressDialog progress=new ProgressDialog(a);
-        progress.setTitle("Загрузка обновления");progress.setProgressStyle(ProgressDialog.STYLE_HORIZONTAL);
+        progress.setTitle("Подготовка обновления");progress.setProgressStyle(ProgressDialog.STYLE_HORIZONTAL);
         progress.setMax(100);progress.setProgress(0);progress.setCancelable(false);
         progress.setButton(DialogInterface.BUTTON_NEGATIVE,"Отмена",(d,w)->cancel.stopped=true);
         progress.show();
         worker.execute(()->{
-            File finalFile=candidate(a,release),part=new File(finalFile.getParentFile(),"candidate.partial.apk");
+            File finalFile=candidate(a,release),part=new File(directory(a),"candidate-"+release.sha+".partial.apk");
+            UpdateTransfer.Observer observer=new UpdateTransfer.Observer(){
+                public boolean cancelled(){return cancel.stopped||!live(a);}
+                public void status(String msg,int percent){
+                    ui.post(()->{phase=msg;if(live(a)&&progress.isShowing()){progress.setTitle(msg);progress.setProgress(percent);}});
+                }
+            };
             try{
-                if(!finalFile.getParentFile().isDirectory()&&!finalFile.getParentFile().mkdirs())
-                    throw new Problem("Не удалось создать временный каталог.");
-                cleanOwn(a);
-                if(finalFile.getParentFile().getUsableSpace()<release.size+32L*1024*1024)
-                    throw new Problem("Недостаточно места для загрузки обновления.");
-                MessageDigest hash=MessageDigest.getInstance("SHA-256");
-                HttpsURLConnection c=apkConnection(release);
-                try{
-                    long header=c.getContentLengthLong();
-                    if(header>=0&&header!=release.size)throw new Problem("Размер ответа не совпадает с манифестом.");
-                    long received=0;int last=-1;
-                    try(InputStream input=c.getInputStream();FileOutputStream output=new FileOutputStream(part)){
-                        byte[] buffer=new byte[65536];int n;
-                        while((n=input.read(buffer))!=-1){
-                            if(cancel.stopped)throw new Cancelled();
-                            received+=n;if(received>release.size)throw new Problem("APK превышает ожидаемый размер.");
-                            output.write(buffer,0,n);hash.update(buffer,0,n);
-                            int percent=(int)(received*100/release.size);
-                            if(percent!=last){last=percent;ui.post(()->{if(live(a)&&progress.isShowing())progress.setProgress(percent);});}
-                        }
-                        output.getFD().sync();
-                    }
-                    if(received!=release.size||!release.sha.equals(hex(hash.digest())))
-                        throw new Problem("Размер или SHA-256 APK не совпадает. Установка отменена.");
-                }finally{c.disconnect();}
-                if(cancel.stopped)throw new Cancelled();
-                verifyArchive(a,part,release);
-                if(cancel.stopped)throw new Cancelled();
-                if(!part.renameTo(finalFile))throw new Problem("Не удалось сохранить проверенный APK.");
+                if(!directory(a).isDirectory()&&!directory(a).mkdirs())throw new Problem("Не удалось создать временный каталог.");
+                cleanOther(a,finalFile,part);
+                boolean cached=false;
+                if(finalFile.exists()){
+                    observer.status("Проверка скачанного APK",100);
+                    try{
+                        cached=UpdateTransfer.hashMatches(finalFile,release.size,release.sha,observer);
+                        if(cached)verifyArchive(a,finalFile,release);
+                    }catch(UpdateTransfer.Cancelled e){throw e;}
+                    catch(Exception e){cached=false;}
+                    if(!cached)deleteOwn(finalFile);
+                }
+                if(!cached){
+                    long available=directory(a).getUsableSpace();
+                    if(available<Math.max(0,release.size-part.length())+32L*1024*1024)
+                        throw new Problem("Недостаточно места для загрузки обновления.");
+                    UpdateTransfer.obtain(part,release.size,release.sha,offset->open(release,offset),observer,Thread::sleep);
+                    UpdateTransfer.stop(observer);
+                    try{verifyArchive(a,part,release);}catch(Exception e){deleteOwn(part);throw e;}
+                    if(!part.renameTo(finalFile))throw new Problem("Не удалось сохранить проверенный APK.");
+                }
+                UpdateTransfer.stop(observer);
                 ui.post(()->{
                     if(live(a))progress.dismiss();
-                    if(cancel.stopped||!live(a)){deleteOwn(finalFile);busy=false;return;}
-                    installOffer(a,release,finalFile);
+                    if(cancel.stopped||!live(a)){busy=false;return;}
+                    whenActive(a,()->installOffer(a,release,finalFile));
                 });
             }catch(Exception e){
-                deleteOwn(part);deleteOwn(finalFile);
                 ui.post(()->{if(live(a))progress.dismiss();busy=false;
-                    if(!(e instanceof Cancelled)&&!cancel.stopped)message(a,"Обновление не скачано",diagnostic(e,"Загрузка")+"\nПовторите через меню обновления.");});
+                    if(!(e instanceof UpdateTransfer.Cancelled)&&!cancel.stopped)
+                        whenActive(a,()->retryOffer(a,diagnostic(e,"Загрузка")));
+                });
             }
         });
+    }
+    static void retryOffer(Activity a,String error){
+        if(!live(a))return;
+        new AlertDialog.Builder(a).setTitle("Обновление не завершено")
+            .setMessage(error+"\nПовторная попытка использует уже загруженные данные, если версия и SHA-256 не изменились.")
+            .setPositiveButton("Повторить",(d,w)->check(a,true))
+            .setNegativeButton("Позже",null).show();
     }
     static void verifyArchive(Activity a, File file,Release release)throws Exception{
         PackageManager pm=a.getPackageManager();
@@ -245,35 +284,21 @@ public final class RealmUpdater {
         if(!signers(installed).equals(signers(archive)))throw new Problem("Подпись APK не совпадает с установленной игрой.");
     }
     static void installOffer(Activity a,Release release,File file){
+        phase="APK проверен, ожидается подтверждение";
         AlertDialog dialog=new AlertDialog.Builder(a).setTitle("APK проверен")
-            .setMessage("Версия "+release.version+" готова. Нажмите «Установить» и подтвердите системное окно Android. Если установка из этого источника запрещена, откроются настройки разрешения; вернитесь сюда и нажмите «Установить» ещё раз.")
-            .setNegativeButton("Позже",(d,w)->{busy=false;deleteOwn(file);})
+            .setMessage("Версия "+release.version+" готова. Android запросит подтверждение установки. Если она не завершится, скачанный APK останется для повторной попытки.")
+            .setNegativeButton("Позже",(d,w)->busy=false)
             .setPositiveButton("Установить",null)
-            .setOnCancelListener(d->{busy=false;deleteOwn(file);}).create();
+            .setOnCancelListener(d->busy=false).create();
         dialog.setOnShowListener(d->dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener(v->{
             try{
-                if(!a.getPackageManager().canRequestPackageInstalls()){
-                    Intent settings=new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+APP));
-                    a.startActivity(settings); return; // No silent change; owner must explicitly permit and retry.
+                if(!file.isFile()||file.length()!=release.size){
+                    dialog.dismiss();busy=false;retryOffer(a,"Временный APK недоступен. Скачайте его снова.");return;
                 }
-                // The verified file is private; only this exact URI is granted to the system installer.
-                Uri uri=Uri.parse("content://"+APP+".realm-update/"+file.getName());
-                Intent install=new Intent(Intent.ACTION_INSTALL_PACKAGE);
-                install.setDataAndType(uri,"application/vnd.android.package-archive");
-                install.setClipData(ClipData.newRawUri("APK",uri));
-                install.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                // Do not hand the URI to an arbitrary third-party intent handler.
-                ResolveInfo trusted=null;
-                for(ResolveInfo info:a.getPackageManager().queryIntentActivities(install,PackageManager.MATCH_DEFAULT_ONLY)){
-                    if(info.activityInfo!=null&&info.activityInfo.applicationInfo!=null
-                        &&(info.activityInfo.applicationInfo.flags&(ApplicationInfo.FLAG_SYSTEM|ApplicationInfo.FLAG_UPDATED_SYSTEM_APP))!=0){
-                        trusted=info;break;
-                    }
-                }
-                if(trusted==null)throw new Problem("Системный установщик APK недоступен.");
-                install.setComponent(new ComponentName(trusted.activityInfo.packageName,trusted.activityInfo.name));
-                if(!file.isFile()||file.length()!=release.size)throw new Problem("Временный APK недоступен. Скачайте его снова.");
-                a.startActivity(install);
+                Intent proxy=new Intent(a,UpdateInstallActivity.class);
+                proxy.putExtra("code",release.code).putExtra("size",release.size)
+                    .putExtra("version",release.version).putExtra("sha",release.sha).putExtra("url",release.url);
+                a.startActivity(proxy);
                 dialog.dismiss();busy=false;
             }catch(Exception e){message(a,"Не удалось открыть установку",diagnostic(e,"Android Installer"));}
         }));

@@ -34,6 +34,6 @@ for style in ('adventurer','veteran','scholar','artisan'):
     print(style,'FBX reimport',tris,'triangles',len(mats),'material slots','height',round(hi[2]-lo[2],4))
 # Static backwards API check in addition to geometric reimport.
 cs=(ROOT/'unity/Assets/Scripts/Runtime/RealmVisualAvatar.cs').read_text()
-for marker in ('public void Pose(float stride,float attack,bool guarding,bool flying)','public Transform RightHand','public Transform LeftHand','public Transform RightArm','public Transform LeftArm','public Transform LeftLeg','public Transform RightLeg','public Transform Head','Style style=Style.Adventurer','renderer.bones=avatar.bones','model=Instantiate(prefab,holder.transform,false)','Geometry.Group("Detailed imperial portrait",Head,Vector3.zero)','localScale*=.332f','renderer.sharedMesh=cachedBodies[slot]'):
+for marker in ('public void Pose(float stride,float attack,bool guarding,bool flying)','public Transform RightHand','public Transform LeftHand','public Transform RightArm','public Transform LeftArm','public Transform LeftLeg','public Transform RightLeg','public Transform Head','Style style=Style.Adventurer','renderer.bones=avatar.bones','model=Instantiate(prefab,holder.transform,false)','Geometry.Group("Detailed imperial portrait",Head,Vector3.zero)','localScale*=HeadHeight','const float HeadHeight=.306f','renderer.sharedMesh=cachedBodies[slot]'):
     check(marker in cs,'unchanged runtime contract '+marker)
 print(count,'portrait geometry and API checks passed')

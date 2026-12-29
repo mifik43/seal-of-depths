@@ -76,7 +76,7 @@ namespace SealUnity
             skin.sharedMaterials=mats;skin.shadowCastingMode=ShadowCastingMode.On;skin.receiveShadows=true;
             skin.quality=SkinQuality.Bone2;skin.updateWhenOffscreen=false;skin.skinnedMotionVectors=false;
             box=skin.localBounds;box.Expand(box.size*.42f);skin.localBounds=box;
-            return new Rig(pivot.transform,bones);
+            return new Rig(pivot.transform,bones,style);
         }
         static Bounds LocalBounds(Transform root,SkinnedMeshRenderer skin)
         {
@@ -99,27 +99,37 @@ namespace SealUnity
         }
         public sealed class Rig
         {
-            readonly Transform root;readonly Dictionary<string,Joint> joints=new Dictionary<string,Joint>();
-            internal Rig(Transform root,Dictionary<string,Transform> nodes){this.root=root;foreach(string name in Names)joints.Add(name,new Joint(nodes[name],root));}
+            readonly Transform root;readonly string style;readonly Dictionary<string,Joint> joints=new Dictionary<string,Joint>();
+            internal Rig(Transform root,Dictionary<string,Transform> nodes,string style){this.root=root;this.style=style;foreach(string name in Names)joints.Add(name,new Joint(nodes[name],root));}
             public void Pose(float time,float stridePhase,float walk,float strikePose,bool winding,bool aggro)
             {
-                if(!root)return;float g=Mathf.Sin(stridePhase),g2=Mathf.Cos(stridePhase),w=Mathf.Clamp01(walk);
-                float tension=winding?1:Mathf.Clamp01(Mathf.Abs(strikePose)/105f);
-                joints["pelvis"].Bob(root,.012f*Mathf.Sin(time*1.6f)+.030f*w*Mathf.Abs(g2));
-                joints["pelvis"].Move(0,g*w*4,g*w*2);joints["spine"].Move(-4-tension*9,w*g*-6,0);
-                joints["neck"].Move(tension*7,aggro?0:Mathf.Sin(time*.85f)*8);
-                joints["head"].Move(3+Mathf.Sin(time*2.1f)*2,tension*3);joints["jaw"].Move(-3-20*tension);
+                PoseLiving(time,stridePhase,walk,strikePose,new RealmMotion.Combat(winding?1:0,0,0,aggro?1:0));
+            }
+            public void PoseLiving(float time,float stridePhase,float walk,float strikePose,RealmMotion.Combat c)
+            {
+                if(!root)return;
+                float g=Mathf.Sin(stridePhase),g2=Mathf.Cos(stridePhase),w=Mathf.Clamp01(walk);
+                float idle=1-w,breath=Mathf.Sin(time*(style=="ember"?1.15f:2.05f)),alert=c.Alert;
+                float tension=Mathf.Max(c.Anticipate,c.Strike),hit=c.Recoil;
+                joints["pelvis"].Bob(root,.009f*breath*idle+.025f*w*Mathf.Abs(g2)-.038f*c.Anticipate-.026f*c.Strike);
+                joints["pelvis"].Move(0,g*w*4,g*w*2+hit*4);
+                joints["spine"].Move(-3-alert*6-8*c.Anticipate+13*c.Strike-16*hit,-g*w*7+(style=="ember"?17:10)*c.Anticipate+hit*9,breath*.8f*idle);
+                joints["neck"].Move(5*alert+8*c.Anticipate-12*c.Strike-7*hit,Mathf.Sin(time*.58f+2.2f)*15*(1-alert)*(1-tension));
+                joints["head"].Move(4+breath*2+9*c.Anticipate-12*c.Strike-8*hit,(style=="tide"?10:4)*Mathf.Sin(time*.57f)*(1-alert),hit*7);
+                joints["jaw"].Move(-2-5*alert-8*Mathf.Max(0,breath)*idle-29*c.Anticipate-19*c.Strike);
                 foreach(string side in Sides){
                     float s=side=="l"?-1:1,phase=s*g*w;
-                    joints[side+"_hip"].Move(phase*28,0,s*2);
-                    joints[side+"_shin"].Move(Mathf.Max(0,-phase)*42);
-                    joints[side+"_foot"].Move(phase*-13-Mathf.Max(0,-phase)*13);
-                    float arm=side=="r"?strikePose:-phase*20-(winding?38:4);
-                    joints[side+"_arm"].Move(arm,s*tension*12,s*(9+11*tension));
-                    joints[side+"_fore"].Move(-14-36*tension-8*Mathf.Abs(phase));
-                    joints[side+"_hand"].Move(8*tension,s*tension*8,0);
+                    joints[side+"_hip"].Move(phase*27-alert*3-7*c.Anticipate,0,s*(2+alert*3));
+                    joints[side+"_shin"].Move(Mathf.Max(0,-phase)*41+9*c.Anticipate+6*c.Strike);
+                    joints[side+"_foot"].Move(-phase*13-Mathf.Max(0,-phase)*13-3*c.Anticipate);
+                    float arm=side=="r"?strikePose:-phase*20-(alert*8+4)-29*c.Anticipate+10*c.Strike;
+                    if(style=="ember"&&side=="r")arm-=18*c.Anticipate;
+                    joints[side+"_arm"].Move(arm+hit*20,s*(tension*13+hit*8),s*(9+14*tension+5*alert));
+                    joints[side+"_fore"].Move(-13-39*c.Anticipate-17*c.Strike-8*Mathf.Abs(phase)-15*hit);
+                    joints[side+"_hand"].Move(12*c.Strike-7*c.Anticipate,s*tension*9,0);
                 }
             }
+
         }
     }
 }

@@ -114,10 +114,21 @@ namespace SealUnity
                 if(realm!=1&&!connected)for(int j=0;j<3;j++){
                     var cliff=Geometry.Scan("Weathered background cliff",p.cliffPrefab,decor,V(side*(width*.5f+6+j*4),-1f,-depth*.32f+j*depth*.34f),R(random,6.8f,12.5f),p.cliffScan);
                     cliff.transform.localRotation=Quaternion.Euler(0,side*90+R(random,-25,25),0);
+                    KeepCliffOutside(cliff,root.position.x,width*.5f,side);
                 }
             }
             if(capital&&(realm==0||realm==1))
                 foreach(int side in new[]{-1,1})foreach(float z in new[]{-22f,12f})Banner(decor,p,V(side*5.7f,0,z),realm==1);
+        }
+        // A scan is normalized by height; a wide cliff can still extend
+        // through a playable corner after rotation. Keep the actual rendered
+        // AABB beyond the physical district boundary, not just its pivot.
+        public static void KeepCliffOutside(GameObject cliff,float centerX,float halfWidth,int side){
+            var rs=cliff.GetComponentsInChildren<Renderer>(true);if(rs.Length==0)return;
+            Bounds b=rs[0].bounds;foreach(var r in rs)b.Encapsulate(r.bounds);
+            float edge=centerX+side*(halfWidth+1.6f);
+            float shift=side>0?Mathf.Max(0,edge-b.min.x):Mathf.Min(0,edge-b.max.x);
+            cliff.transform.position+=Vector3.right*shift;
         }
         static void Caustics(Transform root,DemoPalette p,float width,float depth)
         {

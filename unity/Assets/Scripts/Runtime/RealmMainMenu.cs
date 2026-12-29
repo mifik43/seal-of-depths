@@ -58,7 +58,14 @@ namespace SealUnity
             if(Game==null)return;
             if(Input.GetKeyDown(KeyCode.Escape)){
                 if(Open){if(page!=0)Page(0);else if(!Game.CreationOpen)Continue();else Page(2);}
-                else Show();
+                else{
+                    // Android Back first dismisses the active game sheet.
+                    // It must not replace a covered view with another overlay.
+                    if(Game.TradeHud!=null&&Game.TradeHud.Open){Game.TradeHud.Close();return;}
+                    if(Game.CraftHud!=null&&Game.CraftHud.Open){Game.CraftHud.Close();return;}
+                    if(Game.Hud!=null&&Game.Hud.TryCloseOverlay())return;
+                    Show();
+                }
             }
             if(!Open||!Game.Hero.TouchMode||Time.unscaledTime<menuTapAfter)return;
             foreach(Touch t in Input.touches)if(t.phase==TouchPhase.Began){
@@ -85,14 +92,15 @@ namespace SealUnity
             if(Event.current.type==EventType.Repaint)taps.Clear();
             var old=GUI.matrix;GUI.matrix=Matrix4x4.TRS(new Vector3(Safe.x,Screen.height-Safe.yMax,0),Quaternion.identity,new Vector3(Scale,Scale,1))*old;
             var col=GUI.color;GUI.color=new Color(.025f,.045f,.075f,.96f);GUI.DrawTexture(new Rect(0,0,W,H),Texture2D.whiteTexture);GUI.color=col;
-            GUI.Label(new Rect(12,6,W-24,38),page==1?"МОИ ПЕРСОНАЖИ":"ПЕЧАТЬ ЧЕТЫРЁХ ЦАРСТВ",title);
+            GUI.Label(new Rect(12,6,W-24,38),page==1?"МОИ ПЕРСОНАЖИ":page==4?"УПРАВЛЕНИЕ И КАМЕРА":"ПЕЧАТЬ ЧЕТЫРЁХ ЦАРСТВ",title);
             float width=Mathf.Min(W-24,472),x=(W-width)*.5f,y=76,bottom=H-52;
             if(page==0){
                 GUI.Label(new Rect(12,46,W-24,26),"Век Перемирия · "+Application.version,text);
                 int last=LastSlot();string resume=!Game.CreationOpen?"Продолжить · "+Game.ActiveName:last>=0?"Продолжить · "+slots[last].Name:"Начать новую игру";
                 Btn(new Rect(x,y,width,45),resume,Resume,true);
                 Btn(new Rect(x,y+51,width,45),"Персонажи · 4 ячейки",()=>{Refresh();Page(1);});
-                Btn(new Rect(x,y+102,width,45),"Графика · "+Game.QualityName,Game.CycleQuality);
+                Btn(new Rect(x,y+102,width*.49f,45),"Графика · "+Game.QualityName,Game.CycleQuality);
+                Btn(new Rect(x+width*.51f,y+102,width*.49f,45),"Управление",()=>Page(4));
                 Btn(new Rect(x,y+153,width*.49f,45),"Обновление",RealmMobileUpdater.CheckNow);
                 Btn(new Rect(x+width*.51f,y+153,width*.49f,45),"Выход",()=>Page(2));
                 GUI.Label(new Rect(10,H-53,W-20,48),string.IsNullOrEmpty(notice)?"Прогресс сохраняется автоматически на этом устройстве.":notice,text);
@@ -111,6 +119,18 @@ namespace SealUnity
                 Btn(new Rect(x,y+111,width*.48f,48),"Отмена",()=>Page(0));
                 Btn(new Rect(x+width*.52f,y+111,width*.48f,48),"Выйти",()=>{if(Game.CreationOpen||Game.SaveCharacter())Application.Quit();else notice="Сохранение не удалось. Игра остаётся открытой.";},true);
                 GUI.Label(new Rect(x,y+163,width,52),notice,text);
+            }else if(page==4){
+                float half=width*.49f,rx=x+width*.51f;
+                void Change(Action change){change();Game.Hero.RefreshControls();}
+                Btn(new Rect(x,y,half,48),"Джойстик: "+(RealmControlSettings.FixedJoystick?"фиксированный":"плавающий"),()=>Change(RealmControlSettings.ToggleJoystick));
+                Btn(new Rect(rx,y,half,48),"Чувствительность: "+RealmControlSettings.Sensitivity.ToString("0.00")+"×",()=>Change(RealmControlSettings.CycleSensitivity));
+                Btn(new Rect(x,y+54,half,48),"Бег: "+(RealmControlSettings.AutoSprint?"авто + кнопка":"только кнопка"),()=>Change(RealmControlSettings.ToggleAutoSprint));
+                Btn(new Rect(rx,y+54,half,48),"Инверсия взгляда Y: "+(RealmControlSettings.InvertY?"да":"нет"),()=>Change(RealmControlSettings.ToggleInvert));
+                Btn(new Rect(x,y+108,half,48),"Оружие от 1-го лица: "+(RealmControlSettings.ShowWeapon?"видно":"скрыто"),()=>Change(RealmControlSettings.ToggleWeapon));
+                Btn(new Rect(rx,y+108,half,48),"Камера: "+RealmControlSettings.CameraCaption,()=>Change(RealmControlSettings.CycleZoom));
+                Btn(new Rect(x,y+162,half,48),"Сброс управления",()=>Change(RealmControlSettings.Reset));
+                Btn(new Rect(rx,y+162,half,48),"Назад",()=>Page(0),true);
+                GUI.Label(new Rect(12,H-53,W-24,46),"Коснись цели или кнопки «Цель», веди джойстик, поворачивай взгляд свободным пальцем.",text);
             }else if(page==3){
                 string name=RealmCharacterSlots.ValidSlot(selected)?slots[selected].Caption:"";
                 GUI.Label(new Rect(x,y,width,98),name+"\nАрхивировать персонажа и освободить ячейку? Файлы останутся в архиве устройства.",text);

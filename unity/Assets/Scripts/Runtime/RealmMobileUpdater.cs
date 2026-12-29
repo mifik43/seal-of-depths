@@ -23,12 +23,27 @@ namespace SealUnity
         public static void CheckNow()
         {
 #if UNITY_ANDROID && !UNITY_EDITOR
-            if (instance == null) Install();
-            if (instance != null) instance.Check(true);
+            if (instance == null) {
+                var obj = new GameObject("Realm Mobile Updater");
+                DontDestroyOnLoad(obj);
+                instance = obj.AddComponent<RealmMobileUpdater>();
+            }
+            instance.Check(true);
 #endif
         }
 
 #if UNITY_ANDROID && !UNITY_EDITOR
+        void OnApplicationPause(bool paused)
+        {
+            try {
+                using (var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
+                using (var activity = player.GetStatic<AndroidJavaObject>("currentActivity"))
+                using (var updater = new AndroidJavaClass("com.sealofdepths.updater.RealmUpdater"))
+                    updater.CallStatic("onPaused", activity, paused);
+            } catch (Exception ex) {
+                Debug.LogWarning("Android update lifecycle unavailable: " + ex.GetType().Name);
+            }
+        }
         void Check(bool manual)
         {
             try {

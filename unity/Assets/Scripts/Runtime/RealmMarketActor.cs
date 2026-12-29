@@ -31,7 +31,7 @@ namespace SealUnity
             }
             var item=DemoInteractable.Bind(n,DemoInteraction.Craftsman,npc.Name+" · ремесло и торговля",new Vector3(0,1,0),new Vector3(1.0f,2.1f,1.1f));item.npcId=npc.Id;
             var col=n.AddComponent<CapsuleCollider>();col.radius=.30f;col.center=new Vector3(0,.9f,0);col.height=1.8f;
-            RealmTownActor.Bind(n,game,actor.avatar,rig,npc.Id,true,false,1.35f);
+            RealmTownActor.Bind(n,game,actor.avatar,rig,npc.Id,true,false,1.35f,npc.Profession);
             actor.Refresh();
         }
         void Refresh(){var npc=game.Economy.GetNpc(id);bool present=npc!=null&&!npc.Travelling&&npc.Location==place;visual.SetActive(present);workplace.SetActive(present);}

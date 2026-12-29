@@ -9,7 +9,8 @@ namespace SealUnity
         DemoBootstrap game;RealmVisualAvatar avatar;Transform rig;Vector3 home;Quaternion homeRotation;
         DemoInteractable interaction;string caption;uint identity;float radius;bool artisan,townTerrain;
         readonly RaycastHit[] hits=new RaycastHit[20];readonly Collider[] overlaps=new Collider[20];
-        float phase;int lastClock=-1;TownRoutineStep plan;
+        float phase,gait,walkBlend,gestureBlend;int lastClock=-1;TownRoutineStep plan;
+        RealmProfession? profession;RealmMotion.Activity gestureMode;
         public static void BindGuides(Transform root,DemoBootstrap game,bool terrain)
         {
             foreach(var idle in root.GetComponentsInChildren<GuideIdle>(true)){
@@ -32,10 +33,10 @@ namespace SealUnity
                 Bind(n,game,avatar,rig,root.name+"/road/"+i,false,false,2.1f);
             }
         }
-        public static RealmTownActor Bind(GameObject n,DemoBootstrap game,RealmVisualAvatar avatar,Transform rig,string id,bool artisan,bool terrain=false,float radius=1.35f)
+        public static RealmTownActor Bind(GameObject n,DemoBootstrap game,RealmVisualAvatar avatar,Transform rig,string id,bool artisan,bool terrain=false,float radius=1.35f,RealmProfession? profession=null)
         {
             var actor=n.AddComponent<RealmTownActor>();actor.game=game;actor.avatar=avatar;actor.rig=rig;actor.home=n.transform.localPosition;actor.homeRotation=n.transform.localRotation;
-            actor.identity=RealmTownRoutine.StableId(id);actor.radius=radius;actor.artisan=artisan;actor.townTerrain=terrain;
+            actor.identity=RealmTownRoutine.StableId(id);actor.radius=radius;actor.artisan=artisan;actor.townTerrain=terrain;actor.profession=profession;actor.phase=RealmMotion.Offset(actor.identity)*2;
             actor.interaction=n.GetComponent<DemoInteractable>();actor.caption=actor.interaction?actor.interaction.caption:null;
             return actor;
         }
@@ -53,6 +54,16 @@ namespace SealUnity
             if(count>=overlaps.Length)return false;
             for(int i=0;i<count;i++)if(Foreign(overlaps[i]))return false;
             return true;
+        }
+        RealmMotion.Activity WorkGesture()
+        {
+            if(!artisan||!profession.HasValue)return RealmMotion.Activity.Inspect;
+            switch(profession.Value){
+                case RealmProfession.Smith:case RealmProfession.Weaponsmith:return RealmMotion.Activity.Forge;
+                case RealmProfession.Alchemist:case RealmProfession.Healer:return RealmMotion.Activity.Brew;
+                case RealmProfession.Trader:case RealmProfession.Caravan:return RealmMotion.Activity.Trade;
+                default:return RealmMotion.Activity.Craft;
+            }
         }
         void Update()
         {
@@ -81,10 +92,21 @@ namespace SealUnity
                     transform.localPosition=pos;transform.rotation=Quaternion.RotateTowards(transform.rotation,Quaternion.LookRotation(worldMove),240*dt);walking=true;
                 }
             }else if(!talking)transform.localRotation=Quaternion.RotateTowards(transform.localRotation,homeRotation,100*dt);
-            if(rig)rig.localPosition=new Vector3(0,Mathf.Sin(phase*(walking?10:1.8f))*(walking?.018f:.008f),0);
-            float stride=walking?Mathf.Sin(phase*9)*30:Mathf.Sin(phase*1.35f)*2;
-            float gesture=!walking&&!talking&&(plan.Activity==TownActivity.Work||plan.Activity==TownActivity.Inspect)?Mathf.PingPong(phase*.6f,.68f):0;
-            avatar.Pose(stride,gesture,false,false);
+            // Visual-only gait amplitude, deceleration and gesture crossfade.
+            // No movement/route change: these reflect actual successful steps.
+            walkBlend=RealmMotion.Blend(walkBlend,walking?1:0,dt,7f);
+            gait+=dt*Mathf.Lerp(1.5f,7.4f,walkBlend);
+            RealmMotion.Activity desired=talking?RealmMotion.Activity.Talk:
+                plan.Activity==TownActivity.Rest?RealmMotion.Activity.Rest:
+                plan.Activity==TownActivity.Social?RealmMotion.Activity.Talk:
+                plan.Activity==TownActivity.Inspect?RealmMotion.Activity.Inspect:
+                plan.Activity==TownActivity.Work?WorkGesture():RealmMotion.Activity.Idle;
+            if(walking)desired=RealmMotion.Activity.Idle;
+            // Fade out old activity before switching so wrist/torso never snap.
+            if(desired!=gestureMode){gestureBlend=RealmMotion.Blend(gestureBlend,0,dt,10);if(gestureBlend<.06f){gestureMode=desired;gestureBlend=0;}}
+            else gestureBlend=RealmMotion.Blend(gestureBlend,1,dt,6);
+            avatar.PoseResident(phase,identity,gait,walkBlend,gestureMode,gestureBlend);
+
         }
     }
 }

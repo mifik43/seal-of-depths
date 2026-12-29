@@ -28,6 +28,33 @@ namespace SealUnity
             if(slot.Contains("Forge_Cloth"))return p.uniformBlue;
             return p.steel;
         }
+        public static float AuthoredExtent(string key)=>key=="saber"?1.07f:key=="bow"?1f:key=="hammer"?.94f:key=="staff"?1.21f:key=="shield"?.72f:key=="helmet"?.33f:key=="anvil"?.84f:.42f;
+        public static Bounds ModelBounds(Transform relative,Renderer[] renderers){
+            var bounds=new Bounds();bool first=true;
+            foreach(var r in renderers){
+                var b=r.localBounds;var lo=b.min;var hi=b.max;
+                for(int i=0;i<8;i++){
+                    var world=r.transform.TransformPoint(new Vector3((i&1)==0?lo.x:hi.x,(i&2)==0?lo.y:hi.y,(i&4)==0?lo.z:hi.z));
+                    var at=relative.InverseTransformPoint(world);
+                    if(first){bounds=new Bounds(at,Vector3.zero);first=false;}else bounds.Encapsulate(at);
+                }
+            }
+            return bounds;
+        }
+        public static float Extent(Bounds b)=>Mathf.Max(b.size.x,Mathf.Max(b.size.y,b.size.z));
+        public static bool ViewSafe(Bounds cameraBounds,float fieldOfView,float aspect,float near){
+            if(cameraBounds.min.z<near+.10f||Extent(cameraBounds)>1.55f||float.IsNaN(Extent(cameraBounds)))return false;
+            float tan=Mathf.Tan(fieldOfView*Mathf.Deg2Rad*.5f),x0=1,y0=1,x1=0,y1=0;
+            var lo=cameraBounds.min;var hi=cameraBounds.max;
+            for(int i=0;i<8;i++){
+                float x=(i&1)==0?lo.x:hi.x,y=(i&2)==0?lo.y:hi.y,z=(i&4)==0?lo.z:hi.z;
+                float px=.5f+x/(2*z*tan*Mathf.Max(.4f,aspect)),py=.5f+y/(2*z*tan);
+                x0=Mathf.Min(x0,px);x1=Mathf.Max(x1,px);y0=Mathf.Min(y0,py);y1=Mathf.Max(y1,py);
+            }
+            float coverage=Mathf.Max(0,Mathf.Min(1,x1)-Mathf.Max(0,x0))*Mathf.Max(0,Mathf.Min(1,y1)-Mathf.Max(0,y0));
+            float central=Mathf.Max(0,Mathf.Min(.75f,x1)-Mathf.Max(.25f,x0))*Mathf.Max(0,Mathf.Min(.75f,y1)-Mathf.Max(.25f,y0));
+            return coverage<.38f&&central<.12f;
+        }
         public static GameObject Build(string key,Transform parent,Vector3 position,DemoPalette palette,float scale=1,Quaternion? rotation=null)
         {
             var prefab=Resources.Load<GameObject>("Models/forge_"+key);
@@ -40,6 +67,11 @@ namespace SealUnity
             var model=UnityEngine.Object.Instantiate(prefab,holder.transform,false);
             var renderers=model.GetComponentsInChildren<Renderer>(true);
             if(renderers.Length==0)throw new System.InvalidOperationException("Empty generated forge asset: "+key);
+            float imported=Extent(ModelBounds(holder.transform,renderers));
+            if(imported<.0001f||float.IsNaN(imported)||float.IsInfinity(imported))throw new System.InvalidOperationException("Invalid equipment scale "+key);
+            // FBX importer unit conversion can vary. Preserve the authored
+            // grip origin but size the native mesh in local metres before use.
+            model.transform.localScale*=AuthoredExtent(key)/imported;
             foreach(var renderer in renderers){
                 var mats=renderer.sharedMaterials;
                 for(int i=0;i<mats.Length;i++)mats[i]=MaterialOf(mats[i]?mats[i].name:"Forge_Steel",palette);

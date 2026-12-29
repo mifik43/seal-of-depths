@@ -308,40 +308,42 @@ namespace SealUnity
             /// <param name="hostile">Tighter tail when alert; visual only.</param>
             public void Pose(float age, float motion01, float attack01, float gaitPhase, bool hostile = false)
             {
-                if(!Valid) return;
-                if(!Finite(age)) age = 0f;
-                if(!Finite(gaitPhase)) gaitPhase = 0f;
-                float motion = Finite(motion01) ? Mathf.Clamp01(motion01) : 0f;
-                float strike = Finite(attack01) ? Mathf.Clamp01(attack01) : 0f;
-                if(Species == "dragon") { DragonPose(age,motion,strike,gaitPhase,hostile); return; }
-
-                float bob = unit*(.005f*Mathf.Sin(age*2.7f)+.018f*motion*Mathf.Sin(gaitPhase*2f)-.025f*strike);
-                joints["body"].Offset(Root,new Vector3(0,bob,.035f*unit*strike));
-                joints["body"].Rotate(0f,0f,.65f*motion*Mathf.Sin(gaitPhase));
-                joints["neck"].Offset(Root,new Vector3(0,-.02f*unit*strike,.075f*unit*strike));
-                joints["neck"].Rotate(-1.5f*Mathf.Sin(age*2.1f)-6f*strike,0,.65f*Mathf.Sin(age));
-                joints["head"].Rotate(-1.5f*Mathf.Cos(age*2.3f)-(Species=="ram"?11.5f:6.5f)*strike,
-                    2.9f*Mathf.Sin(age*1.25f)*(1f-motion));
-                joints["tail"].Rotate(2.3f*Mathf.Sin(age*1.8f),(hostile?5.2f:10.9f)*Mathf.Sin(age*2.5f));
-                joints["tail_tip"].Rotate(2.9f*Mathf.Cos(age*1.9f),5.7f*Mathf.Sin(age*2.5f-.6f));
-                for(int i=0; i<legs.Length; ++i)
-                    legs[i].Pose(gaitPhase + (i==1||i==2 ? Mathf.PI : 0f), motion, strike, bob, unit);
+                PoseLiving(age,motion01,gaitPhase,new RealmMotion.Combat(0,attack01,0,hostile?1:0));
+            }
+            public void PoseLiving(float age,float motion01,float gaitPhase,RealmMotion.Combat c)
+            {
+                if(!Valid)return;
+                if(!Finite(age))age=0;if(!Finite(gaitPhase))gaitPhase=0;
+                float motion=Finite(motion01)?Mathf.Clamp01(motion01):0;
+                float strike=Mathf.Clamp01(c.Strike),ready=Mathf.Clamp01(c.Anticipate),alert=Mathf.Clamp01(c.Alert),hit=Mathf.Clamp01(c.Recoil);
+                if(Species=="dragon"){DragonPose(age,motion,strike,gaitPhase,alert>.5f,ready,hit);return;}
+                float breath=Mathf.Sin(age*(Species=="ram"?1.7f:2.55f));
+                float bob=unit*(.007f*breath*(1-motion)+.023f*motion*Mathf.Sin(gaitPhase*2)-.055f*ready-.025f*strike);
+                joints["body"].Offset(Root,new Vector3(0,bob,.054f*unit*strike-.024f*unit*ready));
+                joints["body"].Rotate(2f*ready-6f*strike+8f*hit,0,1.15f*motion*Mathf.Sin(gaitPhase)+2f*hit);
+                joints["neck"].Offset(Root,new Vector3(0,-unit*(.037f*ready+.02f*strike),unit*(.11f*strike-.04f*ready)));
+                joints["neck"].Rotate(-1.5f*breath-10f*strike+5f*ready+12f*hit,RealmMotion.Scan(age,Species=="ram"?51u:217u,alert)*(1-motion)*.44f);
+                joints["head"].Rotate(-1.9f*Mathf.Cos(age*2.1f)-(Species=="ram"?18f:9f)*strike+7*ready+11*hit,RealmMotion.Scan(age+1.1f,81u,alert)*(1-motion)*.57f);
+                joints["tail"].Rotate(3f*breath-12f*ready+4f*alert,Mathf.Sin(age*(alert>.5f?3.5f:2.4f))*(alert>.5f?5f:15f)*(1-strike*.6f));
+                joints["tail_tip"].Rotate(4f*Mathf.Cos(age*1.9f)-8*ready,8f*Mathf.Sin(age*2.5f-.6f));
+                for(int i=0;i<legs.Length;i++)legs[i].Pose(gaitPhase+(i==1||i==2?Mathf.PI:0f),motion,strike,bob,unit);
             }
 
-            void DragonPose(float age,float motion,float strike,float gait,bool hostile)
+            void DragonPose(float age,float motion,float strike,float gait,bool hostile,float ready,float hit)
             {
                 // A grounded dragon has visibly independent wing hinges,
                 // talon strides, a long flexible tail and snapping neck.
                 // This does not claim to implement real flight/navigation.
                 float wing = Mathf.Sin(age*(hostile?5.4f:3.0f));
+                float spread=ready*22f+strike*12f;
                 float sweep = Mathf.Sin(age*(hostile?5.4f:3.0f)-.7f);
-                joints["body"].Offset(Root,new Vector3(0,unit*(.013f*Mathf.Sin(age*2.4f)+.07f*motion+.09f*strike),.07f*unit*strike));
-                joints["body"].Rotate(-5f*strike,0,1.1f*motion*Mathf.Sin(gait));
+                joints["body"].Offset(Root,new Vector3(0,unit*(.013f*Mathf.Sin(age*2.4f)+.07f*motion+.09f*strike-.045f*ready),.07f*unit*strike));
+                joints["body"].Rotate(-5f*strike+9f*ready+15f*hit,0,1.1f*motion*Mathf.Sin(gait)+4f*hit);
                 joints["neck"].Offset(Root,new Vector3(0,-.03f*unit*strike,.15f*unit*strike));
                 joints["neck"].Rotate(-3f*Mathf.Sin(age*2.0f)-13f*strike,2.1f*Mathf.Sin(age*1.2f));
-                joints["head"].Rotate(-2f*Mathf.Sin(age*2.7f)-11f*strike);
-                joints["wing_left"].Rotate(0, leftWingSign*5f*strike,leftWingSign*(3f+wing*(6f+9f*motion+17f*strike)));
-                joints["wing_right"].Rotate(0,rightWingSign*5f*strike,rightWingSign*(3f+wing*(6f+9f*motion+17f*strike)));
+                joints["head"].Rotate(-2f*Mathf.Sin(age*2.7f)-11f*strike+11f*ready+12f*hit,RealmMotion.Scan(age,165u,hostile?1:0)*.5f);
+                joints["wing_left"].Rotate(0, leftWingSign*5f*strike,leftWingSign*(3f+spread+wing*(6f+9f*motion+17f*strike)));
+                joints["wing_right"].Rotate(0,rightWingSign*5f*strike,rightWingSign*(3f+spread+wing*(6f+9f*motion+17f*strike)));
                 joints["wing_left_tip"].Rotate(0,0,leftWingSign*sweep*(7f+12f*strike));
                 joints["wing_right_tip"].Rotate(0,0,rightWingSign*sweep*(7f+12f*strike));
                 joints["arm_left"].Rotate(-12f*motion*Mathf.Sin(gait)-27f*strike);

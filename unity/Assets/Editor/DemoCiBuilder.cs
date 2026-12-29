@@ -165,10 +165,13 @@ namespace SealUnity.Editor
         {
             foreach(var dim in new[]{new Vector2(640,360),new Vector2(844,390),new Vector2(2048,942),new Vector2(390,844),new Vector2(360,640)}){
                 float scale=DemoHud.LayoutScale(dim.x,dim.y,true),w=dim.x/scale,h=dim.y/scale;
-                var stats=DemoHud.StatsRect(w,h);
+                var stats=DemoHud.StatsRect(w,h);var target=DemoHud.TargetCycleRect(w,h);
+                var run=DemoHud.RunRect(w,h,false);var runVertical=DemoHud.RunRect(w,h,true);
+                if(run.width*scale<40||run.height*scale<40||target.height*scale<40||run.Overlaps(stats)||target.Overlaps(stats)||runVertical.yMin<120||runVertical.Overlaps(stats))
+                    throw new InvalidOperationException("Run/target mobile control geometry failed.");
                 for(int i=0;i<6;i++){
                     var a=DemoHud.ActionRect(w,h,i);
-                    if(a.width*scale<40||a.xMin<0||a.yMin<0||a.xMax>w||a.yMax>h||a.Overlaps(stats))
+                    if(a.width*scale<40||a.xMin<0||a.yMin<0||a.xMax>w||a.yMax>h||a.Overlaps(stats)||a.Overlaps(target)||a.Overlaps(run)||a.Overlaps(runVertical))
                         throw new InvalidOperationException("Mobile combat target or status overlaps.");
                     for(int j=0;j<i;j++)if(a.Overlaps(DemoHud.ActionRect(w,h,j)))throw new InvalidOperationException("Combat buttons overlap.");
                 }
@@ -194,7 +197,7 @@ namespace SealUnity.Editor
                         if(!material||!material.name.Contains("Forge_"))throw new InvalidOperationException("Forge semantic material import "+key);
                     var n=RealmForgeArt.Build(key,root.transform,Vector3.zero,p);
                     var actual=n.GetComponentsInChildren<MeshRenderer>();
-                    if(actual.Length!=1||actual[0].sharedMaterials.Length!=imported[0].sharedMaterials.Length)
+                    if(actual.Length!=1||actual[0].sharedMaterials.Length!=imported[0].sharedMaterials.Length||Mathf.Abs(RealmForgeArt.Extent(RealmForgeArt.ModelBounds(n.transform,actual))-RealmForgeArt.AuthoredExtent(key))>.035f)
                         throw new InvalidOperationException("Forge runtime material binding "+key);
                 }
                 foreach(var art in new[]{"health","mana","sword","bow","orb","plate","compass","sun","herbs","ore","crystal","jewel","cloth","staff"}){
@@ -286,6 +289,51 @@ namespace SealUnity.Editor
             Debug.Log("Native dungeon geometry smoke: 134 adjacent-room collision checks, earth/water gate and swimming bypass.");
         }
 
+        static void VerifyCameraCutaway(){
+            var p=Resources.Load<DemoPalette>("Generated/DemoPalette");
+            var wall=GameObject.CreatePrimitive(PrimitiveType.Cube);wall.name="CI occluding wall";
+            var boundary=new GameObject("Province frontier");boundary.transform.position=new Vector3(15000,0,15000);
+            var col=wall.GetComponent<Collider>();var render=wall.GetComponent<Renderer>();
+            wall.transform.position=boundary.transform.position+Vector3.right*10;wall.transform.localScale=new Vector3(.5f,3,7);
+            var edge=boundary.AddComponent<BoxCollider>();edge.size=new Vector3(.7f,30,50);render.sharedMaterial=p.wall;
+            var view=new RealmTacticalOcclusion();
+            try{
+                Physics.SyncTransforms();
+                var original=render.sharedMaterial;var originalColor=original.GetColor("_BaseColor");
+                view.Begin();if(!view.Handle(col)||!view.Handle(edge))throw new InvalidOperationException("Camera wall/boundary classification failed.");
+                view.End(.2f);
+                if(view.Count!=1||!col.enabled||render.sharedMaterial==original||render.sharedMaterial.GetColor("_BaseColor").a>.20f||
+                    original.GetColor("_BaseColor")!=originalColor)throw new InvalidOperationException("Camera cutaway mutated collision/real material.");
+                view.Begin();view.End(.3f);
+                if(view.Count!=0||render.sharedMaterial!=original||render.forceRenderingOff||!col.enabled)throw new InvalidOperationException("Camera failed to restore wall on exit.");
+                view.Begin();view.Handle(col);view.End(.1f);view.Reset();
+                if(render.sharedMaterial!=original||view.Count!=0)throw new InvalidOperationException("Camera reset left temporary materials.");
+            }finally{view.Reset();UnityEngine.Object.DestroyImmediate(wall);UnityEngine.Object.DestroyImmediate(boundary);}
+            Debug.Log("Native tactical camera smoke: wall translucency, invisible-boundary exclusion, collider preserved and original material restored.");
+        }
+
+        static void VerifyViewSafetyAndWildlife(){
+            if(RealmForgeArt.ViewSafe(new Bounds(Vector3.zero,Vector3.one*8),73,2,.055f)||
+                RealmForgeArt.ViewSafe(new Bounds(new Vector3(0,0,.2f),new Vector3(2,2,.3f)),73,2,.055f)||
+                !RealmForgeArt.ViewSafe(new Bounds(new Vector3(.48f,-.5f,.94f),new Vector3(.18f,.7f,.13f)),73,2,.055f))
+                throw new InvalidOperationException("First-person overlay geometry guard failed.");
+            var cliff=GameObject.CreatePrimitive(PrimitiveType.Cube);
+            try{
+                cliff.transform.position=new Vector3(25,0,0);cliff.transform.localScale=new Vector3(22,10,14);
+                RealmEnvironmentArt.KeepCliffOutside(cliff,0,19,1);
+                if(cliff.GetComponent<Renderer>().bounds.min.x<20.59f)throw new InvalidOperationException("Background rock intrudes on district.");
+            }finally{UnityEngine.Object.DestroyImmediate(cliff);}
+            foreach(RealmLocalWildlife.Habitat h in System.Enum.GetValues(typeof(RealmLocalWildlife.Habitat)))
+            for(int q=0;q<3;q++)foreach(bool night in new[]{true,false}){
+                int max=RealmLocalWildlife.Budget(h,q,night);if(max<0||max>RealmLocalWildlife.PoolSize)throw new InvalidOperationException("Wildlife exceeds mobile pool budget.");
+                for(int i=0;i<max;i++)if((night||h==RealmLocalWildlife.Habitat.Cavern)&&RealmLocalWildlife.Kind(h,night,i)==RealmLocalWildlife.Species.Rabbit)throw new InvalidOperationException("Wildlife habitat mismatch.");
+            }
+            foreach(RealmLocalWildlife.Species type in System.Enum.GetValues(typeof(RealmLocalWildlife.Species))){
+                if(RealmLocalWildlife.Crushable(type,true,.04f,.12f,.10f)!=(type==RealmLocalWildlife.Species.Roach)||RealmLocalWildlife.Crushable(type,false,.04f,.12f,.10f))throw new InvalidOperationException("Ground insect-only interaction failed.");
+            }
+            Debug.Log("Native view safety and wildlife smoke: oversized mesh guard, district bounds, mobile pool and habitat/footfall policy.");
+        }
+
         static void BuildPlayer()
         {
             string projectRoot = Directory.GetParent(Application.dataPath).FullName;
@@ -295,11 +343,14 @@ namespace SealUnity.Editor
             VerifyArchitectureAssets();
             VerifyLandmarkAssets();
             VerifyPortraitAssets();
+            RealmLivingMotionSmoke.Verify();
             VerifySaveAndCreation();
             VerifyMobileWorldAndTalents();
             VerifySeamlessProvince();
             RealmDungeonLayout.VerifyGeneration();
             VerifyNativeDungeonWalls();
+            VerifyCameraCutaway();
+            VerifyViewSafetyAndWildlife();
             VerifyGuardianArt();
             BuildTarget target = EditorUserBuildSettings.activeBuildTarget;
             if (target != BuildTarget.Android && target != BuildTarget.WebGL)
@@ -309,7 +360,7 @@ namespace SealUnity.Editor
 
             string output;
             BuildOptions options = BuildOptions.None;
-            PlayerSettings.bundleVersion = "0.14.0";
+            PlayerSettings.bundleVersion = "0.15.0";
             if (target == BuildTarget.Android)
             {
                 // Unique demo app ID: installing this must not overwrite
@@ -319,7 +370,7 @@ namespace SealUnity.Editor
                 PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
                 PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
                 PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevelAuto;
-                PlayerSettings.Android.bundleVersionCode = 14;
+                PlayerSettings.Android.bundleVersionCode = 15;
                 PlayerSettings.Android.useCustomKeystore = false;
                 EditorUserBuildSettings.buildAppBundle = false;
                 PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
