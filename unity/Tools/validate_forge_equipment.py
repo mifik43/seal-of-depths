@@ -38,7 +38,29 @@ for key,(minw,maxw,minh,maxh,materials) in assets.items():
  print(key,n,'triangles',len(matnames),'slots',tuple(round(x,3) for x in lo),tuple(round(x,3) for x in hi))
 code=(ROOT/'unity/Assets/Scripts/Runtime/RealmForgeArt.cs').read_text();hero=(ROOT/'unity/Assets/Scripts/Runtime/FirstPersonHero.cs').read_text();npc=(ROOT/'unity/Assets/Scripts/Runtime/RealmMarketActor.cs').read_text();enemy=(ROOT/'unity/Assets/Scripts/Runtime/DemoEnemy.cs').read_text()
 for marker in ('Resources.Load<GameObject>("Models/forge_"+key)','renderer.sharedMaterials=mats','ShadowCastingMode.Off','ViewPose(RealmClass c,float progress,bool guarding,float time)'):check(marker in code,'visual API '+marker)
-for marker in ('RealmForgeArt.Key(c.Class)','RealmForgeArt.ViewGrip(view.transform,palette)','RealmForgeArt.ViewPose(','RealmForgeArt.Build("saber",hero.bodyArm'):check(marker in hero,'hero integration '+marker)
+# Both live holders are reconciled from the equipped item. Geometry checks
+# above remain unchanged; these checks follow the real production attachments
+# and the native inventory/weapon smoke hook rather than an obsolete class-only build.
+held=(ROOT/'unity/Assets/Scripts/Runtime/RealmHeldWeapon.cs').read_text()
+look=(ROOT/'unity/Assets/Scripts/Runtime/RealmWeaponLook.cs').read_text()
+preview=(ROOT/'unity/Assets/Scripts/Runtime/RealmInventoryPreview.cs').read_text()
+apply=hero.split('public void ApplyCharacter(RealmCharacter c)',1)[1].split('public void SyncHeldWeapon()',1)[0]
+sync=hero.split('public void SyncHeldWeapon()',1)[1].split('float visualGaitYaw',1)[0]
+update=hero.split('void Update()',1)[1].split('void UpdateTarget()',1)[0]
+check('heldWeapon.Clear();' in apply and 'bodyArm=avatar.RightHand;' in apply and 'SyncHeldWeapon();' in apply and apply.index('heldWeapon.Clear();')<apply.index('SyncHeldWeapon();'),'character creation/restore attaches new live hand and view model')
+check('heldWeapon.Sync(bodyArm,weapon,palette,cls,progress.EquippedWeapon)' in sync,'actual inventory slot controls both live holders')
+check('SyncHeldWeapon();' in update and 'if(Game.Hud.MenuOpen)' in update and update.index('SyncHeldWeapon();')<update.index('if(Game.Hud.MenuOpen)'),'equipment reconciles before inventory/modal early return')
+for marker in ('RealmWeaponLook.PoseClass(cls,Game.Progress.EquippedWeapon)','RealmForgeArt.ViewPose(visualClass,','avatar.PoseClassAttack(visualClass,','heldWeapon.ViewModel','heldWeapon.ViewRenderers'):
+ check(marker in hero,'hero live visual integration '+marker)
+for marker in ('string wanted=RealmWeaponLook.Key(cls,equipped)','Key==wanted&&body.transform.parent==hand&&view.transform.parent==viewRoot','body=RealmForgeArt.Build(wanted,hand,','view=RealmForgeArt.Build(wanted,viewRoot,','RealmForgeArt.ViewGrip(view.transform,palette)','tr.gameObject.layer=0','r.shadowCastingMode=ShadowCastingMode.Off'):
+ check(marker in held,'shared held weapon integration '+marker)
+check('obj.SetActive(false);' in held and 'UnityEngine.Object.Destroy(obj)' in held and held.index('obj.SetActive(false);')<held.index('UnityEngine.Object.Destroy(obj)'),'old renderers disabled before deferred destruction')
+check('Remove(body);Remove(view);body=view=null;' in held and 'Clear();' in held and held.index('Clear();')<held.index('body=RealmForgeArt.Build(wanted,hand,'),'both old holders cleared before replacement')
+for marker in ('case "steel_sword":return "saber"','case "bow":return "bow"','case "mace":return "hammer"','case "staff":return "staff"','cls==RealmClass.Archer?"bow"','cls==RealmClass.Tank?"hammer"'):
+ check(marker in look,'explicit equipped mapping and starter fallback '+marker)
+check('RealmWeaponLook.Key(c.Class,WeaponShown)' in preview,'paper doll uses same weapon mapping')
+check('RealmHeldWeaponSmoke.Verify();' in (ROOT/'unity/Assets/Editor/RealmInventorySmoke.cs').read_text(),'actual native equipped weapon smoke hooked')
+check('RealmInventorySmoke.Verify();' in (ROOT/'unity/Assets/Editor/DemoCiBuilder.cs').read_text(),'actual native inventory smoke executed before player build')
 for marker in ('RealmForgeArt.Build("helmet",e.avatar.Head','RealmForgeArt.Build("shield",e.avatar.LeftHand'):check(marker in enemy,'enemy integration '+marker)
 for marker in ('RealmForgeArt.Build("anvil",station','RealmForgeArt.Build("hammer",actor.tool'):check(marker in npc,'craft integration '+marker)
 print(count,'forge geometry and integration checks passed')
