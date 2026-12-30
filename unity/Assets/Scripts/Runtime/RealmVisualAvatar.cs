@@ -324,6 +324,46 @@ namespace SealUnity
                     }
                 }
             }
+            // A real lined cloth panel: paired shell vertices share exactly
+            // the same two-bone influence, and every slit/hem/top edge is
+            // sewn closed. Every outer ring retains its exact original
+            // shape and weights. The narrow gilded welt is the actual
+            // bevel between cloth and lining, not a separately floating,
+            // differently weighted strip.
+            public void LinedPanel(Row[] rows,int sides,Func<float,BoneWeight> weight,float fold,float start,float end,float frontHem)
+            {
+                const float thickness=.006f;
+                int first=v.Count,stride=sides+1,count=rows.Length*stride;
+                Vector3 Sample(int r,int j,bool inner){
+                    var q=rows[r];float u=(float)j/sides,a=Mathf.Lerp(start,end,u);
+                    float rip=1+fold*(Mathf.Sin(a*7+q.y*11)+.34f*Mathf.Sin(a*13-q.y*19));
+                    float hem=frontHem*Mathf.Cos(a)*(1-(float)r/(rows.Length-1));
+                    float inset=inner?thickness:0;
+                    return V(q.cx+Mathf.Sin(a)*(q.x-inset)*rip,q.y+hem+inset,q.cz+Mathf.Cos(a)*(q.z-inset)*rip);
+                }
+                for(int layer=0;layer<2;layer++)
+                for(int r=0;r<rows.Length;r++)
+                for(int j=0;j<=sides;j++){
+                    bool inner=layer!=0;float y=rows[r].y;
+                    Point(Sample(r,j,inner),UV((float)j/sides,y*2),weight(y));
+                }
+                for(int r=0;r<rows.Length-1;r++)
+                for(int j=0;j<sides;j++){
+                    int a=first+r*stride+j,b=a+1,c=a+stride,d=c+1;
+                    Quad(M.Coat,a,b,d,c);
+                    Quad(M.Accent,a+count,c+count,d+count,b+count);
+                }
+                // Each bridge traverses the corresponding outer and inner
+                // edge in the opposite direction from their face winding.
+                for(int j=0;j<sides;j++){
+                    int a=first+j,b=a+1;Quad(M.Gold,b,a,a+count,b+count);
+                    a=first+(rows.Length-1)*stride+j;b=a+1;Quad(M.Coat,a,b,b+count,a+count);
+                }
+                for(int r=0;r<rows.Length-1;r++){
+                    int a=first+r*stride,b=a+stride;Quad(M.Accent,a,b,b+count,a+count);
+                    a+=sides;b+=sides;Quad(M.Accent,b,a,a+count,b+count);
+                }
+            }
             static Vector3 Cross(Vector3 a,Vector3 b)=>V(a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x);
             static Vector3 Unit(Vector3 v)=>v/Mathf.Max(.000001f,v.magnitude);
             // A rounded swept tube follows the actual bent digit centerline,
@@ -413,13 +453,7 @@ namespace SealUnity
                 float HemY(float y)=>y+hemRise*(1-Ease(.45f,.86f,y));
                 var hem=new[]{R(.43f,.280f,.189f,0,-.014f),R(.48f,.278f,.187f,0,-.013f),R(.58f,.273f,.184f),R(.71f,.262f,.177f),R(.83f,.252f,.170f),R(.885f,.231f,.154f),R(.94f,.180f,.132f)};
                 for(int i=0;i<hem.Length;i++)hem[i].y=HemY(hem[i].y);
-                var inner=new Row[hem.Length];
-                for(int i=0;i<hem.Length;i++){var r=hem[i];inner[i]=R(r.y+.006f,r.x-.006f,r.z-.006f,r.cx,r.cz);}
-                d.Profile(M.Coat,hem,11,Tail,.078f,start,end,false,.075f,true);
-                d.Profile(M.Accent,inner,11,Tail,.078f,start,end,true,.075f,true);
-                // Gold piping follows the hem itself, not a floating belt.
-                var lower=new[]{R(HemY(.446f),.285f,.194f,0,-.014f),R(HemY(.456f),.284f,.193f,0,-.014f)};
-                d.Profile(M.Gold,lower,11,Tail,.078f,start,end,false,.075f,true);
+                d.LinedPanel(hem,11,Tail,.078f,start,end,.075f);
             }
             // Standing velvet collar with thin gilt crest, open at the throat.
             d.Profile(M.Skin,new[]{R(1.465f,.058f,.055f),R(1.50f,.064f,.059f),R(1.515f,.062f,.057f)},12,_=>Weight(B.Neck));

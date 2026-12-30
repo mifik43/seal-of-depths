@@ -26,6 +26,7 @@ namespace SealUnity.Editor
                 }
             }
             Check(rightHandFaces>=500,"sculpted palm/digits are present on existing wrist bone");
+            RealmClothSmoke.Verify(a);
         }
         static void VerifyResidentTransitions(RealmVisualAvatar avatar)
         {
