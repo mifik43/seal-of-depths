@@ -84,6 +84,11 @@ with Image.open(textures/"imperial_campaign_embroidery.png") as im:
     check(1000<gold_count<20000,"restrained actual gold-thread ornament on navy wool")
     plain=im.crop((20,20,245,210))
     check(all(r<65 and b>g>r for r,g,b in plain.getdata()),"plain torso textile island has no hem ornament")
+with Image.open(textures/"imperial_workshop_leather.png") as im:
+    check(im.size==(512,512) and im.mode=="RGB","compact original workshop leather atlas")
+    rgb=list(im.getdata());stitches=sum(r>145 and r>g+25 and g>b+20 for r,g,b in rgb)
+    check(200<stitches<12000,"actual stitched leather rather than a flat color")
+    check(im.getpixel((192,400))[0]>im.getpixel((380,130))[0],"separate darker utility pocket region")
 for n in ["sky_day","foliage-broadleaf","foliage-pine"]:
     with Image.open(textures/f"{n}.png") as im:
         check(im.mode=="RGBA" if n.startswith("foliage") else im.mode=="RGB",n)

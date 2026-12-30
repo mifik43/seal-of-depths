@@ -79,29 +79,42 @@ namespace SealUnity.Editor
             }
             Check(panels.Count==2,"exact two lined split coattails");
             bool campaign=skin.sharedMaterials[0].name=="Imperial campaign embroidery";
+            bool workshop=skin.sharedMaterials[0].name=="Workshop stitched leather";
             var clothTriangles=new List<int>();var legTriangles=new List<int>();
-            if(campaign){
-                // The selected campaign outfit uses the existing nine slots,
-                // same skeleton, and a single compact embroidery atlas only.
-                Check(actor.BodyTriangleCount<=4398,"campaign art stays within original civilian triangle budget");
-                var atlas=Resources.Load<Texture2D>("Textures/imperial_campaign_embroidery");
-                Check(atlas&&atlas.width==512&&atlas.height==512,"actual imported campaign embroidery atlas");
+            var bibTriangles=new List<int>();var beltTriangles=new List<int>();
+            if(campaign||workshop){
+                // Selected authored civilian outfits retain the nine slots,
+                // same skeleton, and one compact artwork atlas each.
+                Check(actor.BodyTriangleCount<=(campaign?4398:4530),"authored art stays within original civilian triangle budget");
+                var atlas=Resources.Load<Texture2D>(campaign?"Textures/imperial_campaign_embroidery":"Textures/imperial_workshop_leather");
+                Check(atlas&&atlas.width==512&&atlas.height==512,"actual imported authored costume atlas");
                 for(int i=0;i<skin.sharedMaterials.Length;i++){
                     bool bound=skin.sharedMaterials[i].GetTexture("_BaseMap")==atlas;
-                    Check(bound==(i==0),"atlas only on wool coat, not skin/leather/waistcoat");
+                    Check(bound==(i==0),"atlas reserved for outer coat/apron surfaces");
                 }
-                Check(skin.sharedMaterials[1].name=="Woven campaign breeches"&&skin.sharedMaterials[5].name=="Woven ivory waistcoat","woven cream textiles rather than plaster");
+                if(campaign)Check(skin.sharedMaterials[1].name=="Woven campaign breeches"&&skin.sharedMaterials[5].name=="Woven ivory waistcoat","woven cream textiles rather than plaster");
+                else Check(skin.sharedMaterials[1].name=="Workshop dark woven trousers"&&skin.sharedMaterials[5].name=="Workshop woven linen","real workshop linen rather than ceremonial wool");
                 var panelRoots=new HashSet<int>();foreach(var panel in panels)panelRoots.Add(Find(parent,panel[0]));
-                var legs=new HashSet<int>();foreach(var pair in components){
+                var legs=new HashSet<int>();var bibRoots=new HashSet<int>();var beltRoots=new HashSet<int>();foreach(var pair in components){
                     if(panelRoots.Contains(pair.Key))continue;
                     float low=float.PositiveInfinity,high=float.NegativeInfinity;foreach(int i in pair.Value){low=Mathf.Min(low,v[i].y);high=Mathf.Max(high,v[i].y);}
                     if(low<.45f&&high<=.871f)legs.Add(pair.Key);
+                    // The Artisan's separate curved bib and layered pocket
+                    // are actual Coat triangles above the apron panels.
+                    if(workshop&&masks.TryGetValue(pair.Key,out int mask)){
+                        if(mask==(1<<0)&&low>.89f&&high<1.35f)bibRoots.Add(pair.Key);
+                        if(mask==(1<<2)&&low>.90f&&high<1.01f)beltRoots.Add(pair.Key);
+                    }
                 }
+                if(workshop)Check(bibRoots.Count==2&&beltRoots.Count==1,"actual leather bib, pocket and apron tie layers");
                 foreach(var t in tris)for(int j=0;j<t.Length;j+=3){
-                    int root=Find(parent,t[j]);var destination=panelRoots.Contains(root)?clothTriangles:legs.Contains(root)?legTriangles:null;
+                    int root=Find(parent,t[j]);var destination=panelRoots.Contains(root)||bibRoots.Contains(root)?clothTriangles:legs.Contains(root)?legTriangles:null;
                     if(destination!=null){destination.Add(t[j]);destination.Add(t[j+1]);destination.Add(t[j+2]);}
+                    if(bibRoots.Contains(root)){bibTriangles.Add(t[j]);bibTriangles.Add(t[j+1]);bibTriangles.Add(t[j+2]);}
+                    if(beltRoots.Contains(root)){beltTriangles.Add(t[j]);beltTriangles.Add(t[j+1]);beltTriangles.Add(t[j+2]);}
                 }
-                Check(clothTriangles.Count==664*3&&legTriangles.Count>=800*3,"actual coat and leg/boot triangles for crossing test");
+                Check(clothTriangles.Count==(workshop?832:664)*3&&legTriangles.Count>=800*3,"actual garment and leg/boot triangles for crossing test");
+                if(workshop)Check(bibTriangles.Count==168*3&&beltTriangles.Count==96*3,"actual bib and tie triangles for crossing test");
             }
             var baked=new Mesh();
             void PoseCheck(){
@@ -114,11 +127,17 @@ namespace SealUnity.Editor
                 }
             }
             void CrossingCheck(){
-                if(!campaign)return;
+                if(!campaign&&!workshop)return;
                 var verts=baked.vertices;var cloth=new Triangle[clothTriangles.Count/3];var legs=new Triangle[legTriangles.Count/3];
                 for(int i=0;i<cloth.Length;i++)cloth[i]=new Triangle(verts[clothTriangles[i*3]],verts[clothTriangles[i*3+1]],verts[clothTriangles[i*3+2]]);
                 for(int i=0;i<legs.Length;i++)legs[i]=new Triangle(verts[legTriangles[i*3]],verts[legTriangles[i*3+1]],verts[legTriangles[i*3+2]]);
-                foreach(var a in cloth)foreach(var b in legs)Check(!Overlap(a,b),"campaign tailored skirt intersects actual animated leg/boot");
+                foreach(var a in cloth)foreach(var b in legs)Check(!Overlap(a,b),"tailored outer garment intersects actual animated leg/boot");
+                if(workshop){
+                    var bib=new Triangle[bibTriangles.Count/3];var belt=new Triangle[beltTriangles.Count/3];
+                    for(int i=0;i<bib.Length;i++)bib[i]=new Triangle(verts[bibTriangles[i*3]],verts[bibTriangles[i*3+1]],verts[bibTriangles[i*3+2]]);
+                    for(int i=0;i<belt.Length;i++)belt[i]=new Triangle(verts[beltTriangles[i*3]],verts[beltTriangles[i*3+1]],verts[beltTriangles[i*3+2]]);
+                    foreach(var a in bib)foreach(var b in belt)Check(!Overlap(a,b),"apron tie intersects actual leather bib/pocket");
+                }
             }
             try{
                 for(int i=0;i<8;i++){
@@ -127,7 +146,7 @@ namespace SealUnity.Editor
                 actor.Pose(0,0,false,true);PoseCheck();
                 actor.Pose(28,.4f,true,false);PoseCheck();
                 actor.PoseLocomotion(1,2.4f,.8f,false,0,false,false,1.5f);actor.PoseClassAttack(RealmClass.Warrior,.48f,false,false);PoseCheck();
-                if(campaign){
+                if(campaign||workshop){
                     actor.Pose(0,0,false,false);PoseCheck();CrossingCheck();
                     foreach(float speed in new[]{1.5f,3.3f,6f})foreach(float direction in new[]{-1f,1f})for(int i=0;i<16;i++){
                         actor.PoseLocomotion(i*.13f,i*Mathf.PI/8,1,speed>4,0,false,false,speed,0,direction);PoseCheck();CrossingCheck();
@@ -136,6 +155,9 @@ namespace SealUnity.Editor
                     actor.Pose(28,.4f,true,false);PoseCheck();CrossingCheck();
                     foreach(RealmClass cls in Enum.GetValues(typeof(RealmClass))){
                         actor.PoseLocomotion(1,2.4f,.8f,false,0,false,false,1.5f);actor.PoseClassAttack(cls,.48f,false,false);PoseCheck();CrossingCheck();
+                    }
+                    if(workshop)for(int pose=0;pose<8;pose++){
+                        actor.PoseResident(pose*.35f,87,0,0,RealmMotion.Activity.Forge,1);PoseCheck();CrossingCheck();
                     }
                 }
             }finally{

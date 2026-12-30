@@ -52,7 +52,7 @@ namespace SealUnity
         Style bodyStyle;
         const float HeadHeight=.306f;
         static readonly Dictionary<int, Material[]> cachedMaterials = new Dictionary<int, Material[]>();
-        static Texture2D weave,campaignCoatDetail;
+        static Texture2D weave,campaignCoatDetail,workshopApronDetail;
 
         static Vector3 V(float x,float y,float z)=>new Vector3(x,y,z);
         static Vector2 UV(float x,float y)=>new Vector2(x,y);
@@ -297,6 +297,19 @@ namespace SealUnity
                 var hide=new Material(p.leather){name="Dark campaign riding leather",enableInstancing=true};
                 hide.SetColor("_BaseColor",new Color(.056f,.048f,.041f));hide.SetFloat("_Smoothness",.27f);
                 materials=new[]{navy,breeches,hide,p.imperialGold,p.steel,waistcoat,p.dark,warm,PortraitMaterial(p,style,"PortraitSkin")};
+            }else if(style==Style.Artisan&&!armored){
+                // Workwear uses the same nine material slots. Real leather
+                // apron and linen, not a reskinned ceremonial uniform.
+                var apron=new Material(p.leather){name="Workshop stitched leather",enableInstancing=true};
+                apron.SetColor("_BaseColor",new Color(.31f,.18f,.095f));apron.SetFloat("_Smoothness",.20f);
+                if(!workshopApronDetail)workshopApronDetail=Resources.Load<Texture2D>("Textures/imperial_workshop_leather");
+                if(workshopApronDetail){apron.SetTexture("_BaseMap",workshopApronDetail);apron.SetColor("_BaseColor",Color.white);}
+                var linen=cloth(p.uniformBlue,new Color(.67f,.60f,.49f),"Workshop woven linen");linen.SetTextureScale("_BaseMap",UV(4,4));
+                var breeches=cloth(p.uniformBlue,new Color(.28f,.24f,.18f),"Workshop dark woven trousers");breeches.SetTextureScale("_BaseMap",UV(2,2));
+                var canvas=cloth(p.uniformBlue,new Color(.34f,.23f,.14f),"Workshop canvas lining");
+                var hide=new Material(p.leather){name="Workshop oiled riding leather",enableInstancing=true};hide.SetColor("_BaseColor",new Color(.075f,.058f,.042f));hide.SetFloat("_Smoothness",.23f);
+                var brass=new Material(p.imperialGold){name="Workshop aged brass",enableInstancing=true};brass.SetColor("_BaseColor",new Color(.54f,.38f,.19f));brass.SetFloat("_Smoothness",.35f);
+                materials=new[]{apron,breeches,hide,brass,p.steel,linen,p.dark,canvas,PortraitMaterial(p,style,"PortraitSkin")};
             }else{
                 var coat=armored?p.imperialRed:style==Style.Scholar?p.imperialTeal:style==Style.Artisan?p.leather:style==Style.Veteran?p.imperialRed:p.uniformBlue;
                 Color wool=coat.GetColor("_BaseColor");
@@ -363,7 +376,7 @@ namespace SealUnity
             // shape and weights. The narrow gilded welt is the actual
             // bevel between cloth and lining, not a separately floating,
             // differently weighted strip.
-            public void LinedPanel(Row[] rows,int sides,Func<float,BoneWeight> weight,float fold,float start,float end,float frontHem,bool campaign=false,int side=1)
+            public void LinedPanel(Row[] rows,int sides,Func<float,BoneWeight> weight,float fold,float start,float end,float frontHem,bool campaign=false,int side=1,bool workshop=false)
             {
                 const float thickness=.006f;
                 int first=v.Count,stride=sides+1,count=rows.Length*stride;
@@ -374,8 +387,13 @@ namespace SealUnity
                         float lower=1-Ease(.57f,.72f,q.y);
                         float front=Mathf.Lerp(.87f,1.20f,flare)-.30f*lower,back=Mathf.Lerp(.12f,1.10f,flare)-.11f*lower;
                         a=side>0?Mathf.Lerp(front,Mathf.PI-back,u):Mathf.Lerp(-Mathf.PI+back,-front,u);
+                    }else if(workshop){
+                        float flare=1-Ease(.82f,.94f,q.y);
+                        float lower=1-Ease(.69f,.78f,q.y);
+                        float front=Mathf.Lerp(.98f,1.24f,flare)-.42f*lower,back=Mathf.Lerp(.24f,1.18f,flare)-.08f*lower;
+                        a=side>0?Mathf.Lerp(front,Mathf.PI-back,u):Mathf.Lerp(-Mathf.PI+back,-front,u);
                     }
-                    float rip=campaign?1+fold*(.75f*Mathf.Sin(u*Mathf.PI*4.4f+q.y*6)+.25f*Mathf.Sin(u*Mathf.PI*8.2f-q.y*9)):1+fold*(Mathf.Sin(a*7+q.y*11)+.34f*Mathf.Sin(a*13-q.y*19));
+                    float rip=(campaign||workshop)?1+fold*(.75f*Mathf.Sin(u*Mathf.PI*4.4f+q.y*6)+.25f*Mathf.Sin(u*Mathf.PI*8.2f-q.y*9)):1+fold*(Mathf.Sin(a*7+q.y*11)+.34f*Mathf.Sin(a*13-q.y*19));
                     float hem=frontHem*Mathf.Cos(a)*(1-(float)r/(rows.Length-1));
                     float inset=inner?thickness:0;
                     return V(q.cx+Mathf.Sin(a)*(q.x-inset)*rip,q.y+hem+inset,q.cz+Mathf.Cos(a)*(q.z-inset)*rip);
@@ -384,7 +402,7 @@ namespace SealUnity
                 for(int r=0;r<rows.Length;r++)
                 for(int j=0;j<=sides;j++){
                     bool inner=layer!=0;float y=rows[r].y;
-                    Vector2 tex=campaign&&!inner?UV(.05f+.90f*j/sides,.055f+.40f*r/(rows.Length-1)):UV((float)j/sides,y*2);
+                    Vector2 tex=(campaign||workshop)&&!inner?UV(.05f+.90f*j/sides,.055f+.40f*r/(rows.Length-1)):UV((float)j/sides,y*2);
                     Point(Sample(r,j,inner),tex,weight(y));
                 }
                 for(int r=0;r<rows.Length-1;r++)
@@ -471,7 +489,7 @@ namespace SealUnity
 
         Mesh MakeBody(bool armored,Style style)
         {
-            var d=new Draft();bool campaign=style==Style.Adventurer&&!armored;
+            var d=new Draft();bool campaign=style==Style.Adventurer&&!armored,workshop=style==Style.Artisan&&!armored;
             Vector2 Plain(float u,float y)=>UV(.04f+.43f*u,.57f+.38f*Mathf.InverseLerp(.80f,1.51f,y));
             BoneWeight Torso(float y)=>Blend(B.Pelvis,B.Spine,Ease(.87f,1.12f,y));
             // Fitted waist, chest volume, shoulder slope and high collar.
@@ -491,7 +509,8 @@ namespace SealUnity
                     return sign*(q<=2f/9?Mathf.Lerp(0,open,q/(2f/9)):Mathf.Lerp(open,Mathf.PI,(q-2f/9)/(7f/9)));
                 }
                 d.Profile(M.Coat,chest,18,Torso,.027f,texture:Plain,panelMaterial:(r,j)=>j>=7&&j<=10?(chest[r].y<.93f?M.Trousers:M.Ivory):M.Coat,sampleAngle:Angle);
-            }else d.Profile(M.Coat,chest,18,Torso,.046f);
+            }else if(workshop)d.Profile(M.Ivory,chest,18,Torso,.024f,panelMaterial:(r,j)=>chest[r].y<.93f?M.Trousers:M.Ivory);
+            else d.Profile(M.Coat,chest,18,Torso,.046f);
             // Split, lined long coat: two independently weighted curved
             // skirts with asymmetric hem. The inner cloth is genuine volume.
             foreach(int side in new[]{-1,1})
@@ -512,15 +531,21 @@ namespace SealUnity
                         hem[i].x+=.060f*flare;hem[i].z+=.035f*flare;
                     }
                     d.LinedPanel(hem,11,Tail,.035f,start,end,.040f,true,side);
+                }else if(workshop){
+                    // A short split work apron, not the ceremonial knee-length
+                    // coat. Warm flexible lining and matched weights stay sewn
+                    // together, with clearance around moving upper thighs.
+                    hem=new[]{R(.65f,.325f,.205f),R(.68f,.320f,.201f),R(.72f,.314f,.193f),R(.77f,.303f,.186f),R(.84f,.278f,.171f),R(.89f,.243f,.153f),R(.94f,.181f,.132f)};
+                    d.LinedPanel(hem,11,Tail,.026f,start,end,.014f,false,side,true);
                 }else d.LinedPanel(hem,11,Tail,.078f,start,end,.075f);
             }
             // Standing velvet collar with thin gilt crest, open at the throat.
             d.Profile(M.Skin,new[]{R(1.465f,.058f,.055f),R(1.50f,.064f,.059f),R(1.515f,.062f,.057f)},12,_=>Weight(B.Neck));
-            d.Profile(M.Accent,new[]{R(1.43f,.082f,.076f),R(1.46f,.078f,.070f),R(1.50f,.075f,.066f)},16,_=>Weight(B.Neck),0,.29f,2*Mathf.PI-.29f);
-            d.Profile(M.Gold,new[]{R(1.493f,.076f,.068f),R(1.503f,.074f,.067f)},16,_=>Weight(B.Neck),0,.29f,2*Mathf.PI-.29f);
+            d.Profile(workshop?M.Ivory:M.Accent,new[]{R(1.43f,.082f,.076f),R(1.46f,.078f,.070f),R(1.50f,.075f,.066f)},16,_=>Weight(B.Neck),0,.29f,2*Mathf.PI-.29f);
+            if(!workshop)d.Profile(M.Gold,new[]{R(1.493f,.076f,.068f),R(1.503f,.074f,.067f)},16,_=>Weight(B.Neck),0,.29f,2*Mathf.PI-.29f);
             // Slanted imperial lapels, embroidered gold piping and double
             // row of delicate metal fasteners, following chest curvature.
-            foreach(int side in new[]{-1,1})
+            if(!workshop)foreach(int side in new[]{-1,1})
             {
                 var seam=new[]{V(side*.035f,1.065f,.139f),V(side*.072f,1.15f,.149f),V(side*.092f,1.25f,.149f),V(side*.104f,1.35f,.132f),V(side*.060f,1.445f,.084f)};
                 if(campaign){
@@ -535,11 +560,19 @@ namespace SealUnity
                 }
                 for(int i=0;i<4;i++)d.Disc(M.Gold,V(side*(campaign?.034f:.050f),1.055f+i*.077f,campaign?new[]{.117f,.136f,.138f,.131f}[i]:.154f),campaign?.0075f:.012f,campaign?.0085f:.012f,campaign?.0035f:.007f,Torso(1.055f+i*.077f),6);
             }
-            d.Profile(M.Leather,new[]{R(.925f,.189f,.147f),R(.936f,.192f,.148f),R(.984f,.189f,.145f),R(.994f,.185f,.141f)},16,Torso);
-            d.Disc(M.Gold,V(0,.959f,.155f),.044f,.027f,.009f,Torso(.959f),12);
-            d.Disc(M.Dark,V(0,.959f,.166f),.027f,.014f,.004f,Torso(.959f),10);
-            BuildLimb(d,-1,armored,campaign);
-            BuildLimb(d,1,armored,campaign);
+            if(workshop){
+                // Lay the apron tie over the bib, not through its surface.
+                // The smaller working buckle is seated in this outer band.
+                d.Profile(M.Leather,new[]{R(.94f,.192f,.166f),R(.945f,.195f,.170f),R(.975f,.193f,.168f),R(.982f,.189f,.164f)},16,Torso);
+                d.Disc(M.Gold,V(0,.961f,.174f),.030f,.020f,.006f,Torso(.961f),12);
+                d.Disc(M.Dark,V(0,.961f,.182f),.018f,.010f,.003f,Torso(.961f),10);
+            }else{
+                d.Profile(M.Leather,new[]{R(.925f,.189f,.147f),R(.936f,.192f,.148f),R(.984f,.189f,.145f),R(.994f,.185f,.141f)},16,Torso);
+                d.Disc(M.Gold,V(0,.959f,.155f),.044f,.027f,.009f,Torso(.959f),12);
+                d.Disc(M.Dark,V(0,.959f,.166f),.027f,.014f,.004f,Torso(.959f),10);
+            }
+            BuildLimb(d,-1,armored,campaign,workshop);
+            BuildLimb(d,1,armored,campaign,workshop);
             if(armored)
             {
                 // Shaped segmented cuirass. Extra material follows the body
@@ -551,7 +584,24 @@ namespace SealUnity
                 d.Disc(M.Accent,V(0,1.265f,.174f),.024f,.035f,.008f,Torso(1.265f),10);
             }
             // Occupation-specific costume geometry over weighted fabric.
-            if(style==Style.Artisan)
+            if(workshop)
+            {
+                // Fitted leather bib and real layered utility pocket. The
+                // bib stops at the waist; lower protection is the two split
+                // tailored panels above, not a second clipping full skirt.
+                Vector2 Bib(float u,float y)=>UV(.04f+.43f*u,.57f+.38f*Mathf.InverseLerp(.93f,1.29f,y));
+                d.Profile(M.Coat,new[]{R(.935f,.170f,.145f),R(.975f,.170f,.147f),R(1.05f,.169f,.144f,0,.005f),R(1.13f,.176f,.147f,0,.006f),R(1.22f,.157f,.151f,0,.005f),R(1.285f,.140f,.145f,0,.005f)},12,Torso,.013f,-.89f,.89f,texture:Bib);
+                Vector2 Pocket(float u,float y)=>UV(.55f+.40f*u,.62f+.27f*Mathf.InverseLerp(1.01f,1.15f,y));
+                d.Profile(M.Coat,new[]{R(1.015f,.145f,.150f,0,.006f),R(1.035f,.154f,.159f,0,.006f),R(1.13f,.160f,.157f,0,.007f),R(1.145f,.161f,.153f,0,.006f)},8,Torso,.008f,-.48f,.48f,texture:Pocket);
+                foreach(int side in new[]{-1,1}){
+                    // The straps curve over the shirt shoulders and back,
+                    // use the existing torso weights and tie into the bib.
+                    var strap=new[]{V(side*.092f,1.263f,.123f),V(side*.107f,1.34f,.113f),V(side*.082f,1.43f,.071f),V(side*.078f,1.448f,.004f),V(side*.087f,1.425f,-.081f),V(side*.099f,1.30f,-.115f),V(side*.105f,1.14f,-.116f),V(side*.119f,.953f,-.110f)};
+                    d.Ribbon(M.Accent,strap,new[]{.029f,.030f,.029f,.028f,.030f,.029f,.026f,.024f},Torso,Vector3.right);
+                    d.Disc(M.Gold,V(side*.091f,1.271f,.131f),.010f,.012f,.004f,Torso(1.271f),8);
+                }
+            }
+            else if(style==Style.Artisan)
             {
                 // Heavy curved leather smith/apothecary apron, stitched edges.
                 BoneWeight Apron(float y,float angle)=>y>.94f?Torso(y):Blend(angle<0?B.LTail:B.RTail,B.Pelvis,1-(1-Ease(.62f,.94f,y))*Ease(0,.40f,Mathf.Abs(angle)));
@@ -577,7 +627,7 @@ namespace SealUnity
             return d.Finish(armored?"Imperial weighted armour":"Imperial weighted frock coat",bind,style);
         }
 
-        void BuildLimb(Draft d,int side,bool armored,bool campaign)
+        void BuildLimb(Draft d,int side,bool armored,bool campaign,bool workshop)
         {
             B upper=side<0?B.LArm:B.RArm,fore=side<0?B.LElbow:B.RElbow,hand=side<0?B.LHand:B.RHand;
             B thigh=side<0?B.LHip:B.RHip,shin=side<0?B.LKnee:B.RKnee,foot=side<0?B.LFoot:B.RFoot;
@@ -596,10 +646,10 @@ namespace SealUnity
                 return Blend(upper,B.Spine,torso);
             }
             Vector2 Plain(float u,float y)=>UV(.53f+.43f*u,.57f+.38f*Mathf.InverseLerp(.80f,1.51f,y));
-            d.Profile(M.Coat,new[]{R(.826f,.032f,.037f,sx+side*.023f,.015f),R(.87f,.041f,.043f,sx+side*.023f,.016f),R(.96f,.051f,.052f,sx+side*.022f,.016f),R(1.015f,.052f,.055f,sx+side*.020f,.017f),R(1.045f,.055f,.054f,sx+side*.019f,.014f),R(1.075f,.051f,.052f,sx+side*.018f,.012f),R(1.10f,.054f,.054f,sx+side*.016f,.009f),R(1.15f,.060f,.061f,sx+side*.014f,.008f),R(1.22f,.066f,.065f,sx+side*.010f,.005f),R(1.30f,.072f,.069f,sx,0),R(1.365f,.066f,.061f,sx-side*.014f,0),R(1.409f,.049f,.049f,sx-side*.040f,0),R(1.435f,.032f,.034f,sx-side*.067f,0)},12,Arm,campaign?.032f:.058f,closeCaps:true,surfaceWeight:Shoulder,texture:campaign?Plain:null);
+            d.Profile(workshop?M.Ivory:M.Coat,new[]{R(.826f,.032f,.037f,sx+side*.023f,.015f),R(.87f,.041f,.043f,sx+side*.023f,.016f),R(.96f,.051f,.052f,sx+side*.022f,.016f),R(1.015f,.052f,.055f,sx+side*.020f,.017f),R(1.045f,.055f,.054f,sx+side*.019f,.014f),R(1.075f,.051f,.052f,sx+side*.018f,.012f),R(1.10f,.054f,.054f,sx+side*.016f,.009f),R(1.15f,.060f,.061f,sx+side*.014f,.008f),R(1.22f,.066f,.065f,sx+side*.010f,.005f),R(1.30f,.072f,.069f,sx,0),R(1.365f,.066f,.061f,sx-side*.014f,0),R(1.409f,.049f,.049f,sx-side*.040f,0),R(1.435f,.032f,.034f,sx-side*.067f,0)},12,Arm,workshop?.040f:campaign?.032f:.058f,closeCaps:true,surfaceWeight:Shoulder,texture:campaign?Plain:null);
             // Layered cuffs and leather wrist, fitted to the deforming arm.
-            d.Profile(campaign?M.Leather:M.Accent,new[]{R(.829f,.036f,.041f,sx+side*.023f,.014f),R(.842f,.041f,.045f,sx+side*.023f,.014f),R(.887f,.048f,.051f,sx+side*.021f,.014f),R(.901f,.048f,.051f,sx+side*.021f,.014f)},10,_=>Weight(fore));
-            foreach(float y in new[]{.837f,.892f})
+            d.Profile(workshop?M.Ivory:campaign?M.Leather:M.Accent,new[]{R(.829f,.036f,.041f,sx+side*.023f,.014f),R(.842f,.041f,.045f,sx+side*.023f,.014f),R(.887f,.048f,.051f,sx+side*.021f,.014f),R(.901f,.048f,.051f,sx+side*.021f,.014f)},10,_=>Weight(fore));
+            if(!workshop)foreach(float y in new[]{.837f,.892f})
                 d.Profile(M.Gold,new[]{R(y,y<.86f?.044f:.052f,y<.86f?.047f:.055f,sx+side*.023f,.014f),R(y+.005f,y<.86f?.043f:.051f,y<.86f?.046f:.054f,sx+side*.023f,.014f)},10,_=>Weight(fore));
             // Anatomical glove: a shallow palm, four individually visible
             // curled phalanges and opposing thumb. At rest palms face inward
@@ -626,15 +676,15 @@ namespace SealUnity
             // Shaped leather riding boot with forward toe, arch and welt.
             d.Profile(M.Leather,new[]{R(.035f,.065f,.143f,lx+side*.009f,.057f),R(.055f,.074f,.152f,lx+side*.009f,.061f),R(.100f,.071f,.143f,lx+side*.009f,.052f),R(.145f,.065f,.095f,lx+side*.009f,.030f),R(.19f,.054f,.063f,lx+side*.009f,.008f),R(.27f,.058f,.065f,lx+side*.009f,.006f),R(.36f,.066f,.071f,lx+side*.009f,.006f),R(.385f,.065f,.069f,lx+side*.009f,.006f)},12,Boot,.022f);
             d.Profile(M.Dark,new[]{R(.014f,.064f,.142f,lx+side*.009f,.057f),R(.019f,.075f,.153f,lx+side*.009f,.061f),R(.042f,.075f,.153f,lx+side*.009f,.061f),R(.049f,.069f,.146f,lx+side*.009f,.060f)},10,_=>Weight(foot));
-            d.Profile(M.Gold,new[]{R(.364f,.067f,.072f,lx+side*.009f,.006f),R(.371f,.067f,.072f,lx+side*.009f,.006f)},10,_=>Weight(shin));
+            d.Profile(workshop?M.Leather:M.Gold,new[]{R(.364f,.067f,.072f,lx+side*.009f,.006f),R(.371f,.067f,.072f,lx+side*.009f,.006f)},10,_=>Weight(shin));
             // Only armour has raised shoulder plate; civilian tailoring
             // follows the garment's deforming armhole instead of a ball cap.
             if(armored){
                 d.Profile(M.Steel,new[]{R(1.29f,.078f,.077f,sx,0),R(1.325f,.090f,.079f,sx-side*.002f,0),R(1.363f,.091f,.074f,sx-side*.012f,0),R(1.405f,.064f,.056f,sx-side*.026f,0),R(1.43f,.024f,.026f,sx-side*.048f,0)},10,_=>Weight(upper),closeCaps:true);
                 d.Profile(M.Gold,new[]{R(1.316f,.090f,.081f,sx,0),R(1.326f,.092f,.082f,sx-side*.003f,0)},10,_=>Weight(upper));
             }else{
-                if(!campaign)d.Profile(M.Accent,new[]{R(1.285f,.075f,.073f,sx,0),R(1.305f,.077f,.074f,sx,0),R(1.329f,.077f,.073f,sx-side*.004f,0)},12,Arm,.041f,surfaceWeight:Shoulder);
-                if(!campaign)d.Profile(M.Gold,new[]{R(1.296f,.079f,.076f,sx,0),R(1.302f,.078f,.075f,sx,0)},12,Arm,.041f,surfaceWeight:Shoulder);
+                if(!campaign&&!workshop)d.Profile(M.Accent,new[]{R(1.285f,.075f,.073f,sx,0),R(1.305f,.077f,.074f,sx,0),R(1.329f,.077f,.073f,sx-side*.004f,0)},12,Arm,.041f,surfaceWeight:Shoulder);
+                if(!campaign&&!workshop)d.Profile(M.Gold,new[]{R(1.296f,.079f,.076f,sx,0),R(1.302f,.078f,.075f,sx,0)},12,Arm,.041f,surfaceWeight:Shoulder);
             }
         }
 
