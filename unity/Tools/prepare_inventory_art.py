@@ -18,15 +18,6 @@ def generate(out):
     def gem(d,c=(128,125),r=72,color=('#86dbec','#336f9c','#c3f4f3')):
         x,y=c;top=(x,y-r);l=(x-r*.65,y-r*.18);b=(x,y+r);rr=(x+r*.65,y-r*.18)
         poly(d,[top,l,(x-11,y+12),b],color[0]);poly(d,[top,rr,(x+11,y+12),b],color[1]);poly(d,[top,(x-11,y+12),b,(x+11,y+12)],color[2]);d.line([l,rr],fill='#d4faf7',width=3)
-    def logs(d,board=False,ship=False):
-        for i in range(3):
-            x=36+i*35;y=148-i*30
-            if board:
-                poly(d,[(x,y),(x+112,y-74),(x+152,y-45),(x+39,y+28)],'#ba8647' if not ship else '#9c6a43');poly(d,[(x+39,y+28),(x+152,y-45),(x+152,y-32),(x+39,y+43)],'#70502c');poly(d,[(x,y),(x+39,y+28),(x+39,y+43),(x,y+15)],'#ddab60')
-                for j in range(3):d.line([(x+7+j*10,y+4+j*5),(x+117+j*10,y-65+j*5)],fill='#775036',width=2)
-            else:
-                d.polygon([(x,y),(x+100,y-72),(x+142,y-28),(x+40,y+41)],fill='#93603a');d.line([(x+14,y+3),(x+116,y-67)],fill='#bc8650',width=6);d.ellipse((x-8,y-7,x+49,y+48),fill='#d6ac6c',outline='#583922',width=5)
-                for q in (7,14,21):d.ellipse((x+20-q,y+20-q,x+20+q,y+20+q),outline='#a67c48',width=2)
     def hide(d,strips=False):
         if strips:
             for i in range(4):
@@ -109,11 +100,15 @@ def generate(out):
     def arch(d):
         for i in range(9):a=math.pi*i/8;x=128+72*math.cos(a);y=146-72*math.sin(a);d.rounded_rectangle((x-22,y-25,x+22,y+25),5,fill='#8b9196',outline='#4f5659',width=3)
         for x in (56,200):d.rectangle((x-22,145,x+22,216),fill='#7c8690',outline='#47505d',width=4)
-    def hull(d):
-        poly(d,[(30,90),(226,90),(194,174),(138,207),(72,176)],'#84522b','#442b20',5)
-        for i in range(4):y=109+i*18;d.line([(43+i*9,y),(211-i*9,y)],fill='#cf9b61',width=4)
-        d.line([(128,91),(128,203)],fill='#5a3d2c',width=5)
-    specs={'wood':lambda d:logs(d),'plank':lambda d:logs(d,True),'ship_plank':lambda d:logs(d,True,True),'ship_hull':hull,'leather':lambda d:hide(d),'leather_strips':lambda d:hide(d,True),'charcoal':lambda d:stone(d,('#383c43','#727782','#171e23'),8),'stone':lambda d:stone(d,('#858f98','#c5cbd0','#596673')),'resin':lambda d:gem(d,color=('#eca944','#ac5e23','#ffde75')),'feathers':feather,'web':web,'cloth':lambda d:fabric(d,'cloth'),'silk':lambda d:fabric(d,'silk'),'scales':scales,'salt':lambda d:flakes(d,'salt'),'pearl':pearl,'sand':lambda d:flakes(d,'sand'),'ash':lambda d:flakes(d,'ash'),'grain':grain,'iron_ingot':lambda d:ingot(d),'steel_ingot':lambda d:ingot(d,True),'nails':nails,'glass':lambda d:glass(d),'brick':brick,'shield':shield,'wooden_armor':lambda d:armor(d,'wooden_armor'),'reinforced':lambda d:armor(d,'reinforced'),'wing_lining':lambda d:fabric(d,'wing_lining'),'scale_cape':lambda d:fabric(d,'scale_cape'),'boots':boots,'pearl_ring':ring,'pearl_infusion':lambda d:potion(d,'#d7dfdc'),'wing_balm':lambda d:potion(d,'#deb757'),'ash_smoke':lambda d:potion(d,'#797c79',True),'fantasy_venom':lambda d:potion(d,'#785291',True),'glass_lens':lambda d:glass(d,True),'bread':lambda d:bread(d),'travel_bread':lambda d:bread(d,True),'stone_arch':arch,'cut_crystal':lambda d:gem(d,r=89,color=('#6cd6e3','#337fac','#d3ffff')),'steel_sword':steel_sword}
+    specs={'leather':lambda d:hide(d),'leather_strips':lambda d:hide(d,True),'charcoal':lambda d:stone(d,('#383c43','#727782','#171e23'),8),'stone':lambda d:stone(d,('#858f98','#c5cbd0','#596673')),'resin':lambda d:gem(d,color=('#eca944','#ac5e23','#ffde75')),'feathers':feather,'web':web,'cloth':lambda d:fabric(d,'cloth'),'silk':lambda d:fabric(d,'silk'),'scales':scales,'salt':lambda d:flakes(d,'salt'),'pearl':pearl,'sand':lambda d:flakes(d,'sand'),'ash':lambda d:flakes(d,'ash'),'grain':grain,'iron_ingot':lambda d:ingot(d),'steel_ingot':lambda d:ingot(d,True),'nails':nails,'glass':lambda d:glass(d),'brick':brick,'shield':shield,'wooden_armor':lambda d:armor(d,'wooden_armor'),'reinforced':lambda d:armor(d,'reinforced'),'wing_lining':lambda d:fabric(d,'wing_lining'),'scale_cape':lambda d:fabric(d,'scale_cape'),'boots':boots,'pearl_ring':ring,'pearl_infusion':lambda d:potion(d,'#d7dfdc'),'wing_balm':lambda d:potion(d,'#deb757'),'ash_smoke':lambda d:potion(d,'#797c79',True),'fantasy_venom':lambda d:potion(d,'#785291',True),'glass_lens':lambda d:glass(d,True),'bread':lambda d:bread(d),'travel_bread':lambda d:bread(d,True),'stone_arch':arch,'cut_crystal':lambda d:gem(d,r=89,color=('#6cd6e3','#337fac','#d3ffff')),'steel_sword':steel_sword}
     for key,fn in specs.items():icon(key,fn)
-    print('Original inventory illustrations:',len(specs))
-    return list(specs)
+    # Four distinct original Blender-rendered woodworking illustrations.
+    # Normal CI copies these small source images rather than rerendering.
+    wood_keys=('wood','plank','ship_plank','ship_hull')
+    source=Path(__file__).resolve().parent/'art'/'wood_icons'
+    for key in wood_keys:
+        with Image.open(source/f'{key}.png') as art:
+            assert art.mode=='RGBA' and art.size==(128,128),key
+            art.save(out/f'ui_item_{key}.png',optimize=True)
+    print('Original inventory illustrations:',len(specs)+len(wood_keys))
+    return list(specs)+list(wood_keys)

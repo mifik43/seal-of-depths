@@ -38,6 +38,15 @@ namespace SealUnity.Editor
             Check(RealmInventoryLayout.TryConsumeTap(painted,painted,ref ready,hits,new Vector2(10,10))&&calls==1&&!ready&&hits.Count==0,"current map dispatch exactly once and invalidate");
             Check(!RealmInventoryLayout.TryConsumeTap(painted,painted,ref ready,hits,new Vector2(10,10))&&calls==1,"consumed map cannot replay callback");
             foreach(var item in RealmEconomy.Catalog.Values){Check(!string.IsNullOrWhiteSpace(RealmInventoryLayout.TileName(item.Id,item.Name)),"caption "+item.Id);var t=Resources.Load<Texture2D>("Textures/ui_item_"+RealmInventoryArt.Key(item.Id));Check(t&&t.width>=64&&t.height>=64,"sprite "+item.Id);}
+            // The four original 3D woodworking illustrations travel through
+            // the actual inventory Resources path, with no atlas cropping,
+            // fallback medal or extra texture allocation. Native size guard.
+            var woodIcons=new System.Collections.Generic.HashSet<Texture2D>();
+            foreach(var id in new[]{"wood","plank","ship_plank","ship_hull"}){
+                Check(RealmInventoryArt.Key(id)==id,"woodwork art id "+id);
+                var icon=Resources.Load<Texture2D>("Textures/ui_item_"+RealmInventoryArt.Key(id));
+                Check(icon&&icon.width==128&&icon.height==128&&woodIcons.Add(icon),"imported distinct 128px woodworking art "+id);
+            }
             // Actual opening entry point. Inactive object avoids DemoBootstrap
             // Awake (world creation), just as a narrow UI/editor test should.
             var root=new GameObject("Inventory native smoke");root.SetActive(false);
