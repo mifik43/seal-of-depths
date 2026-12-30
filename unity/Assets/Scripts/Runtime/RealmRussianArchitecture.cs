@@ -12,11 +12,12 @@ namespace SealUnity
     {
         public const string DistrictName="Russian imperial architecture pilot";
         public const string MansionName="Russian green merchant mansion residence";
+        public const string HotelName="Russian brick corner hotel";
         public const string CollisionPrefix="Russian architecture collision | ";
-        public static readonly string[] Kinds={"house","market","smithy","mansion"};
-        public static readonly Vector3[] Centers={new Vector3(-13,0,-9.5f),new Vector3(-18.2f,0,9.5f),new Vector3(13.5f,0,-9.5f),new Vector3(12,0,11)};
-        static readonly float[] Yaws={-90,0,90,0};
-        static readonly float[] Scales={1,.8f,1,.9f};
+        public static readonly string[] Kinds={"house","market","smithy","mansion","hotel"};
+        public static readonly Vector3[] Centers={new Vector3(-13,0,-9.5f),new Vector3(-18.2f,0,9.5f),new Vector3(13.5f,0,-9.5f),new Vector3(12,0,11),new Vector3(23,0,22)};
+        static readonly float[] Yaws={-90,0,90,0,90};
+        static readonly float[] Scales={1,.8f,1,.9f,.9f};
         static readonly float[] Thresholds={.22f,.095f,.012f};
 
         [Serializable] sealed class MaterialDef
@@ -39,7 +40,7 @@ namespace SealUnity
             var text=Resources.Load<TextAsset>("Models/ru_building_materials");
             Require(text,"native material manifest");
             var read=JsonUtility.FromJson<Manifest>(text.text);
-            Require(read!=null&&read.materials!=null&&read.levels!=null&&((read.materials.Length==40&&read.levels.Length==9)||(read.materials.Length==53&&read.levels.Length==12)),"complete original or extended native tier manifest");
+            Require(read!=null&&read.materials!=null&&read.levels!=null&&((read.materials.Length==40&&read.levels.Length==9)||(read.materials.Length==53&&read.levels.Length==12)||(read.materials.Length==66&&read.levels.Length==15)),"complete original or extended native tier manifest");
             manifest=read;
         }
         static Material MaterialOf(string key,DemoPalette palette)
@@ -184,7 +185,7 @@ namespace SealUnity
             }
             var lod=holder.AddComponent<LODGroup>();lod.fadeMode=LODFadeMode.None;lod.SetLODs(lods);lod.RecalculateBounds();
             var building=new Building(kind,holder,lod,first,new Bounds(bounds.center+centerShift,bounds.size));
-            if(kind=="house")HouseColliders(building);else if(kind=="market")MarketColliders(building);else if(kind=="smithy")SmithyColliders(building,palette);else MansionColliders(building);
+            if(kind=="house")HouseColliders(building);else if(kind=="market")MarketColliders(building);else if(kind=="smithy")SmithyColliders(building,palette);else if(kind=="mansion")MansionColliders(building);else HotelColliders(building);
             return building;
         }
         static void HouseColliders(Building b)
@@ -264,6 +265,59 @@ namespace SealUnity
             b.Solid("Green mansion lower roof",0,0,6.87f,7.50f,5.90f,.44f);
             b.Solid("Green mansion upper roof",0,0,7.40f,4.90f,3.50f,.53f);
         }
+        // The approved fifth structure is a closed decorative hotel, not
+        // a new NPC or interaction. Exact source footprint is a chamfered
+        // polygon: (-4.6,-3.65),(2.98,-3.65),(4.6,-2.03),(4.6,3.65),(-4.6,3.65).
+        // Two touching masonry volumes plus the angled closed facade preserve
+        // the recessed corner and its actual three-tread, open porch.
+        static void HotelColliders(Building b)
+        {
+            b.Solid("Hotel closed main masonry",-.81f,0,3.43f,7.58f,7.30f,6.86f);
+            b.Solid("Hotel joined rear side masonry",3.79f,.81f,3.43f,1.62f,5.68f,6.86f);
+            var corner=V(3.79f,-2.84f,0);
+            void Corner(string name,float x,float y,float z,float w,float d,float h)
+                =>b.Solid(name,x,y,z,w,d,h,Mathf.PI/4,corner);
+            Corner("Hotel angled closed door and masonry",0,.14f,3.43f,2.32f,.32f,6.86f);
+            Corner("Hotel outer natural stone tread",0,-.83f,.095f,2.06f,1.22f,.19f);
+            Corner("Hotel middle natural stone tread",0,-.63f,.19f,2.06f,.95f,.38f);
+            Corner("Hotel top natural stone tread",0,-.43f,.285f,2.06f,.68f,.57f);
+            foreach(float sign in new[]{-1f,1f}){
+                Corner("Hotel solid timber porch post",sign*.96f,-1.14f,1.5f,.17f,.18f,2.77f);
+                Corner("Hotel stone porch post footing",sign*.96f,-1.14f,.25f,.27f,.29f,.45f);
+                Corner("Hotel porch planter",sign*1.34f,-1.12f,.36f,.56f,.58f,.72f);
+            }
+            // Only solid, visible furnishings at the ground are collidable.
+            // Overhead awnings remain clear below the drawn entrance.
+            b.Solid("Hotel visible oak bench",-.81f,-4.42f,.55f,1.60f,.52f,1.10f);
+            b.Solid("Hotel front planter",2.41f,-4.39f,.36f,.56f,.58f,.72f);
+            b.Solid("Hotel side planter",5.31f,3.10f,.36f,.58f,.56f,.72f);
+            // Bounded interior roof collision for flight; no invisible box
+            // projects beyond the actual sloping roof silhouette.
+            b.Solid("Hotel concealed lower roof mass",-.30f,.15f,7.05f,7.30f,5.65f,.30f);
+            b.Solid("Hotel concealed raised roof mass",0,.05f,7.54f,3f,2.40f,.38f);
+        }
+        public static bool TryBuildHotel(Transform capital,DemoPalette palette,out Building building)
+        {
+            building=null;GameObject section=null;
+            try{
+                LoadManifest();var models=new GameObject[3];
+                for(int tier=0;tier<3;tier++){
+                    models[tier]=Resources.Load<GameObject>("Models/ru_hotel_"+tier);
+                    Require(models[tier],"native FBX hotel/"+tier);
+                }
+                // Independent optional new structure in the previously empty
+                // north-east capital quadrant. Failure leaves all four
+                // existing author-made buildings and former scenery intact.
+                section=Geometry.Group(HotelName,capital,Vector3.zero);
+                building=Mount(section.transform,4,models,palette);return true;
+            }catch(Exception e){
+                if(section){section.SetActive(false);if(Application.isPlaying)UnityEngine.Object.Destroy(section);else UnityEngine.Object.DestroyImmediate(section);}
+                Debug.LogWarning("Brick corner hotel unavailable; existing capital preserved. "+e.Message);return false;
+            }
+        }
+        // Actual native hotel visual footprint (center 23,22; rotated 90°,
+        // scale .9) plus 0.22m blade jitter. Only use when section mounted.
+        public static bool ReserveHotelGround(float x,float z)=>x>=18.65f&&x<=27.35f&&z>=16.80f&&z<=27.20f;
         public static bool TryBuildMansion(Transform capital,DemoPalette palette,out Building building)
         {
             building=null;GameObject section=null;

@@ -9,8 +9,8 @@ from mathutils import Vector
 ROOT=Path(__file__).resolve().parents[1]
 SRC=ROOT/'SourceAssets/RussianArchitecture'
 OUT=ROOT/'Assets/Resources/Models';TEX=ROOT/'Assets/Resources/Textures'
-KINDS=('house','market','smithy','mansion')
-EXPECTED={'house':(59465,19572,4864),'market':(26980,9348,8460),'smithy':(25426,4170,2590),'mansion':(53988,19816,8692)}
+KINDS=('house','market','smithy','mansion','hotel')
+EXPECTED={'house':(59465,19572,4864),'market':(26980,9348,8460),'smithy':(25426,4170,2590),'mansion':(53988,19816,8692),'hotel':(51128,19532,8512)}
 DOC={}
 def sha(b):return hashlib.sha256(b).hexdigest()
 def canonical(s):
@@ -98,4 +98,4 @@ if __name__=='__main__':
  OUT.mkdir(parents=True,exist_ok=True);TEX.mkdir(parents=True,exist_ok=True)
  levels=[convert(k,l) for k in KINDS for l in range(3)]
  (OUT/'ru_building_materials.json').write_text(json.dumps({'materials':list(DOC.values()),'levels':levels},indent=2)+'\n')
- print('RUSSIAN ARCHITECTURE: all twelve native FBX round-trips verified',flush=True)
+ print('RUSSIAN ARCHITECTURE: all fifteen native FBX round-trips verified',flush=True)

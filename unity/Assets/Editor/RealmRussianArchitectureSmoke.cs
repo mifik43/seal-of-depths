@@ -5,7 +5,7 @@ using UnityEngine;
 namespace SealUnity.Editor
 {
     // Real native editor verification. Never substitute placeholder shapes
-    // for a missing import: BuildPlayer fails if any of twelve FBXs, materials,
+    // for a missing import: BuildPlayer fails if any of fifteen FBXs, materials,
     // alignment, collider or reserved access paths do not pass.
     public static class RealmRussianArchitectureSmoke
     {
@@ -139,6 +139,40 @@ namespace SealUnity.Editor
                 Blocked(mansion,-2.9f,-3.4f,.57f,"closed door still physically solid");
                 for(float x=-6.25f;x<=6.25f;x+=2.5f)for(int z=-24;z<=22;z+=2)Check(!Occupied(root.transform.TransformPoint(new Vector3(x,.08f,z))),"central route after mansion");
                 Check(!Occupied(root.transform.TransformPoint(new Vector3(7.3f,.08f,15.2f)))&&!Occupied(root.transform.TransformPoint(new Vector3(17.2f,.08f,11))),"clear east fountain/garden approach");
+                Check(RealmRussianArchitecture.TryBuildHotel(root.transform,p,out var hotel),"independent fifth brick corner hotel");
+                var tiersH=hotel.Lod.GetLODs();var expectedH=new[]{51128,19532,8512};var groupsH=new[]{13,13,12};
+                Check(tiersH.Length==3&&hotel.Lod.fadeMode==LODFadeMode.None&&Mathf.Abs(hotel.Scale-.9f)<.001f,"real hotel LODs and human scale");
+                for(int tier=0;tier<3;tier++){
+                    long tris=0;Check(tiersH[tier].renderers.Length==groupsH[tier],"hotel unique material groups");
+                    foreach(var rr in tiersH[tier].renderers){
+                        var mf=rr.GetComponent<MeshFilter>();Check(mf&&mf.sharedMesh&&rr.sharedMaterial&&rr.sharedMaterial.name.StartsWith("Russian architecture hotel_",StringComparison.Ordinal),"actual native hotel PBR identity");
+                        if(!rr.sharedMaterial.name.EndsWith("_glass",StringComparison.Ordinal)&&!rr.sharedMaterial.name.EndsWith("_flower",StringComparison.Ordinal)&&!rr.sharedMaterial.name.EndsWith("_warm",StringComparison.Ordinal))Check(rr.sharedMaterial.GetTexture("_BaseMap"),"real hotel textured PBR slot");
+                        tris+=(long)mf.sharedMesh.GetIndexCount(0)/3;
+                    }
+                    Check(tris>=expectedH[tier]*.99f&&tris<=expectedH[tier],"exact imported hotel triangle budgets");
+                }
+                var hb=hotel.LocalBounds;var ha=root.transform.InverseTransformPoint(hotel.Root.transform.TransformPoint(hb.min));var hz=root.transform.InverseTransformPoint(hotel.Root.transform.TransformPoint(hb.max));
+                float hx0=Mathf.Min(ha.x,hz.x),hx1=Mathf.Max(ha.x,hz.x),hz0=Mathf.Min(ha.z,hz.z),hz1=Mathf.Max(ha.z,hz.z);
+                Check(Mathf.Abs(hb.min.y)<.06f&&Mathf.Abs(hb.size.y-9f)<.02f,"grounded actual hotel metre bounds");
+                Check(hx0>18.8f&&hx1<27.2f&&hz0>17f&&hz1<27f,"north-east hotel separate from old capital footprint and playable edge");
+                Check(hx0-maxMX>2.5f&&hz0-maxMZ>2f,"hotel isolated from existing green mansion");
+                foreach(var oldFootprint in footprints)Check(oldFootprint.y+1<hx0||hx1+1<oldFootprint.x||oldFootprint.w+1<hz0||hz1+1<oldFootprint.z,"hotel separated from original three authored buildings");
+                Check(RealmRussianArchitecture.ReserveHotelGround(hx0,hz0)&&RealmRussianArchitecture.ReserveHotelGround(hx1,hz1)&&!RealmRussianArchitecture.ReserveHotelGround(22,9),"only art footprint reserved, not east garden");
+                Vector3 HotelPoint(float x,float y,float z)=>hotel.SourcePoint(3.79f+(x-y)*.70710678f,-2.84f+(x+y)*.70710678f,z);
+                Physics.SyncTransforms();Check(hotel.Root.GetComponentsInChildren<DemoInteractable>(true).Length==0,"closed hotel adds no NPC, quest, or trigger");
+                foreach(var step in new[]{new Vector2(-2.05f,0),new Vector2(-1.69f,0),new Vector2(-1.40f,.19f),new Vector2(-1.06f,.38f),new Vector2(-.70f,.57f),new Vector2(-.46f,.57f)})
+                    Check(!Occupied(HotelPoint(0,step.x,step.y)),"actual diagonal hotel porch access "+step.x);
+                Check(Occupied(HotelPoint(0,-.10f,.57f)),"closed angled hotel door physically closed");
+                Blocked(hotel,0,0,.1f,"hotel main closed body");
+                Blocked(hotel,4,1,.1f,"hotel side body");
+                Blocked(hotel,-.81f,-4.42f,0,"actual bench collidable");
+                var entry=root.transform.InverseTransformPoint(HotelPoint(0,-2.05f,0));
+                for(float x=16.8f;x<entry.x;x+=.2f)Check(!Occupied(root.transform.TransformPoint(new Vector3(x,.08f,entry.z))),"actual clear approach from inner courtyard");
+                var hotelWall=hotel.Root.GetComponentsInChildren<BoxCollider>(true).First(c=>c.name.Contains("Hotel closed main masonry"));
+                var hotelMat=tiersH[0].renderers[0].sharedMaterial;var hotelCutaway=new RealmTacticalOcclusion();
+                try{hotelCutaway.Begin();Check(hotelCutaway.Handle(hotelWall)&&hotelCutaway.Count==38,"bounded native hotel cutaway covers all actual tiers");hotelCutaway.End(.10f);Check(hotelWall.enabled&&tiersH[0].renderers[0].sharedMaterial!=hotelMat,"hotel cutaway visual only");}finally{hotelCutaway.Reset();}
+                Check(hotelWall.enabled&&tiersH[0].renderers[0].sharedMaterial==hotelMat,"hotel collision and material restored");
+                for(float x=-6.25f;x<=6.25f;x+=2.5f)for(int z=-24;z<=22;z+=2)Check(!Occupied(root.transform.TransformPoint(new Vector3(x,.08f,z))),"old central route after hotel");
                 // No obstacle outside of actual placed district/its structure.
                 Check(!Occupied(root.transform.TransformPoint(new Vector3(0,.08f,-10))),"unchanged hero spawn");
             }finally{UnityEngine.Object.DestroyImmediate(root);Physics.SyncTransforms();}
@@ -154,10 +188,11 @@ namespace SealUnity.Editor
                     if(child.name.StartsWith("Detailed imperial structure arch_house_",StringComparison.Ordinal))legacyHomes++;
                     if(child.name=="Formal garden of the court")gardens++;
                 }
-                Check(legacyHomes==0&&gardens==5&&real.transform.Find(RealmRussianArchitecture.MansionName),"only remaining ordinary residence replaced, same five original gardens");
+                Check(legacyHomes==0&&gardens==5&&real.transform.Find(RealmRussianArchitecture.MansionName)&&real.transform.Find(RealmRussianArchitecture.HotelName),"all four prior authored buildings preserved plus independent hotel, same five original gardens");
                 Physics.SyncTransforms();
                 Check(!Occupied(real.transform.TransformPoint(RealmWorldArt.Spawn)),"actual capital entrance remains clear");
                 Check(!Occupied(real.transform.TransformPoint(new Vector3(7.3f,.08f,15.2f)))&&!Occupied(real.transform.TransformPoint(new Vector3(17.2f,.08f,11))),"actual eastern fountain and garden passages remain open");
+                Check(!Occupied(real.transform.TransformPoint(new Vector3(17.1f,.08f,22)))&&!Occupied(real.transform.TransformPoint(new Vector3(28.3f,.08f,22))),"actual real town north-east hotel both approach alleys open");
             }finally{UnityEngine.Object.DestroyImmediate(real);Physics.SyncTransforms();}
             // Invoke the existing restore entry point with a stale coordinate
             // which was outside the old 5.05m facade but inside new masonry.
@@ -166,7 +201,7 @@ namespace SealUnity.Editor
             var gameFixture=new GameObject("Restore game fixture");gameFixture.SetActive(false);
             var heroFixture=new GameObject("Restore capsule fixture");
             try{
-                Check(RealmRussianArchitecture.TryBuildMansion(restoreRoot.transform,p,out _),"actual mansion at Earth world offset 400");
+                Check(RealmRussianArchitecture.TryBuildMansion(restoreRoot.transform,p,out _)&&RealmRussianArchitecture.TryBuildHotel(restoreRoot.transform,p,out _),"actual mansion and hotel at Earth world offset 400");
                 var game=gameFixture.AddComponent<DemoBootstrap>();var hero=heroFixture.AddComponent<FirstPersonHero>();var cc=heroFixture.GetComponent<CharacterController>();
                 typeof(DemoBootstrap).GetProperty("Area").SetValue(game,DemoArea.EarthCapital);
                 typeof(DemoBootstrap).GetProperty("Hero").SetValue(game,hero);
@@ -174,9 +209,12 @@ namespace SealUnity.Editor
                 var spawn=restoreRoot.transform.TransformPoint(RealmWorldArt.Spawn);heroFixture.transform.position=spawn;
                 Physics.SyncTransforms();Check(Occupied(new Vector3(415.2f,.12f,11)),"stale formerly free position now inside new masonry");
                 typeof(DemoBootstrap).GetMethod("TryRestorePosition",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(game,new object[]{15.2f,11f,90f});
-                Check(cc.enabled&&Vector3.Distance(heroFixture.transform.position,spawn)<.001f,"saved location blocked: existing actual restore keeps safe arrival");
+                Check(cc.enabled&&Vector3.Distance(heroFixture.transform.position,spawn)<.001f,"saved location blocked by mansion: existing actual restore keeps safe arrival");
+                Check(Occupied(new Vector3(423,.12f,22)),"stale empty-plot position now inside actual hotel");
+                typeof(DemoBootstrap).GetMethod("TryRestorePosition",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(game,new object[]{23f,22f,90f});
+                Check(cc.enabled&&Vector3.Distance(heroFixture.transform.position,spawn)<.001f,"saved location blocked by hotel: existing actual restore keeps safe arrival");
             }finally{UnityEngine.Object.DestroyImmediate(heroFixture);UnityEngine.Object.DestroyImmediate(gameFixture);UnityEngine.Object.DestroyImmediate(restoreRoot);Physics.SyncTransforms();}
-            Debug.Log("Russian architecture native smoke passed: 12 FBXs, 4 actual earth-capital buildings, material/LOD units, real trade gallery and smithy access, unchanged arrival routes.");
+            Debug.Log("Russian architecture native smoke passed: 15 FBXs, 5 actual earth-capital buildings, material/LOD units, real trade gallery and smithy access, unchanged arrival routes.");
         }
     }
 }

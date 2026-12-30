@@ -50,6 +50,8 @@ namespace SealUnity
             Color low=realm==2?new Color(.14f,.38f,.34f):realm==3?new Color(.29f,.19f,.15f):new Color(.13f,.26f,.13f);
             Color high=realm==2?new Color(.38f,.69f,.50f):realm==3?new Color(.67f,.42f,.20f):realm==1?new Color(.69f,.76f,.41f):new Color(.40f,.59f,.24f);
             float road=capital?5.3f:4.4f,cross=capital?4.7f:3.7f;
+            var hotelSection=capital&&realm==0&&root.parent?root.parent.Find(RealmRussianArchitecture.HotelName):null;
+            bool hotelPresent=hotelSection&&hotelSection.gameObject.activeSelf;
             for(int i=0;i<density;i++){
                 float sign=i%2==0?1:-1;
                 // Cluster near landscaped outer strips, not randomly over
@@ -57,13 +59,15 @@ namespace SealUnity
                 float x=sign*R(random,width*.34f,width*.475f),z=R(random,-depth*.45f,depth*.45f);
                 if(!ClearAvenues(x,z,road,cross))continue;
                 if(capital&&realm==0&&root.parent&&root.parent.Find(RealmRussianArchitecture.DistrictName)&&RealmRussianArchitecture.ReserveGround(x,z))continue;
+                bool hotel=hotelPresent&&RealmRussianArchitecture.ReserveHotelGround(x,z);
                 int blades=realm==3?3:6;
                 for(int j=0;j<blades;j++){
                     var at=V(x+R(random,-.22f,.22f),.026f,z+R(random,-.22f,.22f));
                     float h=R(random,.12f,realm==2?.58f:.34f),w=R(random,.025f,.075f);
-                    draft.Blade(at,h,w,R(random,0,Mathf.PI*2),low,Color.Lerp(low,high,R(random,.55f,1)));
+                    float angle=R(random,0,Mathf.PI*2);var tint=Color.Lerp(low,high,R(random,.55f,1));
+                    if(!hotel)draft.Blade(at,h,w,angle,low,tint); // consume identical RNG draws outside the footprint
                 }
-                if(realm!=3&&i%7==0){
+                if(!hotel&&realm!=3&&i%7==0){
                     Color flower=realm==2?new Color(.92f,.45f,.61f):realm==1?new Color(.90f,.83f,.66f):new Color(.90f,.54f,.30f);
                     var center=V(x,.26f,z);draft.Blade(V(x,.03f,z),.25f,.022f,0,low,high);
                     for(int petal=0;petal<5;petal++){

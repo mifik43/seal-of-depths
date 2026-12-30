@@ -953,6 +953,240 @@
       ],
       "emissionStrength": 1.0,
       "doubleSided": true
+    },
+    {
+      "key": "hotel_stone",
+      "texture": "ru_albedo_f38ed7de07b1ac",
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "roughness": 0.9100000262260437,
+      "metallic": 0.0,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "emissionStrength": 1.0,
+      "doubleSided": true
+    },
+    {
+      "key": "hotel_brick",
+      "texture": "ru_albedo_133ba3e039b9dd",
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "roughness": 0.9100000262260437,
+      "metallic": 0.0,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "emissionStrength": 1.0,
+      "doubleSided": true
+    },
+    {
+      "key": "hotel_crown",
+      "texture": "ru_albedo_0bc3a26979a677",
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "roughness": 0.8600000143051147,
+      "metallic": 0.0,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "emissionStrength": 1.0,
+      "doubleSided": true
+    },
+    {
+      "key": "hotel_deep",
+      "texture": "ru_albedo_f134cf402acf12",
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "roughness": 0.9100000262260437,
+      "metallic": 0.0,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "emissionStrength": 1.0,
+      "doubleSided": true
+    },
+    {
+      "key": "hotel_glass",
+      "texture": "",
+      "color": [
+        0.12999999523162842,
+        0.1850000023841858,
+        0.18000000715255737
+      ],
+      "roughness": 0.23999999463558197,
+      "metallic": 0.07999999821186066,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "emissionStrength": 1.0,
+      "doubleSided": true
+    },
+    {
+      "key": "hotel_wood",
+      "texture": "ru_albedo_91868f4119d956",
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "roughness": 0.7400000095367432,
+      "metallic": 0.0,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "emissionStrength": 1.0,
+      "doubleSided": true
+    },
+    {
+      "key": "hotel_trim",
+      "texture": "ru_albedo_a0e377fc4a4a5b",
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "roughness": 0.7099999785423279,
+      "metallic": 0.0,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "emissionStrength": 1.0,
+      "doubleSided": true
+    },
+    {
+      "key": "hotel_leaf",
+      "texture": "ru_albedo_16e7b5d6f18bdc",
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "roughness": 0.8299999833106995,
+      "metallic": 0.0,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "emissionStrength": 1.0,
+      "doubleSided": true
+    },
+    {
+      "key": "hotel_flower",
+      "texture": "",
+      "color": [
+        0.8600000143051147,
+        0.6100000143051147,
+        0.25
+      ],
+      "roughness": 0.7099999785423279,
+      "metallic": 0.0,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "emissionStrength": 1.0,
+      "doubleSided": true
+    },
+    {
+      "key": "hotel_warm",
+      "texture": "",
+      "color": [
+        0.75,
+        0.3799999952316284,
+        0.11500000208616257
+      ],
+      "roughness": 0.36000001430511475,
+      "metallic": 0.0,
+      "emission": [
+        0.2199999988079071,
+        0.09899999684095384,
+        0.022000000208616255
+      ],
+      "emissionStrength": 1.0,
+      "doubleSided": true
+    },
+    {
+      "key": "hotel_roof",
+      "texture": "ru_albedo_7eed188f8ffdd3",
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "roughness": 0.7200000286102295,
+      "metallic": 0.30000001192092896,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "emissionStrength": 1.0,
+      "doubleSided": true
+    },
+    {
+      "key": "hotel_seam",
+      "texture": "ru_albedo_133a23d66094a6",
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "roughness": 0.6499999761581421,
+      "metallic": 0.30000001192092896,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "emissionStrength": 1.0,
+      "doubleSided": true
+    },
+    {
+      "key": "hotel_iron",
+      "texture": "ru_albedo_f62a296c82a8d6",
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "roughness": 0.6399999856948853,
+      "metallic": 0.41999998688697815,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "emissionStrength": 1.0,
+      "doubleSided": true
     }
   ],
   "levels": [
@@ -1180,6 +1414,63 @@
           4.665400505065918,
           3.94482159614563,
           8.855500221252441
+        ]
+      ],
+      "microDegenerates": 0
+    },
+    {
+      "name": "hotel_0",
+      "sha256": "a7a650cfddc7023649c7be8c8b919b70aba7697ea59533f1dba3175ad1d48532",
+      "triangles": 51128,
+      "materialGroups": 13,
+      "bounds": [
+        [
+          -5.072519302368164,
+          -4.929682731628418,
+          0.0
+        ],
+        [
+          5.871464729309082,
+          4.122519493103027,
+          9.0
+        ]
+      ],
+      "microDegenerates": 6
+    },
+    {
+      "name": "hotel_1",
+      "sha256": "5ddb89508603c1260ffe48d7b2a18b71e9e2a4ceb013ac8ca4db2361f3a9e625",
+      "triangles": 19532,
+      "materialGroups": 13,
+      "bounds": [
+        [
+          -5.072519302368164,
+          -4.9188995361328125,
+          0.0
+        ],
+        [
+          5.880625247955322,
+          4.122519493103027,
+          9.0
+        ]
+      ],
+      "microDegenerates": 4
+    },
+    {
+      "name": "hotel_2",
+      "sha256": "26b69257f435f058c95c3f8310c481b39ef7634382c0c6ffdd382c5a78fb9365",
+      "triangles": 8512,
+      "materialGroups": 12,
+      "bounds": [
+        [
+          -5.07431173324585,
+          -4.929682731628418,
+          0.0
+        ],
+        [
+          5.853620529174805,
+          4.124311923980713,
+          9.0
         ]
       ],
       "microDegenerates": 0

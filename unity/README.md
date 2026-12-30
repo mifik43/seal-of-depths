@@ -521,3 +521,9 @@ The two already approved authored humans use exact critically damped integration
 
 - One final legacy residence in Zlatovenets is replaced by the user-approved green baroque mansion: three native FBX LODs from original GLB, existing URP material pipeline, human-scale 1.28×1.96m closed entrance, three independently collidable steps. Existing authored buildings/NPCs/routes remain as before; no new entry quest or interior.
 - Source mesh/texture, metre-axis and triangle checks and native smoke validate exact placement, original building fallback and the existing safe saved-position restore behavior. Device rendering/performance still require native Android verification.
+
+### 0.57.0 — угловая кирпичная гостиница в Златовенце (кандидат)
+
+- В свободном северо-восточном квартале земной столицы установлена оригинальная пятигранная двухэтажная гостиница с арочными окнами, угловым крыльцом, навесом, фонарями, скамьёй и цветочными вазонами. Все четыре прежних авторских здания, существующие NPC, торговля, квесты, порталы и другие царства сохранены. Дверь закрыта: интерьер и новое взаимодействие в этот релиз не входят.
+- Три исходных GLB с проверенными SHA-256, 51 128 / 19 532 / 8 512 треугольников, до 13 материальных слотов. FBX и текстуры создаются существующим воспроизводимым конвертером, без загрузки внешних моделей. Отдельные коллайдеры сохраняют открытый подход к трём ступеням и корректно блокируют стены, опоры и закрытый вход; трава исключается только под фактически установленным зданием.
+- C# host и штатный native editor smoke проверяют импортные оси, размещение, LOD, физические границы, старые маршруты и безопасное восстановление позиции при старом сохранении. Визуал на Android и частота кадров требуют проверки на устройстве; до новой подписанной сборки сохраняется прежний signed56 feed.
