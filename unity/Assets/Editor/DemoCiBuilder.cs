@@ -330,16 +330,25 @@ namespace SealUnity.Editor
                     var prefab=Resources.Load<GameObject>("Models/guardian_"+kind);
                     if(!prefab)throw new InvalidOperationException("Guardian FBX absent "+kind);
                     var skins=prefab.GetComponentsInChildren<SkinnedMeshRenderer>(true);
-                    if(skins.Length!=1||skins[0].bones.Length!=17||skins[0].sharedMaterials.Length!=6||skins[0].sharedMesh.vertexCount<1000)
+                    if(skins.Length!=1||skins[0].bones.Length!=(kind=="tide"?20:17)||skins[0].sharedMaterials.Length!=6||skins[0].sharedMesh.vertexCount<1000)
                         throw new InvalidOperationException("Guardian rig or skin import "+kind);
                     foreach(var material in skins[0].sharedMaterials)
                         if(!material||!material.name.Contains("Guardian_"))throw new InvalidOperationException("Guardian semantic material "+kind);
                     var rig=RealmMonsterArt.Build(root.transform,p,kind);
                     if(rig==null)throw new InvalidOperationException("Guardian runtime pose failed "+kind);
                     rig.Pose(1,2,.8f,-75,true,true);
+                    if(rig.HasArticulatedTail!=(kind=="tide"))throw new InvalidOperationException("Guardian tail rig assignment "+kind);
+                    if(kind=="tide"){
+                        var instance=root.transform.GetChild(root.transform.childCount-1).GetComponentInChildren<SkinnedMeshRenderer>(true);
+                        var baseBone=Array.Find(instance.bones,node=>node.name=="tail_base");var midBone=Array.Find(instance.bones,node=>node.name=="tail_mid");var tipBone=Array.Find(instance.bones,node=>node.name=="tail_tip");
+                        if(!baseBone||!midBone||!tipBone||midBone.parent!=baseBone||tipBone.parent!=midBone)throw new InvalidOperationException("Tide tail chain import");
+                        rig.PoseLiving(0,0,0,0,new RealmMotion.Combat(0,0,0,0));var before=tipBone.localRotation;
+                        rig.PoseLiving(1.2f,2.1f,.8f,0,new RealmMotion.Combat(.8f,0,0,1));
+                        if(Quaternion.Angle(before,tipBone.localRotation)<5)throw new InvalidOperationException("Tide tail did not animate beyond pelvis");
+                    }
                 }
             }finally{UnityEngine.Object.DestroyImmediate(root);}
-            Debug.Log("Native mythic guardian smoke: four weighted skins, 17 bones, 6 PBR slots and combat pose.");
+            Debug.Log("Native mythic guardian smoke: 17-bone sentinel/moon/ember, 20-bone Tide with exact animated tail chain, six PBR slots and combat pose.");
         }
 
         static void VerifyNativeDungeonWalls()
@@ -449,7 +458,7 @@ namespace SealUnity.Editor
 
             string output;
             BuildOptions options = BuildOptions.None;
-            PlayerSettings.bundleVersion = "0.33.0";
+            PlayerSettings.bundleVersion = "0.34.0";
             if (target == BuildTarget.Android)
             {
                 // Unique demo app ID: installing this must not overwrite
@@ -459,7 +468,7 @@ namespace SealUnity.Editor
                 PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
                 PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
                 PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevelAuto;
-                PlayerSettings.Android.bundleVersionCode = 33;
+                PlayerSettings.Android.bundleVersionCode = 34;
                 PlayerSettings.Android.useCustomKeystore = false;
                 EditorUserBuildSettings.buildAppBundle = false;
                 PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;

@@ -52,6 +52,98 @@ class Draft:
   a=Vector(start);b=Vector(end);c=Vector(bend);pts=[tuple(a.lerp(b,t)+c*(math.sin(PI*t))) for t in (0,.23,.55,.8,1)];self.tube(pts,[rad,rad*.94,rad*.64,rad*.28,.002],mat,bone,n,.75)
  def gem(self,c,r,h,bone):
   x,y,z=c;self.skin([(y-h*.48,.002,.002,x,z),(y-h*.24,r,r*.75,x,z),(y+h*.16,r*.86,r*.67,x,z),(y+h*.53,.002,.002,x,z)],'Core',bone,7,.01)
+ def fin(self,root,tips,normal,mat,weight,thickness=.012,fold=.025,rays=True):
+  # A sealed, curved membrane: three radial rows on each side, sculpted
+  # thickness and scalloped rim. Individual bony rays follow the same
+  # webbing curve; no flat single triangle or crossed billboard.
+  origin=Vector(root);normal=Vector(normal).normalized();vs=[];fs=[]
+  def curve(a,b,c,d,t):
+   return (b*2+(c-a)*t+(a*2-b*5+c*4-d)*t*t+(-a+b*3-c*3+d)*t*t*t)*.5
+  outline=list(map(Vector,tips));tips=[]
+  for j in range(len(outline)-1):
+   a=outline[max(0,j-1)];b=outline[j];c=outline[j+1];d=outline[min(len(outline)-1,j+2)]
+   tips.extend((tuple(b),tuple(curve(a,b,c,d,.5))))
+  tips.append(tuple(outline[-1]));n=len(tips)
+  def point(tip,t,j):return origin.lerp(Vector(tip),t)+normal*(math.sin(PI*t)*fold*(.65+.35*math.cos(j*.885)))
+  for layer in (-1,1):
+   vs.append(tuple(origin+normal*thickness*layer))
+   for k,t in enumerate((.32,.68,1)):
+    for j,tip in enumerate(tips):
+     p=point(tip,t,j);w=thickness*(1-.63*t)
+     vs.append(tuple(p+normal*w*layer))
+  side=1+3*n
+  for layer in (0,1):
+   o=layer*side
+   def emit(f):fs.append(tuple(reversed(f)) if layer==0 else f)
+   for j in range(n-1):emit((o,o+1+j,o+2+j))
+   for k in range(2):
+    for j in range(n-1):
+     a=o+1+k*n+j;emit((a,a+1,a+n+1,a+n))
+  rim=[0,*[1+k*n for k in range(3)],*[1+2*n+j for j in range(1,n)],*[1+k*n+n-1 for k in (1,0)]]
+  for a,b in zip(rim,rim[1:]+rim[:1]):fs.append((a,b,b+side,a+side))
+  self.add(vs,fs,mat,weight)
+  if rays:
+   for j in range(0,n,4):
+    pts=[tuple(point(tips[j],t,j)+normal*thickness*.6*(1-t)) for t in (0,.30,.68,.96)]
+    self.tube(pts,[.010,.009,.006,.0025],'Horn',weight,7,.75)
+ def tidal_tail(self):
+  # Negative Z is posterior. Adjacent influences only, with the first
+  # section blending into pelvis (not bolted to a rigid belt).
+  def weights(p):
+   d=-p[2]
+   if d<.14:k,l,a,b='pelvis','tail_base',.045,.14
+   elif d<.37:k,l,a,b='tail_base','tail_mid',.14,.37
+   else:k,l,a,b='tail_mid','tail_tip',.37,.60
+   t=min(1,max(0,(d-a)/(b-a)));t=t*t*(3-2*t)
+   return {k:1-t,l:t}
+  path=[(0,.88,-.055),(0,.845,-.145),(0,.78,-.235),(0,.702,-.345),(0,.638,-.455),(0,.60,-.545),(0,.61,-.645),(0,.635,-.70)]
+  # This tail lives in the sagittal plane, so X is a stable cross-section
+  # frame throughout the S-bend. Generic tube's guide swap near vertical
+  # directions made a visible pinch at the previous distal joint. Refine
+  # the path with curved intermediate rows, fixed frame and identical
+  # adjacent weights along each entire ring: no twisting or skin cracks.
+  radii=[.105,.111,.106,.091,.073,.053,.041,.025];centers=[];sizes=[]
+  def curve(a,b,c,d,t):return (b*2+(c-a)*t+(a*2-b*5+c*4-d)*t*t+(-a+b*3-c*3+d)*t*t*t)*.5
+  pts=list(map(Vector,path))
+  for j in range(len(pts)-1):
+   a,b,c,d=pts[max(0,j-1)],pts[j],pts[j+1],pts[min(len(pts)-1,j+2)]
+   centers.extend((b,curve(a,b,c,d,.5)));sizes.extend((radii[j],(radii[j]+radii[j+1])*.5))
+  centers.append(pts[-1]);sizes.append(radii[-1])
+  vs=[];fs=[];skin=[];n=14;axis=Vector((1,0,0))
+  for j,(center,radius) in enumerate(zip(centers,sizes)):
+   tangent=(centers[min(j+1,len(centers)-1)]-centers[max(0,j-1)]).normalized();up=axis.cross(tangent).normalized()
+   for k in range(n):
+    a=2*PI*k/n;r=radius*(1+.035*math.cos(a*3+j*.34))
+    vs.append(tuple(center+axis*(r*math.cos(a))+up*(r*.86*math.sin(a))));skin.append(weights(center))
+  for j in range(len(centers)-1):
+   for k in range(n):
+    a=j*n+k;b=j*n+(k+1)%n;fs.append((a,b,b+n,a+n))
+  fs.extend((tuple(reversed(range(n))),tuple(range((len(centers)-1)*n,len(centers)*n))))
+  first=len(self.w);self.add(vs,fs,'Shell','pelvis');self.w[first:]=skin
+  # Small sculpted membrane ridge along the caudal spine. The caudal
+  # fan is vertical and forked, not two rigid lateral spikes.
+  for j,index in enumerate((3,5,7,9,11)):
+   center=centers[index];radius=sizes[index]
+   tangent=(centers[index+1]-centers[index-1]).normalized();up=axis.cross(tangent).normalized()
+   # Anchor each ridge inside the actual mesh ring and use exactly that
+   # ring's two influences. A bent tail cannot leave free-floating spines.
+   start=center+up*(radius*.48)
+   end=center+up*(radius*.88+.045)+tangent*.024
+   self.spike(tuple(start),tuple(end),.024*(1-.45*j/4),'Edge',lambda p,c=center:weights(c),n=6)
+  self.fin((0,.628,-.646),[(.006,.797,-.687),(.014,.825,-.748),(.011,.78,-.80),(-.012,.714,-.777),(0,.633,-.733),(.008,.551,-.773),(-.01,.489,-.792),(-.014,.455,-.74),(-.01,.483,-.674)],(1,0,0),'Edge',weights,.010,.025)
+ def tidal_crests(self):
+  for s in (-1,1):
+   root=(s*.103,1.722,.073)
+   # Rearward swept gill fan with shallow folds and bony supports.
+   # The taper opens toward the water current rather than resembling ears.
+   self.fin(root,[(s*.125,1.856,.006),(s*.200,1.884,-.045),(s*.275,1.844,-.108),(s*.248,1.808,-.131),(s*.309,1.776,-.167),(s*.265,1.735,-.154),(s*.286,1.683,-.156),(s*.214,1.654,-.110),(s*.145,1.668,-.054)],(s*.18,.06,1),'Edge','head',.010,.033)
+   # Three short recessed gill arches on the neck, sculpted relief and
+   # darker joint gaps underneath the head fan.
+   for j in range(3):
+    y=1.575+j*.027
+    self.tube([(s*.092,y+.012,.122),(s*.112,y,.096),(s*.112,y-.005,.048),(s*.094,y-.011,.016)],[.004,.008,.009,.004],'Joint','neck',7,.72)
+    self.tube([(s*.099,y+.021,.120),(s*.119,y+.009,.093),(s*.118,y+.004,.046)],[.0045,.006,.003],'Horn','neck',7,.72)
+  self.fin((0,1.10,-.137),[(0,1.18,-.19),(.012,1.23,-.261),(-.01,1.27,-.223),(.01,1.34,-.279),(-.012,1.39,-.226),(.01,1.44,-.268),(0,1.47,-.152)],(1,0,0),'Edge','spine',.009,.020)
  def build(self):
   key=self.key;heavy=key=='ember';tide=key=='tide';moon=key=='moon';a=1.18 if heavy else 1.08 if moon else 1
   def blend(k,l,lo,hi):
@@ -71,8 +163,6 @@ class Draft:
    self.tube([(s*.019,1.780,.213),(s*.058,1.789,.219),(s*.108,1.777,.183)],[.011,.020,.014],'Edge','head',9,.72)
    self.spike((s*.086,1.809,.07),(s*(.225 if moon else .18),2.02 if not tide else 1.95,.00),.048,'Horn','head',(s*.025,.020,-.022),10)
    if heavy or moon:self.spike((s*.095,1.816,.006),(s*.27,1.94,-.06),.039,'Shell','head',(s*.03,.005,0),8)
-   if tide:
-    for i in range(3):self.spike((s*.102,1.747-i*.045,.040),(s*(.24-i*.015),1.81-i*.045,-.065),.025,'Edge','head',(s*.025,-.02,0),7)
    self.spike((s*.054,1.653,.198),(s*.043,1.584,.225),.015,'Horn','jaw',(s*.005,0,.006),7)
   self.skin([(1.535,.040,.048,0,.134),(1.573,.069,.069,0,.155),(1.61,.084,.085,0,.144)],'Joint','jaw',12,.08)
   self.plate((0,1.575,.188),[(-.071,.029),(-.044,-.039),(0,-.046),(.047,-.034),(.071,.029)],.023,'Horn','jaw')
@@ -86,8 +176,9 @@ class Draft:
     self.tube([(x,y,.092),(s*.185*a,y-.02,.151),(s*.112*a,y-.045,.185),(s*.085,y-.061,.183)],[.032,.037,.023,.012],'Edge','spine',10,.68)
     self.spike((x,y,-.04),(x+s*.045,y+.035,-.11),.027,'Shell','spine',n=7)
    # Deep dorsal spikes (distinct silhouettes from every angle).
-   for j in range(4):
-    y=1.14+j*.11;self.spike((s*.083,y,-.12),(s*.138,y+.055,-.26-(.06 if moon else 0)),.037,'Horn','spine',(0,.03,0),8)
+   if not tide:
+    for j in range(4):
+     y=1.14+j*.11;self.spike((s*.083,y,-.12),(s*.138,y+.055,-.26-(.06 if moon else 0)),.037,'Horn','spine',(0,.03,0),8)
    # Sculpted articulated limb volumes, weighted smoothly through joints.
    sign='l' if s<0 else 'r';arm=sign+'_arm';fore=sign+'_fore';hand=sign+'_hand';hip=sign+'_hip';shin=sign+'_shin';foot=sign+'_foot'
    sx=s*.29*a;ex=s*.40*a;wx=s*.43*a
@@ -132,12 +223,7 @@ class Draft:
    self.plate((.43*a,.66,.108),[(-.107,.11),(-.13,-.015),(-.072,-.145),(.015,-.16),(.12,-.07),(.13,.06),(.065,.13)],.065,'Edge','r_fore')
    self.gem((.43*a,.67,.184),.060,.205,'r_fore')
   elif tide:
-   # Fish-like swept head frills with continuous webbing ridged by bony rays.
-   for s in (-1,1):
-    self.plate((s*.155,1.735,.02),[(-s*.045,.075),(s*.074,.115),(s*.145,.072),(s*.118,.030),(s*.157,-.020),(s*.093,-.055),(-s*.03,-.065)],.024,'Edge','head')
-    for i in range(4):self.tube([(s*.11,1.73+i*.018,.057),(s*.20,1.73+i*.026,.057),(s*(.30-i*.010),1.71+i*.038,.047)],[.010,.012,.002],'Horn','head',7,.6)
-   self.tube([(0,.89,-.065),(0,.80,-.23),(0,.66,-.41),(0,.57,-.56),(0,.61,-.69)],[.096,.091,.068,.04,.004],'Shell','pelvis',14,.82)
-   for s in (-1,1):self.spike((0,.58,-.54),(s*.22,.64,-.74),.042,'Edge','pelvis',(s*.06,.015,0),8)
+   self.tidal_crests();self.tidal_tail()
   # Pelvis plates and front belt-like pelvic armor; distinctive curved hip guards.
   self.plate((0,.87,.10),[(-.154*a,.096),(-.18*a,.032),(-.112*a,-.075),(0,-.13),(.112*a,-.075),(.18*a,.032),(.154*a,.096)],.037,'Shell','pelvis')
   for s in (-1,1):self.spike((s*.17*a,.87,0),(s*.28*a,.71,-.028),.045,'Edge','pelvis',(s*.015,0,0),8)
@@ -149,7 +235,7 @@ class Draft:
 
 def material(key,role):
  shell,edge,core=STYLES[key];color={'Shell':shell,'Edge':edge,'Joint':tuple(c*.36 for c in shell),'Horn':tuple(min(1,c*.92+.08) for c in edge),'Core':core,'Gold':(.33,.19,.055)}[role]
- m=bpy.data.materials.new('Guardian_'+role);m.diffuse_color=(*color,1);m.use_nodes=True;nt=m.node_tree;bs=nt.nodes.get('Principled BSDF');bs.inputs['Base Color'].default_value=(*color,1);bs.inputs['Roughness'].default_value=.68 if role in ('Shell','Joint','Horn') else .41;bs.inputs['Metallic'].default_value=.63 if role in ('Edge','Gold') else .07
+ m=bpy.data.materials.new('Guardian_'+role);m.diffuse_color=(*color,1);m.use_nodes=True;nt=m.node_tree;bs=nt.nodes.get('Principled BSDF');bs.inputs['Base Color'].default_value=(*color,1);bs.inputs['Roughness'].default_value=(.42 if key=='tide' and role=='Joint' else .68) if role in ('Shell','Joint','Horn') else .41;bs.inputs['Metallic'].default_value=(.27 if key=='tide' and role=='Edge' else .63) if role in ('Edge','Gold') else .07
  if role=='Core':bs.inputs['Emission Color'].default_value=(*core,1);bs.inputs['Emission Strength'].default_value=1.5;return m
  noise=nt.nodes.new('ShaderNodeTexNoise');noise.inputs['Scale'].default_value=48;noise.inputs['Detail'].default_value=3.0;noise.inputs['Roughness'].default_value=.72
  ramp=nt.nodes.new('ShaderNodeValToRGB');ramp.color_ramp.elements[0].position=.16;ramp.color_ramp.elements[0].color=(*[c*.36 for c in color],1);ramp.color_ramp.elements[1].position=.84;ramp.color_ramp.elements[1].color=(*[min(1,c*1.3+.045) for c in color],1)
@@ -169,6 +255,10 @@ def export(key,index):
  for s in (-1,1):
   k='l' if s<0 else 'r';bone(k+'_arm',(s*.29*a,1.39,0),(s*.40*a,1.01,-.01),'spine');bone(k+'_fore',(s*.40*a,1.01,-.01),(s*.43*a,.66,.035),k+'_arm');bone(k+'_hand',(s*.43*a,.66,.035),(s*.43*a,.48,.07),k+'_fore')
   bone(k+'_hip',(s*.135*a,.84,-.015),(s*.172*a,.52,.008),'pelvis');bone(k+'_shin',(s*.172*a,.52,.008),(s*.183*a,.15,-.035),k+'_hip');bone(k+'_foot',(s*.183*a,.15,-.035),(s*.183*a,.05,.16),k+'_shin')
+ if key=='tide':
+  bone('tail_base',(0,.87,-.065),(0,.78,-.235),'pelvis')
+  bone('tail_mid',(0,.78,-.235),(0,.638,-.455),'tail_base')
+  bone('tail_tip',(0,.638,-.455),(0,.635,-.70),'tail_mid')
  bpy.ops.object.mode_set(mode='OBJECT');groups={b.name:o.vertex_groups.new(name=b.name) for b in arm.bones}
  for i,weights in enumerate(d.w):
   assert all(k in groups and 0<=v<=1 for k,v in weights.items()) and abs(sum(weights.values())-1)<1e-5

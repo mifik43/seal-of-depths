@@ -10,6 +10,7 @@ namespace SealUnity
     public static class RealmMonsterArt
     {
         static readonly string[] Sides={"l","r"};
+        static readonly string[] TailNames={"tail_base","tail_mid","tail_tip"};
         static readonly string[] Names={"pelvis","spine","neck","head","jaw","l_arm","l_fore","l_hand","r_arm","r_fore","r_hand","l_hip","l_shin","l_foot","r_hip","r_shin","r_foot"};
         static readonly Dictionary<string,Material> Mats=new Dictionary<string,Material>();
         public static bool Recognized(string name)=>name=="sentinel"||name=="moon"||name=="ember"||name=="tide";
@@ -36,8 +37,8 @@ namespace SealUnity
                 m.SetColor("_BaseColor",core);m.SetColor("_EmissionColor",core*2.15f);m.EnableKeyword("_EMISSION");
             }else if(role!="Gold"){
                 Color tint=role=="Joint"?shell*.31f:role=="Shell"?shell:accent;tint.a=1;m.SetColor("_BaseColor",tint);
-                m.SetFloat("_Smoothness",role=="Edge"?.44f:role=="Horn"?.28f:.19f);
-                if(role=="Edge")m.SetFloat("_Metallic",.48f);
+                m.SetFloat("_Smoothness",role=="Edge"?.44f:role=="Horn"?.28f:style=="tide"&&role=="Joint"?.39f:.19f);
+                if(role=="Edge")m.SetFloat("_Metallic",style=="tide"?.27f:.48f);
                 m.SetTextureScale("_BaseMap",new Vector2(3,3));
                 // URP base transform is shared by the aligned normal/ORM maps.
             }
@@ -100,7 +101,16 @@ namespace SealUnity
         public sealed class Rig
         {
             readonly Transform root;readonly string style;readonly Dictionary<string,Joint> joints=new Dictionary<string,Joint>();
-            internal Rig(Transform root,Dictionary<string,Transform> nodes,string style){this.root=root;this.style=style;foreach(string name in Names)joints.Add(name,new Joint(nodes[name],root));}
+            public bool HasArticulatedTail{get;}
+            internal Rig(Transform root,Dictionary<string,Transform> nodes,string style){
+                this.root=root;this.style=style;foreach(string name in Names)joints.Add(name,new Joint(nodes[name],root));
+                // Legacy source checkouts may still have the old 17-bone Tide
+                // FBX. Keep that valid fallback while native CI requires all
+                // three exact new tail nodes in the current generated model.
+                HasArticulatedTail=style=="tide";
+                if(HasArticulatedTail)foreach(string name in TailNames)if(!nodes.ContainsKey(name)){HasArticulatedTail=false;break;}
+                if(HasArticulatedTail)foreach(string name in TailNames)joints.Add(name,new Joint(nodes[name],root));
+            }
             public void Pose(float time,float stridePhase,float walk,float strikePose,bool winding,bool aggro)
             {
                 PoseLiving(time,stridePhase,walk,strikePose,new RealmMotion.Combat(winding?1:0,0,0,aggro?1:0));
@@ -119,6 +129,12 @@ namespace SealUnity
                 joints["neck"].Move(5*alert+8*c.Anticipate-12*c.Strike-7*hit,Mathf.Sin(time*.58f+2.2f)*15*(1-alert)*(1-tension));
                 joints["head"].Move(4+breath*2+9*c.Anticipate-12*c.Strike-8*hit,(style=="tide"?10:4)*Mathf.Sin(time*.57f)*(1-alert),hit*7);
                 joints["jaw"].Move(-2-5*alert-8*Mathf.Max(0,breath)*idle-29*c.Anticipate-19*c.Strike);
+                if(HasArticulatedTail){
+                    var tail=RealmTideTailMotion.Evaluate(time,stridePhase,w,c.Anticipate,c.Strike,c.Recoil,alert);
+                    joints["tail_base"].Move(tail.Base.Pitch,tail.Base.Yaw,tail.Base.Roll);
+                    joints["tail_mid"].Move(tail.Middle.Pitch,tail.Middle.Yaw,tail.Middle.Roll);
+                    joints["tail_tip"].Move(tail.Tip.Pitch,tail.Tip.Yaw,tail.Tip.Roll);
+                }
                 foreach(string side in Sides){
                     float s=side=="l"?-1:1,phase=s*g*w;
                     joints[side+"_hip"].Move(phase*27-alert*3-7*c.Anticipate,0,s*(2+alert*3));
