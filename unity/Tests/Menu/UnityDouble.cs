@@ -1,0 +1,68 @@
+// Narrow local Unity API doubles. Tests execute the actual menu, view,
+// layout and tap map while the gameplay/save/update services are isolated.
+using System;
+using System.Collections.Generic;
+namespace UnityEngine
+{
+    public struct Vector2{public float x,y;public Vector2(float X,float Y){x=X;y=Y;}}
+    public struct Vector3{public float x,y,z;public Vector3(float X,float Y,float Z){x=X;y=Y;z=Z;}}
+    public struct Quaternion{public static Quaternion identity=>default;}
+    public struct Matrix4x4{public static Matrix4x4 TRS(Vector3 a,Quaternion b,Vector3 c)=>default;public static Matrix4x4 operator*(Matrix4x4 a,Matrix4x4 b)=>default;}
+    public struct Rect{public float x,y,width,height;public Rect(float X,float Y,float W,float H){x=X;y=Y;width=W;height=H;}public float xMin=>x;public float yMin=>y;public float xMax=>x+width;public float yMax=>y+height;public Vector2 center=>new Vector2(x+width/2,y+height/2);public bool Contains(Vector2 v)=>v.x>=x&&v.x<xMax&&v.y>=y&&v.y<yMax;}
+    public struct Color{public float r,g,b,a;public Color(float R,float G,float B,float A=1){r=R;g=G;b=B;a=A;}public static Color white=>new Color(1,1,1);}
+    public static class Mathf{public static float Max(float a,float b)=>Math.Max(a,b);public static int Max(int a,int b)=>Math.Max(a,b);public static float Min(float a,float b)=>Math.Min(a,b);public static float Clamp01(float v)=>Math.Clamp(v,0,1);public static int Clamp(int x,int a,int b)=>Math.Clamp(x,a,b);public static int CeilToInt(float v)=>(int)Math.Ceiling(v);public static int FloorToInt(float v)=>(int)Math.Floor(v);public static float Round(float v)=>(float)Math.Round(v);public static float SmoothStep(float a,float b,float t){t=Clamp01(t);return a+(b-a)*t*t*(3-2*t);}}
+    public class MonoBehaviour{}
+    public enum FontStyle{Normal,Bold}public enum TextAnchor{MiddleCenter,MiddleLeft}public enum TextClipping{Clip}
+    public class RectOffset{public RectOffset(int l,int r,int t,int b){}}
+    public class GUIStyleState{public Color textColor=Color.white;}
+    public class GUIContent{public string text;public GUIContent(string s){text=s;}public static GUIContent none=>new GUIContent("");}
+    public class GUIStyle{public int fontSize=15;public FontStyle fontStyle;public TextAnchor alignment;public bool wordWrap,richText;public TextClipping clipping;public RectOffset padding;public GUIStyleState normal=new();public GUIStyle(){}public GUIStyle(GUIStyle a){fontSize=a.fontSize;fontStyle=a.fontStyle;alignment=a.alignment;wordWrap=a.wordWrap;richText=a.richText;clipping=a.clipping;normal.textColor=a.normal.textColor;}public static GUIStyle none=>new GUIStyle();public Vector2 CalcSize(GUIContent c)=>new Vector2(fontSize*.56f*(c.text?.Length??0),fontSize);public float CalcHeight(GUIContent c,float w)=>Math.Max(1,(float)Math.Ceiling(CalcSize(c).x/Math.Max(1,w)))*fontSize*1.12f;}
+    public class Skin{public GUIStyle label=new(),box=new();}
+    public class Texture2D{public static Texture2D whiteTexture=new();}
+    public static class GUI{
+        public record Command(string Kind,Rect Rect,string Text,Color Color);
+        public static Color color=Color.white,backgroundColor=Color.white;public static Skin skin=new();public static Matrix4x4 matrix;
+        public static List<Command> cmds=new();public static Vector2? click;public static int GroupDepth;
+        public static void BeginGroup(Rect r){GroupDepth++;}public static void EndGroup(){GroupDepth--;}
+        public static void DrawTexture(Rect r,Texture2D t)=>cmds.Add(new Command("texture",r,"",color));
+        public static void Label(Rect r,string s,GUIStyle style)=>Label(r,new GUIContent(s),style);
+        public static void Label(Rect r,GUIContent c,GUIStyle style)=>cmds.Add(new Command("label",r,c.text,style.normal.textColor));
+        public static void Box(Rect r,string s,GUIStyle style)=>cmds.Add(new Command("box",r,s,backgroundColor));
+        public static bool Button(Rect r,string s,GUIStyle style)=>Button(r,new GUIContent(s),style);
+        public static bool Button(Rect r,GUIContent c,GUIStyle style){cmds.Add(new Command("button",r,c.text,backgroundColor));if(click.HasValue&&r.Contains(click.Value)){click=null;return true;}return false;}
+    }
+    public enum EventType{Repaint} public class Event{public EventType type=EventType.Repaint;public static Event current=new();}
+    public static class Time{public static float unscaledTime=1,timeScale=1;}
+    public static class Screen{public static int width=844,height=390;public static Rect safeArea=new Rect(0,0,844,390);}
+    public static class Application{public static string version="test";public static int QuitCalls;public static void Quit(){QuitCalls++;}}
+    public static class PlayerPrefs{public static int LastSlot=-1;public static int GetInt(string key,int fallback)=>LastSlot;}
+    public enum CursorLockMode{None}public static class Cursor{public static CursorLockMode lockState;}
+    public enum TouchPhase{Began,Ended,Moved}public struct Touch{public Vector2 position;public TouchPhase phase;}
+    public enum KeyCode{Escape}public static class Input{public static Touch[] touches=Array.Empty<Touch>();public static bool Escape;public static bool GetKeyDown(KeyCode key){bool pressed=Escape;Escape=false;return pressed;}}
+}
+namespace SealUnity
+{
+    public enum HudAction{None,Menu,Inventory,Map,ChatQuest}
+    public sealed class DemoHud{public HudAction LastAction;public int CloseCalls,DispatchCalls;public bool Covered;
+        public static float LayoutScale(float w,float h,bool touch)=>Math.Max(.2f,Math.Min(w/(touch?620f:940f),h/(touch?360f:580f)));
+        public void ClosePanels(){CloseCalls++;Covered=false;}public bool TryCloseOverlay(){if(!Covered)return false;Covered=false;return true;}public void Dispatch(HudAction action){LastAction=action;DispatchCalls++;Covered=true;}}
+    public sealed class Hero{public bool TouchMode=true;public int Clears,Refreshes;public void ClearInput(){Clears++;}public void RefreshControls(){Refreshes++;}}
+    public sealed class Sheet{public bool Open;public void Close(){Open=false;}}
+    public sealed class ProgressInfo{public int SkillPoints=3;}
+    public sealed class DemoBootstrap{
+        public DemoHud Hud=new();public Sheet TradeHud=new(),CraftHud=new();public Hero Hero=new();public ProgressInfo Progress=new();
+        public bool CreationOpen,SaveResult=true,SlotResult=true,ArchiveResult=true;public string ActiveName="Synthetic hero",QualityName="Средняя";
+        public int ActiveSlot=0,SaveCalls,QualityCalls,RequestedSlot=-1,ArchiveCalls;public bool RequestedCreate;
+        public bool SaveCharacter(){SaveCalls++;return SaveResult;}
+        public void CycleQuality(){QualityCalls++;QualityName="Высокая";}
+        public bool RequestSlot(int slot,bool create){RequestedSlot=slot;RequestedCreate=create;return SlotResult;}
+        public bool ArchiveSlot(int slot){ArchiveCalls++;return slot!=ActiveSlot&&ArchiveResult;}
+    }
+    public sealed class RealmSlotSummary{public bool Readable,Occupied;public string Name,Caption;}
+    public static class RealmCharacterSlots{
+        public const int Count=4;public static bool ValidSlot(int i)=>i>=0&&i<Count;
+        public static RealmSlotSummary Summary(int i)=>new RealmSlotSummary{Occupied=i<2,Readable=i==0,Name="Synthetic "+i,Caption="Synthetic slot "+i};
+    }
+    public static class RealmControlSettings{public static bool FixedJoystick,AutoSprint,InvertY,ShowWeapon=true;public static float Sensitivity=1;public static string CameraCaption="Средняя";public static void ToggleJoystick()=>FixedJoystick=!FixedJoystick;public static void CycleSensitivity()=>Sensitivity+=.1f;public static void ToggleAutoSprint()=>AutoSprint=!AutoSprint;public static void ToggleInvert()=>InvertY=!InvertY;public static void ToggleWeapon()=>ShowWeapon=!ShowWeapon;public static void CycleZoom()=>CameraCaption="Близко";public static void Reset(){FixedJoystick=false;Sensitivity=1;}}
+    public static class RealmMobileUpdater{public static int Calls;public static void CheckNow(){Calls++;}}
+}

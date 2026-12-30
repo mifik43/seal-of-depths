@@ -7,6 +7,7 @@ namespace SealUnity.Editor
         static void Check(bool yes,string message){if(!yes)throw new InvalidOperationException("Gather smoke: "+message);}
         public static void Verify()
         {
+            RealmSightSmoke.Verify();
             var a=new object();var b=new object();var map=new RealmGatherTapMap<object>();
             var portrait=new Rect(0,0,320,568);var landscape=new Rect(0,0,568,320);
             map.Begin(portrait);Check(map.Add(a,"first")&&map.Add(b,"second")&&!map.Add(new object(),"third"),"at most two painted resources");map.Finish();

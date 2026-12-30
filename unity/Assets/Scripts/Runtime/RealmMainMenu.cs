@@ -12,7 +12,11 @@ namespace SealUnity
         int page,selected=-1;
         string notice="";
         RealmSlotSummary[] slots=new RealmSlotSummary[RealmCharacterSlots.Count];
-        float blockedUntil,menuTapAfter;
+        float blockedUntil,menuTapAfter,drawerOpenedAt;
+        readonly RealmQuickMenuView drawer=new RealmQuickMenuView();
+        public bool DrawerOpen=>Open&&page==0&&Game!=null&&!Game.CreationOpen;
+        RealmMenuLayout Layout=>new RealmMenuLayout(W,H,Scale);
+        static Rect R(MenuRect r)=>new Rect(r.X,r.Y,r.W,r.H);
         public bool InputBlocked=>Open||Time.unscaledTime<blockedUntil;
         GUIStyle title,text,button;
         Rect tapSafe;bool tapReady;
@@ -22,19 +26,19 @@ namespace SealUnity
         float W=>Safe.width/Scale;float H=>Safe.height/Scale;
         void Refresh(){for(int i=0;i<slots.Length;i++)slots[i]=RealmCharacterSlots.Summary(i);}
         void InvalidateTapMap(){taps.Clear();tapReady=false;}
-        void Page(int value){InvalidateTapMap();page=value;menuTapAfter=Time.unscaledTime+.15f;}
+        void Page(int value){InvalidateTapMap();page=value;menuTapAfter=Time.unscaledTime+.15f;if(value==0)drawerOpenedAt=Time.unscaledTime;}
         public void Show()
         {
             InvalidateTapMap();
             Game.Hud.ClosePanels();if(Game.TradeHud.Open)Game.TradeHud.Close();if(Game.CraftHud.Open)Game.CraftHud.Close();
             Game.Hero.ClearInput();
             notice=Game.CreationOpen||Game.SaveCharacter()?"":"Сохранение не удалось. Не закрывай игру, повтори сохранение.";
-            Refresh();Open=true;page=0;selected=-1;menuTapAfter=Time.unscaledTime+.18f;Time.timeScale=0;Cursor.lockState=CursorLockMode.None;
+            Refresh();Open=true;page=0;selected=-1;drawerOpenedAt=Time.unscaledTime;menuTapAfter=Time.unscaledTime+.18f;Time.timeScale=0;Cursor.lockState=CursorLockMode.None;
         }
         public void ShowSlots(string error="")
         {Show();notice=error;Page(1);}
         public void Continue()
-        {InvalidateTapMap();Open=false;page=0;blockedUntil=Time.unscaledTime+.28f;Time.timeScale=1;}
+        {InvalidateTapMap();Open=false;page=0;blockedUntil=Time.unscaledTime+.28f;Time.timeScale=1;Game.Hero.ClearInput();}
         int LastSlot()
         {
             int last=PlayerPrefs.GetInt("seal_last_character",-1);
@@ -79,67 +83,99 @@ namespace SealUnity
         }
         void Styles()
         {
-            title=new GUIStyle(GUI.skin.label){fontSize=25,fontStyle=FontStyle.Bold,alignment=TextAnchor.MiddleCenter,wordWrap=true};
+            title=new GUIStyle(GUI.skin.label){fontStyle=FontStyle.Bold,alignment=TextAnchor.MiddleCenter,wordWrap=true,richText=false};
             title.normal.textColor=new Color(.97f,.81f,.46f);
-            text=new GUIStyle(GUI.skin.label){fontSize=15,alignment=TextAnchor.MiddleCenter,wordWrap=true};text.normal.textColor=new Color(.94f,.95f,.97f);
-            button=new GUIStyle(GUI.skin.box){fontSize=16,fontStyle=FontStyle.Bold,wordWrap=true,alignment=TextAnchor.MiddleCenter};button.normal.textColor=Color.white;
+            text=new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleCenter,wordWrap=true,richText=false};text.normal.textColor=new Color(.94f,.95f,.97f);
+            button=new GUIStyle(GUI.skin.box){fontStyle=FontStyle.Bold,wordWrap=true,richText=false,alignment=TextAnchor.MiddleCenter};button.normal.textColor=Color.white;
         }
-        void Btn(Rect r,string value,Action action,bool selected=false)
+        void Btn(MenuRect box,string value,Action action,bool selected=false)
         {
-            var c=GUI.backgroundColor;GUI.backgroundColor=selected?new Color(.72f,.55f,.26f):new Color(.20f,.38f,.46f);
-            if(Game.Hero.TouchMode||action==null){GUI.Box(r,value,button);if(action!=null&&Event.current.type==EventType.Repaint)taps.Add(new KeyValuePair<Rect,Action>(r,action));}
+            Rect r=R(box);var c=GUI.backgroundColor;GUI.backgroundColor=selected?new Color(.72f,.55f,.26f):new Color(.20f,.38f,.46f);
+            bool ready=Time.unscaledTime>=menuTapAfter;
+            if(Game.Hero.TouchMode||action==null||!ready){GUI.Box(r,value,button);if(ready&&action!=null&&Event.current.type==EventType.Repaint)taps.Add(new KeyValuePair<Rect,Action>(r,action));}
             else if(GUI.Button(r,value,button))action();GUI.backgroundColor=c;
+        }
+        void DrawerHit(Rect r,Action action)
+        {
+            if(Time.unscaledTime<menuTapAfter||!DrawerOpen||action==null)return;
+            if(Game.Hero.TouchMode){if(Event.current.type==EventType.Repaint)taps.Add(new KeyValuePair<Rect,Action>(r,action));}
+            else if(GUI.Button(r,GUIContent.none,GUIStyle.none))action();
+        }
+        void Shortcut(RealmMenuShortcut shortcut)
+        {
+            if(!DrawerOpen||Time.unscaledTime<menuTapAfter)return;
+            switch(shortcut){
+                case RealmMenuShortcut.Characters:Refresh();Page(1);return;
+                case RealmMenuShortcut.Controls:Page(4);return;
+                case RealmMenuShortcut.Graphics:Game.CycleQuality();return;
+                case RealmMenuShortcut.Update:RealmMobileUpdater.CheckNow();return;
+                case RealmMenuShortcut.Exit:Page(2);return;
+            }
+            // Old modal closes before opening the existing target sheet. The
+            // main-menu input cooldown still blocks the originating finger.
+            HudAction action;
+            switch(shortcut){
+                case RealmMenuShortcut.Hero:action=HudAction.Menu;break;
+                case RealmMenuShortcut.Inventory:action=HudAction.Inventory;break;
+                case RealmMenuShortcut.Atlas:action=HudAction.Map;break;
+                case RealmMenuShortcut.Journal:action=HudAction.ChatQuest;break;
+                default:return;
+            }
+            Continue();Game.Hud.Dispatch(action);
         }
         void OnGUI()
         {
             if(!Open||Game==null)return;if(title==null)Styles();
             if(Event.current.type==EventType.Repaint){taps.Clear();tapSafe=Safe;tapReady=true;}
             var old=GUI.matrix;GUI.matrix=Matrix4x4.TRS(new Vector3(Safe.x,Screen.height-Safe.yMax,0),Quaternion.identity,new Vector3(Scale,Scale,1))*old;
-            var col=GUI.color;GUI.color=new Color(.025f,.045f,.075f,.96f);GUI.DrawTexture(new Rect(0,0,W,H),Texture2D.whiteTexture);GUI.color=col;
-            GUI.Label(new Rect(12,6,W-24,38),page==1?"МОИ ПЕРСОНАЖИ":page==4?"УПРАВЛЕНИЕ И КАМЕРА":"ПЕЧАТЬ ЧЕТЫРЁХ ЦАРСТВ",title);
-            float width=Mathf.Min(W-24,472),x=(W-width)*.5f,y=76,bottom=H-52;
+            var l=Layout;title.fontSize=l.TitleFont;text.fontSize=l.BodyFont;button.fontSize=l.ButtonFont;
+            if(DrawerOpen){
+                float reveal=Mathf.SmoothStep(0,1,Mathf.Clamp01((Time.unscaledTime-drawerOpenedAt)/.18f));
+                drawer.Draw(l,Game.ActiveName,Game.QualityName,Game.Progress.SkillPoints,notice,Continue,Shortcut,DrawerHit,reveal);
+                GUI.matrix=old;return;
+            }
+            var col=GUI.color;GUI.color=new Color(.025f,.045f,.075f,.96f);GUI.DrawTexture(R(l.Screen),Texture2D.whiteTexture);GUI.color=col;
+            GUI.Label(R(l.Header),page==1?"МОИ ПЕРСОНАЖИ":page==4?"УПРАВЛЕНИЕ И КАМЕРА":"ПЕЧАТЬ ЧЕТЫРЁХ ЦАРСТВ",title);
             if(page==0){
-                GUI.Label(new Rect(12,46,W-24,26),"Век Перемирия · "+Application.version,text);
+                GUI.Label(R(l.Subtitle),"Век Перемирия · "+Application.version,text);
                 int last=LastSlot();string resume=!Game.CreationOpen?"Продолжить · "+Game.ActiveName:last>=0?"Продолжить · "+slots[last].Name:"Начать новую игру";
-                Btn(new Rect(x,y,width,45),resume,Resume,true);
-                Btn(new Rect(x,y+51,width,45),"Персонажи · 4 ячейки",()=>{Refresh();Page(1);});
-                Btn(new Rect(x,y+102,width*.49f,45),"Графика · "+Game.QualityName,Game.CycleQuality);
-                Btn(new Rect(x+width*.51f,y+102,width*.49f,45),"Управление",()=>Page(4));
-                Btn(new Rect(x,y+153,width*.49f,45),"Обновление",RealmMobileUpdater.CheckNow);
-                Btn(new Rect(x+width*.51f,y+153,width*.49f,45),"Выход",()=>Page(2));
-                GUI.Label(new Rect(10,H-53,W-20,48),string.IsNullOrEmpty(notice)?"Прогресс сохраняется автоматически на этом устройстве.":notice,text);
+                Btn(l.Row(0),resume,Resume,true);
+                Btn(l.Row(1),"Персонажи · 4 ячейки",()=>{Refresh();Page(1);});
+                Btn(l.HalfRow(2,0),"Графика · "+Game.QualityName,Game.CycleQuality);
+                Btn(l.HalfRow(2,1),"Управление",()=>Page(4));
+                Btn(l.HalfRow(3,0),"Обновление",RealmMobileUpdater.CheckNow);
+                Btn(l.HalfRow(3,1),"Выход",()=>Page(2));
+                GUI.Label(R(l.FullNote),string.IsNullOrEmpty(notice)?"Прогресс сохраняется автоматически на этом устройстве.":notice,text);
             }else if(page==1){
-                float card=(W-36)*.5f,h=Mathf.Min(94,(H-150)*.5f);
                 for(int i=0;i<slots.Length;i++){
-                    int slot=i;var s=slots[i];float px=12+(i%2)*(card+12),py=51+(i/2)*(h+8);
-                    string suffix=s.Occupied?s.Readable?"\nВыбрать":"\nАрхивировать":"\nСоздать";
-                    Btn(new Rect(px,py,card-50,h),s.Caption+suffix,()=>Select(slot),Game.ActiveSlot==i);
-                    if(s.Occupied)Btn(new Rect(px+card-47,py,47,45),"⋯",()=>{selected=slot;Page(3);});
+                    int slot=i;var s=slots[i];
+                    string suffix=s.Occupied?s.Readable?"\nВыбрать":"\nАрхивировать…":"\nСоздать";
+                    Btn(l.SlotSelect(i,s.Occupied),s.Caption+suffix,()=>{if(s.Occupied&&!s.Readable){selected=slot;Page(3);}else Select(slot);},Game.ActiveSlot==i);
+                    if(s.Occupied)Btn(l.SlotActions(i),"⋯",()=>{selected=slot;Page(3);});
                 }
-                GUI.Label(new Rect(12,55+2*(h+8),W-24,45),string.IsNullOrEmpty(notice)?"Каждый герой имеет отдельный рюкзак, сюжет и мир.":notice,text);
-                Btn(new Rect(12,bottom,130,44),"Назад",()=>Page(0));
+                GUI.Label(R(l.SlotNote),string.IsNullOrEmpty(notice)?"Каждый герой имеет отдельный рюкзак, сюжет и мир.":notice,text);
+                Btn(l.SlotBack,"Назад",()=>Page(0));
             }else if(page==2){
-                GUI.Label(new Rect(x,y,width,102),"Выйти из игры? Текущий герой будет сохранён.",text);
-                Btn(new Rect(x,y+111,width*.48f,48),"Отмена",()=>Page(0));
-                Btn(new Rect(x+width*.52f,y+111,width*.48f,48),"Выйти",()=>{if(Game.CreationOpen||Game.SaveCharacter())Application.Quit();else notice="Сохранение не удалось. Игра остаётся открытой.";},true);
-                GUI.Label(new Rect(x,y+163,width,52),notice,text);
+                GUI.Label(R(l.ConfirmPrompt),"Выйти из игры? Текущий герой будет сохранён.",text);
+                Btn(l.Confirm(0),"Отмена",()=>Page(0));
+                Btn(l.Confirm(1),"Выйти",()=>{if(Game.CreationOpen||Game.SaveCharacter())Application.Quit();else notice="Сохранение не удалось. Игра остаётся открытой.";},true);
+                GUI.Label(R(l.FullNote),notice,text);
             }else if(page==4){
-                float half=width*.49f,rx=x+width*.51f;
                 void Change(Action change){change();Game.Hero.RefreshControls();}
-                Btn(new Rect(x,y,half,48),"Джойстик: "+(RealmControlSettings.FixedJoystick?"фиксированный":"плавающий"),()=>Change(RealmControlSettings.ToggleJoystick));
-                Btn(new Rect(rx,y,half,48),"Чувствительность: "+RealmControlSettings.Sensitivity.ToString("0.00")+"×",()=>Change(RealmControlSettings.CycleSensitivity));
-                Btn(new Rect(x,y+54,half,48),"Бег: "+(RealmControlSettings.AutoSprint?"авто + кнопка":"только кнопка"),()=>Change(RealmControlSettings.ToggleAutoSprint));
-                Btn(new Rect(rx,y+54,half,48),"Инверсия взгляда Y: "+(RealmControlSettings.InvertY?"да":"нет"),()=>Change(RealmControlSettings.ToggleInvert));
-                Btn(new Rect(x,y+108,half,48),"Оружие от 1-го лица: "+(RealmControlSettings.ShowWeapon?"видно":"скрыто"),()=>Change(RealmControlSettings.ToggleWeapon));
-                Btn(new Rect(rx,y+108,half,48),"Камера: "+RealmControlSettings.CameraCaption,()=>Change(RealmControlSettings.CycleZoom));
-                Btn(new Rect(x,y+162,half,48),"Сброс управления",()=>Change(RealmControlSettings.Reset));
-                Btn(new Rect(rx,y+162,half,48),"Назад",()=>Page(0),true);
-                GUI.Label(new Rect(12,H-53,W-24,46),"Коснись цели или кнопки «Цель», веди джойстик, поворачивай взгляд свободным пальцем.",text);
+                Btn(l.Setting(0),"Джойстик: "+(RealmControlSettings.FixedJoystick?"фиксированный":"плавающий"),()=>Change(RealmControlSettings.ToggleJoystick));
+                Btn(l.Setting(1),"Чувствительность: "+RealmControlSettings.Sensitivity.ToString("0.00")+"×",()=>Change(RealmControlSettings.CycleSensitivity));
+                Btn(l.Setting(2),"Бег: "+(RealmControlSettings.AutoSprint?"авто + кнопка":"только кнопка"),()=>Change(RealmControlSettings.ToggleAutoSprint));
+                Btn(l.Setting(3),"Инверсия взгляда Y: "+(RealmControlSettings.InvertY?"да":"нет"),()=>Change(RealmControlSettings.ToggleInvert));
+                Btn(l.Setting(4),"Оружие от 1-го лица: "+(RealmControlSettings.ShowWeapon?"видно":"скрыто"),()=>Change(RealmControlSettings.ToggleWeapon));
+                Btn(l.Setting(5),"Камера: "+RealmControlSettings.CameraCaption,()=>Change(RealmControlSettings.CycleZoom));
+                Btn(l.Setting(6),"Сброс управления",()=>Change(RealmControlSettings.Reset));
+                Btn(l.Setting(7),"Назад",()=>Page(0),true);
+                GUI.Label(R(l.FullNote),"Коснись цели или кнопки «Цель», веди джойстик, поворачивай взгляд свободным пальцем.",text);
             }else if(page==3){
                 string name=RealmCharacterSlots.ValidSlot(selected)?slots[selected].Caption:"";
-                GUI.Label(new Rect(x,y,width,98),name+"\nАрхивировать персонажа и освободить ячейку? Файлы останутся в архиве устройства.",text);
-                Btn(new Rect(x,y+107,width*.48f,48),"Отмена",()=>Page(1));
-                Btn(new Rect(x+width*.52f,y+107,width*.48f,48),"Архивировать",()=>{
+                GUI.Label(R(l.ConfirmPrompt),name+"\nАрхивировать персонажа и освободить ячейку? Файлы останутся в архиве устройства.",text);
+                Btn(l.Confirm(0),"Отмена",()=>Page(1));
+                Btn(l.Confirm(1),"Архивировать",()=>{
                     if(!Game.ArchiveSlot(selected))notice="Нельзя архивировать активного героя. Сначала выбери другого.";
                     else notice="Персонаж архивирован.";
                     Refresh();Page(1);
@@ -149,6 +185,7 @@ namespace SealUnity
         }
         void OnDisable(){InvalidateTapMap();}
         void OnApplicationPause(bool paused){if(paused)InvalidateTapMap();}
+        void OnApplicationFocus(bool focused){if(!focused)InvalidateTapMap();}
         void OnDestroy(){InvalidateTapMap();if(Open)Time.timeScale=1;}
     }
 }

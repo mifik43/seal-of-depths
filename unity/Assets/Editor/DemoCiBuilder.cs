@@ -284,6 +284,7 @@ namespace SealUnity.Editor
                     var image=Resources.Load<Texture2D>("Textures/ui_item_"+art);
                     if(!image||image.width<64||image.height<64)throw new InvalidOperationException("Missing UI artwork "+art);
                 }
+                RealmCloudSmoke.Verify();
                 if(RealmLivingAtmosphere.Daylight(0)<.95f||RealmLivingAtmosphere.Daylight(16*60)>.05f||RealmLivingAtmosphere.ClockMinute(0)!=480)
                     throw new InvalidOperationException("World daylight phase mismatch.");
             }finally{UnityEngine.Object.DestroyImmediate(root);}
@@ -428,6 +429,7 @@ namespace SealUnity.Editor
             VerifyMobileWorldAndTalents();
             RealmInventorySmoke.Verify();
             RealmProfileSmoke.Verify();
+            RealmMenuSmoke.Verify();
             RealmHuntBoardSmoke.Verify();
             RealmCombatSmoke.Verify();
             RealmLandscapeSmoke.Verify();
@@ -447,7 +449,7 @@ namespace SealUnity.Editor
 
             string output;
             BuildOptions options = BuildOptions.None;
-            PlayerSettings.bundleVersion = "0.32.0";
+            PlayerSettings.bundleVersion = "0.33.0";
             if (target == BuildTarget.Android)
             {
                 // Unique demo app ID: installing this must not overwrite
@@ -457,7 +459,7 @@ namespace SealUnity.Editor
                 PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
                 PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
                 PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevelAuto;
-                PlayerSettings.Android.bundleVersionCode = 32;
+                PlayerSettings.Android.bundleVersionCode = 33;
                 PlayerSettings.Android.useCustomKeystore = false;
                 EditorUserBuildSettings.buildAppBundle = false;
                 PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;

@@ -11,7 +11,7 @@ namespace SealUnity
         DemoBootstrap game;GameObject visual;Light sun;float sunIntensity,sunExposure;
         Color sunColor,ambientSky,ambientEquator,ambientGround,fog;
         RealmLanternLighting lanterns;
-        Material sky,cloudMaterial;Mesh bodyMesh,wingMesh,cloudMesh;RealmLocalWildlife ground;GameObject weather;readonly List<Transform> clouds=new List<Transform>();bool surface,water;int lastMinute=-1;
+        Material sky,cloudMaterial;Texture3D cloudDensity;bool cloudVolume;readonly Renderer[] cloudRenderers=new Renderer[5];readonly MaterialPropertyBlock[] cloudBlocks=new MaterialPropertyBlock[5];readonly float[] cloudArea=new float[5],cloudDistance=new float[5];readonly int[] cloudOrder=new int[5],cloudSteps=new int[5];readonly float[] cloudFade=new float[5];Mesh bodyMesh,wingMesh,cloudMesh;RealmLocalWildlife ground;GameObject weather;readonly List<Transform> clouds=new List<Transform>();bool surface,water;int lastMinute=-1;
         readonly List<Transform> bodies=new List<Transform>(),left=new List<Transform>(),right=new List<Transform>();
         int perchState;float nextPerch,fleeUntil;Vector3 perchPoint,fleeDirection;
         public static int ClockMinute(long minute)=>(int)((minute%1440+480+1440)%1440);
@@ -27,7 +27,7 @@ namespace SealUnity
             if(sky&&sky.HasProperty("_Exposure"))sky.SetFloat("_Exposure",sunExposure);
             sun=null;sky=null;surface=false;water=false;
             if(visual){visual.SetActive(false);Destroy(visual);}
-            ground?.Dispose();ground=null;if(weather){weather.SetActive(false);Destroy(weather);}weather=null;clouds.Clear();if(cloudMesh)Destroy(cloudMesh);cloudMesh=null;if(cloudMaterial)Destroy(cloudMaterial);cloudMaterial=null;
+            ground?.Dispose();ground=null;if(weather){weather.SetActive(false);Destroy(weather);}weather=null;clouds.Clear();for(int i=0;i<cloudRenderers.Length;i++){cloudRenderers[i]=null;cloudBlocks[i]=null;}if(cloudMesh)Destroy(cloudMesh);cloudMesh=null;if(cloudMaterial)Destroy(cloudMaterial);cloudMaterial=null;
             perchState=0;nextPerch=fleeUntil=0;visual=null;if(bodyMesh)Destroy(bodyMesh);if(wingMesh)Destroy(wingMesh);bodyMesh=wingMesh=null;bodies.Clear();left.Clear();right.Clear();
         }
         public void Enter(DemoBootstrap owner,DemoPalette palette,Transform root,bool openSky,bool underwater){
@@ -39,13 +39,18 @@ namespace SealUnity
             lanterns=new RealmLanternLighting(owner.transform,root);
             if(surface){
                 weather=Geometry.Group("Traveling volumetric cloud cover",root,Vector3.zero);
-                cloudMesh=Cloud();
-                cloudMaterial=new Material(palette.pale){name="Soft cloud layers"};
-                if(cloudMaterial.HasProperty("_BaseColor"))cloudMaterial.SetColor("_BaseColor",new Color(.92f,.95f,1));
-                if(cloudMaterial.HasProperty("_Smoothness"))cloudMaterial.SetFloat("_Smoothness",.05f);
+                cloudMaterial=RealmCloudVisual.Create(ref cloudDensity);cloudVolume=cloudMaterial!=null;
+                cloudMesh=cloudVolume?RealmCloudVisual.Proxy():Cloud();
+                if(!cloudVolume){
+                    cloudMaterial=new Material(palette.pale){name="Fallback opaque cloud layers"};
+                    if(cloudMaterial.HasProperty("_BaseColor"))cloudMaterial.SetColor("_BaseColor",new Color(.92f,.95f,1));
+                    if(cloudMaterial.HasProperty("_Smoothness"))cloudMaterial.SetFloat("_Smoothness",.05f);
+                }
                 for(int i=0;i<5;i++){
                     var n=Geometry.MeshObject("Wind-carried cloud "+i,weather.transform,Vector3.zero,cloudMesh,cloudMaterial);
-                    n.GetComponent<Renderer>().shadowCastingMode=ShadowCastingMode.On;
+                    var renderer=n.GetComponent<Renderer>();
+                    renderer.shadowCastingMode=ShadowCastingMode.Off;
+                    if(cloudVolume){renderer.receiveShadows=false;cloudRenderers[i]=renderer;cloudBlocks[i]=new MaterialPropertyBlock();cloudSteps[i]=0;cloudFade[i]=-1;}
                     n.transform.localScale=new Vector3(1+i*.15f,.7f+i*.11f,1+i*.08f);
                     clouds.Add(n.transform);
                 }
@@ -130,15 +135,35 @@ namespace SealUnity
                 // World-relative wind; center follows only when crossing a
                 // broad tile, avoid attaching cloud motion to camera rotation.
                 weather.transform.position=Vector3.zero;
-                int cloudBudget=RealmEnvironmentArt.Quality==0?2:RealmEnvironmentArt.Quality==1?3:5;
+                int quality=RealmEnvironmentArt.Quality,cloudBudget=RealmCloudField.Count(quality);
+                var eyes=game.Hero.Eyes;
                 for(int i=0;i<clouds.Count;i++){
-                    var cloud=clouds[i];bool active=i<cloudBudget;
-                    if(cloud.gameObject.activeSelf!=active)cloud.gameObject.SetActive(active);
-                    if(active){
-                        float x=pos.x+Mathf.Repeat(Time.time*.74f+i*47.6f-pos.x+115,230)-115;
-                        float z=pos.z+Mathf.Repeat(i*79.7f-pos.z+105,210)-105;
-                        cloud.position=new Vector3(x,23+i%3*3.8f,z);
-                        cloud.localRotation=Quaternion.Euler(0,14+i*27,0);
+                    var cloud=clouds[i];bool candidate=i<cloudBudget;
+                    float x=pos.x+Mathf.Repeat(Time.time*.74f+i*47.6f-pos.x+115,230)-115;
+                    float z=pos.z+Mathf.Repeat(i*79.7f-pos.z+105,210)-105;
+                    cloud.position=new Vector3(x,23+i%3*3.8f,z);
+                    cloud.localRotation=Quaternion.Euler(0,14+i*27,0);
+                    if(!cloudVolume){if(cloud.gameObject.activeSelf!=candidate)cloud.gameObject.SetActive(candidate);continue;}
+                    cloudDistance[i]=eyes?Vector3.Distance(eyes.transform.position,cloud.position):999;
+                    cloudArea[i]=candidate&&RealmCloudField.Fade(cloudDistance[i])>.004f?RealmCloudVisual.Coverage(eyes,cloud):0;
+                    cloudOrder[i]=i;
+                }
+                if(cloudVolume){
+                    // Closest visible cloud first: a flying hero can enter
+                    // one soft volume; the farther clouds lose samples.
+                    for(int i=1;i<clouds.Count;i++){int j=i,idx=cloudOrder[i];while(j>0&&cloudDistance[cloudOrder[j-1]]>cloudDistance[idx]){cloudOrder[j]=cloudOrder[j-1];j--;}cloudOrder[j]=idx;}
+                    float remain=RealmCloudField.Budget(quality);
+                    for(int j=0;j<clouds.Count;j++){
+                        int i=cloudOrder[j],steps=RealmCloudField.Affordable(quality,cloudArea[i],remain);
+                        float fade=RealmCloudField.Fade(cloudDistance[i]);bool active=steps>0;
+                        if(active){
+                            remain-=steps*cloudArea[i];
+                            if(steps!=cloudSteps[i]||Mathf.Abs(fade-cloudFade[i])>.005f){
+                                RealmCloudVisual.Configure(cloudRenderers[i],cloudBlocks[i],i,steps,fade);
+                                cloudSteps[i]=steps;cloudFade[i]=fade;
+                            }
+                        }
+                        if(clouds[i].gameObject.activeSelf!=active)clouds[i].gameObject.SetActive(active);
                     }
                 }
             }
@@ -211,6 +236,6 @@ namespace SealUnity
                 left[i].localRotation=Quaternion.Euler(0,0,flap);right[i].localRotation=Quaternion.Euler(0,0,-flap);
             }
         }
-        void OnDestroy(){Exit();}
+        void OnDestroy(){Exit();if(cloudDensity)Destroy(cloudDensity);cloudDensity=null;}
     }
 }

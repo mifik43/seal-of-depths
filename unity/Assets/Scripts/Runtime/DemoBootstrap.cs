@@ -465,19 +465,9 @@ namespace SealUnity
         public void LearnTalent(int node){Message=Progress.LearnTalent(node)?DemoProgress.TalentNames[node]+" · "+DemoProgress.TalentEffects[node]:"Навык пока недоступен.";SaveCharacter();}
         public void Train(){Message=Progress.TrainStrength()?"Сила увеличена на 2.":"Нет свободных очков навыка.";SaveCharacter();}
         public void BuyPotion(){Message=InCombatZone?"Торговля доступна в городе.":Progress.BuyPotion()?"Куплено лечебное зелье.":"Не хватает 12 монет.";SaveCharacter();}
+        readonly RealmSightQuery lineSight=new RealmSightQuery();
         public bool ClearSight(Vector3 from,Vector3 to,Transform source,Transform target)
-        {
-            var diff=to-from;
-            var hits=Physics.RaycastAll(from,diff.normalized,diff.magnitude,~0,QueryTriggerInteraction.Ignore);
-            Array.Sort(hits,(a,b)=>a.distance.CompareTo(b.distance));
-            foreach(var h in hits){
-                var t=h.collider.transform;
-                if(t.IsChildOf(source))continue;
-                if(t.IsChildOf(target))return true;
-                return false;
-            }
-            return true;
-        }
+            =>lineSight.Clear(from,to,source,target);
         public bool HasActiveCombat{
             get{
                 if(!InCombatZone||!Hero||Progress.Defeated)return false;
