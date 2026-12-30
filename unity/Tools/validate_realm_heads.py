@@ -31,6 +31,43 @@ for style in ('adventurer','veteran','scholar','artisan'):
         check(bool(pts),style+' '+label+' mesh nonempty')
         distances=[skin.find_nearest(v[i])[3] for i in pts]
         check(max(distances)<maxdist,style+' '+label+' rigid head attachment distances '+str(max(distances)))
+    # Real continuous scalp rather than separate ornaments on the crown.
+    # The only open contour of this one surface is embedded in the skull;
+    # eyebrows and (for the two bearded residents) beard remain independent.
+    from collections import Counter,defaultdict
+    hair_faces=[f for f in o.data.polygons if any(role in mats[f.material_index] for role in ('PortraitHair','PortraitStrand'))]
+    adjacency=defaultdict(set)
+    for f in hair_faces:
+        for a,b in zip(f.vertices,(*f.vertices[1:],f.vertices[0])):
+            adjacency[a].add(b);adjacency[b].add(a)
+    remaining=set(adjacency);components=[]
+    while remaining:
+        first=remaining.pop();comp={first};queue=[first]
+        while queue:
+            for i in adjacency[queue.pop()]:
+                if i in remaining:remaining.remove(i);comp.add(i);queue.append(i)
+        components.append(comp)
+    crowns=[c for c in components if max(v[i].z for i in c)>.205]
+    check(len(crowns)==1,style+' one connected crown with no detached overlays')
+    crown=crowns[0];cap_faces=[f for f in hair_faces if all(i in crown for i in f.vertices)]
+    check(sum(len(f.vertices)-2 for f in cap_faces)==780,style+' same crown triangle budget')
+    edges=Counter(tuple(sorted((a,b))) for f in cap_faces for a,b in zip(f.vertices,(*f.vertices[1:],f.vertices[0])))
+    check(all(n<=2 for n in edges.values()),style+' scalp manifold edges')
+    boundary=[edge for edge,n in edges.items() if n==1]
+    degrees=Counter(i for edge in boundary for i in edge)
+    check(len(boundary)==52 and len(degrees)==52 and set(degrees.values())=={2},style+' single closed hairline contour')
+    attachments=[skin.find_nearest(v[i])[3] for i in degrees]
+    check(max(attachments)<.018,style+' root contour hugs actual skin '+str(max(attachments)))
+    active=o.data.uv_layers.active;check(active is not None,style+' actual hair-direction UV layer')
+    uv_cap=[tuple(active.data[i].uv) for f in cap_faces for i in f.loop_indices]
+    check(all(math.isfinite(a) and -.00001<=a<=1.00001 for p in uv_cap for a in p),style+' bounded crown UV coordinates')
+    check(all(max(p[i] for p in uv_cap)-min(p[i] for p in uv_cap)>.98 for i in range(2)),style+' full directional texture domain')
+    def uv_area(f):
+        pts=[tuple(active.data[i].uv) for i in f.loop_indices]
+        return abs(sum(a[0]*b[1]-a[1]*b[0] for a,b in zip(pts,pts[1:]+pts[:1])))*.5
+    check(sum(uv_area(f)>1e-8 for f in cap_faces)==364,style+' full textured crown (only buried edge has collapsed UVs)')
+    # The central forehead remains clear of the eyes and eyebrows.
+    check(all(v[i].z>.195 for i in crown if abs(v[i].x)<.074 and v[i].y>.060),style+' no hair obscures central face landmarks')
     # Verify an actual imported FBX blendshape, rather than a shader/overlay.
     shapes=o.data.shape_keys;check(shapes is not None,style+' native eyelid morph')
     keys=shapes.key_blocks;check('Blink' in keys,style+' named blink channel')

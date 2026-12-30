@@ -43,6 +43,80 @@ def ridge(name,points,widths,mat,depth=.0015,steps=5):
     if points[-1][0]<points[0][0]:fs=[tuple(reversed(f)) for f in fs]
     return mesh(name,vs,fs,mat)
 
+# Opaque, continuous sculpted hair surface. All folds, hairline wisps and
+# sweep follow one connected scalp, not detached painted leaf/ribbon pieces.
+def sculpt_hair(head_bvh,key,index,hairmat,strandmat):
+    n=52
+    ring_t=(0,.14,.30,.48,.65,.82,.94)
+    center=Vector((0,-.006,0))
+    peakx=(.014,-.003,-.014,.009)[index]
+    twist=(.67,.22,-.62,.38)[index]
+    def line(a):
+        front=max(0,math.cos(a));back=max(0,-math.cos(a))
+        z=(.182,.190,.173,.181)[index]+(.054,.054,.060,.049)[index]*front**.76-(.019,.022,.021,.022)[index]*back
+        g=lambda at,width:math.exp(-((a-at)/width)**2)
+        z-= (.020,.009,.025,.018)[index]*(g(1.34,.24)+g(-1.34,.24))
+        if index==0:z+=.009*g(.38,.23)-.023*g(-.45,.36)-.011*g(-.83,.24)
+        elif index==1:z+=.015*(g(.64,.29)+g(-.64,.29))-.003*g(.10,.36)
+        elif index==2:z+=.012*g(-.35,.24)-.024*g(.47,.35)-.007*g(.91,.23)
+        else:z+=.006*g(.42,.27)-.018*g(-.29,.40)
+        # Narrow, connected wisps around the edge; no planar bangs glued on.
+        return z+.0023*math.sin(5*a+index*.8)+.0018*math.cos(11*a-index*.5)
+    def cast(angle,z):
+        d=Vector((math.sin(angle),math.cos(angle),0));origin=center+d*.25+Vector((0,0,z))
+        pt,*_=head_bvh.ray_cast(origin,-d,.34)
+        return pt,d
+    verts=[];faces=[];roots=[]
+    for t in ring_t:
+        lift=math.sin(math.pi*t)**.80
+        for j in range(n):
+            a0=-math.pi+2*math.pi*j/n;a=a0+twist*t**1.25
+            z0=line(a0);z=z0+(.3075-z0)*math.sin(t*math.pi/2)
+            pt,d=cast(a,z)
+            if pt is None: # Last crown ring may be beyond the original scalp.
+                sample=max(z0,.302);pt,d=cast(a,sample)
+                if pt is None:raise RuntimeError('Missing scalp '+key)
+                pt=center+(pt-center)*.42;pt.z=z
+            # Directional sculpting: broad curved lock valleys and subtle
+            # narrower grooves, all part of one surface. The sweep of the
+            # angular rows curves these valleys from hairline to crown.
+            clumps=.5+.5*math.cos((8+index%2)*a0+index*.6+.40*math.sin(a0*2))
+            fine=.0012*math.cos(17*a0+index*.7)
+            flow=(.0098*clumps**1.7-.0034+fine)*lift
+            bulge=(.0050,.0018,.0052,.0030)[index]*math.cos(a0+(.55,.20,-.55,.5)[index])*lift
+            # The swept fringe is an actual connected overhang, tapering into
+            # the scalp. Its underside closes down to the skull at the edge.
+            fringe=max(0,math.cos(a0))**2.5 * (clumps**1.2) * math.exp(-((t-.16)/.25)**2)
+            width=.0024+(.0115,.0085,.0118,.0112)[index]*lift+flow+bulge+(.010,.004,.010,.008)[index]*fringe
+            v=pt+d*width+Vector((peakx*t*t,.0015*t,.0242*t**1.32+.0029*lift*math.sin(6*a0+index)))
+            verts.append(tuple(v))
+            if t==0:roots.append(tuple(pt-d*.0016+Vector((0,0,.001))))
+    for k in range(len(ring_t)-1):
+        for j in range(n):
+            a=k*n+j;b=k*n+(j+1)%n;faces.append((a,a+n,b+n,b))
+    top=len(verts);verts.append((peakx,-.007,.332))
+    for j in range(n):faces.append(((len(ring_t)-1)*n+j,top,(len(ring_t)-1)*n+(j+1)%n))
+    rim_start=len(verts);verts.extend(roots)
+    for j in range(n):
+        b=(j+1)%n;faces.append((j,b,rim_start+b,rim_start+j))
+    cap=mesh('FlowingScalp_'+key,verts,faces,hairmat)
+    cap.data.materials.append(strandmat)
+    # Hair-direction UVs are attached to the actual tessellated scalp. Seam
+    # UVs unwrap across the back; no new visible seam or additional renderer.
+    uv=cap.data.uv_layers.new(name='UVMap')
+    for poly in cap.data.polygons:
+        j=poly.index%n;k=poly.index//n
+        if 2<=k<=4 and j in ((11+index*3)%n,(32-index*2)%n):poly.material_index=1
+        for loop_id in poly.loop_indices:
+            vi=cap.data.loops[loop_id].vertex_index
+            if vi==top:u=(j+.5)/n;v=1.
+            elif vi>=rim_start:
+                ui=vi-rim_start;u=ui/n if ui!=0 or j!=n-1 else 1.;v=0.
+            else:
+                ui=vi%n;u=ui/n if ui!=0 or j!=n-1 else 1.;v=ring_t[vi//n]
+            uv.data[loop_id].uv=(u,v)
+    return [cap]
+
 def make(style,index):
     key,skin,hair=style
     bpy.ops.wm.obj_import(filepath=str(SRC),forward_axis='NEGATIVE_Z',up_axis='Y')
@@ -61,7 +135,7 @@ def make(style,index):
     def surface(x,z,fallback=.100):
         p,*_=bvh.ray_cast(Vector((x,.25,z)),Vector((0,-1,0)),.45)
         return p.y if p else fallback
-    skinmat=material('PortraitSkin_'+key,skin,.72);lip=material('PortraitLip_'+key,tuple(v*.70 for v in skin),.65);lid=material('PortraitLid_'+key,tuple(v*.55 for v in skin));hairmat=material('PortraitHair_'+key,hair,.68);strand=material('PortraitStrand_'+key,tuple(min(.8,v*1.35+.018) for v in hair),.65)
+    skinmat=material('PortraitSkin_'+key,skin,.72);lip=material('PortraitLip_'+key,tuple(v*.70 for v in skin),.65);lid=material('PortraitLid_'+key,tuple(v*.55 for v in skin));hairmat=material('PortraitHair_'+key,hair,.68);strand=material('PortraitStrand_'+key,tuple(min(.8,v*1.055) for v in hair),.64)
     white=material('PortraitSclera_'+key,(.72,.68,.59),.42);iris=material('PortraitIris_'+key,[(.10,.19,.09),(.12,.21,.23),(.18,.10,.043),(.12,.09,.04)][index],.32);pupil=material('PortraitPupil_'+key,(.008,.006,.005),.28)
     o.data.materials.clear()
     for mat in [skinmat,lip,lid]:o.data.materials.append(mat)
@@ -129,14 +203,7 @@ def make(style,index):
             t=i/9;x=side*(.018+.056*t);z=.180+[.006,.002,.009,.004][index]*math.sin(math.pi*t)-.003*t
             brow.append((x,surface(x,z)+.0018,z));width.append((.004+.004*(index==1))*(.2+.8*math.sin(math.pi*t)))
         objects.append(ridge('Eyebrow_'+key,brow,width,hairmat,.002))
-    # Scalp whose front hairline rises naturally, with raised swept lock ridges;
-    # individual styles differ in forehead, volume, back length and side locks.
-    lowz=[.215,.218,.204,.188][index];front=[.035,.035,.043,.063][index]
-    rows=[(lowz,.098,.125,0,-.004,.022,front),(.232,.105,.127,0,-.005,.045,.022),(.264,.093,.106,.005,-.004,.060,.009),(.300,.067,.078,.008,-.006,.065,0),(.324,.035,.043,.008,-.006,.03,0),(.332,.002,.002,.008,-.006,0,0)]
-    objects.append(profile('SweptHair_'+key,rows,hairmat,24))
-    # Temple side locks do not cover the face, beard follows actual jaw.
-    for side in (-1,1):
-        objects.append(profile('TempleLock_'+key,[(.116 if index==3 else .155,.003,.006,side*.091,.025,0,0),(.190,.016,.027,side*.091,.026,.05,0),(.231,.020,.030,side*.089,.015,.05,0),(.264,.010,.018,side*.081,.005,.02,0)],hairmat,9))
+    objects.extend(sculpt_hair(bvh,key,index,hairmat,strand))
     if index in (1,3):
         # Project a sculpted beard to the real jaw. Centre chin is lower,
         # cheek edges taper into the temple; full polygons avoid detached wisps.
@@ -156,24 +223,6 @@ def make(style,index):
             for i in range(10):
                 t=i/9;x=side*(.002+.041*t);z=.092+.008*math.sin(math.pi*t)-.012*t;points.append((x,surface(x,z)+.003,z))
             objects.append(ridge('Moustache_'+key,points,[.002+.010*math.sin(math.pi*i/9) for i in range(10)],hairmat,.003))
-    # Hair sculpted crown strands: overlapping tapered ribbon patches placed
-    # on the surface, varying sweep angle and thickness, with curved tips.
-    cap=objects[1] if False else next(ob for ob in objects if ob.name.startswith('SweptHair_'))
-    deps=bpy.context.evaluated_depsgraph_get();bpy.context.view_layer.update();hair_bvh=BVHTree.FromObject(cap,deps)
-    for i in range(9):
-        a=-1.52+3.04*i/8
-        verts=[];faces=[]
-        for k in range(7):
-            t=k/6;z=.251+.062*t;angle=a+.28*t
-            direction=Vector((math.sin(angle),math.cos(angle),0)); origin=direction*.20+Vector((0,0,z));pt,*_=hair_bvh.ray_cast(origin,-direction,.24)
-            if pt is None:pt=direction*(.104-.060*t)+Vector((0,0,z))
-            tangent=Vector((direction.y,-direction.x,0));width=.009*math.sin(math.pi*t)**.55+.0009
-            for j in range(5):
-                u=(j-2)/2;v=pt+tangent*(u*width)+direction*(.001+.0035*math.sin(math.pi*t)*(1-u*u));verts.append(v)
-        for k in range(6):
-            for j in range(4):
-                q=k*5+j;faces.append((q,q+5,q+6,q+1))
-        objects.append(mesh('HairRidge_'+key,verts,faces,strand if i%3==0 else hairmat))
     # Join actual geometry into one renderer (material submeshes retained)
     # rather than making 20 individually animated draw calls per citizen.
     bpy.ops.object.select_all(action='DESELECT')

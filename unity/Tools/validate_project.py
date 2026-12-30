@@ -66,6 +66,11 @@ with Image.open(textures/"earth_home_lime_albedo.png") as lime, Image.open(textu
     from PIL import ImageStat
     check(ImageStat.Stat(lime.convert("L")).mean[0]-ImageStat.Stat(previous.convert("L")).mean[0]>=70,
           "lightened lime base instead of tinted dark phototexture")
+with Image.open(textures/"portrait_hair_detail_albedo.png") as im:
+    check(im.size==(512,512) and im.mode=="RGB","shared compact hair pigment texture")
+    lo,hi=im.getchannel("R").getextrema()
+    check(lo>=180 and hi-lo>25 and hi<=255,"subtle non-flat original hair pigment")
+    im.load()
 for n in ["sky_day","foliage-broadleaf","foliage-pine"]:
     with Image.open(textures/f"{n}.png") as im:
         check(im.mode=="RGBA" if n.startswith("foliage") else im.mode=="RGB",n)

@@ -136,25 +136,35 @@ namespace SealUnity
         }
 
         static readonly Dictionary<string,Material> portraits=new Dictionary<string,Material>();
+        static Texture2D portraitHairDetail;
         static Material PortraitMaterial(DemoPalette p,Style style,string role)
         {
             string key=p.GetInstanceID()+":"+style+":"+role;
             if(portraits.TryGetValue(key,out var old)&&old)return old;
             int i=(int)style;
             Color[] skins={new Color(.74f,.50f,.36f),new Color(.64f,.43f,.31f),new Color(.82f,.62f,.48f),new Color(.54f,.34f,.23f)};
-            Color[] hairs={new Color(.18f,.09f,.052f),new Color(.47f,.44f,.40f),new Color(.32f,.11f,.07f),new Color(.12f,.09f,.06f)};
+            // Muted chestnut, silver, auburn and walnut pigments match the original
+            // imperial concept instead of over-bright, painted plastic tones.
+            Color[] hairs={new Color(.088f,.046f,.028f),new Color(.42f,.40f,.37f),new Color(.215f,.080f,.048f),new Color(.082f,.060f,.040f)};
             Color[] eyes={new Color(.27f,.41f,.19f),new Color(.28f,.47f,.52f),new Color(.47f,.29f,.13f),new Color(.37f,.25f,.12f)};
             Color tint=skins[i];float smooth=.24f;
             if(role.Contains("Lip")){tint=new Color(tint.r*.81f,tint.g*.64f,tint.b*.62f);smooth=.37f;}
             else if(role.Contains("Lid"))tint*=.85f;
-            else if(role.Contains("Hair"))tint=hairs[i];
-            else if(role.Contains("Strand"))tint=hairs[i]*1.3f;
+            // Connected sculpted hair uses a shared directional detail map;
+            // subtle same-pigment highlights rather than detached bright leaves.
+            else if(role.Contains("Hair")){tint=hairs[i];smooth=.33f;}
+            else if(role.Contains("Strand")){tint=hairs[i]*1.055f;smooth=.36f;}
             else if(role.Contains("Sclera")){tint=new Color(.83f,.80f,.73f);smooth=.62f;}
             else if(role.Contains("Iris")){tint=eyes[i];smooth=.65f;}
             else if(role.Contains("Pupil")){tint=new Color(.01f,.009f,.008f);smooth=.70f;}
             tint.a=1;
             var m=new Material(p.windowBlue){name=role+" "+style,enableInstancing=true};
             m.SetColor("_BaseColor",tint);m.SetFloat("_Smoothness",smooth);m.SetFloat("_Metallic",0);
+            if(role.Contains("Hair")||role.Contains("Strand")){
+                if(!portraitHairDetail)portraitHairDetail=Resources.Load<Texture2D>("Textures/portrait_hair_detail_albedo");
+                // Older local asset sets still have a valid base material.
+                if(portraitHairDetail)m.SetTexture("_BaseMap",portraitHairDetail);
+            }
             portraits[key]=m;return m;
         }
         void AttachPortrait(GameObject prefab,DemoPalette p,Style style)
