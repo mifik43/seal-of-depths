@@ -1,0 +1,327 @@
+{
+  "format": "Editable authored Blender 4.3 masters, lossless compressed, portable packed image paths",
+  "source_license": "CC0 MakeHuman anatomy/hair/skin; original project clothing and art",
+  "characters": [
+    {
+      "file": "Earth-Guard.blend",
+      "size": 10181102,
+      "sha256": "efa60713a336f3c0bda227f188bdbd3f8f99feb36400ff2f5f09e1efcf7607a1",
+      "original_authoring_master_sha256": "61f7581aa954d347f2b7ac44c6eb7fca56ab7bc88d87e0da7ef9489c4582a7db",
+      "runtime_lod_source_master_sha256": "b5f028f53dbecc5c9cf199352c442bacd3b85d4149e8c736557757fbc3ed55c0",
+      "runtime_variant": "guard",
+      "authoring_fingerprint_sha256": "8021643db991e542019e71180ceb5cfe7fb601550f85596b4a8c56180f7fa6d7",
+      "mesh_objects": 41,
+      "vertices": 18581,
+      "bones": 18,
+      "packed_images": 6,
+      "image_content_sha256": [
+        {
+          "name": "eyebrow005.png",
+          "size": [
+            512,
+            512
+          ],
+          "sha256": "7258dd3cf12413289ac814f81ab6b6afa00827f7cbd5deda80743308dd8c0389",
+          "path": "//textures/eyebrow005.png"
+        },
+        {
+          "name": "eyelashes01.png",
+          "size": [
+            512,
+            512
+          ],
+          "sha256": "4b69c0fff2648874460e9caf80c31413c444218a5c50afebc425aeaa65484a35",
+          "path": "//textures/eyelashes01.png"
+        },
+        {
+          "name": "fabric_albedo.png",
+          "size": [
+            512,
+            512
+          ],
+          "sha256": "62dc691d1ce55a83969d04828920b76cfb99847ef20b77ae119e9ce64ea47791",
+          "path": "//textures/fabric_albedo.png"
+        },
+        {
+          "name": "guard-individual-complexion.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "6c45b1ccb5479658ef6713106d07145c7865ca205004f659ad1f5021dab040b7",
+          "path": "//textures/guard-individual-complexion.png"
+        },
+        {
+          "name": "iris-muted-grey.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "sha256": "3280d7d48399386c4f67a88b5eb67eee9f6ec63260f5e0ce389e27f65756b894",
+          "path": "//textures/iris-muted-grey.png"
+        },
+        {
+          "name": "ponytail01_diffuse.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "dcb364300cac06ce8bef91b2f7c0970baf310898bbdd06b0c6b884ee9306eb97",
+          "path": "//textures/ponytail01_diffuse.png"
+        }
+      ]
+    },
+    {
+      "file": "Gurt-Smith.blend",
+      "size": 12494777,
+      "sha256": "864096fa74b93f3ce6cfa6be338425820ed4ebbd84923fc7a7de61322224ec97",
+      "original_authoring_master_sha256": "3b8d6877d706d0e47fd0727368c18eeeb915e6038a68abf089fe68470a9c65a7",
+      "runtime_lod_source_master_sha256": "6189a9f555c0975c2af198da9fd7de2c25a635f06a4eae7bf80d01695b918896",
+      "runtime_variant": "smith",
+      "authoring_fingerprint_sha256": "940818a7cea407b41a5d37110fb259669e87e442d91bb7f9ddce1a3f88bd82e1",
+      "mesh_objects": 24,
+      "vertices": 18767,
+      "bones": 18,
+      "packed_images": 8,
+      "image_content_sha256": [
+        {
+          "name": "eyebrow001.png",
+          "size": [
+            512,
+            512
+          ],
+          "sha256": "9940f7d0b1b223709a19b05156ba6f6e9e4dbdbced02d7574f4d51d72c58967b",
+          "path": "//textures/eyebrow001.png"
+        },
+        {
+          "name": "eyelashes01.png",
+          "size": [
+            512,
+            512
+          ],
+          "sha256": "4b69c0fff2648874460e9caf80c31413c444218a5c50afebc425aeaa65484a35",
+          "path": "//textures/eyelashes01.png"
+        },
+        {
+          "name": "fabric_albedo.png",
+          "size": [
+            512,
+            512
+          ],
+          "sha256": "62dc691d1ce55a83969d04828920b76cfb99847ef20b77ae119e9ce64ea47791",
+          "path": "//textures/fabric_albedo.png"
+        },
+        {
+          "name": "iris-muted-green.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "sha256": "a5ad3cbd6489c95848555f3461ef8fee9d41dadaecf8e447039c989f4c22af44",
+          "path": "//textures/iris-muted-green.png"
+        },
+        {
+          "name": "smith-aged-skin.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "69c01670b5fb913c91617473928e759a43bd85422a9eae04bfae5acd6962e949",
+          "path": "//textures/smith-aged-skin.png"
+        },
+        {
+          "name": "smith-original-apron-leather.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "sha256": "8155048895c4f4afd31355594a0339c4745691706cb046fc4f93d2aa776bb42a",
+          "path": "//textures/smith-original-apron-leather.png"
+        },
+        {
+          "name": "smith-original-beard-uv.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "sha256": "4d6e66a04ff5549813093bbbf26497e56c7f036803893b7b7133ef3b689504d4",
+          "path": "//textures/smith-original-beard-uv.png"
+        },
+        {
+          "name": "smith-salt-pepper-hair.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "b02c188df19e57855adebf902d67c3697421cf7211bb5d8f094b7d8c91f94d8d",
+          "path": "//textures/smith-salt-pepper-hair.png"
+        }
+      ]
+    },
+    {
+      "file": "Marfa-Tailor.blend",
+      "size": 8720331,
+      "sha256": "2d59383a7a7cece8abbe89757e41dcf43f820f5dc2274b83e5154a2465117aab",
+      "original_authoring_master_sha256": "1e857a99da4761673a27815db1021dacf86cbfb2ff30fde81d5ed72d55b1cbb7",
+      "runtime_lod_source_master_sha256": "13cc713d09eb7341f6a1c5189836f87c0909402589ac008d4fa44fad15b3c025",
+      "runtime_variant": "female",
+      "authoring_fingerprint_sha256": "75cb7fd83a430a383771d5700dbf7c48e63c97722f916b8a5d88f24c57e0d12e",
+      "mesh_objects": 33,
+      "vertices": 19521,
+      "bones": 18,
+      "packed_images": 7,
+      "image_content_sha256": [
+        {
+          "name": "braid01_diffuse.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "24c0d2a639f04704734c3e38af97d110777c1b203e5a10c66a5c89563643a018",
+          "path": "//textures/braid01_diffuse.png"
+        },
+        {
+          "name": "eyebrow005.png",
+          "size": [
+            512,
+            512
+          ],
+          "sha256": "7258dd3cf12413289ac814f81ab6b6afa00827f7cbd5deda80743308dd8c0389",
+          "path": "//textures/eyebrow005.png"
+        },
+        {
+          "name": "eyelashes01.png",
+          "size": [
+            512,
+            512
+          ],
+          "sha256": "4b69c0fff2648874460e9caf80c31413c444218a5c50afebc425aeaa65484a35",
+          "path": "//textures/eyelashes01.png"
+        },
+        {
+          "name": "fabric_albedo.png",
+          "size": [
+            512,
+            512
+          ],
+          "sha256": "62dc691d1ce55a83969d04828920b76cfb99847ef20b77ae119e9ce64ea47791",
+          "path": "//textures/fabric_albedo.png"
+        },
+        {
+          "name": "imperial-female-embroidery.png",
+          "size": [
+            512,
+            512
+          ],
+          "sha256": "f321fad09c49f3a86c3759c73a5ed32af8982d76337a9231a7fc07648ec7e147",
+          "path": "//textures/imperial-female-embroidery.png"
+        },
+        {
+          "name": "iris-muted-grey.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "sha256": "3280d7d48399386c4f67a88b5eb67eee9f6ec63260f5e0ce389e27f65756b894",
+          "path": "//textures/iris-muted-grey.png"
+        },
+        {
+          "name": "young_lightskinned_female_diffuse2.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "8d1fb3ceedf142fad32a3504eca1feb4539aecca6de66acde1514b9a61fc7ba0",
+          "path": "//textures/young_lightskinned_female_diffuse2.png"
+        }
+      ]
+    },
+    {
+      "file": "Savely-Merchant.blend",
+      "size": 11084555,
+      "sha256": "5d31aceaa7cf88cd83de25f5d48e24929972254202ec7728faaa924e16349c78",
+      "original_authoring_master_sha256": "6331bb91a325c3c007995b8349c9726f5e84f3f08bd0191b34c5c102c4cd5418",
+      "runtime_lod_source_master_sha256": "66cc833280671554c62558b06b467c792ce7176ad4d976e966f264703bc9face",
+      "runtime_variant": "male",
+      "authoring_fingerprint_sha256": "aa855f6b6e56e8f5742b5d57e7222dde528e14f4221b43664966907be078d157",
+      "mesh_objects": 35,
+      "vertices": 15733,
+      "bones": 18,
+      "packed_images": 8,
+      "image_content_sha256": [
+        {
+          "name": "eyebrow001.png",
+          "size": [
+            512,
+            512
+          ],
+          "sha256": "9940f7d0b1b223709a19b05156ba6f6e9e4dbdbced02d7574f4d51d72c58967b",
+          "path": "//textures/eyebrow001.png"
+        },
+        {
+          "name": "eyelashes01.png",
+          "size": [
+            512,
+            512
+          ],
+          "sha256": "4b69c0fff2648874460e9caf80c31413c444218a5c50afebc425aeaa65484a35",
+          "path": "//textures/eyelashes01.png"
+        },
+        {
+          "name": "fabric_albedo.png",
+          "size": [
+            512,
+            512
+          ],
+          "sha256": "62dc691d1ce55a83969d04828920b76cfb99847ef20b77ae119e9ce64ea47791",
+          "path": "//textures/fabric_albedo.png"
+        },
+        {
+          "name": "imperial_campaign_embroidery.png",
+          "size": [
+            512,
+            512
+          ],
+          "sha256": "06f5a7960068c66e2e3f3a733194bc027b5262615a95b5a55637a1f759182d0e",
+          "path": "//textures/imperial_campaign_embroidery.png"
+        },
+        {
+          "name": "iris-muted-green.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "sha256": "a5ad3cbd6489c95848555f3461ef8fee9d41dadaecf8e447039c989f4c22af44",
+          "path": "//textures/iris-muted-green.png"
+        },
+        {
+          "name": "short02_diffuse.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "47fe33831a3929567c733356dd66243116e05df2ace1f884ddca0080b728229f",
+          "path": "//textures/short02_diffuse.png"
+        },
+        {
+          "name": "short02_normal.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "2cfac7619f8eec77dd90df979d912415058f4f0fc16940cba40a8eb1ae6d74b5",
+          "path": "//textures/short02_normal.png"
+        },
+        {
+          "name": "young_lightskinned_male_diffuse.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "862a26e335e958b70534cb5f0d7c47ef30ab148a56c42b3e9da969cf76f12963",
+          "path": "//textures/young_lightskinned_male_diffuse.png"
+        }
+      ]
+    }
+  ]
+}
