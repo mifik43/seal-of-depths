@@ -69,12 +69,12 @@ namespace SealUnity.Editor
                     // Reproduce actual town walking input on starting and
                     // stopping around a talk interaction. The old 0.50
                     // instantaneous speed jump moved a boot ~23cm/frame.
-                    var motion=new RealmAuthoredNpcMotion();float phaseClock=0,activityBlend=0,yaw=0;var mode=RealmMotion.Activity.Idle;Vector3 controller=Vector3.zero;motion.Reset(controller,Quaternion.identity);
+                    var motion=new RealmAuthoredNpcMotion();float phaseClock=0,activityBlend=0,transitionYaw=0;var mode=RealmMotion.Activity.Idle;Vector3 controller=Vector3.zero;motion.Reset(controller,Quaternion.identity);
                     var prior=new Vector3[2];var priorRot=new Quaternion[18];float worstStep=0,worstTurn=0,maxLag=0,maxRootAccel=0;Vector3 previousRoot=Vector3.zero,previousSpeed=Vector3.zero;
                     for(int f=0;f<=150;f++){
                         const float dt=1/30f;float time=f*dt;bool walking=(time>=.60f&&time<2.10f)||(time>=3.25f&&time<4.15f),talking=time>=2.10f&&time<3.25f;
-                        float distance=walking?.85f*dt:0;if(walking){controller+=(time<2.10f?Vector3.forward:Vector3.right)*distance;yaw=Mathf.MoveTowardsAngle(yaw,time<2.10f?0:90,240*dt);}else yaw=Mathf.MoveTowardsAngle(yaw,talking?90:0,(talking?180:100)*dt);
-                        var visual=motion.Track(controller,Quaternion.Euler(0,yaw,0),dt);float next=a.AdvanceLocomotion(phaseClock,visual.Distance,RealmAuthoredNpcMotion.MeasuredGait(visual.Speed));Check(visual.Distance>.000001f||Mathf.Abs(next-phaseClock)<.001f,"zero displayed travel keeps phase");phaseClock=next;
+                        float distance=walking?.85f*dt:0;if(walking){controller+=(time<2.10f?Vector3.forward:Vector3.right)*distance;transitionYaw=Mathf.MoveTowardsAngle(transitionYaw,time<2.10f?0:90,240*dt);}else transitionYaw=Mathf.MoveTowardsAngle(transitionYaw,talking?90:0,(talking?180:100)*dt);
+                        var visual=motion.Track(controller,Quaternion.Euler(0,transitionYaw,0),dt);float next=a.AdvanceLocomotion(phaseClock,visual.Distance,RealmAuthoredNpcMotion.MeasuredGait(visual.Speed));Check(visual.Distance>.000001f||Mathf.Abs(next-phaseClock)<.001f,"zero displayed travel keeps phase");phaseClock=next;
                         RealmMotion.AdvanceResidentActivity(ref mode,ref activityBlend,talking?RealmMotion.Activity.Talk:RealmMotion.Activity.Idle,dt);a.PoseResident(time,87,phaseClock,motion.InputWeight,mode,activityBlend,motion.VisualSpeed,visual.LocalYaw,dt);
                         bool transition=new[]{.60f,2.10f,3.25f,4.15f}.Any(t=>time>=t&&time<t+.32f);
                         for(int side=0;side<2;side++){var pos=a.transform.InverseTransformPoint(bones[side==0?12:15].position);if(f>0&&transition)worstStep=Mathf.Max(worstStep,Vector3.Distance(pos,prior[side]));prior[side]=pos;}
