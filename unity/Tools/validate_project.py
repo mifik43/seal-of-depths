@@ -261,6 +261,19 @@ check("VerifyLandmarkAssets" in (root/"Assets/Editor/DemoCiBuilder.cs").read_tex
 for style in ["adventurer","veteran","scholar","artisan"]:
     face=root/"Assets/Resources/Models"/f"realm_portrait_{style}.fbx"
     check(face.stat().st_size>10000 and face.read_bytes()[:18]==b"Kaydara FBX Binary",f"native detailed portrait {style}")
+campaign_face=root/"Assets/Resources/Models/realm_portrait_adventurer_natural.fbx"
+check(campaign_face.stat().st_size>10000 and campaign_face.read_bytes()[:18]==b"Kaydara FBX Binary","separate human-proportion campaign portrait, other four unchanged")
+with Image.open(textures/"portrait_campaign_complexion.png") as im:
+    check(im.size==(1024,1024) and im.mode=="RGB","existing CC0 head-only complexion budget")
+    im.verify()
+with Image.open(textures/"portrait_campaign_hair_normal.png") as im:
+    check(im.size==(512,512) and im.mode=="RGB","compact original strand-direction normal")
+    lo,hi=im.getchannel("R").getextrema();check(lo<115 and hi>140 and im.getchannel("B").getextrema()[0]>170,"non-flat bounded strand normal field")
+    im.load()
+check("RealmMotion.AuthoredWalk" in avatar and "campaignRollPivots" in avatar and "target.RollWeight" in avatar,"authored walking phase and real cached heel/toe pivot")
+check("RealmMotion.AdvanceNatural" in avatar and "NaturalLegs" in avatar and "ClearCampaignHands" in avatar,"real human stance and cloth clearance")
+check("avatar.AdvanceLocomotion" in (root/"Assets/Scripts/Runtime/FirstPersonHero.cs").read_text() and "avatar.AdvanceLocomotion" in (root/"Assets/Scripts/Runtime/RealmTownActor.cs").read_text(),"actual player and resident visual phase clock")
+check("RealmHumanMotionSmoke.Verify" in (root/"Assets/Editor/RealmLivingMotionSmoke.cs").read_text(),"native imported actual planted-foot smoke")
 check("build_realm_heads.py" in workflow and "validate_realm_heads.py" in workflow,"reproducible detailed human portraits")
 check("VerifyPortraitAssets" in (root/"Assets/Editor/DemoCiBuilder.cs").read_text(),"native Unity eye/skin/rig smoke")
 check("ImportStandard" in (root/"Assets/Editor/DemoProjectBuilder.cs").read_text(),"retain authored portrait material slots")
@@ -277,5 +290,7 @@ for symbol in ["ClassCard","Allocate()","RealmCharacterSlots","НАЧАТЬ · �
     check(symbol in creation,f"available hero class {symbol}")
 check((root/"Tests/Saves/CharacterSaveSmoke.csproj").exists(),"compiled save domain test project present")
 check("VerifySaveAndCreation" in (root/"Assets/Editor/DemoCiBuilder.cs").read_text(),"native JSON and touch selection smoke")
+from validate_authored_humans import verify as verify_authored_humans
+checks+=verify_authored_humans(root)
 print(f"STRUCTURE CHECKS: {checks}/{checks} passed; C# syntax parser={'tree-sitter' if parser else 'basic braces only'}")
 print("Unity semantic compilation, Editor tests, player build and GPU rendering NOT executed.")

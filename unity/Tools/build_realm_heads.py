@@ -45,12 +45,14 @@ def ridge(name,points,widths,mat,depth=.0015,steps=5):
 
 # Opaque, continuous sculpted hair surface. All folds, hairline wisps and
 # sweep follow one connected scalp, not detached painted leaf/ribbon pieces.
-def sculpt_hair(head_bvh,key,index,hairmat,strandmat):
-    n=52
-    ring_t=(0,.14,.30,.48,.65,.82,.94)
+def sculpt_hair(head_bvh,key,index,hairmat,strandmat,natural=False):
+    # The detailed civilian cap follows the same swept design, but makes
+    # more narrow connected locks and a lower skull-hugging crown.
+    n=72 if natural else 52
+    ring_t=(0,.10,.21,.34,.48,.62,.75,.86,.95) if natural else (0,.14,.30,.48,.65,.82,.94)
     center=Vector((0,-.006,0))
     peakx=(.014,-.003,-.014,.009)[index]
-    twist=(.67,.22,-.62,.38)[index]
+    twist=.75 if natural else (.67,.22,-.62,.38)[index]
     def line(a):
         front=max(0,math.cos(a));back=max(0,-math.cos(a))
         z=(.182,.190,.173,.181)[index]+(.054,.054,.060,.049)[index]*front**.76-(.019,.022,.021,.022)[index]*back
@@ -61,7 +63,7 @@ def sculpt_hair(head_bvh,key,index,hairmat,strandmat):
         elif index==2:z+=.012*g(-.35,.24)-.024*g(.47,.35)-.007*g(.91,.23)
         else:z+=.006*g(.42,.27)-.018*g(-.29,.40)
         # Narrow, connected wisps around the edge; no planar bangs glued on.
-        return z+.0023*math.sin(5*a+index*.8)+.0018*math.cos(11*a-index*.5)
+        return z+.0023*math.sin(5*a+index*.8)+.0018*math.cos(11*a-index*.5)+(0.0014*math.sin(17*a)+.0009*math.cos(23*a) if natural else 0)
     def cast(angle,z):
         d=Vector((math.sin(angle),math.cos(angle),0));origin=center+d*.25+Vector((0,0,z))
         pt,*_=head_bvh.ray_cast(origin,-d,.34)
@@ -80,21 +82,21 @@ def sculpt_hair(head_bvh,key,index,hairmat,strandmat):
             # Directional sculpting: broad curved lock valleys and subtle
             # narrower grooves, all part of one surface. The sweep of the
             # angular rows curves these valleys from hairline to crown.
-            clumps=.5+.5*math.cos((8+index%2)*a0+index*.6+.40*math.sin(a0*2))
-            fine=.0012*math.cos(17*a0+index*.7)
-            flow=(.0098*clumps**1.7-.0034+fine)*lift
-            bulge=(.0050,.0018,.0052,.0030)[index]*math.cos(a0+(.55,.20,-.55,.5)[index])*lift
+            clumps=.5+.5*math.cos((12 if natural else 8+index%2)*a0+index*.6+.40*math.sin(a0*2))
+            fine=(.0010 if natural else .0012)*math.cos((23 if natural else 17)*a0+index*.7)
+            flow=((.0078 if natural else .0098)*clumps**(1.5 if natural else 1.7)-(.0025 if natural else .0034)+fine)*lift
+            bulge=(.0035 if natural else (.0050,.0018,.0052,.0030)[index])*math.cos(a0+(.55,.20,-.55,.5)[index])*lift
             # The swept fringe is an actual connected overhang, tapering into
             # the scalp. Its underside closes down to the skull at the edge.
             fringe=max(0,math.cos(a0))**2.5 * (clumps**1.2) * math.exp(-((t-.16)/.25)**2)
-            width=.0024+(.0115,.0085,.0118,.0112)[index]*lift+flow+bulge+(.010,.004,.010,.008)[index]*fringe
-            v=pt+d*width+Vector((peakx*t*t,.0015*t,.0242*t**1.32+.0029*lift*math.sin(6*a0+index)))
+            width=.0024+(.0095 if natural else (.0115,.0085,.0118,.0112)[index])*lift+flow+bulge+(.0075 if natural else (.010,.004,.010,.008)[index])*fringe
+            v=pt+d*width+Vector((peakx*t*t,.0015*t,(.0178 if natural else .0242)*t**1.32+(.0019 if natural else .0029)*lift*math.sin((8 if natural else 6)*a0+index)))
             verts.append(tuple(v))
             if t==0:roots.append(tuple(pt-d*.0016+Vector((0,0,.001))))
     for k in range(len(ring_t)-1):
         for j in range(n):
             a=k*n+j;b=k*n+(j+1)%n;faces.append((a,a+n,b+n,b))
-    top=len(verts);verts.append((peakx,-.007,.332))
+    top=len(verts);verts.append((peakx,-.007,.325 if natural else .332))
     for j in range(n):faces.append(((len(ring_t)-1)*n+j,top,(len(ring_t)-1)*n+(j+1)%n))
     rim_start=len(verts);verts.extend(roots)
     for j in range(n):
@@ -117,7 +119,7 @@ def sculpt_hair(head_bvh,key,index,hairmat,strandmat):
             uv.data[loop_id].uv=(u,v)
     return [cap]
 
-def make(style,index):
+def make(style,index,natural=False):
     key,skin,hair=style
     bpy.ops.wm.obj_import(filepath=str(SRC),forward_axis='NEGATIVE_Z',up_axis='Y')
     o=bpy.context.selected_objects[0];bpy.context.view_layer.objects.active=o;bpy.ops.object.transform_apply(location=True,rotation=True,scale=True)
@@ -130,6 +132,13 @@ def make(style,index):
         jaw=math.exp(-((z-.085)/.052)**2);cheek=math.exp(-((z-.137)/.037)**2)
         x*=1+([-.025,.12,-.09,.075][index])*jaw+([0,.045,-.025,.09][index])*cheek
         y+=([0,.003,-.002,.002][index])*jaw*max(0,y/.13)
+        if natural:
+            # Small anatomical changes on the original CC0 base, not a
+            # different face: round the malar cheek, a soft nose bridge,
+            # slightly tucked outer ear and gentler adult mandibular line.
+            forward=max(0,min(1,y/.075));cheek_gain=math.exp(-((abs(x)-.045)/.022)**2-((z-.137)/.036)**2)
+            y+=.0023*forward*cheek_gain+.0014*forward*math.exp(-(x/.017)**2-((z-.145)/.034)**2)
+            x*=1-.018*jaw-.024*math.exp(-((abs(x)-.096)/.018)**2-((z-.147)/.054)**2)
         v.co=(x,y,z)
     o.data.update();bvh=BVHTree.FromObject(o,bpy.context.evaluated_depsgraph_get())
     def surface(x,z,fallback=.100):
@@ -144,7 +153,7 @@ def make(style,index):
         # Anatomical closed lips, subtle eyelid hue; not large painted discs.
         if abs(c.x)<.035 and .071<c.z<.087 and c.y>.103:poly.material_index=1
         # Keep eyelids skin-toned; angular polygon patches are conspicuous.
-    mod=o.modifiers.new('Preserve facial profile mobile','DECIMATE');mod.ratio=min(1.,2200/max(1,sum(len(p.vertices)-2 for p in o.data.polygons)));bpy.context.view_layer.objects.active=o;bpy.ops.object.modifier_apply(modifier=mod.name)
+    mod=o.modifiers.new('Preserve facial profile mobile','DECIMATE');mod.ratio=min(1.,(4200 if natural else 2200)/max(1,sum(len(p.vertices)-2 for p in o.data.polygons)));bpy.context.view_layer.objects.active=o;bpy.ops.object.modifier_apply(modifier=mod.name)
     objects=[o];lid_targets={};rim_targets={}
     # The anatomical socket contains a rear interior surface ~40mm behind
     # the lids. Never project separate whites/discs onto that surface: this
@@ -152,7 +161,7 @@ def make(style,index):
     # uses outer facial landmarks; pupil/iris/white share concentric edges.
     for side in (-1,1):
         cx=side*.040;cz=.1595;rx=.0185;rz=.0095
-        n=12
+        n=20 if natural else 12
         def facial(x):return .5*(surface(x,.172)+surface(x,.148))
         A=facial(cx-rx);B=facial(cx);C=facial(cx+rx)
         def cornea(x,z):
@@ -162,11 +171,11 @@ def make(style,index):
         pts=[(cx,cornea(cx,cz),cz)];faces=[];roles=[]
         # Smooth shared surfaces, not overlapping circular plates. The iris
         # has actual radial coordinates, and the sclera tucks under the lids.
-        for ax,az in ((.00255,.00255),(.0057,.0057),(.012,.0078),(rx,rz)):
+        for ax,az in (((.0027,.0027),(.00635,.00635),(.0126,.008), (rx,rz)) if natural else ((.00255,.00255),(.0057,.0057),(.012,.0078),(rx,rz))):
             for i in range(n):
                 a=2*math.pi*i/n;x=cx+ax*math.cos(a);z=cz+az*math.sin(a)
                 y=cornea(x,z)
-                if ax>.006: # outer whites must disappear under anatomical skin
+                if ax>(.0065 if natural else .006): # outer whites must disappear under anatomical skin
                     front=surface(x,z)
                     if front>.077:y=min(y,front-.0013)
                 pts.append((x,y,z))
@@ -183,7 +192,8 @@ def make(style,index):
             f.material_index=role
             for li in f.loop_indices:
                 x,y,z=pts[globe.data.loops[li].vertex_index]
-                uv.data[li].uv=(max(0,min(1,.5+(x-cx)/.0114)),max(0,min(1,.5+(z-cz)/.0114)))
+                denom=.0127 if natural else .0114
+                uv.data[li].uv=(max(0,min(1,.5+(x-cx)/denom)),max(0,min(1,.5+(z-cz)/denom)))
         objects.append(globe)
         # Skin-coloured lid rim follows the anatomical upper aperture and
         # the same convex surface; the membrane spans the actual socket on
@@ -237,9 +247,10 @@ def make(style,index):
         brow=[];width=[]
         for i in range(10):
             t=i/9;x=side*(.018+.056*t);z=.180+[.006,.002,.009,.004][index]*math.sin(math.pi*t)-.003*t
-            brow.append((x,surface(x,z)+.0018,z));width.append((.004+.004*(index==1))*(.2+.8*math.sin(math.pi*t)))
-        objects.append(ridge('Eyebrow_'+key,brow,width,hairmat,.002))
-    objects.extend(sculpt_hair(bvh,key,index,hairmat,strand))
+            brow.append((x,surface(x,z)+(.0013 if natural else .0018),z));width.append((.0035 if natural else .004+.004*(index==1))*(.2+.8*math.sin(math.pi*t)))
+        browmat=material('PortraitBrow_adventurer_natural',(.14,.09,.062),.82) if natural else hairmat
+        objects.append(ridge('Eyebrow_'+key,brow,width,browmat,.0013 if natural else .002))
+    objects.extend(sculpt_hair(bvh,key,index,hairmat,strand,natural))
     if index in (1,3):
         # Project a sculpted beard to the real jaw. Centre chin is lower,
         # cheek edges taper into the temple; full polygons avoid detached wisps.
@@ -272,7 +283,7 @@ def make(style,index):
     lid_group=o.vertex_groups.get('LivingLid')
     lid_vertices={v.index for v in o.data.vertices if any(g.group==lid_group.index and g.weight>.5 for g in v.groups)}
     cap_group=o.vertex_groups.get('LivingLidSurface');cap_vertices={v.index for v in o.data.vertices if any(g.group==cap_group.index and g.weight>.5 for g in v.groups)}
-    assert len(eye_vertices)==98 and len(lid_vertices)==78 and len(cap_vertices)==78,(key,len(eye_vertices),len(lid_vertices),len(cap_vertices))
+    assert len(eye_vertices)==(162 if natural else 98) and len(lid_vertices)==78 and len(cap_vertices)==78,(key,len(eye_vertices),len(lid_vertices),len(cap_vertices))
     basis=o.shape_key_add(name='Basis',from_mix=False);blink=o.shape_key_add(name='Blink',from_mix=False)
     for i in eye_vertices|lid_vertices|cap_vertices:
         x,y,z=basis.data[i].co
@@ -287,13 +298,43 @@ def make(style,index):
         blink.data[i].co=(x,ty,tz)
     blink.slider_min=0;blink.slider_max=1;blink.value=0
     assert len(o.data.shape_keys.key_blocks)==2
-    bpy.ops.export_scene.fbx(filepath=str(OUT/f'realm_portrait_{key}.fbx'),use_selection=True,object_types={'MESH'},axis_forward='-Z',axis_up='Y',bake_space_transform=False,add_leaf_bones=False,path_mode='STRIP')
+    if natural:
+        # The existing browser CC0 atlas uses the original MakeHuman facial
+        # UVs. Keep all those coordinates exactly, including face and lips.
+        # Only the later added moving eyelid membranes/rims need projected
+        # UVs, because they were authored after the original atlas.
+        active=o.data.uv_layers.active;assert active is not None
+        faces=[];tex=[]
+        for poly in o.data.polygons:
+            if 'PortraitSkin' not in o.data.materials[poly.material_index].name or any(i in cap_vertices for i in poly.vertices):continue
+            for j in range(1,len(poly.vertices)-1):
+                ids=(0,j,j+1);faces.append(tuple(poly.vertices[k] for k in ids));tex.append([active.data[poly.loop_indices[k]].uv.copy() for k in ids])
+        coords=[v.co.copy() for v in o.data.vertices]
+        surface_uv=BVHTree.FromPolygons(coords,faces,all_triangles=True)
+        def project(p):
+            location,normal,index,distance=surface_uv.find_nearest(p);assert index is not None
+            a,b,c=[coords[i] for i in faces[index]];u=b-a;v=c-a;w=location-a
+            uu=u.dot(u);uv=u.dot(v);vv=v.dot(v);den=uu*vv-uv*uv
+            t=(w.dot(u)*vv-w.dot(v)*uv)/den if abs(den)>1e-16 else 0
+            q=(w.dot(v)*uu-w.dot(u)*uv)/den if abs(den)>1e-16 else 0
+            t=max(0,min(1,t));q=max(0,min(1-t,q))
+            return tex[index][0]*(1-t-q)+tex[index][1]*t+tex[index][2]*q
+        projected={i:project(coords[i]) for i in cap_vertices|lid_vertices};saved={}
+        for poly in o.data.polygons:
+            for li in poly.loop_indices:
+                vertex=o.data.loops[li].vertex_index
+                if vertex not in projected:continue
+                saved[li]=active.data[li].uv.copy();active.data[li].uv=projected[vertex]
+        assert len(saved)>300
+        print('PORTRAIT campaign: retained source UV, projected moving eyelids')
+    output=OUT/f"realm_portrait_{key}{'_natural' if natural else ''}.fbx"
+    bpy.ops.export_scene.fbx(filepath=str(output),use_selection=True,object_types={'MESH'},axis_forward='-Z',axis_up='Y',bake_space_transform=False,add_leaf_bones=False,path_mode='STRIP')
     count=sum(sum(len(p.vertices)-2 for p in ob.data.polygons) for ob in objects)
-    assert count<3900,(key,count)
+    assert count<(6501 if natural else 3900),(key,count)
     assert len(o.data.materials)<=9,(key,len(o.data.materials))
     assert all(v.co.length<.5 for v in o.data.vertices)
     assert all(p.area>1e-12 for p in o.data.polygons),key
-    print('PORTRAIT',key,'triangles',count,'meshes',len(objects))
+    print('PORTRAIT',key+('_natural' if natural else ''),'triangles',count,'meshes',len(objects))
     return objects
 
 bpy.ops.object.select_all(action='SELECT');bpy.ops.object.delete(use_global=False)
@@ -304,6 +345,8 @@ for i,style in enumerate(styles):
         for ob in parts:ob.location.x+=(i-1.5)*.28
     else:
         bpy.ops.object.select_all(action='SELECT');bpy.ops.object.delete(use_global=False)
+natural_parts=make(styles[0],0,True)
+for ob in natural_parts:bpy.data.objects.remove(ob,do_unlink=True)
 if preview:
     scene=bpy.context.scene
     bpy.ops.object.camera_add(location=(0,1.65,.21));camera=bpy.context.object;camera.rotation_euler=(Vector((0,.01,.16))-camera.location).to_track_quat('-Z','Y').to_euler();camera.data.type='ORTHO';camera.data.ortho_scale=1.20;scene.camera=camera

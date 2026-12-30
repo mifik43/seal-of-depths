@@ -33,6 +33,12 @@ namespace SealUnity
         public float WingShoulderHalfWidth(bool powerful)=>.145f*Width(powerful?1.39f:1.35f,bodyStyle);
 
         public int BodyTriangleCount { get; private set; }
+        public bool UsesAuthoredHuman { get; private set; }
+        public RealmAuthoredHuman.Variant AuthoredVariant { get; private set; }
+        public SkinnedMeshRenderer[] AuthoredRenderers { get; private set; }
+        Vector3 pelvisRest=V(0,.865f,0);
+        Vector3[][] authoredSoles; Vector3[] authoredRollPivots;
+        float authoredLane=.134f;
 
         enum B { Pelvis, Spine, Neck, Head, LArm, LElbow, LHand, RArm, RElbow, RHand, LHip, LKnee, LFoot, RHip, RKnee, RFoot, LTail, RTail }
         enum M { Coat, Trousers, Leather, Gold, Steel, Ivory, Dark, Accent, Skin }
@@ -49,8 +55,17 @@ namespace SealUnity
         }
         public enum Style { Adventurer, Veteran, Scholar, Artisan }
         static readonly Mesh[] cachedBodies = new Mesh[8];
-        Style bodyStyle;
+        Style bodyStyle;bool naturalCivilian;
+        static Vector3[][] campaignSoles;
+        static Vector3[] campaignRollPivots; // x=heel z, y=sole floor, z=toe z
+        readonly struct ClothPoint{
+            public readonly Vector3 Tail,Pelvis;public readonly float Weight;
+            public ClothPoint(Vector3 tail,Vector3 pelvis,float w){Tail=tail;Pelvis=pelvis;Weight=w;}
+        }
+        static ClothPoint[][] campaignCloth;
+        static Vector3[] handMin,handMax;
         const float HeadHeight=.306f;
+        public float PortraitHeight=>naturalCivilian?.270f:HeadHeight;
         static readonly Dictionary<int, Material[]> cachedMaterials = new Dictionary<int, Material[]>();
         static Texture2D weave,campaignCoatDetail,workshopApronDetail;
 
@@ -81,12 +96,18 @@ namespace SealUnity
             return preferred;
         }
 
-        public static RealmVisualAvatar Build(Transform parent,DemoPalette p,bool armored,Style style=Style.Adventurer)
+        public static RealmVisualAvatar Build(Transform parent,DemoPalette p,bool armored,Style style=Style.Adventurer,RealmAuthoredHuman.Variant human=RealmAuthoredHuman.Variant.Legacy)
         {
             if(p==null)throw new ArgumentNullException(nameof(p));
             var obj=Geometry.Group("Tailored imperial avatar",parent,Vector3.zero);
             var avatar=obj.AddComponent<RealmVisualAvatar>();
-            avatar.bodyStyle=style;avatar.MakeBones();
+            avatar.bodyStyle=style;avatar.naturalCivilian=style==Style.Adventurer&&!armored;
+            // Exactly two pilot civilians request the new human assets. A
+            // missing/corrupt resource leaves their existing visual path intact.
+            if(!armored&&human!=RealmAuthoredHuman.Variant.Legacy&&RealmAuthoredHuman.TryGet(human,p,out var authored)){
+                avatar.BuildAuthored(authored,human);avatar.PoseLocomotion(0,0,0,false,0,false,false,0);return avatar;
+            }
+            avatar.MakeBones();
             var skin=Geometry.Group("Continuous weighted garment and limbs",obj.transform,Vector3.zero);
             var renderer=skin.AddComponent<SkinnedMeshRenderer>();
             int slot=(int)style*2+(armored?1:0);
@@ -102,20 +123,22 @@ namespace SealUnity
             renderer.shadowCastingMode=ShadowCastingMode.On;
             renderer.receiveShadows=true;
             avatar.BodyRenderer=renderer;
+            if(avatar.naturalCivilian&&campaignSoles==null)avatar.CacheCampaignSoles();
             int indexCount=0;
             for(int i=0;i<renderer.sharedMesh.subMeshCount;i++)indexCount+=(int)renderer.sharedMesh.GetIndexCount(i);
             avatar.BodyTriangleCount=indexCount/3;
 
             // Small derived mobile head from the same existing CC0 anatomy;
             // older projects can still use their configured original prefab.
-            var headPrefab=Resources.Load<GameObject>("Models/realm_portrait_"+style.ToString().ToLowerInvariant());
-            if(headPrefab) avatar.AttachPortrait(headPrefab,p,style);
+            var naturalHead=avatar.naturalCivilian?Resources.Load<GameObject>("Models/realm_portrait_adventurer_natural"):null;
+            var headPrefab=naturalHead?naturalHead:Resources.Load<GameObject>("Models/realm_portrait_"+style.ToString().ToLowerInvariant());
+            if(headPrefab) avatar.AttachPortrait(headPrefab,p,style,naturalHead!=null);
             else {
             headPrefab=Resources.Load<GameObject>("Models/realm_avatar_head");
             if(!headPrefab)headPrefab=p.headPrefab;
             if(headPrefab)
             {
-                var head=Geometry.Scan("Sculpted anatomical face (CC0)",headPrefab,avatar.Head,Vector3.zero,.309f,p.skin);
+                var head=Geometry.Scan("Sculpted anatomical face (CC0)",headPrefab,avatar.Head,Vector3.zero,avatar.naturalCivilian?avatar.PortraitHeight:.309f,p.skin);
                 // The existing source model looks down -Z; our rig uses +Z.
                 head.transform.localRotation=Quaternion.Euler(0,180,0);
             }
@@ -127,6 +150,7 @@ namespace SealUnity
                 d.Profile(M.Skin,new[]{R(0,.025f,.034f),R(.04f,.060f,.061f),R(.09f,.084f,.078f),R(.17f,.091f,.091f),R(.23f,.089f,.090f),R(.29f,.057f,.055f),R(.31f,.004f,.005f)},16,_=>Weight(B.Head));
                 var mesh=d.Finish("Emergency face profile",null);
                 var fallback=Geometry.MeshObject("Anatomical fallback",avatar.Head,Vector3.zero,mesh,p.skin);
+                if(avatar.naturalCivilian)fallback.transform.localScale=Vector3.one*(avatar.PortraitHeight/HeadHeight);
                 var fallbackMats=new Material[mesh.subMeshCount];for(int i=0;i<fallbackMats.Length;i++)fallbackMats[i]=p.skin;
                 fallback.GetComponent<Renderer>().sharedMaterials=fallbackMats;
             }
@@ -135,11 +159,32 @@ namespace SealUnity
             return avatar;
         }
 
-        static readonly Dictionary<string,Material> portraits=new Dictionary<string,Material>();
-        static Texture2D portraitHairDetail,portraitIrisDetail;
-        static Material PortraitMaterial(DemoPalette p,Style style,string role)
+        void BuildAuthored(RealmAuthoredHuman.Asset asset,RealmAuthoredHuman.Variant variant)
         {
-            string key=p.GetInstanceID()+":"+style+":"+role;
+            UsesAuthoredHuman=true;AuthoredVariant=variant;naturalCivilian=true;pelvisRest=asset.Joints[0];
+            // Translation-only canonical bind skeleton: the production pose
+            // math expects +Y up, +Z forward and identity rest rotations.
+            bones=new Transform[18];
+            for(int i=0;i<bones.Length;i++){
+                int p=asset.Parents[i];var node=Geometry.Group(((B)i).ToString(),p<0?transform:bones[p],p<0?asset.Joints[i]:asset.Joints[i]-asset.Joints[p]);
+                bones[i]=node.transform;
+            }
+            Head=bones[(int)B.Head];LeftArm=bones[(int)B.LArm];RightArm=bones[(int)B.RArm];LeftHand=bones[(int)B.LHand];RightHand=bones[(int)B.RHand];LeftLeg=bones[(int)B.LHip];RightLeg=bones[(int)B.RHip];
+            AuthoredRenderers=asset.Attach(transform,bones);BodyRenderer=AuthoredRenderers[0];
+            BodyTriangleCount=asset.Lods[0].Triangles;
+            authoredSoles=asset.Soles;authoredRollPivots=asset.RollPivots;authoredLane=asset.Lane;
+            // Near face uses actual skin/eyelash morph only if supplied and
+            // verified; retain the existing deterministic blink timing.
+            portraitBlink=BodyRenderer;blinkIndex=BodyRenderer.sharedMesh.GetBlendShapeIndex("Blink");
+        }
+
+        static readonly Dictionary<string,Material> portraits=new Dictionary<string,Material>();
+        static Texture2D portraitHairDetail,portraitIrisDetail,portraitComplexion,portraitHairNormal;
+        static Material PortraitMaterial(DemoPalette p,Style style,string role,bool complexion=false,bool campaignNeck=false)
+        {
+            bool naturalHair=complexion&&(role.Contains("Hair")||role.Contains("Strand"));
+            complexion=complexion&&(role=="PortraitSkin"||role=="PortraitLip"||role=="PortraitLid");
+            string key=p.GetInstanceID()+":"+style+":"+role+(complexion?":complexion":naturalHair?":strand-normal":campaignNeck?":campaign-neck":"");
             if(portraits.TryGetValue(key,out var old)&&old)return old;
             int i=(int)style;
             Color[] skins={new Color(.74f,.50f,.36f),new Color(.64f,.43f,.31f),new Color(.82f,.62f,.48f),new Color(.54f,.34f,.23f)};
@@ -152,11 +197,14 @@ namespace SealUnity
             else if(role.Contains("Lid"))tint=new Color(tint.r*.79f,tint.g*.72f,tint.b*.70f);
             // Connected sculpted hair uses a shared directional detail map;
             // subtle same-pigment highlights rather than detached bright leaves.
+            else if(role.Contains("Brow")){tint=new Color(.14f,.09f,.062f);smooth=.18f;}
             else if(role.Contains("Hair")){tint=hairs[i];smooth=.33f;}
             else if(role.Contains("Strand")){tint=hairs[i]*1.055f;smooth=.36f;}
             else if(role.Contains("Sclera")){tint=new Color(.77f,.73f,.70f);smooth=.42f;}
             else if(role.Contains("Iris")){tint=eyes[i];smooth=.44f;}
             else if(role.Contains("Pupil")){tint=new Color(.008f,.007f,.006f);smooth=.46f;}
+            if(campaignNeck)tint=new Color(.86f,.63f,.494f);
+            if(complexion)tint=role=="PortraitLid"?new Color(.97f,.96f,.95f):Color.white;
             tint.a=1;
             var m=new Material(p.windowBlue){name=role+" "+style,enableInstancing=true};
             m.SetColor("_BaseColor",tint);m.SetFloat("_Smoothness",smooth);m.SetFloat("_Metallic",0);
@@ -164,13 +212,22 @@ namespace SealUnity
                 if(!portraitHairDetail)portraitHairDetail=Resources.Load<Texture2D>("Textures/portrait_hair_detail_albedo");
                 // Older local asset sets still have a valid base material.
                 if(portraitHairDetail)m.SetTexture("_BaseMap",portraitHairDetail);
+                if(naturalHair){
+                    if(!portraitHairNormal)portraitHairNormal=Resources.Load<Texture2D>("Textures/portrait_campaign_hair_normal");
+                    if(portraitHairNormal){m.SetTexture("_BumpMap",portraitHairNormal);m.SetFloat("_BumpScale",.55f);m.EnableKeyword("_NORMALMAP");}
+                    m.SetFloat("_Smoothness",.29f);
+                }
             }else if(role.Contains("Iris")){
                 if(!portraitIrisDetail)portraitIrisDetail=Resources.Load<Texture2D>("Textures/portrait_iris_albedo");
                 if(portraitIrisDetail)m.SetTexture("_BaseMap",portraitIrisDetail);
             }
+            if(complexion){
+                if(!portraitComplexion)portraitComplexion=Resources.Load<Texture2D>("Textures/portrait_campaign_complexion");
+                if(portraitComplexion)m.SetTexture("_BaseMap",portraitComplexion);
+            }
             portraits[key]=m;return m;
         }
-        void AttachPortrait(GameObject prefab,DemoPalette p,Style style)
+        void AttachPortrait(GameObject prefab,DemoPalette p,Style style,bool complexion)
         {
             var holder=Geometry.Group("Detailed imperial portrait",Head,Vector3.zero);
             var model=Instantiate(prefab,holder.transform,false);
@@ -182,8 +239,8 @@ namespace SealUnity
             foreach(var r in renderers){b.Encapsulate(r.bounds);var mats=r.sharedMaterials;
                 for(int j=0;j<mats.Length;j++){
                     string raw=mats[j]?mats[j].name:"PortraitSkin";string role="PortraitSkin";
-                    foreach(string part in new[]{"Lip","Lid","Hair","Strand","Sclera","Iris","Pupil"})if(raw.Contains("Portrait"+part)){role="Portrait"+part;break;}
-                    mats[j]=PortraitMaterial(p,style,role);
+                    foreach(string part in new[]{"Lip","Lid","Brow","Hair","Strand","Sclera","Iris","Pupil"})if(raw.Contains("Portrait"+part)){role="Portrait"+part;break;}
+                    mats[j]=PortraitMaterial(p,style,role,complexion);
                 }r.sharedMaterials=mats;
                 if(r is SkinnedMeshRenderer face&&face.sharedMesh){
                     for(int i=0;i<face.sharedMesh.blendShapeCount;i++){
@@ -192,7 +249,7 @@ namespace SealUnity
                     }
                 }
             }
-            model.transform.localScale*=HeadHeight/Mathf.Max(.001f,b.size.y);
+            model.transform.localScale*=PortraitHeight/Mathf.Max(.001f,b.size.y);
             b=renderers[0].bounds;foreach(var r in renderers)b.Encapsulate(r.bounds);
             model.transform.position+=new Vector3(holder.transform.position.x-b.center.x,holder.transform.position.y-b.min.y,holder.transform.position.z-b.center.z);
             holder.transform.localRotation=Quaternion.Euler(0,180,0);
@@ -296,7 +353,7 @@ namespace SealUnity
                 var warm=cloth(p.uniformBlue,new Color(.41f,.30f,.19f),"Warm campaign lining");
                 var hide=new Material(p.leather){name="Dark campaign riding leather",enableInstancing=true};
                 hide.SetColor("_BaseColor",new Color(.056f,.048f,.041f));hide.SetFloat("_Smoothness",.27f);
-                materials=new[]{navy,breeches,hide,p.imperialGold,p.steel,waistcoat,p.dark,warm,PortraitMaterial(p,style,"PortraitSkin")};
+                materials=new[]{navy,breeches,hide,p.imperialGold,p.steel,waistcoat,p.dark,warm,PortraitMaterial(p,style,"PortraitSkin",false,true)};
             }else if(style==Style.Artisan&&!armored){
                 // Workwear uses the same nine material slots. Real leather
                 // apron and linen, not a reskinned ceremonial uniform.
@@ -343,7 +400,7 @@ namespace SealUnity
             void Quad(M mat,int a,int b,int c,int d){Tri(mat,a,b,c);Tri(mat,a,c,d);}
             // Closed or open elliptic ring surface. Adjacent rows share mesh
             // vertices; the cuff, elbow and knee really deform together.
-            public void Profile(M mat,Row[] rows,int sides,Func<float,BoneWeight> weight,float fold=0,float start=-Mathf.PI,float end=Mathf.PI,bool reverse=false,float frontHem=0,bool hemShape=false,bool closeCaps=false,Func<float,float,BoneWeight> surfaceWeight=null,Func<float,float,Vector2> texture=null,Func<int,int,M> panelMaterial=null,Func<int,float,float> sampleAngle=null)
+            public void Profile(M mat,Row[] rows,int sides,Func<float,BoneWeight> weight,float fold=0,float start=-Mathf.PI,float end=Mathf.PI,bool reverse=false,float frontHem=0,bool hemShape=false,bool closeCaps=false,Func<float,float,BoneWeight> surfaceWeight=null,Func<float,float,Vector2> texture=null,Func<int,int,M> panelMaterial=null,Func<int,float,float> sampleAngle=null,Func<Row,float,Vector3,Vector3> contour=null,bool closeBottom=true)
             {
                 int begin=v.Count;
                 for(int r=0;r<rows.Length;r++)
@@ -353,6 +410,7 @@ namespace SealUnity
                     float rip=1+fold*(Mathf.Sin(a*7+q.y*11)+.34f*Mathf.Sin(a*13-q.y*19));
                     float hem=hemShape?frontHem*Mathf.Cos(a)*(rows.Length==2?1:1-(float)r/(rows.Length-1)):0;
                     var pt=V(q.cx+Mathf.Sin(a)*q.x*rip,q.y+hem,q.cz+Mathf.Cos(a)*q.z*rip);
+                    if(contour!=null)pt=contour(q,a,pt);
                     Point(pt,texture==null?UV(u,q.y*2):texture(u,q.y),surfaceWeight==null?weight(q.y):surfaceWeight(q.y,a));
                 }
                 for(int r=0;r<rows.Length-1;r++)for(int j=0;j<sides;j++)
@@ -364,7 +422,7 @@ namespace SealUnity
                     if(!reverse)Quad(part,a,b,d,c);else Quad(part,a,c,d,b);
                 }
                 if(closeCaps&&Mathf.Abs(end-start)>6.2f){
-                    for(int cap=0;cap<2;cap++){
+                    for(int cap=closeBottom?0:1;cap<2;cap++){
                         int r=cap==0?0:rows.Length-1;var q=rows[r];int center=Point(V(q.cx,q.y,q.cz),UV(.5f,.5f),surfaceWeight==null?weight(q.y):surfaceWeight(q.y,0));
                         for(int j=0;j<sides;j++){int a=begin+r*(sides+1)+j; if(cap==0)Tri(mat,center,a+1,a);else Tri(mat,center,a,a+1);}
                     }
@@ -540,7 +598,13 @@ namespace SealUnity
                 }else d.LinedPanel(hem,11,Tail,.078f,start,end,.075f);
             }
             // Standing velvet collar with thin gilt crest, open at the throat.
-            d.Profile(M.Skin,new[]{R(1.465f,.058f,.055f),R(1.50f,.064f,.059f),R(1.515f,.062f,.057f)},12,_=>Weight(B.Neck));
+            if(campaign){
+                // Taper the original neckline into the smaller adult
+                // anatomical head and let its upper edge follow head turns.
+                // The high collar itself and all embroidery stay intact.
+                d.Profile(M.Skin,new[]{R(1.465f,.056f,.053f),R(1.486f,.055f,.055f,0,.001f),R(1.502f,.053f,.058f,0,.001f),R(1.512f,.048f,.061f,0,.003f),R(1.522f,.043f,.059f,0,.005f)},12,
+                    y=>Blend(B.Neck,B.Head,Ease(1.503f,1.522f,y)),closeCaps:true,closeBottom:false);
+            }else d.Profile(M.Skin,new[]{R(1.465f,.058f,.055f),R(1.50f,.064f,.059f),R(1.515f,.062f,.057f)},12,_=>Weight(B.Neck));
             d.Profile(workshop?M.Ivory:M.Accent,new[]{R(1.43f,.082f,.076f),R(1.46f,.078f,.070f),R(1.50f,.075f,.066f)},16,_=>Weight(B.Neck),0,.29f,2*Mathf.PI-.29f);
             if(!workshop)d.Profile(M.Gold,new[]{R(1.493f,.076f,.068f),R(1.503f,.074f,.067f)},16,_=>Weight(B.Neck),0,.29f,2*Mathf.PI-.29f);
             // Slanted imperial lapels, embroidered gold piping and double
@@ -646,7 +710,17 @@ namespace SealUnity
                 return Blend(upper,B.Spine,torso);
             }
             Vector2 Plain(float u,float y)=>UV(.53f+.43f*u,.57f+.38f*Mathf.InverseLerp(.80f,1.51f,y));
-            d.Profile(workshop?M.Ivory:M.Coat,new[]{R(.826f,.032f,.037f,sx+side*.023f,.015f),R(.87f,.041f,.043f,sx+side*.023f,.016f),R(.96f,.051f,.052f,sx+side*.022f,.016f),R(1.015f,.052f,.055f,sx+side*.020f,.017f),R(1.045f,.055f,.054f,sx+side*.019f,.014f),R(1.075f,.051f,.052f,sx+side*.018f,.012f),R(1.10f,.054f,.054f,sx+side*.016f,.009f),R(1.15f,.060f,.061f,sx+side*.014f,.008f),R(1.22f,.066f,.065f,sx+side*.010f,.005f),R(1.30f,.072f,.069f,sx,0),R(1.365f,.066f,.061f,sx-side*.014f,0),R(1.409f,.049f,.049f,sx-side*.040f,0),R(1.435f,.032f,.034f,sx-side*.067f,0)},12,Arm,workshop?.040f:campaign?.032f:.058f,closeCaps:true,surfaceWeight:Shoulder,texture:campaign?Plain:null);
+            var sleeve=new[]{R(.826f,.032f,.037f,sx+side*.023f,.015f),R(.87f,.041f,.043f,sx+side*.023f,.016f),R(.96f,.051f,.052f,sx+side*.022f,.016f),R(1.015f,.052f,.055f,sx+side*.020f,.017f),R(1.045f,.055f,.054f,sx+side*.019f,.014f),R(1.075f,.051f,.052f,sx+side*.018f,.012f),R(1.10f,.054f,.054f,sx+side*.016f,.009f),R(1.15f,.060f,.061f,sx+side*.014f,.008f),R(1.22f,.066f,.065f,sx+side*.010f,.005f),R(1.30f,.072f,.069f,sx,0),R(1.365f,.066f,.061f,sx-side*.014f,0),R(1.409f,.049f,.049f,sx-side*.040f,0),R(1.435f,.032f,.034f,sx-side*.067f,0)};
+            if(campaign){
+                // Same tailored sleeve and weights, with an adult tapered
+                // wrist, forearm belly, elbow landmark and rounded deltoid.
+                // The old near-cylindrical forearm read as a carved peg.
+                float[] widths={.030f,.038f,.045f,.050f,.053f,.049f,.052f,.057f,.063f,.067f,.059f,.043f,.029f};
+                float[] depths={.034f,.041f,.047f,.051f,.052f,.050f,.052f,.057f,.060f,.061f,.055f,.043f,.031f};
+                for(int i=0;i<sleeve.Length;i++){sleeve[i].x=widths[i];sleeve[i].z=depths[i];}
+                sleeve[11].cx=sx-side*.044f;sleeve[12].cx=sx-side*.070f;
+            }
+            d.Profile(workshop?M.Ivory:M.Coat,sleeve,12,Arm,workshop?.040f:campaign?.026f:.058f,closeCaps:true,surfaceWeight:Shoulder,texture:campaign?Plain:null);
             // Layered cuffs and leather wrist, fitted to the deforming arm.
             d.Profile(workshop?M.Ivory:campaign?M.Leather:M.Accent,new[]{R(.829f,.036f,.041f,sx+side*.023f,.014f),R(.842f,.041f,.045f,sx+side*.023f,.014f),R(.887f,.048f,.051f,sx+side*.021f,.014f),R(.901f,.048f,.051f,sx+side*.021f,.014f)},10,_=>Weight(fore));
             if(!workshop)foreach(float y in new[]{.837f,.892f})
@@ -656,14 +730,27 @@ namespace SealUnity
             // and thumbs face +Z, rather than a flat mitten facing forward.
             float hx=sx+side*.023f;
             BoneWeight Wrist(float y)=>Blend(hand,fore,Ease(.803f,.851f,y));
-            d.Profile(M.Leather,new[]{R(.750f,.017f,.029f,hx,.017f),R(.765f,.024f,.039f,hx,.017f),R(.787f,.027f,.037f,hx,.017f),R(.813f,.025f,.031f,hx,.015f),R(.845f,.030f,.029f,hx,.015f)},10,Wrist,.015f,closeCaps:true);
+            var palm=new[]{R(.750f,.017f,.029f,hx,.017f),R(.765f,.024f,.039f,hx,.017f),R(.787f,.027f,.037f,hx,.017f),R(.813f,.025f,.031f,hx,.015f),R(.845f,.030f,.029f,hx,.015f)};
+            if(campaign){
+                palm[0].x=.016f;palm[1].x=.023f;palm[2].x=.025f;palm[3].x=.022f;palm[4].x=.027f;
+                palm[1].z=.037f;palm[2].z=.035f;
+            }
+            d.Profile(M.Leather,palm,10,Wrist,.015f,closeCaps:true);
             for(int finger=0;finger<4;finger++){
                 float z=.047f-finger*.020f;float length=finger==1?1.00f:finger==2?.95f:finger==0?.89f:.77f;
                 float bottom=.761f-.056f*length;float radius=finger==3?.008f:.010f;
                 // Each centerline curls away from the back of the hand,
                 // across the knuckle and in toward the thumb/palm surface.
                 var path=new[]{V(hx+side*.009f,.768f,z),V(hx+side*.016f,.744f,z),V(hx+side*.011f,bottom+.007f,z),V(hx-side*.008f,bottom,z),V(hx-side*.023f,bottom+.012f,z),V(hx-side*.025f,bottom+.028f,z)};
-                d.Digit(M.Leather,path,new[]{radius*.87f,radius,radius*.98f,radius*.92f,radius*.84f,radius*.51f},new[]{.010f,.011f,.010f,.010f,.008f,.004f},Weight(hand),7);
+                if(campaign){
+                    // Individual phalanx lengths and smaller rounded pads
+                    // retain the same grip cavity, but read as human fingers
+                    // rather than four identical thick carved cylinders.
+                    bottom=.761f-.060f*length;radius=finger==3?.0075f:.0095f;
+                    path=new[]{V(hx+side*.008f,.769f,z),V(hx+side*.014f,.743f,z),V(hx+side*.009f,bottom+.010f,z),
+                        V(hx-side*.006f,bottom,z),V(hx-side*.019f,bottom+.013f,z),V(hx-side*.023f,bottom+.027f,z)};
+                }
+                d.Digit(M.Leather,path,new[]{radius*.87f,radius,radius*.98f,radius*.92f,radius*.84f,radius*.51f},campaign?new[]{.0095f,.0105f,.010f,.0095f,.0075f,.004f}:new[]{.010f,.011f,.010f,.010f,.008f,.004f},Weight(hand),campaign?8:7);
             }
             // Thumb extends from medial-forward then opposes the curled
             // index digit. Rounded pads leave the finger gap readable.
@@ -672,10 +759,35 @@ namespace SealUnity
             // not sticker dots: trim follows the palm through wrist bends.
             foreach(float z in new[]{.031f,.010f,-.010f})d.Ribbon(M.Dark,new[]{V(hx+side*.026f,.813f,z*.72f),V(hx+side*.028f,.793f,z),V(hx+side*.023f,.773f,z)},new[]{.003f,.003f,.002f},Wrist,V(0,0,side));
             // Soft, connected trousers: thigh -> narrowed knee -> calf.
-            d.Profile(M.Trousers,new[]{R(.26f,.049f,.052f,lx+side*.008f,.009f),R(.33f,.062f,.068f,lx+side*.009f,.006f),R(.40f,.061f,.063f,lx+side*.009f,.009f),R(.46f,.058f,.065f,lx+side*.008f,.018f),R(.52f,.073f,.078f,lx+side*.005f,.018f),R(.63f,.088f,.087f,lx,.007f),R(.76f,.099f,.095f,lx,.004f),R(.865f,.096f,.089f,lx*.97f,0)},12,Leg,.032f);
+            var trousers=new[]{R(.26f,.049f,.052f,lx+side*.008f,.009f),R(.33f,.062f,.068f,lx+side*.009f,.006f),R(.40f,.061f,.063f,lx+side*.009f,.009f),R(.46f,.058f,.065f,lx+side*.008f,.018f),R(.52f,.073f,.078f,lx+side*.005f,.018f),R(.63f,.088f,.087f,lx,.007f),R(.76f,.099f,.095f,lx,.004f),R(.865f,.096f,.089f,lx*.97f,0)};
+            if(campaign){
+                // Adult thigh taper and narrow knee, without changing hip
+                // attachment, original trouser material or the split coat.
+                float[] widths={.047f,.057f,.057f,.054f,.069f,.081f,.094f,.095f};
+                float[] depths={.050f,.063f,.060f,.061f,.073f,.082f,.092f,.088f};
+                for(int i=0;i<trousers.Length;i++){trousers[i].x=widths[i];trousers[i].z=depths[i];}
+            }
+            d.Profile(M.Trousers,trousers,12,Leg,campaign?.024f:.032f);
             // Shaped leather riding boot with forward toe, arch and welt.
-            d.Profile(M.Leather,new[]{R(.035f,.065f,.143f,lx+side*.009f,.057f),R(.055f,.074f,.152f,lx+side*.009f,.061f),R(.100f,.071f,.143f,lx+side*.009f,.052f),R(.145f,.065f,.095f,lx+side*.009f,.030f),R(.19f,.054f,.063f,lx+side*.009f,.008f),R(.27f,.058f,.065f,lx+side*.009f,.006f),R(.36f,.066f,.071f,lx+side*.009f,.006f),R(.385f,.065f,.069f,lx+side*.009f,.006f)},12,Boot,.022f);
-            d.Profile(M.Dark,new[]{R(.014f,.064f,.142f,lx+side*.009f,.057f),R(.019f,.075f,.153f,lx+side*.009f,.061f),R(.042f,.075f,.153f,lx+side*.009f,.061f),R(.049f,.069f,.146f,lx+side*.009f,.060f)},10,_=>Weight(foot));
+            var boot=new[]{R(.035f,.065f,.143f,lx+side*.009f,.057f),R(.055f,.074f,.152f,lx+side*.009f,.061f),R(.100f,.071f,.143f,lx+side*.009f,.052f),R(.145f,.065f,.095f,lx+side*.009f,.030f),R(.19f,.054f,.063f,lx+side*.009f,.008f),R(.27f,.058f,.065f,lx+side*.009f,.006f),R(.36f,.066f,.071f,lx+side*.009f,.006f),R(.385f,.065f,.069f,lx+side*.009f,.006f)};
+            var sole=new[]{R(.014f,.064f,.142f,lx+side*.009f,.057f),R(.019f,.075f,.153f,lx+side*.009f,.061f),R(.042f,.075f,.153f,lx+side*.009f,.061f),R(.049f,.069f,.146f,lx+side*.009f,.060f)};
+            if(campaign){
+                // Fitted riding boot: narrower toe box and instep, modest
+                // heel, thin welt. The actual outsole below drives contact.
+                boot[0]=R(.030f,.051f,.124f,lx+side*.009f,.049f);
+                boot[1]=R(.052f,.058f,.130f,lx+side*.009f,.052f);
+                boot[2]=R(.099f,.055f,.120f,lx+side*.009f,.045f);
+                boot[3]=R(.143f,.052f,.085f,lx+side*.009f,.025f);
+                boot[4]=R(.19f,.051f,.061f,lx+side*.009f,.008f);
+                sole=new[]{R(.014f,.050f,.123f,lx+side*.009f,.049f),R(.019f,.059f,.131f,lx+side*.009f,.052f),R(.033f,.059f,.131f,lx+side*.009f,.052f),R(.040f,.054f,.126f,lx+side*.009f,.050f)};
+            }
+            // Lower foot ring has a slimmer rear heel than forefoot.
+            Vector3 Heel(Row q,float angle,Vector3 original){
+                float taper=(1-Ease(.085f,.19f,q.y))*.20f*(1-Ease(-.85f,.25f,Mathf.Cos(angle)));
+                return V(q.cx+(original.x-q.cx)*(1-taper),original.y,original.z);
+            }
+            d.Profile(M.Leather,boot,12,Boot,.022f,contour:campaign?Heel:null);
+            d.Profile(M.Dark,sole,10,_=>Weight(foot),contour:campaign?Heel:null);
             d.Profile(workshop?M.Leather:M.Gold,new[]{R(.364f,.067f,.072f,lx+side*.009f,.006f),R(.371f,.067f,.072f,lx+side*.009f,.006f)},10,_=>Weight(shin));
             // Only armour has raised shoulder plate; civilian tailoring
             // follows the garment's deforming armhole instead of a ball cap.
@@ -688,12 +800,161 @@ namespace SealUnity
             }
         }
 
+        void CacheCampaignSoles()
+        {
+            // Derive the support edge from actual authored boot geometry,
+            // not an approximate rectangular outsole. Shared by all campaign
+            // bodies; no allocations in a frame or new skeletal joints.
+            var mesh=BodyRenderer.sharedMesh;var v=mesh.vertices;var w=mesh.boneWeights;
+            campaignSoles=new Vector3[2][];campaignRollPivots=new Vector3[2];campaignCloth=new ClothPoint[2][];handMin=new Vector3[2];handMax=new Vector3[2];var bind=mesh.bindposes;
+            for(int i=0;i<2;i++){
+                B id=i==0?B.LFoot:B.RFoot;var ankle=transform.InverseTransformPoint(bones[(int)id].position);var points=new List<Vector3>();
+                for(int j=0;j<v.Length;j++)if(v[j].y<.05f&&w[j].boneIndex0==(int)id&&w[j].weight0>.95f)points.Add(v[j]-ankle);
+                campaignSoles[i]=points.ToArray();
+                float floor=float.PositiveInfinity,heel=float.PositiveInfinity,toe=float.NegativeInfinity;
+                foreach(var pos in campaignSoles[i])floor=Mathf.Min(floor,pos.y);
+                foreach(var pos in campaignSoles[i])if(pos.y<floor+.007f){heel=Mathf.Min(heel,pos.z);toe=Mathf.Max(toe,pos.z);}
+                campaignRollPivots[i]=float.IsInfinity(floor)?V(-.08f,-.072f,.15f):V(heel,floor,toe);
+                int tail=(int)(i==0?B.LTail:B.RTail),hand=(int)(i==0?B.LHand:B.RHand);
+                var cloth=new List<ClothPoint>();Vector3 low=V(100,100,100),high=V(-100,-100,-100);
+                for(int j=0;j<v.Length;j++){
+                    float weight=w[j].boneIndex0==tail?w[j].weight0:w[j].boneIndex1==tail?w[j].weight1:0;
+                    if(weight>.001f&&v[j].y>.54f)cloth.Add(new ClothPoint(bind[tail].MultiplyPoint3x4(v[j]),bind[(int)B.Pelvis].MultiplyPoint3x4(v[j]),weight));
+                    if(w[j].boneIndex0==hand&&w[j].weight0>.95f){
+                        Vector3 q=bind[hand].MultiplyPoint3x4(v[j]);low=V(Mathf.Min(low.x,q.x),Mathf.Min(low.y,q.y),Mathf.Min(low.z,q.z));high=V(Mathf.Max(high.x,q.x),Mathf.Max(high.y,q.y),Mathf.Max(high.z,q.z));
+                    }
+                }
+                campaignCloth[i]=cloth.ToArray();handMin[i]=low;handMax[i]=high;
+            }
+        }
+        void ClearCampaignHands()
+        {
+            if(!naturalCivilian||UsesAuthoredHuman||campaignCloth==null)return;
+            var world=transform.worldToLocalMatrix;
+            var pelvis=world*bones[(int)B.Pelvis].localToWorldMatrix;
+            for(int side=0;side<2;side++){
+                int sign=side==0?-1:1;var hand=side==0?LeftHand:RightHand;var arm=side==0?LeftArm:RightArm;
+                var handMatrix=world*hand.localToWorldMatrix;
+                var lo=handMin[side];var hi=handMax[side];Vector3 min=V(100,100,100),max=V(-100,-100,-100);
+                for(int corner=0;corner<8;corner++){
+                    var q=handMatrix.MultiplyPoint3x4(V((corner&1)==0?lo.x:hi.x,(corner&2)==0?lo.y:hi.y,(corner&4)==0?lo.z:hi.z));
+                    min=V(Mathf.Min(min.x,q.x),Mathf.Min(min.y,q.y),Mathf.Min(min.z,q.z));max=V(Mathf.Max(max.x,q.x),Mathf.Max(max.y,q.y),Mathf.Max(max.z,q.z));
+                }
+                // Hands near the hips may intersect moving coattails. Test
+                // actual weighted cloth samples in current pose, with a
+                // continuous proximity envelope. Outside this small region
+                // the gesture remains untouched. No BakeMesh or allocations.
+                if(min.y>1.02f||max.y<.46f||min.z>.35f||max.z<-.35f)continue;
+                var tail=world*bones[(int)(side==0?B.LTail:B.RTail)].localToWorldMatrix;
+                float inner=sign>0?min.x:-max.x,need=0;
+                foreach(var sample in campaignCloth[side]){
+                    var p=tail.MultiplyPoint3x4(sample.Tail)*sample.Weight+pelvis.MultiplyPoint3x4(sample.Pelvis)*(1-sample.Weight);
+                    float dy=Mathf.Max(0,Mathf.Max(min.y-p.y,p.y-max.y)),dz=Mathf.Max(0,Mathf.Max(min.z-p.z,p.z-max.z));
+                    float near=(1-Ease(.018f,.055f,dy))*(1-Ease(.016f,.055f,dz));
+                    need=Mathf.Max(need,Mathf.Max(0,sign*p.x+.011f-inner)*near);
+                }
+                if(need<=.0001f)continue;
+                float reach=Mathf.Max(.20f,transform.InverseTransformPoint(arm.position).y-(min.y+max.y)*.5f);
+                float degrees=Mathf.Clamp((float)Math.Atan2(need,reach)*180/Mathf.PI,0,17);
+                arm.localRotation=Quaternion.Euler(0,0,sign*degrees)*arm.localRotation;
+            }
+        }
+        static float Dot(Vector3 a,Vector3 b)=>a.x*b.x+a.y*b.y+a.z*b.z;
+        static Vector3 Unit(Vector3 v)=>v/Mathf.Max(.000001f,v.magnitude);
+        Vector3 NaturalTarget(int side,RealmMotion.FootTarget target,float localYaw,float weight)
+        {
+            Quaternion turn=Quaternion.Euler(0,localYaw,0);
+            Quaternion pitch=Quaternion.Euler(target.Pitch,0,0);
+            float support=float.PositiveInfinity;
+            foreach(var p in (UsesAuthoredHuman?authoredSoles:campaignSoles)[side])support=Mathf.Min(support,(pitch*p).y);
+            // Locate the actual outsole's low heel and forefoot. Roll about
+            // its support edge rather than rotating around a fixed ankle.
+            // The common floor ordinate gives C1 horizontal correction at
+            // the flat-foot transition, where pitch passes through zero.
+            if(float.IsInfinity(support))support=-.072f;
+            var cached=(UsesAuthoredHuman?authoredRollPivots:campaignRollPivots)[side];var pivot=V(0,cached.y,target.Pitch<0?cached.x:cached.z);
+            float rollCorrection=(pivot.z-(pitch*pivot).z)*target.RollWeight;
+            float stagger=(side==0?-.021f:.028f)*(1-weight);
+            // Narrow ordinary walking lane (feet just outside pelvic
+            // midline) rather than the old permanently wide cowboy stance.
+            float lane=authoredLane-.025f*target.RollWeight*weight;
+            var position=turn*V(side==0?-lane:lane,.004f+target.Lift-support,.010f+target.Forward+stagger+rollCorrection);
+            return position;
+        }
+        float AllowedRise(B hip,B knee,B foot,Vector3 target,float extraReserve=0)
+        {
+            Vector3 h=transform.InverseTransformPoint(bones[(int)hip].position),d=h-target;
+            // Keep a lightly flexed knee even at the outermost footfall.
+            float length=bones[(int)knee].localPosition.magnitude+bones[(int)foot].localPosition.magnitude-.013f-extraReserve;
+            float reach=(float)Math.Sqrt(Math.Max(.006f,length*length-d.x*d.x-d.z*d.z));
+            return reach-d.y;
+        }
+        static float SoftMin(float a,float b,float range){
+            float overlap=Mathf.Max(0,range-Mathf.Abs(a-b))/range;
+            return Mathf.Min(a,b)-.25f*range*overlap*overlap;
+        }
+        void NaturalLeg(B hipId,B kneeId,B footId,Vector3 target,float pitch,float localYaw)
+        {
+            var hip=bones[(int)hipId];var knee=bones[(int)kneeId];var foot=bones[(int)footId];
+            Vector3 h=transform.InverseTransformPoint(hip.position),d=target-h;float distance=d.magnitude;
+            float first=knee.localPosition.magnitude,second=foot.localPosition.magnitude;
+            float length=Mathf.Clamp(distance,.09f,first+second-.0015f);Vector3 axis=Unit(d);
+            // Stable knee plane in the actual travelled direction, independent
+            // of pelvis twist and weight-shift. Two links and their lengths
+            // stay real; never stretch bones or move the gameplay root.
+            Vector3 forward=Quaternion.Euler(0,localYaw,0)*Vector3.forward;
+            Vector3 bend=Unit(forward-axis*Dot(forward,axis));
+            float along=(first*first-second*second+length*length)/(2*length);
+            float offset=(float)Math.Sqrt(Math.Max(0,first*first-along*along));
+            Vector3 kneeTarget=h+axis*along+bend*offset;
+            Vector3 ankleTarget=h+axis*length;
+            Vector3 kneeWorld=transform.TransformPoint(kneeTarget),ankleWorld=transform.TransformPoint(ankleTarget);
+            hip.localRotation=Quaternion.FromToRotation(knee.localPosition,hip.parent.InverseTransformPoint(kneeWorld)-hip.localPosition);
+            knee.localRotation=Quaternion.FromToRotation(foot.localPosition,hip.InverseTransformPoint(ankleWorld)-knee.localPosition);
+            foot.localRotation=Quaternion.Inverse(knee.rotation)*transform.rotation*Quaternion.Euler(pitch,localYaw,0);
+        }
+        void NaturalLegs(float phase,RealmMotion.Gait gait,float localYaw,float forwardSign,bool settle=true)
+        {
+            var l=RealmMotion.NaturalFoot(phase,gait,forwardSign);var r=RealmMotion.NaturalFoot(phase+Mathf.PI,gait,forwardSign);
+            var lt=NaturalTarget(0,l,localYaw,gait.Weight);var rt=NaturalTarget(1,r,localYaw,gait.Weight);
+            // The body rises modestly over mid-stance and lowers as a foot
+            // reaches forward, rather than a constant crouch and locked knee.
+            // Limit rise and blend the two reach constraints continuously.
+            float SwingAllowance(float angle){
+                float u=angle/(2*Mathf.PI);u-=(float)Math.Floor(u);
+                if(u<gait.Stance)return 0;
+                float t=(u-gait.Stance)/(1-gait.Stance);
+                // A swinging foot may fold a little higher so the stance
+                // leg can carry the body upright. Near toe-off/heel-strike
+                // that extra clearance smoothly returns to exact contact.
+                float keyed=RealmMotion.AuthoredWalkWeight(gait);
+                return Mathf.Lerp(.050f,.042f,keyed)*gait.Weight*Ease(0,Mathf.Lerp(.22f,.28f,keyed),t)*(1-Ease(Mathf.Lerp(.78f,.62f,keyed),1,t));
+            }
+            float SwingReserve(float angle){
+                float u=angle/(2*Mathf.PI);u-=(float)Math.Floor(u);if(u<gait.Stance)return 0;
+                float t=(u-gait.Stance)/(1-gait.Stance);
+                return .024f*gait.Weight*RealmMotion.AuthoredWalkWeight(gait)*Ease(0,.27f,t)*(1-Ease(.59f,1,t));
+            }
+            float la=SwingAllowance(phase),ra=SwingAllowance(phase+Mathf.PI),lr=SwingReserve(phase),rr=SwingReserve(phase+Mathf.PI);
+            float clearance=SoftMin(AllowedRise(B.LHip,B.LKnee,B.LFoot,lt,lr)+la,AllowedRise(B.RHip,B.RKnee,B.RFoot,rt,rr)+ra,.045f);
+            float riseLimit=Mathf.Lerp(.090f,.072f,Ease(1.6f,6,gait.Speed))*gait.Weight-.009f;
+            float rise=settle?SoftMin(riseLimit,clearance,.025f):Mathf.Min(0,clearance);
+            var pelvis=bones[(int)B.Pelvis];pelvis.localPosition+=Vector3.up*rise;
+            // Preserve a softly flexed airborne knee until the final contact,
+            // then release the reserve across the landing arc. This avoids
+            // a near-straight snap late in swing while the sole is in air.
+            lt+=Vector3.up*Mathf.Min(la,Mathf.Max(0,-AllowedRise(B.LHip,B.LKnee,B.LFoot,lt,lr)));
+            rt+=Vector3.up*Mathf.Min(ra,Mathf.Max(0,-AllowedRise(B.RHip,B.RKnee,B.RFoot,rt,rr)));
+            NaturalLeg(B.LHip,B.LKnee,B.LFoot,lt,l.Pitch,localYaw);
+            NaturalLeg(B.RHip,B.RKnee,B.RFoot,rt,r.Pitch,localYaw);
+        }
+
         /// <param name="stride">Signed foot swing in degrees, typically -32..32.</param>
         /// <param name="attack">Normalized attack envelope/progress, 0 idle, 0..1 swing.</param>
         public void Pose(float stride,float attack,bool guarding,bool flying)
         {
             if(bones==null)return;
-            bones[(int)B.Pelvis].localPosition=V(0,.865f,0);
+            bones[(int)B.Pelvis].localPosition=pelvisRest;
             float s=Mathf.Clamp(stride,-42,42),a=Mathf.Clamp01(attack);
             float strike=Mathf.Sin(a*Mathf.PI);
             float walking=flying?0:Mathf.Abs(s)/42;
@@ -713,32 +974,75 @@ namespace SealUnity
             bones[(int)B.RElbow].localRotation=Quaternion.Euler(guarding?-69:-11-30*strike-walking*16,0,0);
             LeftHand.localRotation=Quaternion.Euler(guarding?14:0,0,0);
             RightHand.localRotation=Quaternion.Euler(14*strike,0,0);
-            bones[(int)B.LTail].localRotation=Quaternion.Euler(flying?-18:Mathf.Min(0,-s)*.34f,0,s*.11f);
-            bones[(int)B.RTail].localRotation=Quaternion.Euler(flying?-18:Mathf.Min(0,s)*.34f,0,s*-.11f);
+            bones[(int)B.LTail].localRotation=Quaternion.Euler(flying?-18:Mathf.Min(0,-s)*.34f,0,s*.11f+(naturalCivilian&&!flying?5*(1-walking):0));
+            bones[(int)B.RTail].localRotation=Quaternion.Euler(flying?-18:Mathf.Min(0,s)*.34f,0,s*-.11f-(naturalCivilian&&!flying?5*(1-walking):0));
+            ClearCampaignHands();
         }
+        public bool UsesNaturalMotion=>naturalCivilian;
+        // Phase remains visual; the caller still passes actual measured travel.
+        public float AdvanceLocomotion(float phase,float distance,RealmMotion.Gait gait)
+            =>naturalCivilian?RealmMotion.AdvanceNatural(phase,distance,new RealmMotion.Gait(gait.Speed,gait.InputWeight,gait.Sprint,true)):RealmMotion.Advance(phase,distance,gait);
         public void PoseLocomotion(float time,float phase,float walk,bool running,float attack,bool guarding,bool flying,float speed=-1,float localYaw=0,float forwardSign=1)
         {
             if(bones==null)return;
             if(flying){Pose(0,attack,guarding,true);return;}
             walk=Mathf.Clamp01(walk);float cycle=Mathf.Sin(phase),turn=Mathf.Sin(phase+.42f)*walk;
-            var gait=new RealmMotion.Gait(speed<0?(running?5.5f:1.5f):speed,walk,running);
+            var gait=new RealmMotion.Gait(speed<0?(running?5.5f:1.5f):speed,walk,running,naturalCivilian);
+            var authored=naturalCivilian?RealmMotion.AuthoredWalk(phase,gait,forwardSign):default;float authoredWeight=naturalCivilian?RealmMotion.AuthoredWalkWeight(gait):0;
             float bob=RealmMotion.GroundBob(phase,gait,time);
-            bones[(int)B.Pelvis].localPosition=V(0,.865f+bob,0);
+            if(naturalCivilian)bob+=(authored.BodyRise-.009f*Mathf.Cos(phase*2)*gait.Weight)*authoredWeight;
+            bones[(int)B.Pelvis].localPosition=pelvisRest+V(0,bob,0);
             bones[(int)B.Pelvis].localRotation=Quaternion.Euler(0,turn*4+localYaw,cycle*1.5f*walk);
             Set(B.Spine,guarding?6:-walk*(running?8:3)+Mathf.Sin(time*1.85f)*.9f,-turn*7-localYaw,-cycle*1.4f*walk);
             Set(B.Neck,-walk*1.5f,turn*2,0);Set(B.Head,Mathf.Sin(time*1.85f)*.8f,turn*.9f,0);
             var l=RealmMotion.GroundFoot(phase,gait,bob,forwardSign);var r=RealmMotion.GroundFoot(phase+Mathf.PI,gait,bob,forwardSign);
-            Set(B.LHip,l.Hip,0,-1.8f*walk);Set(B.LKnee,l.Knee,0,0);Set(B.LFoot,l.Foot,0,0);
-            Set(B.RHip,r.Hip,0,1.8f*walk);Set(B.RKnee,r.Knee,0,0);Set(B.RFoot,r.Foot,0,0);
+            if(naturalCivilian){
+                // Small lateral transfer over the planted leg, countered by
+                // the rib cage and head. A relaxed pose is not a mirrored
+                // mannequin; foot placement remains fixed when standing.
+                float visualWalk=gait.Weight,naturalTurn=Mathf.Sin(phase+.42f)*visualWalk;
+                float oldShift=-.018f*Mathf.Cos(phase-Mathf.PI*gait.Stance)*visualWalk;
+                float shift=Mathf.Lerp(oldShift,authored.HipShift,authoredWeight)+.019f*Mathf.Sin(time*.42f)*(1-visualWalk);
+                float hipYaw=Mathf.Lerp(naturalTurn*4,authored.HipYaw,authoredWeight),hipRoll=Mathf.Lerp(cycle*1.5f*visualWalk,authored.HipRoll,authoredWeight);
+                bones[(int)B.Pelvis].localRotation=Quaternion.Euler(0,hipYaw+localYaw,hipRoll);
+                bones[(int)B.Pelvis].localPosition+=V(shift,0,0);
+                // Hip/shoulder counterrotation and a stable gaze, authored
+                // independently of the stance foot's geometric contact.
+                Set(B.Spine,guarding?6:Mathf.Lerp(-visualWalk*(running?6:2)+Mathf.Sin(time*1.65f)*.9f,-visualWalk*(running?7:2)+Mathf.Sin(time*1.65f)*.65f,authoredWeight),Mathf.Lerp(-naturalTurn*6,-authored.HipYaw*1.65f,authoredWeight)-localYaw,Mathf.Lerp(-cycle*1.3f*visualWalk-shift*72,-authored.HipRoll*.76f-shift*35,authoredWeight));
+                Set(B.Neck,Mathf.Lerp(-visualWalk*1.2f,-visualWalk*.8f,authoredWeight),Mathf.Lerp(naturalTurn*1.6f,authored.HipYaw*.40f,authoredWeight),Mathf.Lerp(shift*28,shift*13,authoredWeight));Set(B.Head,Mathf.Sin(time*1.65f)*Mathf.Lerp(.65f,.40f,authoredWeight),Mathf.Lerp(naturalTurn*.7f,authored.HipYaw*.23f,authoredWeight),Mathf.Lerp(-shift*19,-shift*9,authoredWeight));
+                NaturalLegs(phase,gait,localYaw,forwardSign);
+            }else{
+                Set(B.LHip,l.Hip,0,-1.8f*walk);Set(B.LKnee,l.Knee,0,0);Set(B.LFoot,l.Foot,0,0);
+                Set(B.RHip,r.Hip,0,1.8f*walk);Set(B.RKnee,r.Knee,0,0);Set(B.RFoot,r.Foot,0,0);
+            }
             float armSwing=cycle*walk*(running?34:23)*forwardSign,strike=0;
             Set(B.LArm,guarding?-53:armSwing-4,guarding?-7:0,guarding?-17:-7);
             Set(B.RArm,guarding?-62:-armSwing-4-95*strike,guarding?9:10*strike,guarding?17:7+12*strike);
             Set(B.LElbow,guarding?-72:-13-walk*(running?30:14)-Mathf.Max(0,armSwing*.28f),0,0);
             Set(B.RElbow,guarding?-69:-13-walk*(running?30:14)-Mathf.Max(0,-armSwing*.28f)-30*strike,0,0);
             Set(B.LHand,guarding?14:cycle*4*walk,0,0);Set(B.RHand,14*strike-cycle*4*walk,0,0);
-            float clothLag=Mathf.Sin(phase-.65f)*walk;
-            Set(B.LTail,Mathf.Min(0,l.Hip)*.80f-3*walk+clothLag*5,-clothLag*3,clothLag*8);
-            Set(B.RTail,Mathf.Min(0,r.Hip)*.80f-3*walk-clothLag*5,clothLag*3,-clothLag*8);
+            if(naturalCivilian&&!guarding){
+                // Soft opposing arm pendulum, elbow leads the wrist; no
+                // synchronized stiff stick arms or per-frame random sway.
+                float prior=Mathf.Lerp(walk,gait.Weight,.55f),amplitude=Mathf.Lerp(prior,gait.Weight,authoredWeight),relaxed=1-amplitude;
+                float swing=cycle*prior*(running?29:19)*forwardSign,delayed=Mathf.Sin(phase-.29f)*prior*(running?25:16)*forwardSign;
+                // Contralateral contact keys, relatively extended elbows,
+                // and delayed wrists; the hand no longer marches in front.
+                // Blend continuously back into the validated sprint gait.
+                Set(B.LArm,Mathf.Lerp(swing-12,authored.LeftArm,authoredWeight)+Mathf.Sin(time*1.65f)*relaxed,Mathf.Lerp(-4-turn*2,-2-authored.HipYaw*.35f,authoredWeight),-6-2*amplitude);
+                Set(B.RArm,Mathf.Lerp(-swing-13,authored.RightArm,authoredWeight)-Mathf.Sin(time*1.65f)*relaxed,Mathf.Lerp(4+turn*2,2-authored.HipYaw*.35f,authoredWeight),6+2*amplitude);
+                Set(B.LElbow,Mathf.Lerp(-19-prior*(running?28:12)-Mathf.Max(0,delayed*.32f),authored.LeftElbow,authoredWeight),-2,Mathf.Lerp(-4,-3,authoredWeight));
+                Set(B.RElbow,Mathf.Lerp(-21-prior*(running?26:12)-Mathf.Max(0,-delayed*.32f),authored.RightElbow,authoredWeight),2,Mathf.Lerp(4,3,authoredWeight));
+                Set(B.LHand,Mathf.Lerp(Mathf.Sin(phase-.55f)*3.3f*prior,authored.LeftWrist,authoredWeight),Mathf.Lerp(-2,-1,authoredWeight),2);
+                Set(B.RHand,Mathf.Lerp(-Mathf.Sin(phase-.55f)*3.3f*prior,authored.RightWrist,authoredWeight),Mathf.Lerp(2,1,authoredWeight),-2);
+            }
+            float clothWeight=naturalCivilian?gait.Weight:walk,clothLag=Mathf.Sin(phase-.65f)*clothWeight;
+            // The original fitted split coat settles inward slightly when
+            // standing, but retains its previously verified running flare.
+            float settle=naturalCivilian?5*(1-gait.Weight)+3*gait.Weight*authoredWeight:0;
+            Set(B.LTail,Mathf.Min(0,l.Hip)*.80f-3*clothWeight+clothLag*5,-clothLag*3,clothLag*8+settle);
+            Set(B.RTail,Mathf.Min(0,r.Hip)*.80f-3*clothWeight-clothLag*5,clothLag*3,-clothLag*8-settle);
+            ClearCampaignHands();
         }
         void Set(B b,float x,float y,float z)=>bones[(int)b].localRotation=Quaternion.Euler(x,y,z);
         void Layer(B b,float x,float y,float z,float weight)
@@ -748,10 +1052,25 @@ namespace SealUnity
         public void PoseResident(float time,uint identity,float phase,float walk,RealmMotion.Activity activity,float gesture,float speed=-1)
         {
             PoseLocomotion(time,phase,walk,false,0,false,false,speed);UpdatePortrait(time,identity);
-            var pose=RealmMotion.ResidentLayers(time,identity,walk,activity,gesture);
-            ApplyGesture(pose.BaseGesture,pose.BaseWeight);
+            // The controller's normalized raw walk blend is only .45 at an
+            // ordinary 1.5 m/s. Do not mix in 55% idle gestures while this
+            // authored civilian is visibly walking at normal pace.
+            float visualWalk=naturalCivilian?new RealmMotion.Gait(speed<0?1.5f:speed,walk,false,true).Weight:walk;
+            var pose=RealmMotion.ResidentLayers(time,identity,visualWalk,activity,gesture);
+            var ordinary=pose.BaseGesture;
+            if(naturalCivilian){
+                ordinary.LeftShoulder-=10;ordinary.RightShoulder-=10;
+                ordinary.LeftElbow-=6;ordinary.RightElbow-=6;
+                ordinary.LeftRoll+=1;ordinary.RightRoll-=1;
+            }
+            if(!naturalCivilian||pose.BaseWeight>0)ApplyGesture(ordinary,pose.BaseWeight);
             if(pose.OverlayWeight>0)ApplyGesture(pose.OverlayGesture,pose.OverlayWeight);
-            if(pose.IdleFactor>0){float shift=Mathf.Sin(time*.42f+RealmMotion.Offset(identity));Layer(B.Pelvis,0,shift*2.4f,shift*1.7f,pose.IdleFactor);}
+            if(pose.IdleFactor>0){
+                float shift=Mathf.Sin(time*.42f+RealmMotion.Offset(identity));Layer(B.Pelvis,0,shift*2.4f,shift*1.7f,pose.IdleFactor);
+                if(naturalCivilian)NaturalLegs(phase,new RealmMotion.Gait(speed<0?1.5f:speed,walk,false,true),0,1,false);
+            }
+            // No second clearance correction on the same pure walk pose.
+            if(!naturalCivilian||pose.BaseWeight>0||pose.OverlayWeight>0||pose.IdleFactor>0)ClearCampaignHands();
         }
         void ApplyGesture(RealmMotion.Gesture g,float w)
         {
@@ -781,12 +1100,13 @@ namespace SealUnity
                 // Warrior and duelist visibly draw the blade back, cut across
                 // the body, finish low, and return to the ordinary gait.
                 bool duel=cls==RealmClass.Duelist;
-                Layer(B.RArm,-36-54*d-40*k+20*f,38*d-54*k-25*f,15+24*d,w);
+                Layer(B.RArm,-36-54*d-40*k+20*f-(naturalCivilian?5*k:0),38*d-54*k-25*f+(naturalCivilian?11*k+5*f:0),15+24*d+(naturalCivilian?5*k:0),w);
                 Layer(B.RElbow,-39-51*d+24*k,0,0,w);Layer(B.RHand,12*d-25*k,0,20*k,w);
                 Layer(B.LArm,-28-18*k,-10,-18-14*d,w);Layer(B.LElbow,-36-22*d,0,0,w);
                 Layer(B.Spine,-3-8*d+(duel?13:8)*k,26*d-37*k-13*f,-4*d+5*k,w);
                 Layer(B.Head,3*k,-14*d+19*k,0,w);
             }
+            ClearCampaignHands();
         }
     }
 }

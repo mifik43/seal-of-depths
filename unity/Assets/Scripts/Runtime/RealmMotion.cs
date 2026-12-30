@@ -52,12 +52,25 @@ namespace SealUnity
         // At sprint speeds the aerial phase is longer and steps extend farther.
         public readonly struct Gait
         {
-            public readonly float Extent,Stance,Weight,Lift;
-            public Gait(float speed,float weight,bool sprint)
+            public readonly float Extent,Stance,Weight,Lift,Speed,InputWeight;
+            public readonly bool Sprint;
+            public Gait(float speed,float weight,bool sprint,bool natural=false)
             {
-                Weight=Clamp(weight,0,1);float pace=Smooth(Clamp(speed,0,6)/6);
-                Extent=Lerp(.17f,.49f,pace)*Weight;
-                Stance=Lerp(.64f,.40f,pace);Lift=Lerp(.065f,.145f,pace)*Weight;
+                Speed=Clamp(speed,0,6);InputWeight=Clamp(weight,0,1);Sprint=sprint;
+                float pace=Smooth(Speed/6);Stance=Lerp(.64f,.40f,pace);
+                if(natural){
+                    // Ordinary 1.5 m/s walk gets an adult-length stride
+                    // (~1.1m travelled per full cycle), not a 0.3m shuffle
+                    // when the controller's visual walk blend is only .45.
+                    // Subtle onset/settling still fades to absolute zero.
+                    Weight=Smooth(InputWeight/.18f);
+                    float reach=Lerp(.12f,.34f,Smooth(Speed/1.5f));
+                    reach=Lerp(reach,.49f,Smooth((Speed-1.6f)/4.4f));
+                    Extent=reach*Weight;Lift=Lerp(.060f,.145f,pace)*Weight;
+                }else{
+                    Weight=InputWeight;Extent=Lerp(.17f,.49f,pace)*Weight;
+                    Lift=Lerp(.065f,.145f,pace)*Weight;
+                }
             }
         }
         public static float Advance(float phase,float distance,Gait gait)
@@ -65,6 +78,15 @@ namespace SealUnity
             // Linear stance sweep cancels horizontal controller travel.
             // A stopped controller contributes no phase, including collisions.
             float step=Clamp(distance,0,.65f)*gait.Stance/Math.Max(.10f,2*gait.Extent);
+            float next=phase+step*2*Pi;return next-(float)Math.Floor(next/(2*Pi))*2*Pi;
+        }
+        // The small old denominator floor caused a slow half-step to
+        // travel farther than its planted ankle. Keep the same phase clock
+        // for every previous model; the new visual rig uses a lower bounded
+        // denominator so ordinary slow steps cancel real displacement too.
+        public static float AdvanceNatural(float phase,float distance,Gait gait)
+        {
+            float step=Clamp(distance,0,.65f)*gait.Stance/Math.Max(.012f,2*gait.Extent);
             float next=phase+step*2*Pi;return next-(float)Math.Floor(next/(2*Pi))*2*Pi;
         }
         public static float GroundBob(float phase,Gait gait,float time)
@@ -79,6 +101,75 @@ namespace SealUnity
             if(u<gait.Stance){float t=u/gait.Stance;z=gait.Extent*(1-2*t);roll=5*Sin(Pi*t)*gait.Weight;}
             else{float t=Smooth((u-gait.Stance)/(1-gait.Stance));z=gait.Extent*(2*t-1);lift=gait.Lift*Sin(Pi*t);roll=-12*Sin(Pi*t)*gait.Weight;}
             return SolveLeg(z*forwardSign,lift,bob,roll*forwardSign);
+        }
+        // A separate artist-authored gait for the campaign civilian. The
+        // existing phase advance and all other body variants remain exact.
+        // Linear stance still cancels controller travel; the airborne cubic
+        // matches that velocity at both ends instead of abruptly stopping.
+        public readonly struct FootTarget
+        {
+            public readonly float Forward,Lift,Pitch,RollWeight;
+            public FootTarget(float forward,float lift,float pitch,float rollWeight=0){Forward=forward;Lift=lift;Pitch=pitch;RollWeight=rollWeight;}
+        }
+        // Original manually posed eight-key cycle, timed at left heel strike,
+        // loading/down, passing/up, opposite contact and the mirrored swing.
+        // Periodic cubic Hermite derivatives match across all keys and at the
+        // loop seam; no Animator package, frame-rate-dependent lerp or RNG.
+        static readonly float[] ShoulderWalk={15,9,-3,-14,-19,-12,1,13};
+        static readonly float[] ElbowWalk={-9,-10,-15,-24,-25,-19,-13,-10};
+        static readonly float[] WristWalk={2,0,-3,-6,-2,3,5,4};
+        static readonly float[] HipYawWalk={-4,-2,1,3,4,2,-1,-3};
+        static readonly float[] HipRollWalk={-1,2.4f,3,1,1,-2.4f,-3,-1};
+        static readonly float[] HipShiftWalk={-.009f,-.020f,-.024f,-.014f,.009f,.020f,.024f,.014f};
+        static readonly float[] BodyRiseWalk={-.012f,-.020f,.006f,.012f,-.012f,-.020f,.006f,.012f};
+        static float CycleKey(float phase,float[] keys)
+        {
+            float u=phase/(2*Pi);u-=(float)Math.Floor(u);float k=u*keys.Length;int index=(int)k;
+            int n=keys.Length;float t=k-index,p0=keys[index%n],p1=keys[(index+1)%n];
+            float m0=.5f*(p1-keys[(index+n-1)%n]),m1=.5f*(keys[(index+2)%n]-p0);
+            float t2=t*t,t3=t2*t;
+            return (2*t3-3*t2+1)*p0+(t3-2*t2+t)*m0+(-2*t3+3*t2)*p1+(t3-t2)*m1;
+        }
+        public readonly struct WalkPose
+        {
+            public readonly float HipYaw,HipRoll,HipShift,BodyRise,LeftArm,RightArm,LeftElbow,RightElbow,LeftWrist,RightWrist;
+            public WalkPose(float yaw,float roll,float shift,float rise,float la,float ra,float le,float re,float lw,float rw){HipYaw=yaw;HipRoll=roll;HipShift=shift;BodyRise=rise;LeftArm=la;RightArm=ra;LeftElbow=le;RightElbow=re;LeftWrist=lw;RightWrist=rw;}
+        }
+        public static WalkPose AuthoredWalk(float phase,Gait gait,float forwardSign)
+        {
+            float w=gait.Weight,run=Smooth((gait.Speed-2.7f)/2.8f);float swing=(1+.55f*run)*w*forwardSign;
+            float left=CycleKey(phase,ShoulderWalk)*swing,right=CycleKey(phase+Pi,ShoulderWalk)*swing;
+            return new WalkPose(CycleKey(phase,HipYawWalk)*w*forwardSign,CycleKey(phase,HipRollWalk)*w,
+                CycleKey(phase,HipShiftWalk)*w,CycleKey(phase,BodyRiseWalk)*w,
+                left-5-7*run*w,right-5-7*run*w,
+                Lerp(-12,CycleKey(phase-.17f,ElbowWalk)-29*run,w),Lerp(-12,CycleKey(phase+Pi-.17f,ElbowWalk)-29*run,w),
+                CycleKey(phase-.31f,WristWalk)*w,CycleKey(phase+Pi-.31f,WristWalk)*w);
+        }
+        public static float AuthoredWalkWeight(Gait gait)=>1-Smooth((gait.Speed-2.2f)/2f);
+        public static FootTarget NaturalFoot(float phase,Gait gait,float forwardSign=1)
+        {
+            float u=phase/(2*Pi);u-=(float)Math.Floor(u);
+            float z,lift=0,pitch;
+            // heel strike -> loading response -> single support -> heel rise
+            // -> toe-off. The support anchor translates linearly by actual
+            // controller displacement, while geometry rolls around its sole.
+            if(u<gait.Stance){
+                float t=u/gait.Stance;z=gait.Extent*(1-2*t);
+                pitch=(-12*Smooth(1-t/.20f)+23*Smooth((t-.70f)/.30f))*gait.Weight;
+            }else{
+                float t=(u-gait.Stance)/(1-gait.Stance),h=Smooth(t);
+                float slope=-2*gait.Extent*(1-gait.Stance)/gait.Stance;
+                z=Lerp(-gait.Extent,gait.Extent,h)+slope*(t-3*t*t+2*t*t*t);
+                // Original lift keys: strong early toe clearance, passing
+                // foot, descending reach. C1 cubic envelope (zero endpoint slopes).
+                float envelope=t<.43f?Smooth(t/.43f):1-Smooth((t-.43f)/.57f);
+                lift=gait.Lift*envelope;
+                pitch=(t<.35f?Lerp(23,3,Smooth(t/.35f)):t<.70f?Lerp(3,-9,Smooth((t-.35f)/.35f)):Lerp(-9,-12,Smooth((t-.70f)/.30f)))*gait.Weight;
+            }
+            float weight=AuthoredWalkWeight(gait),priorLift=0,priorPitch;
+            if(u<gait.Stance){float t=u/gait.Stance;priorPitch=(-7*Smooth(1-t/.24f)+10*Smooth((t-.72f)/.28f))*gait.Weight;}
+            else{float t=(u-gait.Stance)/(1-gait.Stance);priorLift=gait.Lift*(float)Math.Pow(Math.Max(0,Sin(Pi*t)),1.6f);priorPitch=Lerp(10,-7,Smooth(t))*gait.Weight;}
+            return new FootTarget(z*forwardSign,Lerp(priorLift,lift,weight),Lerp(priorPitch,pitch,weight)*forwardSign,weight);
         }
         public readonly struct AttackMotion
         {

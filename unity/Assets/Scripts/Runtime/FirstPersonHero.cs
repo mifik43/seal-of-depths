@@ -343,7 +343,7 @@ namespace SealUnity
             var visualClass=RealmWeaponLook.PoseClass(cls,Game.Progress.EquippedWeapon);
             weapon.localRotation=RealmForgeArt.ViewPose(visualClass,attack,Guarding,Time.time);
             walkBlend=Mathf.MoveTowards(walkBlend,Mathf.Clamp01(speed/3.3f),dt*5);
-            gait=RealmMotion.Advance(gait,travelled.magnitude,new RealmMotion.Gait(speed,walkBlend,Running));
+            gait=avatar.AdvanceLocomotion(gait,travelled.magnitude,new RealmMotion.Gait(speed,walkBlend,Running));
             var localTravel=transform.InverseTransformDirection(travelled);
             float gaitYaw=0,forwardSign=1;
             if(localTravel.sqrMagnitude>.000001f){gaitYaw=Mathf.Atan2(localTravel.x,localTravel.z)*Mathf.Rad2Deg;if(Mathf.Abs(gaitYaw)>90){forwardSign=-1;gaitYaw+=gaitYaw>0?-180:180;}gaitYaw=Mathf.Clamp(gaitYaw,-58,58)*walkBlend;}

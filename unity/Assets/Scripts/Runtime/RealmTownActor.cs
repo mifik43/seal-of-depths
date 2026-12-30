@@ -96,7 +96,7 @@ namespace SealUnity
             // No movement/route change: these reflect actual successful steps.
             walkBlend=RealmMotion.Blend(walkBlend,walking?1:0,dt,7f);
             float speed=travelled/Mathf.Max(.001f,dt);
-            gait=RealmMotion.Advance(gait,travelled,new RealmMotion.Gait(speed,walkBlend,false));
+            gait=avatar.AdvanceLocomotion(gait,travelled,new RealmMotion.Gait(speed,walkBlend,false));
             RealmMotion.Activity desired=talking?RealmMotion.Activity.Talk:
                 plan.Activity==TownActivity.Rest?RealmMotion.Activity.Rest:
                 plan.Activity==TownActivity.Social?RealmMotion.Activity.Talk:

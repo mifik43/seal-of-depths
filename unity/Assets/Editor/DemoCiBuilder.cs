@@ -186,6 +186,31 @@ namespace SealUnity.Editor
                     var actor=RealmVisualAvatar.Build(root.transform,palette,style==RealmVisualAvatar.Style.Veteran,style);
                     if(actor.BodyRenderer.bones.Length!=18||!actor.RightHand||!actor.LeftHand||!actor.Head)
                         throw new InvalidOperationException("Portrait/rig mounting broken "+style);
+                    if(actor.UsesNaturalMotion){
+                        actor.Pose(0,0,false,false);
+                        var complexion=Resources.Load<Texture2D>("Textures/portrait_campaign_complexion");
+                        if(!complexion||complexion.width!=1024||complexion.height!=1024||!actor.PortraitBlinkRenderer||
+                           Mathf.Abs(actor.PortraitHeight-.270f)>.0001f||
+                           Mathf.Abs(actor.PortraitBlinkRenderer.bounds.size.y-.270f)>.016f)
+                            throw new InvalidOperationException("Natural civilian actual head proportions/legacy complexion import");
+                        var normal=Resources.Load<Texture2D>("Textures/portrait_campaign_hair_normal");
+                        if(!normal||normal.width!=512||normal.height!=512)throw new InvalidOperationException("Natural original hair normal import");
+                        var portraitMesh=actor.PortraitBlinkRenderer.sharedMesh;uint portraitIndices=0;
+                        for(int sub=0;sub<portraitMesh.subMeshCount;sub++)portraitIndices+=portraitMesh.GetIndexCount(sub);
+                        if(portraitMesh.subMeshCount!=9||portraitIndices/3<5000||portraitIndices/3>6500)
+                            throw new InvalidOperationException("Natural civilian detailed mobile portrait budget");
+                        int skinRoles=0,hairNormals=0,brows=0;
+                        foreach(var material in actor.PortraitBlinkRenderer.sharedMaterials){
+                            bool pigment=material.name.Contains("PortraitSkin")||material.name.Contains("PortraitLip")||material.name.Contains("PortraitLid");
+                            if((material.GetTexture("_BaseMap")==complexion)!=pigment)throw new InvalidOperationException("Legacy complexion leaked into hair or eyes");
+                            if(pigment)skinRoles++;
+                            bool hair=material.name.Contains("PortraitHair")||material.name.Contains("PortraitStrand");
+                            if((material.GetTexture("_BumpMap")==normal)!=hair)throw new InvalidOperationException("Natural strand normal leaked into face/eyes");
+                            if(hair)hairNormals++;
+                            if(material.name.Contains("PortraitBrow"))brows++;
+                        }
+                        if(skinRoles!=3||hairNormals!=2||brows!=1)throw new InvalidOperationException("Natural skin, lip, lid and strand material slots");
+                    }
                     actor.Pose(28,.4f,true,false);
                     if(!actor.PortraitBlinkRenderer||actor.PortraitBlinkIndex<0)throw new InvalidOperationException("Missing portrait eyelid blendshape "+style);
                     int hairRoles=0,irisRoles=0;
@@ -537,6 +562,8 @@ namespace SealUnity.Editor
             VerifyLandmarkAssets();
             VerifyPortraitAssets();
             RealmLivingMotionSmoke.Verify();
+            RealmAuthoredHumanImporter.Configure();
+            RealmAuthoredHumanSmoke.Verify();
             VerifySaveAndCreation();
             VerifyMobileWorldAndTalents();
             RealmInventorySmoke.Verify();
@@ -562,7 +589,7 @@ namespace SealUnity.Editor
 
             string output;
             BuildOptions options = BuildOptions.None;
-            PlayerSettings.bundleVersion = "0.46.0";
+            PlayerSettings.bundleVersion = "0.50.0";
             if (target == BuildTarget.Android)
             {
                 // Unique demo app ID: installing this must not overwrite
@@ -572,7 +599,7 @@ namespace SealUnity.Editor
                 PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
                 PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
                 PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevelAuto;
-                PlayerSettings.Android.bundleVersionCode = 46;
+                PlayerSettings.Android.bundleVersionCode = 50;
                 PlayerSettings.Android.useCustomKeystore = false;
                 EditorUserBuildSettings.buildAppBundle = false;
                 PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;

@@ -12,8 +12,8 @@ class Program
     static void Main()
     {
         var root=new GameObject("Campaign outfit host smoke");var p=new DemoPalette();
-        int[] triangles={4238,4704,4578,4884,4504,4810,4210,4836};
-        int[] vertices={2656,2995,2958,3147,2894,3083,2578,3089};
+        int[] triangles={4394,4704,4578,4884,4504,4810,4210,4836};
+        int[] vertices={2731,2995,2958,3147,2894,3083,2578,3089};
         foreach(RealmVisualAvatar.Style style in Enum.GetValues(typeof(RealmVisualAvatar.Style)))foreach(bool armored in new[]{false,true}){
             int before=Material.Created;var a=RealmVisualAvatar.Build(root.transform,p,armored,style);var m=a.BodyRenderer.sharedMesh;
             int k=(int)style*2+(armored?1:0);
@@ -35,8 +35,10 @@ class Program
                 int allocated=Material.Created;var again=RealmVisualAvatar.Build(root.transform,p,false,style);
                 Check(Material.Created==allocated&&ReferenceEquals(a.BodyRenderer.sharedMaterials[0],again.BodyRenderer.sharedMaterials[0]),"identical artisan reuses cached material instances");
             }
-            RealmClothSmoke.Verify(a); // existing seam, weights and new campaign-only native intersection checks
+            RealmClothSmoke.Verify(a); // existing seam, weights and native intersection checks
+            if(campaign)RealmHumanMotionSmoke.Verify(a);
         }
+        AuthoredHumanHostSmoke.Verify(p);
         Console.WriteLine($"Campaign outfit: {checks} exact body/weight/style checks; all eight production cloth fixtures passed, campaign/workshop animated leg/garment intersection gates passed. CPU Unity double; native device unmeasured.");
     }
 }

@@ -1,0 +1,380 @@
+{
+  "official_source": "https://github.com/makehumancommunity/makehuman/tree/a8bc2d54ff0ac92e78ff71431b1023eda42bf482",
+  "pinned_commit": "a8bc2d54ff0ac92e78ff71431b1023eda42bf482",
+  "asset_license": "CC0 1.0; official LICENSE.ASSETS.md and individual headers/rig metadata",
+  "asset_license_url": "https://github.com/makehumancommunity/makehuman/blob/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/LICENSE.ASSETS.md",
+  "system_pack": "https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip",
+  "system_pack_size": 280737770,
+  "system_pack_etag": "10bbb7ea-6160e7c0d7996",
+  "system_asset_index_sha256": "e86f1572432cfd062f372adddba4eb7c2e2e31280e96c29291a970320e0a5df0",
+  "selected_licenses": {
+    "short02": {
+      "author": "makehuman_system",
+      "category": "",
+      "changed": "2020-01-01",
+      "created": "2020-01-01",
+      "description": "Makehuman system asset",
+      "license": "CC0",
+      "original_author": "",
+      "original_source": "",
+      "source": "http://www.makehumancommunity.org",
+      "thumbnail": "short02.png",
+      "type": "hair"
+    },
+    "braid01": {
+      "author": "makehuman_system",
+      "category": "",
+      "changed": "2020-01-01",
+      "created": "2020-01-01",
+      "description": "Makehuman system asset",
+      "license": "CC0",
+      "original_author": "",
+      "original_source": "",
+      "source": "http://www.makehumancommunity.org",
+      "thumbnail": "braid01.png",
+      "type": "hair"
+    },
+    "eyebrow001": {
+      "author": "makehuman_system",
+      "category": "",
+      "changed": "2020-01-01",
+      "created": "2020-01-01",
+      "description": "Makehuman system asset",
+      "license": "CC0",
+      "original_author": "",
+      "original_source": "",
+      "source": "http://www.makehumancommunity.org",
+      "thumbnail": "eyebrow001.png",
+      "type": "eyebrows"
+    },
+    "eyebrow005": {
+      "author": "makehuman_system",
+      "category": "",
+      "changed": "2020-01-01",
+      "created": "2020-01-01",
+      "description": "Makehuman system asset",
+      "license": "CC0",
+      "original_author": "",
+      "original_source": "",
+      "source": "http://www.makehumancommunity.org",
+      "thumbnail": "eyebrow005.png",
+      "type": "eyebrows"
+    },
+    "eyelashes01": {
+      "author": "makehuman_system",
+      "category": "",
+      "changed": "2020-01-01",
+      "created": "2020-01-01",
+      "description": "Makehuman system asset",
+      "license": "CC0",
+      "original_author": "",
+      "original_source": "",
+      "source": "http://www.makehumancommunity.org",
+      "thumbnail": "eyelashes01.png",
+      "type": "eyelashes"
+    },
+    "high-poly": {
+      "author": "makehuman_system",
+      "category": "",
+      "changed": "2020-01-01",
+      "created": "2020-01-01",
+      "description": "Makehuman system asset",
+      "license": "CC0",
+      "original_author": "",
+      "original_source": "",
+      "source": "http://www.makehumancommunity.org",
+      "thumbnail": "high-poly.png",
+      "type": "eyes"
+    },
+    "green": {
+      "author": "makehuman_system",
+      "category": "",
+      "changed": "2020-01-01",
+      "created": "2020-01-01",
+      "description": "Makehuman system asset",
+      "license": "CC0",
+      "original_author": "",
+      "original_source": "",
+      "source": "http://www.makehumancommunity.org",
+      "thumbnail": "green.png",
+      "type": "eyes"
+    },
+    "grey": {
+      "author": "makehuman_system",
+      "category": "",
+      "changed": "2020-01-01",
+      "created": "2020-01-01",
+      "description": "Makehuman system asset",
+      "license": "CC0",
+      "original_author": "",
+      "original_source": "",
+      "source": "http://www.makehumancommunity.org",
+      "thumbnail": "grey.png",
+      "type": "eyes"
+    },
+    "young_caucasian_male": {
+      "author": "makehuman_system",
+      "category": "",
+      "changed": "2020-01-01",
+      "created": "2020-01-01",
+      "description": "Makehuman system asset",
+      "license": "CC0",
+      "original_author": "",
+      "original_source": "",
+      "source": "http://www.makehumancommunity.org",
+      "thumbnail": "young_caucasian_male.png",
+      "type": "skins"
+    },
+    "young_caucasian_female2": {
+      "author": "makehuman_system",
+      "category": "",
+      "changed": "2020-01-01",
+      "created": "2020-01-01",
+      "description": "Makehuman system asset",
+      "license": "CC0",
+      "original_author": "",
+      "original_source": "",
+      "source": "http://www.makehumancommunity.org",
+      "thumbnail": "young_caucasian_female2.png",
+      "type": "skins"
+    }
+  },
+  "files": [
+    {
+      "path": "upstream/base.obj",
+      "bytes": 1749303,
+      "sha256": "8e761e6624b8f54536409135d1636da63b32486a90d4897f84e121d144f6fb4c"
+    },
+    {
+      "path": "upstream/LICENSE.ASSETS.md",
+      "bytes": 6962,
+      "sha256": "f6089cba01cb570a24712b41ab8a586ccd3cc5ef53dc266ca50b95c288956d2c"
+    },
+    {
+      "path": "upstream/LICENSE.md",
+      "bytes": 3598,
+      "sha256": "edd99571ca62698f78c943fd4fffb159a413c315fa0d4819d3cec5cadaf8b4f1"
+    },
+    {
+      "path": "upstream/default.mhskel",
+      "bytes": 117790,
+      "sha256": "99f179bce0aa850b45d4191a1d0d234c5851f881c057439470ded3bddf729a24"
+    },
+    {
+      "path": "upstream/default_weights.mhw",
+      "bytes": 897521,
+      "sha256": "0f3641d651ae3d00ad6b4ccee43142edb109d3bd909d27d9e4139ef1beed8625"
+    },
+    {
+      "path": "upstream/caucasian-female-young.target",
+      "bytes": 420559,
+      "sha256": "118379f6e8ba9266247fdb8788a20e1df40a239f97ced0b9905bcbcc74f6e820"
+    },
+    {
+      "path": "upstream/caucasian-male-young.target",
+      "bytes": 396479,
+      "sha256": "70e228ba7164737dae664454394536fc5935fa48d333c1a97d77e2dc6eacc5f5"
+    },
+    {
+      "path": "upstream/female-young-averagemuscle-averageweight-idealproportions.target",
+      "bytes": 349563,
+      "sha256": "0a3bd099b7a88150d56d68b69c07d3d3538cb57279e0e775d13f19d3dc3e339d"
+    },
+    {
+      "path": "upstream/head-oval.target",
+      "bytes": 36452,
+      "sha256": "a17cd3a600588a344babe520fbd4d4edcb096db3328051fe692dfb997a1a678d"
+    },
+    {
+      "path": "upstream/male-young-averagemuscle-averageweight-idealproportions.target",
+      "bytes": 164124,
+      "sha256": "7bbd790604c908417ff8ca11e566e3577508d92a4f397a2ace0f89f4cc3aa373"
+    },
+    {
+      "path": "upstream/mouth-angles-up.target",
+      "bytes": 6450,
+      "sha256": "8ddc2f53f4264742f4e10ddafd128e059e09c6a4268a2722e9495bad0f274898"
+    },
+    {
+      "path": "upstream/nose-scale-horiz-decr.target",
+      "bytes": 5074,
+      "sha256": "1227e6f513d202585e40045fe4234778597bb591ac492e7f9313347cd9a9f2ec"
+    },
+    {
+      "path": "upstream/universal-female-young-maxmuscle-averageweight.target",
+      "bytes": 138225,
+      "sha256": "2e56b09b44a8497b927585447fdaac5ea7293521d1f3a3df1059495873c53f4e"
+    },
+    {
+      "path": "upstream/universal-male-young-averagemuscle-averageweight.target",
+      "bytes": 604,
+      "sha256": "4ba5396ddabda448ece15650a566fbebfbb10239256ccb201e8f883429e12249"
+    },
+    {
+      "path": "upstream/universal-male-young-maxmuscle-averageweight.target",
+      "bytes": 147110,
+      "sha256": "c171ff9cc95e96273beb3e3b1969a01988c2d4982ebc6fe04bf81cf72ee3b295"
+    },
+    {
+      "path": "upstream/system/packs/makehuman_system_assets.json",
+      "bytes": 39220,
+      "sha256": "e86f1572432cfd062f372adddba4eb7c2e2e31280e96c29291a970320e0a5df0"
+    },
+    {
+      "path": "upstream/system/eyebrows/eyebrow005/eyebrow005.png",
+      "bytes": 75733,
+      "sha256": "7258dd3cf12413289ac814f81ab6b6afa00827f7cbd5deda80743308dd8c0389"
+    },
+    {
+      "path": "upstream/system/eyebrows/eyebrow005/eyebrow005.obj",
+      "bytes": 8227,
+      "sha256": "c89d4d0b6f89a6bdf5a33c5e3ed22414046d2465e37ba9ecd2d75613dcb74e63"
+    },
+    {
+      "path": "upstream/system/eyebrows/eyebrow005/eyebrow005.mhmat",
+      "bytes": 1098,
+      "sha256": "28ecdda0aefc150974d30867e7ef3cfc8e720d2daaf52c33493138af5df4322a"
+    },
+    {
+      "path": "upstream/system/eyebrows/eyebrow005/eyebrow005.mhclo",
+      "bytes": 9120,
+      "sha256": "84e8aa146f1c7a2985d024bb741f43323c65c2970b4bb86491d8e6a7b0daaeef"
+    },
+    {
+      "path": "upstream/system/eyebrows/eyebrow001/eyebrow001.png",
+      "bytes": 89619,
+      "sha256": "9940f7d0b1b223709a19b05156ba6f6e9e4dbdbced02d7574f4d51d72c58967b"
+    },
+    {
+      "path": "upstream/system/eyebrows/eyebrow001/eyebrow001.mhmat",
+      "bytes": 1098,
+      "sha256": "976e5f4f1d3922d7a11c6e2db233f8b4584b068d00619d5749687e81c92d61fc"
+    },
+    {
+      "path": "upstream/system/eyebrows/eyebrow001/eyebrow001.obj",
+      "bytes": 8227,
+      "sha256": "88b13146395133f3901715e11706cdfd293e5d6087ad7c5e01efe1485a26b513"
+    },
+    {
+      "path": "upstream/system/eyebrows/eyebrow001/eyebrow001.mhclo",
+      "bytes": 9141,
+      "sha256": "54c8892c2ba577f4152d779ce1f20f7cd323beb8cbd9cb701796165c221b4f5b"
+    },
+    {
+      "path": "upstream/system/eyelashes/eyelashes01/eyelashes01.mhmat",
+      "bytes": 1074,
+      "sha256": "8029c99d94f3d87a1e81825fad6b90eec773ae6955a5b2592222ef237377e190"
+    },
+    {
+      "path": "upstream/system/eyelashes/eyelashes01/eyelashes01.mhclo",
+      "bytes": 2265,
+      "sha256": "5a86b29c15649273d723084954b7fa7bf199112571d4f58539b46734d397ee6b"
+    },
+    {
+      "path": "upstream/system/eyelashes/eyelashes01/eyelashes01.obj",
+      "bytes": 18832,
+      "sha256": "f78f5b93fea1946fcae103d32c4f082dd9612a1ec2e7e2f90b03ebe59b0baf20"
+    },
+    {
+      "path": "upstream/system/eyelashes/eyelashes01/eyelashes01.png",
+      "bytes": 91600,
+      "sha256": "4b69c0fff2648874460e9caf80c31413c444218a5c50afebc425aeaa65484a35"
+    },
+    {
+      "path": "upstream/system/hair/short02/short02_normal.png",
+      "bytes": 1626745,
+      "sha256": "2cfac7619f8eec77dd90df979d912415058f4f0fc16940cba40a8eb1ae6d74b5"
+    },
+    {
+      "path": "upstream/system/hair/short02/short02.obj",
+      "bytes": 139742,
+      "sha256": "48f979114adfa712165a69cc55c45a70831af1fb3cba8e2a89120f0c87407b64"
+    },
+    {
+      "path": "upstream/system/hair/short02/short02_diffuse.png",
+      "bytes": 3553543,
+      "sha256": "47fe33831a3929567c733356dd66243116e05df2ace1f884ddca0080b728229f"
+    },
+    {
+      "path": "upstream/system/hair/short02/short02.mhmat",
+      "bytes": 1323,
+      "sha256": "2ed04c8aad9c1a35d858ca72091525d32b1da3b61b5a031634dd528fd8530f6d"
+    },
+    {
+      "path": "upstream/system/hair/short02/short02.mhclo",
+      "bytes": 119240,
+      "sha256": "625736cdb73e6d094df6e5a2df18f371781f1d2cd37b0ae15795c5d7051c3ec2"
+    },
+    {
+      "path": "upstream/system/hair/braid01/braid01_diffuse.png",
+      "bytes": 2615248,
+      "sha256": "24c0d2a639f04704734c3e38af97d110777c1b203e5a10c66a5c89563643a018"
+    },
+    {
+      "path": "upstream/system/hair/braid01/braid01.obj",
+      "bytes": 302165,
+      "sha256": "ad0b449c80244452bc8d437f5d59c25ec2ac17b2eb35e1ae2d9531fc00b73b0a"
+    },
+    {
+      "path": "upstream/system/hair/braid01/braid01.mhclo",
+      "bytes": 305086,
+      "sha256": "e350614dab32230c47d67e7747079b89859d36e62a890ca47890f068eca4f7a9"
+    },
+    {
+      "path": "upstream/system/hair/braid01/braid01.mhmat",
+      "bytes": 1299,
+      "sha256": "c8fdc8452c94715e9bf8fc194c82dc1e53124475b0665058d31b142bf0f3f762"
+    },
+    {
+      "path": "upstream/system/eyes/high-poly/high-poly.obj",
+      "bytes": 100882,
+      "sha256": "da2493215b708a344c33dc72f2a9a5b8fa985dcc5a70ad3b208995cf871da8e1"
+    },
+    {
+      "path": "upstream/system/eyes/high-poly/high-poly.mhclo",
+      "bytes": 72490,
+      "sha256": "b183cfe37120ab726f9b3f2ea6cd3a64c44ce7b4bd91a77c841cf70c04f83a0d"
+    },
+    {
+      "path": "upstream/system/eyes/materials/green_eye.png",
+      "bytes": 662241,
+      "sha256": "b9864ac4f4fa484b24e18f6aba030d70dbc8820cbbacfbe63a974c76772c2009"
+    },
+    {
+      "path": "upstream/system/eyes/materials/green.mhmat",
+      "bytes": 1246,
+      "sha256": "b3b512120d9f87f91cd34879ac17ad9f26eb6a250d92be52df8b19df5cc90113"
+    },
+    {
+      "path": "upstream/system/eyes/materials/grey_eye.png",
+      "bytes": 669883,
+      "sha256": "ecb05613126036a3d017880fabbd570501c5f14032c186462d8f6e2d719f6c4f"
+    },
+    {
+      "path": "upstream/system/eyes/materials/grey.mhmat",
+      "bytes": 1244,
+      "sha256": "65c536157ef0550b2f8461a9526c726707533dc7cfe8a65abb9b9db0b4e6b25e"
+    },
+    {
+      "path": "upstream/system/skins/young_caucasian_female2/young_caucasian_female2.mhmat",
+      "bytes": 1465,
+      "sha256": "8934dd8d8f3beccc1b212c12116a88b3a88d6265e0a5c8fe42eb62e3fb281ab6"
+    },
+    {
+      "path": "upstream/system/skins/young_caucasian_female2/young_lightskinned_female_diffuse2.png",
+      "bytes": 3724137,
+      "sha256": "8d1fb3ceedf142fad32a3504eca1feb4539aecca6de66acde1514b9a61fc7ba0"
+    },
+    {
+      "path": "upstream/system/skins/young_caucasian_male/young_caucasian_male.mhmat",
+      "bytes": 1462,
+      "sha256": "6eda60b07ff2afbde078a2535ef3913593d84e9de92b2eb76c30f396a181fe2e"
+    },
+    {
+      "path": "upstream/system/skins/young_caucasian_male/young_lightskinned_male_diffuse.png",
+      "bytes": 3693828,
+      "sha256": "862a26e335e958b70534cb5f0d7c47ef30ab148a56c42b3e9da969cf76f12963"
+    }
+  ],
+  "original_project": "Seal of Depths user-approved 0.48 private source tree d7538499e7367a45252a6b0912ced33770cf9475; base full OBJ exact same SHA recorded in repo godot/assets/CHARACTER-ASSET-CC0.md. Derived blue/gold and teal/gold original coat artwork, tailoring, body morph, skin binding and pose retarget by project. Official MakeHuman code is not incorporated; independent proxy interpolation is implemented."
+}

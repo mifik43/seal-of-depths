@@ -93,3 +93,7 @@ for atlas,cols,rows,names in [
 # Complete local economy icon family, generated reproducibly from original drawings.
 from prepare_inventory_art import generate as generate_inventory_art
 generate_inventory_art(out)
+
+# Restore existing browser CC0 head-only pigment and original strand surface for one portrait.
+from build_portrait_complexion import build as build_portrait_complexion
+build_portrait_complexion()
