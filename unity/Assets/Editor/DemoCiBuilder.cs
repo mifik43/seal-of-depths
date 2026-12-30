@@ -168,6 +168,9 @@ namespace SealUnity.Editor
             var hairDetail=Resources.Load<Texture2D>("Textures/portrait_hair_detail_albedo");
             if(!hairDetail||hairDetail.width!=512||hairDetail.height!=512)
                 throw new InvalidOperationException("Missing shared directional portrait hair texture");
+            var irisDetail=Resources.Load<Texture2D>("Textures/portrait_iris_albedo");
+            if(!irisDetail||irisDetail.width!=256||irisDetail.height!=256)
+                throw new InvalidOperationException("Missing shared radial portrait iris texture");
             var root=new GameObject("CI character detail probe");
             try{
                 foreach(RealmVisualAvatar.Style style in System.Enum.GetValues(typeof(RealmVisualAvatar.Style))){
@@ -185,7 +188,7 @@ namespace SealUnity.Editor
                         throw new InvalidOperationException("Portrait/rig mounting broken "+style);
                     actor.Pose(28,.4f,true,false);
                     if(!actor.PortraitBlinkRenderer||actor.PortraitBlinkIndex<0)throw new InvalidOperationException("Missing portrait eyelid blendshape "+style);
-                    int hairRoles=0;
+                    int hairRoles=0,irisRoles=0;
                     foreach(var material in actor.PortraitBlinkRenderer.sharedMaterials){
                         if(!material)throw new InvalidOperationException("Missing portrait material instance "+style);
                         bool hair=material.name.Contains("PortraitHair")||material.name.Contains("PortraitStrand");
@@ -195,8 +198,14 @@ namespace SealUnity.Editor
                             hairRoles++;
                         }else if(material.GetTexture("_BaseMap")==hairDetail)
                             throw new InvalidOperationException("Hair pigment leaked to facial anatomy "+style);
+                        if(material.name.Contains("PortraitIris")){
+                            if(material.GetTexture("_BaseMap")!=irisDetail)
+                                throw new InvalidOperationException("Iris pigment not bound to native renderer "+style);
+                            irisRoles++;
+                        }else if(material.GetTexture("_BaseMap")==irisDetail)
+                            throw new InvalidOperationException("Iris pigment leaked to other portrait anatomy "+style);
                     }
-                    if(hairRoles!=2)throw new InvalidOperationException("Portrait hair material budget "+style);
+                    if(hairRoles!=2||irisRoles!=1)throw new InvalidOperationException("Portrait eye/hair material budget "+style);
                     float max=0;
                     for(int i=0;i<600;i++){
                         actor.PoseResident(i*.01f,87,0,0,RealmMotion.Activity.Talk,1);
@@ -553,7 +562,7 @@ namespace SealUnity.Editor
 
             string output;
             BuildOptions options = BuildOptions.None;
-            PlayerSettings.bundleVersion = "0.43.0";
+            PlayerSettings.bundleVersion = "0.44.0";
             if (target == BuildTarget.Android)
             {
                 // Unique demo app ID: installing this must not overwrite
@@ -563,7 +572,7 @@ namespace SealUnity.Editor
                 PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
                 PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
                 PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevelAuto;
-                PlayerSettings.Android.bundleVersionCode = 43;
+                PlayerSettings.Android.bundleVersionCode = 44;
                 PlayerSettings.Android.useCustomKeystore = false;
                 EditorUserBuildSettings.buildAppBundle = false;
                 PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;

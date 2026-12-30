@@ -77,13 +77,61 @@ for style in ('adventurer','veteran','scholar','artisan'):
     cap={i for i in moved if i not in eye|lid}
     check(eye<=moved and len(cap)==78,style+' only eye, rim and lid membrane move')
     check(all(.150<v[i].z<.170 and .019<abs(v[i].x)<.061 for i in cap),style+' membrane remains inside eye region')
-    check(len(moved)==258,style+' expected morph budget '+str(len(moved)))
+    check(len(moved)==254 and len(eye)==98,style+' expected morph budget '+str(len(moved)))
+    # Real continuous eye geometry: pupils, irises and sclera share mesh
+    # edges, never separate layered discs. Confirm the whole anatomy and
+    # radial texture field directly after native FBX export/reimport.
+    eye_faces=[f for f in o.data.polygons if all(i in eye for i in f.vertices)]
+    eye_role=lambda f:next(r for r in ('Sclera','Iris','Pupil') if 'Portrait'+r in mats[f.material_index])
     for side in (-1,1):
         pts=[i for i in eye if side*v[i].x>0];closed=[o.matrix_world@blink.data[i].co for i in pts]
         height=max(v[i].z for i in pts)-min(v[i].z for i in pts)
         shut=max(p.z for p in closed)-min(p.z for p in closed)
         check(shut<height*.20,style+' closed eyes height reduced by 80%')
         check(all((p-o.matrix_world@basis.data[i].co).length<.034 for p,i in zip(closed,pts)),style+' bounded deformation')
+        polys=[f for f in eye_faces if all(side*v[i].x>0 for i in f.vertices)]
+        check(len(pts)==49 and sum(len(f.vertices)-2 for f in polys)==84,style+' one compact convex eye')
+        check(all(f.area>1e-10 for f in polys),style+' no degenerate eye surface')
+        e_roles=defaultdict(list);adj=defaultdict(set)
+        for f in polys:
+            for a,b in zip(f.vertices,(*f.vertices[1:],f.vertices[0])):
+                e_roles[tuple(sorted((a,b)))].append(eye_role(f));adj[a].add(b);adj[b].add(a)
+        remaining=set(pts);first=remaining.pop();q=[first]
+        while q:
+            for node in adj[q.pop()]:
+                if node in remaining:remaining.remove(node);q.append(node)
+        check(not remaining and all(len(roles)<=2 for roles in e_roles.values()),style+' contiguous manifold eye')
+        check(sum(set(r)=={'Pupil','Iris'} for r in e_roles.values())==12,style+' pupil/iris seams share edges')
+        check(sum(set(r)=={'Iris','Sclera'} for r in e_roles.values())==12,style+' iris/sclera seams share edges')
+        iris_faces=[f for f in polys if eye_role(f)=='Iris'];iris_uv=[tuple(active.data[i].uv) for f in iris_faces for i in f.loop_indices]
+        check(len(iris_faces)==12 and all(uv_area(f)>1e-6 for f in iris_faces),style+' real annular texture coordinates')
+        check(all(-1e-5<=u<=1.00001 for p in iris_uv for u in p) and all(max(p[i] for p in iris_uv)-min(p[i] for p in iris_uv)>.98 for i in range(2)),style+' full radial iris texture domain')
+    # Visibility through actual imported face, at three viewing angles. The
+    # open pupil must be visible (0.43 partly buried the black pupil in the
+    # socket's rear surface); eye surfaces must vanish at closure. Test half
+    # blink too: not merely hiding the material in the C# runtime.
+    projected={}
+    for amount in (0,.5,1):
+        coords=[o.matrix_world@a.co.lerp(b.co,amount) for a,b in zip(basis.data,blink.data)]
+        scene=BVHTree.FromPolygons(coords,faces)
+        for side in (-1,1):
+            for deg in (-25,0,25):
+                direction=Vector((math.sin(math.radians(deg)),math.cos(math.radians(deg)),0));seen=Counter()
+                for iz in range(151,169):
+                    for ix in range(20,61):
+                        p,n,f,d=scene.ray_cast(Vector((ix*.001*side,.093,iz*.001))+direction*.20,-direction,.45)
+                        if p is not None:
+                            mat=mats[o.data.polygons[f].material_index]
+                            for role in ('Sclera','Iris','Pupil'):
+                                if 'Portrait'+role in mat:seen[role]+=1
+                tag=(side,deg)
+                if amount==0:
+                    check(seen['Pupil']>=14 and seen['Iris']>=58 and seen['Sclera']>=120,style+' visible coherent gaze '+str(tag)+str(seen))
+                    projected[tag]=sum(seen.values())
+                elif amount==.5:
+                    check(0<seen['Pupil'] and 0<sum(seen.values())<.6*projected[tag],style+' actual partial eye occlusion '+str(tag)+str(seen))
+                else:
+                    check(sum(seen.values())==0,style+' fully covered eyes '+str(tag)+str(seen))
     check(blink.value==0,style+' default eyes open')
     print(style,'FBX reimport',tris,'triangles',len(mats),'material slots','height',round(hi[2]-lo[2],4))
 # Static backwards API check in addition to geometric reimport.

@@ -71,6 +71,13 @@ with Image.open(textures/"portrait_hair_detail_albedo.png") as im:
     lo,hi=im.getchannel("R").getextrema()
     check(lo>=180 and hi-lo>25 and hi<=255,"subtle non-flat original hair pigment")
     im.load()
+with Image.open(textures/"portrait_iris_albedo.png") as im:
+    check(im.size==(256,256) and im.mode=="RGB","shared compact radial iris pigment")
+    # The outer limbal ring darkens naturally instead of a uniform disk.
+    r=im.getchannel("R")
+    check(r.getpixel((128,128))<50 and r.getpixel((240,128))<r.getpixel((210,128))-20,"iris pupil/limbal pigment contrast")
+    check(r.getextrema()[1]-r.getextrema()[0]>150,"non-flat original iris pigment")
+    im.load()
 for n in ["sky_day","foliage-broadleaf","foliage-pine"]:
     with Image.open(textures/f"{n}.png") as im:
         check(im.mode=="RGBA" if n.startswith("foliage") else im.mode=="RGB",n)

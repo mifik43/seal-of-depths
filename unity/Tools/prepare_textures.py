@@ -30,6 +30,8 @@ generate_earth_home_surfaces(src/"real"/"plaster_diff.webp",out)
 # Original directional hair pigment, shared by all sculpted portraits.
 from build_portrait_hair_detail import generate as generate_portrait_hair_detail
 generate_portrait_hair_detail(out)
+from build_portrait_iris import generate as generate_portrait_iris
+generate_portrait_iris(out)
 # The province has actual short grass, not the forest-floor leaf scatter.
 # Reuse the repository's existing ambientCG Ground037 maps (MATERIALS-CC0.md).
 save_rgb(Image.open(src/"terrain-grass.webp").resize((512,512),Image.Resampling.LANCZOS),out/"province_meadow_albedo.png")

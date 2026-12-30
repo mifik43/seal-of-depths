@@ -145,56 +145,92 @@ def make(style,index):
         if abs(c.x)<.035 and .071<c.z<.087 and c.y>.103:poly.material_index=1
         # Keep eyelids skin-toned; angular polygon patches are conspicuous.
     mod=o.modifiers.new('Preserve facial profile mobile','DECIMATE');mod.ratio=min(1.,2200/max(1,sum(len(p.vertices)-2 for p in o.data.polygons)));bpy.context.view_layer.objects.active=o;bpy.ops.object.modifier_apply(modifier=mod.name)
-    objects=[o];lid_targets={}
-    # Eye surfaces are individually curved and socket-limited: front projection
-    # follows the actual source mesh at each corner (no hovering cartoon eyes).
+    objects=[o];lid_targets={};rim_targets={}
+    # The anatomical socket contains a rear interior surface ~40mm behind
+    # the lids. Never project separate whites/discs onto that surface: this
+    # folded the iris around the cavity. A single convex, continuous cornea
+    # uses outer facial landmarks; pupil/iris/white share concentric edges.
     for side in (-1,1):
-        cx=side*.040;cz=.1595
-        # Find exposed original eye socket front; white patch curves over globe.
-        pts=[];faces=[];n=12
-        center_y=surface(cx,cz)+.007
-        pts.append((cx,center_y+.002,cz))
-        for ring in [0.56,1]:
+        cx=side*.040;cz=.1595;rx=.0185;rz=.0095
+        n=12
+        def facial(x):return .5*(surface(x,.172)+surface(x,.148))
+        A=facial(cx-rx);B=facial(cx);C=facial(cx+rx)
+        def cornea(x,z):
+            u=(x-cx)/rx;v=(z-cz)/rz
+            face=B+.5*(C-A)*u+.5*(A+C-2*B)*u*u
+            return face-.0007-.0042*(u*u+v*v)
+        pts=[(cx,cornea(cx,cz),cz)];faces=[];roles=[]
+        # Smooth shared surfaces, not overlapping circular plates. The iris
+        # has actual radial coordinates, and the sclera tucks under the lids.
+        for ax,az in ((.00255,.00255),(.0057,.0057),(.012,.0078),(rx,rz)):
             for i in range(n):
-                a=2*math.pi*i/n;x=cx+.017*ring*math.cos(a);z=cz+.0068*ring*math.sin(a)*(1-.18*abs(math.cos(a)));pts.append((x,surface(x,z)+(.008 if ring<1 else .0045),z))
-        for i in range(n):faces.append((0,1+(i+1)%n,1+i));faces.append((1+i,1+(i+1)%n,1+n+(i+1)%n,1+n+i))
-        objects.append(mesh('Eyes_'+key,pts,faces,white))
-        def eye_disc(name,r,mat,extra):
-            v=[(cx,surface(cx,cz)+extra+.001,cz)];f=[]
-            for i in range(12):
-                a=2*math.pi*i/12;x=cx+r*math.cos(a);z=cz+r*math.sin(a);v.append((x,surface(x,z)+extra,z))
-            for i in range(12):f.append((0,1+(i+1)%12,1+i))
-            return mesh(name,v,f,mat)
-        objects.append(eye_disc('Iris_'+key,.0057,iris,.012));objects.append(eye_disc('Pupil_'+key,.0027,pupil,.014))
-        # A tapered upper eyelid ridge. At closure it follows a curved seam
-        # projected to the actual cheek/eye socket; no floating new eyeballs.
+                a=2*math.pi*i/n;x=cx+ax*math.cos(a);z=cz+az*math.sin(a)
+                y=cornea(x,z)
+                if ax>.006: # outer whites must disappear under anatomical skin
+                    front=surface(x,z)
+                    if front>.077:y=min(y,front-.0013)
+                pts.append((x,y,z))
+        for i in range(n):
+            faces.append((0,1+(i+1)%n,1+i));roles.append(2)
+        for k in range(3):
+            for i in range(n):
+                a=1+k*n+i;b=1+k*n+(i+1)%n
+                faces.append((a,b,b+n,a+n));roles.append(1 if k==0 else 0)
+        globe=mesh('ContinuousEye_'+key,pts,faces,white)
+        globe.data.materials.append(iris);globe.data.materials.append(pupil)
+        uv=globe.data.uv_layers.new(name='UVMap')
+        for f,role in zip(globe.data.polygons,roles):
+            f.material_index=role
+            for li in f.loop_indices:
+                x,y,z=pts[globe.data.loops[li].vertex_index]
+                uv.data[li].uv=(max(0,min(1,.5+(x-cx)/.0114)),max(0,min(1,.5+(z-cz)/.0114)))
+        objects.append(globe)
+        # Skin-coloured lid rim follows the anatomical upper aperture and
+        # the same convex surface; the membrane spans the actual socket on
+        # blink, using fixed near-side facial anchors rather than rear hits.
         lid_points=[];lid_widths=[]
         for i in range(13):
-            u=(i-6)/6;x=cx+.017*u;z=cz+.0068*math.sqrt(max(0,1-u*u))*(1-.18*abs(u))
-            lid_points.append((x,surface(x,z)+.005,z))
-            lid_widths.append(.0005+.0018*math.sqrt(max(0,1-u*u)))
-        rim=ridge('LivingLid_'+key,lid_points,lid_widths,lid,.0011,3)
+            u=(i-6)/6;x=cx+.017*u;arc=math.sqrt(max(0,1-u*u));z=cz+.0058*arc+side*u*.0010
+            yy=max(cornea(x,z)+.0008,surface(x,z)+.0005)
+            lid_points.append((x,yy,z));lid_widths.append(.00045+.0012*arc)
+        rim=ridge('LivingLid_'+key,lid_points,lid_widths,lid,.00055,3)
         group=rim.vertex_groups.new(name='LivingLid');group.add(list(range(len(rim.data.vertices))),1,'REPLACE');objects.append(rim)
-        # The anatomical base has open eye holes. An actual curved upper lid
-        # skin membrane, not mere shrinking whites, covers those sockets.
         capv=[];capf=[];closedv=[]
         for j in range(13):
-            u=(j-6)/6;x=cx+.0184*u;arc=math.sqrt(max(.004,1-u*u));top=cz+.0085*arc;bottom=cz-.0082*arc
-            # Rim and cheek depth are sampled from actual head geometry; the
-            # lid bows softly above the eye cavity rather than inside it.
-            upper_y=surface(x,top)+.002;lower_y=surface(x,bottom)+.002
+            u=(j-6)/6;x=cx+.0184*u;arc=math.sqrt(max(.004,1-u*u));top=cz+.0095*arc+side*u*.0010;bottom=cz-.0082*arc+side*u*.0010
+            upper_y=surface(x,top)
+            lower_y=surface(x,bottom)
+            # Skin edges bury beneath the real forehead/cheek; only the
+            # middle of the closing membrane bows in front of the globe.
+            # Socket interior hits cannot serve as exterior seam anchors.
+            if upper_y<.077:upper_y=cornea(x,top)
+            if lower_y<.077:lower_y=cornea(x,bottom)
             for row in range(3):
-                f=row/2;z=top-(top-bottom)*(.05+.03*f);tz=top-(top-bottom)*f
-                y=upper_y+(lower_y-upper_y)*(.05+.03*f)+.0015
-                ty=upper_y+(lower_y-upper_y)*f+.007*math.sin(math.pi*f)*arc
+                f=row/2;z=top-(top-bottom)*(.045+.17*f);tz=top-(top-bottom)*f
+                y=max(upper_y+(lower_y-upper_y)*(.045+.17*f),cornea(x,z)+.0006)
+                ty=upper_y+(lower_y-upper_y)*f
+                if row==1 and j not in (0,12):ty=max(ty,cornea(x,tz)+.0007)
+                else:ty-=.00065
                 capv.append((x,y,z));closedv.append((x,ty,tz))
         for j in range(12):
             for row in range(2):
                 k=j*3+row;capf.append((k,k+3,k+4,k+1))
         cap=mesh('LivingLidSurface_'+key,capv,capf,skinmat)
         group=cap.vertex_groups.new(name='LivingLidSurface');group.add(list(range(len(capv))),1,'REPLACE')
-        # Save target coordinates as a map; join retains these exact positions.
         lid_targets.update({tuple(round(a,7) for a in v):c for v,c in zip(capv,closedv)})
+        # Put the moving lid's thin contact line on the closed skin surface
+        # itself. Interpolate the actual membrane columns, not a ray to the
+        # rear cavity or a free-floating painted eyeliner plane.
+        for rv in rim.data.vertices:
+            x,y,z=rv.co;u=max(-1,min(1,(x-cx)/.017));arc=math.sqrt(max(0,1-u*u))
+            target_z=cz-.0045*arc+side*u*.0010+(z-(cz+.0058*arc+side*u*.0010))*.70
+            cp=(x-cx)/.0184*6+6;col=min(11,max(0,int(cp)));f=cp-col
+            rows=[Vector(closedv[col*3+row]).lerp(Vector(closedv[(col+1)*3+row]),f) for row in range(3)]
+            r=0 if target_z>=rows[1].z else 1
+            t=max(0,min(1,(rows[r].z-target_z)/max(1e-6,rows[r].z-rows[r+1].z)))
+            cap_y=rows[r].lerp(rows[r+1],t).y
+            target_y=max(cap_y+.00045,cornea(x,target_z)+.0010,surface(x,target_z)+.00035)
+            rim_targets[tuple(round(a,7) for a in rv.co)]=(x,target_y,target_z)
         objects.append(cap)
 
         # Raised tapered brow with individualized heavy/arched silhouette.
@@ -236,19 +272,18 @@ def make(style,index):
     lid_group=o.vertex_groups.get('LivingLid')
     lid_vertices={v.index for v in o.data.vertices if any(g.group==lid_group.index and g.weight>.5 for g in v.groups)}
     cap_group=o.vertex_groups.get('LivingLidSurface');cap_vertices={v.index for v in o.data.vertices if any(g.group==cap_group.index and g.weight>.5 for g in v.groups)}
-    assert len(eye_vertices)==102 and len(lid_vertices)==78 and len(cap_vertices)==78,(key,len(eye_vertices),len(lid_vertices),len(cap_vertices))
+    assert len(eye_vertices)==98 and len(lid_vertices)==78 and len(cap_vertices)==78,(key,len(eye_vertices),len(lid_vertices),len(cap_vertices))
     basis=o.shape_key_add(name='Basis',from_mix=False);blink=o.shape_key_add(name='Blink',from_mix=False)
     for i in eye_vertices|lid_vertices|cap_vertices:
         x,y,z=basis.data[i].co
         cx=.040 if x>0 else -.040;u=max(-1,min(1,(x-cx)/.017))
-        seam=.1595-.0015*math.sqrt(max(0,1-u*u))
+        seam=.1595-.0015*math.sqrt(max(0,1-u*u))+(1 if x>0 else -1)*u*.0010
         if i in cap_vertices:
             k=min(lid_targets,key=lambda p:sum((a-b)**2 for a,b in zip(p,(x,y,z))));assert (Vector(k)-basis.data[i].co).length<1e-6;blink.data[i].co=lid_targets[k];continue
         if i in eye_vertices:
-            tz=seam+(z-.1595)*.045;ty=max(y-.020,min(y,surface(x,tz)-.003))
+            tz=seam+(z-.1595)*.045;ty=max(y-.023,min(y-.003,surface(x,tz)-.005))
         else:
-            tz=seam+(z-(.1595+.0068*math.sqrt(max(0,1-u*u))*(1-.18*abs(u))))*.70
-            ty=max(y-.020,min(y+.020,surface(x,tz)+.0018))
+            k=min(rim_targets,key=lambda p:sum((a-b)**2 for a,b in zip(p,(x,y,z))));assert (Vector(k)-basis.data[i].co).length<1e-6;blink.data[i].co=rim_targets[k];continue
         blink.data[i].co=(x,ty,tz)
     blink.slider_min=0;blink.slider_max=1;blink.value=0
     assert len(o.data.shape_keys.key_blocks)==2

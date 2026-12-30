@@ -136,7 +136,7 @@ namespace SealUnity
         }
 
         static readonly Dictionary<string,Material> portraits=new Dictionary<string,Material>();
-        static Texture2D portraitHairDetail;
+        static Texture2D portraitHairDetail,portraitIrisDetail;
         static Material PortraitMaterial(DemoPalette p,Style style,string role)
         {
             string key=p.GetInstanceID()+":"+style+":"+role;
@@ -146,17 +146,17 @@ namespace SealUnity
             // Muted chestnut, silver, auburn and walnut pigments match the original
             // imperial concept instead of over-bright, painted plastic tones.
             Color[] hairs={new Color(.088f,.046f,.028f),new Color(.42f,.40f,.37f),new Color(.215f,.080f,.048f),new Color(.082f,.060f,.040f)};
-            Color[] eyes={new Color(.27f,.41f,.19f),new Color(.28f,.47f,.52f),new Color(.47f,.29f,.13f),new Color(.37f,.25f,.12f)};
+            Color[] eyes={new Color(.21f,.31f,.14f),new Color(.24f,.37f,.43f),new Color(.38f,.20f,.08f),new Color(.28f,.17f,.065f)};
             Color tint=skins[i];float smooth=.24f;
             if(role.Contains("Lip")){tint=new Color(tint.r*.81f,tint.g*.64f,tint.b*.62f);smooth=.37f;}
-            else if(role.Contains("Lid"))tint*=.85f;
+            else if(role.Contains("Lid"))tint=new Color(tint.r*.79f,tint.g*.72f,tint.b*.70f);
             // Connected sculpted hair uses a shared directional detail map;
             // subtle same-pigment highlights rather than detached bright leaves.
             else if(role.Contains("Hair")){tint=hairs[i];smooth=.33f;}
             else if(role.Contains("Strand")){tint=hairs[i]*1.055f;smooth=.36f;}
-            else if(role.Contains("Sclera")){tint=new Color(.83f,.80f,.73f);smooth=.62f;}
-            else if(role.Contains("Iris")){tint=eyes[i];smooth=.65f;}
-            else if(role.Contains("Pupil")){tint=new Color(.01f,.009f,.008f);smooth=.70f;}
+            else if(role.Contains("Sclera")){tint=new Color(.77f,.73f,.70f);smooth=.42f;}
+            else if(role.Contains("Iris")){tint=eyes[i];smooth=.44f;}
+            else if(role.Contains("Pupil")){tint=new Color(.008f,.007f,.006f);smooth=.46f;}
             tint.a=1;
             var m=new Material(p.windowBlue){name=role+" "+style,enableInstancing=true};
             m.SetColor("_BaseColor",tint);m.SetFloat("_Smoothness",smooth);m.SetFloat("_Metallic",0);
@@ -164,6 +164,9 @@ namespace SealUnity
                 if(!portraitHairDetail)portraitHairDetail=Resources.Load<Texture2D>("Textures/portrait_hair_detail_albedo");
                 // Older local asset sets still have a valid base material.
                 if(portraitHairDetail)m.SetTexture("_BaseMap",portraitHairDetail);
+            }else if(role.Contains("Iris")){
+                if(!portraitIrisDetail)portraitIrisDetail=Resources.Load<Texture2D>("Textures/portrait_iris_albedo");
+                if(portraitIrisDetail)m.SetTexture("_BaseMap",portraitIrisDetail);
             }
             portraits[key]=m;return m;
         }
