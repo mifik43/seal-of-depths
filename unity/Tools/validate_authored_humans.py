@@ -55,7 +55,7 @@ def verify(root):
  chk(m['blink_source']['license']=='CC0' and m['blink_source']['commit']=='a8bc2d54ff0ac92e78ff71431b1023eda42bf482','verified CC0 source and pin')
  source=json.loads((p/'source-provenance.json').read_text());chk(source['pinned_commit']==m['blink_source']['commit']and 'CC0' in source['asset_license'],'original asset provenance preserved')
  runtime=(root/'Assets/Scripts/Runtime/RealmAuthoredHuman.cs').read_text();avatar=(root/'Assets/Scripts/Runtime/RealmVisualAvatar.cs').read_text();market=(root/'Assets/Scripts/Runtime/RealmMarketActor.cs').read_text()
- chk('id=="earth_market"?Variant.Male:id=="marfa"?Variant.Female:Variant.Legacy' in runtime and 'RealmAuthoredHuman.MarketPilot(npc.Id)'in market,'exact two market NPCs')
+ chk('id=="earth_market"?Variant.Male:id=="marfa"?Variant.Female:id=="gurt"?Variant.Smith:Variant.Legacy' in runtime and 'RealmAuthoredHuman.MarketPilot(npc.Id)'in market,'exact three named market NPCs')
  chk('ReadBlink(loaded[0].Mesh' in runtime and 'RealmMotion.Blink' in avatar and 'LODGroup' in runtime,'actual runtime facial timing and LOD path')
  chk('RealmAuthoredHumanSmoke.Verify();' in (root/'Assets/Editor/DemoCiBuilder.cs').read_text(),'strict native gate wired')
  return count

@@ -34,6 +34,7 @@ namespace SealUnity
 
         public int BodyTriangleCount { get; private set; }
         public bool UsesAuthoredHuman { get; private set; }
+        public bool UsesCapturedWalk=>UsesAuthoredHuman&&RealmAuthoredHuman.CapturedPilot(AuthoredVariant);
         public RealmAuthoredHuman.Variant AuthoredVariant { get; private set; }
         public SkinnedMeshRenderer[] AuthoredRenderers { get; private set; }
         Vector3 pelvisRest=V(0,.865f,0);
@@ -104,9 +105,9 @@ namespace SealUnity
             var obj=Geometry.Group("Tailored imperial avatar",parent,Vector3.zero);
             var avatar=obj.AddComponent<RealmVisualAvatar>();
             avatar.bodyStyle=style;avatar.naturalCivilian=style==Style.Adventurer&&!armored;
-            // Exactly two pilot civilians request the new human assets. A
+            // Only explicitly named residents request authored human assets. A
             // missing/corrupt resource leaves their existing visual path intact.
-            if(!armored&&human!=RealmAuthoredHuman.Variant.Legacy&&RealmAuthoredHuman.TryGet(human,p,out var authored)){
+            if((!armored||RealmAuthoredHuman.CapturedPilot(human))&&human!=RealmAuthoredHuman.Variant.Legacy&&RealmAuthoredHuman.TryGet(human,p,out var authored)){
                 avatar.BuildAuthored(authored,human);avatar.PoseLocomotion(0,0,0,false,0,false,false,0);return avatar;
             }
             avatar.MakeBones();
@@ -1051,9 +1052,64 @@ namespace SealUnity
         {
             var t=bones[(int)b];t.localRotation=Quaternion.Slerp(t.localRotation,Quaternion.Euler(x,y,z),weight);
         }
+        // Adapted real human mocap walk for two named NPCs. It does not
+        // replace the player, legacy animations or accepted runtime motion.
+        public float AdvanceResidentLocomotion(float phase,float distance,float speed)=>UsesCapturedWalk?RealmCapturedWalk.Advance(phase,distance,RealmAuthoredHuman.FemaleVariant(AuthoredVariant)):AdvanceLocomotion(phase,distance,RealmAuthoredNpcMotion.MeasuredGait(speed));
+        void CapturedLegs(float phase,float walk,float speed,float localYaw,bool female,bool postLayer=false)
+        {
+            var gait=new RealmMotion.Gait(speed,walk,false,true);float w=gait.Weight;
+            var l=RealmCapturedWalk.Foot(phase,female,0,w,out float lx);var r=RealmCapturedWalk.Foot(phase,female,1,w,out float rx);
+            RealmMotion.FootTarget BlendTarget(RealmMotion.FootTarget a,RealmMotion.FootTarget b)=>new RealmMotion.FootTarget(Mathf.Lerp(a.Forward,b.Forward,w),Mathf.Lerp(a.Lift,b.Lift,w),Mathf.Lerp(a.Pitch,b.Pitch,w),Mathf.Lerp(a.RollWeight,b.RollWeight,w));
+            // Fade from the exact old standing/starting pose; the new knee
+            // reserve and support contact must not switch on in one frame.
+            l=BlendTarget(RealmMotion.NaturalFoot(phase,gait),l);r=BlendTarget(RealmMotion.NaturalFoot(phase+Mathf.PI,gait),r);lx*=w;rx*=w;
+            Quaternion axis=Quaternion.Euler(0,localYaw,0);
+            Vector3 Target(int side,RealmMotion.FootTarget f,float offset){
+                // The mocap lift describes the moving ankle, not extra lift
+                // on top of a geometrically rolling heel. Deduct the pitch's
+                // actual outsole rise in swing so knees do not kick upward.
+                var flat=NaturalTarget(side,new RealmMotion.FootTarget(f.Forward,0,0,1),localYaw,w);var roll=NaturalTarget(side,new RealmMotion.FootTarget(f.Forward,0,f.Pitch,1),localYaw,w);
+                var adjusted=new RealmMotion.FootTarget(f.Forward,Mathf.Max(0,f.Lift-.80f*Mathf.Max(0,roll.y-flat.y)),f.Pitch,1);
+                return NaturalTarget(side,adjusted,localYaw,w)+axis*V(offset,0,0);
+            }
+            var lt=Target(0,l,lx);var rt=Target(1,r,rx);
+            // Same actual sole support and two-link reach solver. The
+            // mocap pelvis can rise naturally, but never detach a planted
+            // foot or stretch a leg to satisfy a long captured stride.
+            float correction=SoftMin(0,SoftMin(AllowedRise(B.LHip,B.LKnee,B.LFoot,lt,.018f*w),AllowedRise(B.RHip,B.RKnee,B.RFoot,rt,.018f*w),.040f),.025f)*w;
+            bones[(int)B.Pelvis].localPosition+=Vector3.up*correction;
+            NaturalLeg(B.LHip,B.LKnee,B.LFoot,lt,l.Pitch,localYaw);NaturalLeg(B.RHip,B.RKnee,B.RFoot,rt,r.Pitch,localYaw);
+        }
+        void CapturedSegment(B bone,B child,Vector3 direction,Quaternion yaw,float weight)
+        {
+            var b=bones[(int)bone];var next=bones[(int)child];var target=Quaternion.FromToRotation(next.localPosition,yaw*direction);var local=Quaternion.Inverse(b.parent.rotation)*transform.rotation*target;b.localRotation=Quaternion.Slerp(b.localRotation,local,weight);
+        }
+        void CapturedHand(B bone,Vector3 direction,Quaternion yaw,float weight)
+        {
+            var b=bones[(int)bone];var target=Quaternion.FromToRotation(b.localPosition,yaw*direction);var local=Quaternion.Inverse(b.parent.rotation)*transform.rotation*target;b.localRotation=Quaternion.Slerp(b.localRotation,local,weight);
+        }
+        void CapturedBody(float phase,float walk,float speed,float localYaw,bool female)
+        {
+            var gait=new RealmMotion.Gait(speed,walk,false,true);float w=gait.Weight;if(w<=.00001f)return;
+            float F(int k)=>RealmCapturedWalk.Part(phase,female,k);Vector3 D(int k)=>RealmCapturedWalk.Direction(phase,female,k);
+            Quaternion yaw=Quaternion.Euler(0,localYaw,0);var pelvis=bones[(int)B.Pelvis];var spine=bones[(int)B.Spine];
+            // Measured three-dimensional body transfer and opposite shoulder
+            // rotation, not procedural sine arms. Static capture alignment
+            // offsets were removed from the reference joints, never the pose.
+            var targetHip=yaw*Quaternion.Euler(F(3),F(2),F(4));pelvis.localRotation=Quaternion.Slerp(pelvis.localRotation,targetHip,w);
+            var targetPosition=pelvisRest+yaw*V(F(0),-.014f+F(1)*.86f,0);pelvis.localPosition=pelvis.localPosition+(targetPosition-pelvis.localPosition)*w;
+            var torso=yaw*Quaternion.Euler(F(6),F(5),F(7));spine.localRotation=Quaternion.Slerp(spine.localRotation,Quaternion.Inverse(pelvis.localRotation)*torso,w);
+            var neck=bones[(int)B.Neck];neck.localRotation=Quaternion.Slerp(neck.localRotation,Quaternion.Euler(F(9),F(8),F(10)),w);
+            Head.localRotation=Quaternion.Slerp(Head.localRotation,Quaternion.Euler(F(12),F(11),F(13)),w);
+            // Fit measured arm paths to the actual apron/coat clearance.
+            // Fixed per-costume calibration leaves sagittal swing and phase intact.
+            CapturedSegment(B.LArm,B.LElbow,Unit(D(14)+V(female?-.26f:-.22f,0,0)),yaw,w);CapturedSegment(B.LElbow,B.LHand,Unit(D(17)+V(female?-.22f:-.16f,0,0)),yaw,w);CapturedHand(B.LHand,D(20),yaw,w);
+            CapturedSegment(B.RArm,B.RElbow,Unit(D(23)+V(female?.26f:.22f,0,0)),yaw,w);CapturedSegment(B.RElbow,B.RHand,Unit(D(26)+V(female?.22f:.16f,0,0)),yaw,w);CapturedHand(B.RHand,D(29),yaw,w);
+            CapturedLegs(phase,walk,speed,localYaw,female);
+        }
         public void PoseResident(float time,uint identity,float phase,float walk,RealmMotion.Activity activity,float gesture,float speed=-1,float localYaw=0,float visualDt=0)
         {
-            PoseLocomotion(time,phase,walk,false,0,false,false,speed,localYaw);UpdatePortrait(time,identity);
+            PoseLocomotion(time,phase,walk,false,0,false,false,speed,localYaw);if(UsesCapturedWalk)CapturedBody(phase,walk,Mathf.Max(0,speed),localYaw,RealmAuthoredHuman.FemaleVariant(AuthoredVariant));UpdatePortrait(time,identity);
             // The controller's normalized raw walk blend is only .45 at an
             // ordinary 1.5 m/s. Do not mix in 55% idle gestures while this
             // authored civilian is visibly walking at normal pace.
@@ -1068,12 +1124,12 @@ namespace SealUnity
             if(!naturalCivilian||pose.BaseWeight>0)ApplyGesture(ordinary,pose.BaseWeight);
             if(pose.OverlayWeight>0){
                 var overlay=UsesAuthoredHuman&&(activity==RealmMotion.Activity.Talk||activity==RealmMotion.Activity.Trade)
-                    ?RealmAuthoredNpcMotion.CalmTalk(time,identity,AuthoredVariant==RealmAuthoredHuman.Variant.Female,ordinary):pose.OverlayGesture;
+                    ?RealmAuthoredNpcMotion.CalmTalk(time,identity,RealmAuthoredHuman.FemaleVariant(AuthoredVariant),ordinary):pose.OverlayGesture;
                 ApplyGesture(overlay,pose.OverlayWeight);
             }
             if(pose.IdleFactor>0){
                 float shift=Mathf.Sin(time*.42f+RealmMotion.Offset(identity));Layer(B.Pelvis,0,shift*2.4f,shift*1.7f,pose.IdleFactor);
-                if(naturalCivilian)NaturalLegs(phase,new RealmMotion.Gait(speed<0?1.5f:speed,walk,false,true),localYaw,1,false);
+                if(naturalCivilian){if(UsesCapturedWalk&&visualWalk>.00001f)CapturedLegs(phase,walk,Mathf.Max(0,speed),localYaw,RealmAuthoredHuman.FemaleVariant(AuthoredVariant),true);else NaturalLegs(phase,new RealmMotion.Gait(speed<0?1.5f:speed,walk,false,true),localYaw,1,false);}
             }
             // No second clearance correction on the same pure walk pose.
             if(!naturalCivilian||pose.BaseWeight>0||pose.OverlayWeight>0||pose.IdleFactor>0)ClearCampaignHands();

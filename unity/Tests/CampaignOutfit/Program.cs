@@ -9,9 +9,16 @@ class Program
 {
     static int checks;
     static void Check(bool ok,string label){if(!ok)throw new InvalidOperationException(label);checks++;}
-    static void Main()
+    static void Main(string[] args)
     {
         var root=new GameObject("Campaign outfit host smoke");var p=new DemoPalette();
+        if(args.Length==1&&args[0]=="--captured-fallback"){
+            foreach(var variant in new[]{SealUnity.RealmAuthoredHuman.Variant.Smith,SealUnity.RealmAuthoredHuman.Variant.Guard}){
+                var style=variant==SealUnity.RealmAuthoredHuman.Variant.Smith?RealmVisualAvatar.Style.Artisan:RealmVisualAvatar.Style.Veteran;int expected=variant==SealUnity.RealmAuthoredHuman.Variant.Smith?4836:4884;
+                var missing=RealmVisualAvatar.Build(root.transform,p,true,style,variant);Check(!missing.UsesAuthoredHuman&&!missing.UsesCapturedWalk&&missing.BodyTriangleCount==expected,"missing authored asset retains full original armored fallback");
+            }
+            Console.WriteLine("Captured residents: both missing-file cases retain legacy armored geometry and motion.");return;
+        }
         int[] triangles={4394,4704,4578,4884,4504,4810,4210,4836};
         int[] vertices={2731,2995,2958,3147,2894,3083,2578,3089};
         foreach(RealmVisualAvatar.Style style in Enum.GetValues(typeof(RealmVisualAvatar.Style)))foreach(bool armored in new[]{false,true}){
@@ -40,6 +47,7 @@ class Program
         }
         AuthoredHumanHostSmoke.Verify(p);
         AuthoredNpcMotionHostSmoke.Verify(p);
+        Console.WriteLine(RealmCapturedResidentMotionSmoke.Verify(p)+"; CPU Unity double only.");
         Console.WriteLine($"Campaign outfit: {checks} exact body/weight/style checks; all eight production cloth fixtures passed, campaign/workshop animated leg/garment intersection gates passed. CPU Unity double; native device unmeasured.");
     }
 }

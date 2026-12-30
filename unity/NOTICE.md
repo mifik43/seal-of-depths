@@ -84,3 +84,9 @@ The official glTF includes were individually checked against the Poly Haven API 
 - [Wooden lantern](https://polyhaven.com/a/wooden_lantern_01), original asset and materials from file API.
 - [Fern](https://polyhaven.com/a/fern_02), source MD5 `cf276874d37bfb73c299504a6b355b77`.
 All three CC0 1.0; original embedded PBR maps. No new gameplay collision.
+
+## 0.54 authored residents and motion
+
+Gurt the smith and the Earth road watch use independently morphed [MakeHuman](https://github.com/makehumancommunity/makehuman) CC0 system anatomy, targets and selected age/hair maps pinned to `a8bc2d54ff0ac92e78ff71431b1023eda42bf482`; original Russian imperial fantasy wardrobe, texture detailing and rig adaptations. Exact source and asset checksums are recorded under `Assets/Resources/AuthoredHumans/resident-variants-provenance.json` and `resident-variants-manifest.json`.
+
+Walking adapted from **Open Motion Project, ACCAD / The Ohio State University** ([source](https://accad.osu.edu/research/motion-lab/mocap-system-and-data), [Creative Commons Attribution 3.0 Unported](https://creativecommons.org/licenses/by/3.0/)). Male1_B3_Walk.bvh (SHA-256 `5acbd06ab7f5f0dcaa5b70c1caeba3e972e1472050ab92f9b8846ac1c8cd034e`), Female1_B03_Walk1.bvh (SHA-256 `10acc687217a734ed2cb06e4f8d8e842a86a0f5f6946c03db7a93f07eba5edd3`), 30 Hz source. Modifications: FK from BVH, select measured same-leg cycles frames 47–80 and 91–129, align travel, normalize by traveled distance, remove small phase seam drift and marker alignment offsets, retarget pelvis/torso/neck/arm/leg curves to canonical rig, enforce geometric heel/toe support and fit measured arm path to costume width. Only derived compact curves are redistributed. Capture assets are not music, no audio was introduced.

@@ -4,7 +4,9 @@
     <Compile Include="../../Assets/Scripts/Runtime/RealmVisualAvatar.cs" Link="RealmVisualAvatar.cs" />
     <Compile Include="../../Assets/Scripts/Runtime/RealmAuthoredHuman.cs" Link="RealmAuthoredHuman.cs" />
     <Compile Include="../../Assets/Scripts/Runtime/RealmAuthoredNpcMotion.cs" Link="RealmAuthoredNpcMotion.cs" />
+    <Compile Include="../../Assets/Scripts/Runtime/RealmCapturedWalk.cs" Link="RealmCapturedWalk.cs" />
     <Compile Include="../../Assets/Scripts/Runtime/RealmMotion.cs" Link="RealmMotion.cs" />
+    <Compile Include="../../Assets/Editor/RealmCapturedResidentMotionSmoke.cs" Link="RealmCapturedResidentMotionSmoke.cs" />
     <Compile Include="../../Assets/Editor/RealmHumanMotionSmoke.cs" Link="RealmHumanMotionSmoke.cs" />
     <Compile Include="../../Assets/Editor/RealmClothSmoke.cs" Link="RealmClothSmoke.cs" />
   </ItemGroup>

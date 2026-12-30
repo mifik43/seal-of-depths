@@ -292,5 +292,7 @@ check((root/"Tests/Saves/CharacterSaveSmoke.csproj").exists(),"compiled save dom
 check("VerifySaveAndCreation" in (root/"Assets/Editor/DemoCiBuilder.cs").read_text(),"native JSON and touch selection smoke")
 from validate_authored_humans import verify as verify_authored_humans
 checks+=verify_authored_humans(root)
+from validate_resident_variants import verify as verify_resident_variants
+checks+=verify_resident_variants(root)
 print(f"STRUCTURE CHECKS: {checks}/{checks} passed; C# syntax parser={'tree-sitter' if parser else 'basic braces only'}")
 print("Unity semantic compilation, Editor tests, player build and GPU rendering NOT executed.")

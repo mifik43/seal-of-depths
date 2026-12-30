@@ -27,7 +27,7 @@ namespace SealUnity
             for(int i=0;i<2;i++){
                 var n=Geometry.Group(i==0?"Road watch patrol":"Roadside courier",root,new Vector3(i==0?-2.8f:2.8f,0,-8+i*2.7f));
                 var rig=Geometry.Group("Travel rig",n.transform,Vector3.zero).transform;
-                var avatar=RealmVisualAvatar.Build(rig,palette,i==0,i==0?RealmVisualAvatar.Style.Veteran:RealmVisualAvatar.Style.Artisan);
+                var avatar=RealmVisualAvatar.Build(rig,palette,i==0,i==0?RealmVisualAvatar.Style.Veteran:RealmVisualAvatar.Style.Artisan,RealmAuthoredHuman.RoadPilot(kingdom,i));
                 if(kingdom==Kingdom.Sky)RealmWings.Create(rig,palette,false);
                 var capsule=n.AddComponent<CapsuleCollider>();capsule.center=new Vector3(0,.9f,0);capsule.height=1.8f;capsule.radius=.30f;
                 Bind(n,game,avatar,rig,root.name+"/road/"+i,false,false,2.1f);
@@ -104,7 +104,7 @@ namespace SealUnity
                 var visual=authoredMotion.Track(transform.TransformPoint(rigHome),transform.rotation*rigHomeRotation,dt);
                 rig.position=visual.Position;rig.rotation=visual.Rotation;
                 poseSpeed=authoredMotion.VisualSpeed;poseWalk=authoredMotion.InputWeight;poseYaw=visual.LocalYaw;
-                gait=avatar.AdvanceLocomotion(gait,visual.Distance,RealmAuthoredNpcMotion.MeasuredGait(visual.Speed));
+                gait=avatar.AdvanceResidentLocomotion(gait,visual.Distance,visual.Speed);
             }else gait=avatar.AdvanceLocomotion(gait,travelled,new RealmMotion.Gait(speed,walkBlend,false));
             RealmMotion.Activity desired=talking?RealmMotion.Activity.Talk:
                 plan.Activity==TownActivity.Rest?RealmMotion.Activity.Rest:
