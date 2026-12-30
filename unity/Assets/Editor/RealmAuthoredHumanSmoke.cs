@@ -37,6 +37,12 @@ namespace SealUnity.Editor
                         Check(lods[i].renderers.Length==1&&lods[i].renderers[0]==skin,"exclusive LOD selection");
                         Check(skin.bones.SequenceEqual(bones)&&skin.quality==SkinQuality.Bone4&&skin.rootBone==a.transform,"shared exact eighteen bone rig");
                         Check(mesh.uv.Length==mesh.vertexCount&&mesh.normals.Length==mesh.vertexCount&&mesh.subMeshCount==skin.sharedMaterials.Length&&skin.sharedMaterials.All(m=>m&&m.shader.name.Contains("Universal Render Pipeline/Lit")),"UV, normal and native URP materials");
+                        int aligned=0,allFaces=0;var windingVertices=mesh.vertices;var normal=mesh.normals;
+                        for(int sub=0;sub<mesh.subMeshCount;sub++){
+                            var row=mesh.GetTriangles(sub);for(int k=0;k<row.Length;k+=3){int x=row[k],y=row[k+1],z=row[k+2];var cross=Vector3.Cross(windingVertices[y]-windingVertices[x],windingVertices[z]-windingVertices[x]);if(Vector3.Dot(cross,normal[x]+normal[y]+normal[z])>0)aligned++;allFaces++;}
+                        }
+                        Check(aligned>allFaces*.94f,"actual Unity outward triangle orientation agrees with source normals");
+                        foreach(var material in skin.sharedMaterials)if(material.GetFloat("_AlphaClip")<.5f&&material.GetFloat("_Surface")<.5f)Check(material.GetFloat("_Cull")==2,"opaque surfaces retain Back culling, never double-sided workaround");
                         int cut=0,blend=0;foreach(var m in skin.sharedMaterials){if(m.GetFloat("_AlphaClip")>.5f){cut++;Check(m.GetTexture("_BaseMap")&&m.IsKeywordEnabled("_ALPHATEST_ON"),"actual hair/eye cutout");}if(m.GetFloat("_Surface")>.5f){blend++;Check(m.GetTexture("_BaseMap")&&m.IsKeywordEnabled("_SURFACE_TYPE_TRANSPARENT"),"fine brow/lash opacity");}}Check(cut==2&&blend==2,"four exact authored alpha materials");
                         Check(mesh.blendShapeCount==(i==0?1:0),"face morph only on near model");
                         // A different LOD cannot change skeleton or controller.
@@ -60,6 +66,23 @@ namespace SealUnity.Editor
                     for(int i=1;i<480;i++)if(RealmMotion.Blink(i*.01f,87)>.999f){peak=i*.01f;break;}
                     Check(peak>0,"reachable deterministic blink");a.UpdatePortrait(peak,87);Check(high.GetBlendShapeWeight(0)>99,"real face renderer receives blink");high.BakeMesh(baked);var after=baked.vertices;int changed=0;
                     for(int i=0;i<before.Length;i++)if(Vector3.Distance(before[i],after[i])>.00001f)changed++;Check(changed>200&&changed<1000,"actual localized eyelids/lashes moved, not whole head");a.UpdatePortrait(0,87);Check(high.GetBlendShapeWeight(0)<.01f,"reopen eyelids");
+                    // Reproduce actual town walking input on starting and
+                    // stopping around a talk interaction. The old 0.50
+                    // instantaneous speed jump moved a boot ~23cm/frame.
+                    var motion=new RealmAuthoredNpcMotion();float phaseClock=0,activityBlend=0,yaw=0;var mode=RealmMotion.Activity.Idle;Vector3 controller=Vector3.zero;motion.Reset(controller,Quaternion.identity);
+                    var prior=new Vector3[2];var priorRot=new Quaternion[18];float worstStep=0,worstTurn=0,maxLag=0,maxRootAccel=0;Vector3 previousRoot=Vector3.zero,previousSpeed=Vector3.zero;
+                    for(int f=0;f<=150;f++){
+                        const float dt=1/30f;float time=f*dt;bool walking=(time>=.60f&&time<2.10f)||(time>=3.25f&&time<4.15f),talking=time>=2.10f&&time<3.25f;
+                        float distance=walking?.85f*dt:0;if(walking){controller+=(time<2.10f?Vector3.forward:Vector3.right)*distance;yaw=Mathf.MoveTowardsAngle(yaw,time<2.10f?0:90,240*dt);}else yaw=Mathf.MoveTowardsAngle(yaw,talking?90:0,(talking?180:100)*dt);
+                        var visual=motion.Track(controller,Quaternion.Euler(0,yaw,0),dt);float next=a.AdvanceLocomotion(phaseClock,visual.Distance,RealmAuthoredNpcMotion.MeasuredGait(visual.Speed));Check(visual.Distance>.000001f||Mathf.Abs(next-phaseClock)<.001f,"zero displayed travel keeps phase");phaseClock=next;
+                        RealmMotion.AdvanceResidentActivity(ref mode,ref activityBlend,talking?RealmMotion.Activity.Talk:RealmMotion.Activity.Idle,dt);a.PoseResident(time,87,phaseClock,motion.InputWeight,mode,activityBlend,motion.VisualSpeed,visual.LocalYaw,dt);
+                        bool transition=new[]{.60f,2.10f,3.25f,4.15f}.Any(t=>time>=t&&time<t+.32f);
+                        for(int side=0;side<2;side++){var pos=a.transform.InverseTransformPoint(bones[side==0?12:15].position);if(f>0&&transition)worstStep=Mathf.Max(worstStep,Vector3.Distance(pos,prior[side]));prior[side]=pos;}
+                        for(int j=0;j<18;j++){var rot=bones[j].localRotation;if(f>0&&transition)worstTurn=Mathf.Max(worstTurn,Quaternion.Angle(rot,priorRot[j]));priorRot[j]=rot;}
+                        maxLag=Mathf.Max(maxLag,Vector3.Distance(visual.Position,controller));if(f>0){var v=(visual.Position-previousRoot)/dt;if(f>1)maxRootAccel=Mathf.Max(maxRootAccel,(v-previousSpeed).magnitude/dt);previousSpeed=v;}previousRoot=visual.Position;
+                        Check(Vector3.Distance(a.transform.position,originalPosition)<.000001f,"transition visual root unchanged");
+                    }
+                    Check(worstStep<.085f&&worstTurn<12&&maxLag<.12f&&maxRootAccel<8,"real native skeletal start/stop/turn transition bounded");
                     lodGroup.ForceLOD(-1);
                 }
                 var legacy=RealmVisualAvatar.Build(root.transform,palette,false,RealmVisualAvatar.Style.Adventurer);

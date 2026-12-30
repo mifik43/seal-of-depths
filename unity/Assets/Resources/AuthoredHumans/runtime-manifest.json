@@ -355,12 +355,15 @@
           "alpha_mode": 1
         }
       ],
-      "sha256": "130d59e1fb51a5ff262be663b2d6adb3241b2eff3612d6f59271afd98d540189",
+      "sha256": "23becbd4f2b3f900cca425c40763011c640dd7d6a9be0cada36e96e3fe6c8e4f",
       "fbx_sha256": "29f37d79ba05978f8a3bfd04ba98014d6664d819dcf4f8a6a345674925a67afd",
       "packed_source_sha256": "66cc833280671554c62558b06b467c792ce7176ad4d976e966f264703bc9face",
       "fbx_reimport_max_position_error_m": 3.211753494269942e-07,
       "fbx_reimport_max_joint_error_m": 9.5536178355528e-07,
-      "coincident_vertex_nearest_weight_diagnostic": 2.9582501004377093e-08
+      "coincident_vertex_nearest_weight_diagnostic": 2.9582501004377093e-08,
+      "signed_050_sha256": "130d59e1fb51a5ff262be663b2d6adb3241b2eff3612d6f59271afd98d540189",
+      "winding_outward_faces": 29396,
+      "winding_total_faces": 29408
     },
     {
       "gender": "male",
@@ -716,12 +719,15 @@
           "alpha_mode": 1
         }
       ],
-      "sha256": "054542ed18d14e46e85ad9649846e8bad8b781bda9044670629304bf50f53291",
+      "sha256": "5bf20ecda02bba079ad566df4e194e2475159c8e765b74e4be8ad0309d73d1e1",
       "fbx_sha256": "120542b216a74c443a5f57dccc5b69fd8b836169c1cbf93993f921d591dadc24",
       "packed_source_sha256": "66cc833280671554c62558b06b467c792ce7176ad4d976e966f264703bc9face",
       "fbx_reimport_max_position_error_m": 3.211753494269942e-07,
       "fbx_reimport_max_joint_error_m": 9.5536178355528e-07,
-      "coincident_vertex_nearest_weight_diagnostic": 2.9752272756589093e-08
+      "coincident_vertex_nearest_weight_diagnostic": 2.9752272756589093e-08,
+      "signed_050_sha256": "054542ed18d14e46e85ad9649846e8bad8b781bda9044670629304bf50f53291",
+      "winding_outward_faces": 17471,
+      "winding_total_faces": 17473
     },
     {
       "gender": "male",
@@ -1077,12 +1083,15 @@
           "alpha_mode": 1
         }
       ],
-      "sha256": "4bcb2d542e92c9c74e3ee87ed0964897046d58ca11238873a59234062b93c267",
+      "sha256": "d80fab4fe405edb671cea7be59724fbf9e69418477f3307a1a72f5fe36b00816",
       "fbx_sha256": "516e45a5556df1729f7f2d74389c24f47c69e8b0fd2a1db39d956fee82c06d4c",
       "packed_source_sha256": "66cc833280671554c62558b06b467c792ce7176ad4d976e966f264703bc9face",
       "fbx_reimport_max_position_error_m": 3.211753494269942e-07,
       "fbx_reimport_max_joint_error_m": 9.5536178355528e-07,
-      "coincident_vertex_nearest_weight_diagnostic": 2.9752272756589093e-08
+      "coincident_vertex_nearest_weight_diagnostic": 2.9752272756589093e-08,
+      "signed_050_sha256": "4bcb2d542e92c9c74e3ee87ed0964897046d58ca11238873a59234062b93c267",
+      "winding_outward_faces": 9903,
+      "winding_total_faces": 9905
     },
     {
       "gender": "female",
@@ -1438,12 +1447,15 @@
           "alpha_mode": 1
         }
       ],
-      "sha256": "536e1287d11be5d94715e99e0dac8e8d0a2b78d6292f74ccf714640bf5f72ef4",
+      "sha256": "afa836ea1b4f58c2ff7de44d5897d80d629c0c87c6f397fcc91e4a3ecb4c442c",
       "fbx_sha256": "ea43464b4ac11052bed52541a4d596fc7e9f793e7d7b88a12158aed674e921de",
       "packed_source_sha256": "13cc713d09eb7341f6a1c5189836f87c0909402589ac008d4fa44fad15b3c025",
       "fbx_reimport_max_position_error_m": 2.7567156735130993e-07,
       "fbx_reimport_max_joint_error_m": 3.6286698764222625e-07,
-      "coincident_vertex_nearest_weight_diagnostic": 2.963486611662347e-08
+      "coincident_vertex_nearest_weight_diagnostic": 2.963486611662347e-08,
+      "signed_050_sha256": "536e1287d11be5d94715e99e0dac8e8d0a2b78d6292f74ccf714640bf5f72ef4",
+      "winding_outward_faces": 33674,
+      "winding_total_faces": 33682
     },
     {
       "gender": "female",
@@ -1799,12 +1811,15 @@
           "alpha_mode": 1
         }
       ],
-      "sha256": "4712b1f9e50fa712755760919f881596d1d32b81fbf8243551a6b44a28b2776b",
+      "sha256": "fa9700d80aa69ace9bde7c90b6c5c8a967850ce5522449f67c12f4a1f234a45c",
       "fbx_sha256": "cf411d159d92ef96fb8e1ca51a549a512f7aa112ffd89154f764a8316fb20d26",
       "packed_source_sha256": "13cc713d09eb7341f6a1c5189836f87c0909402589ac008d4fa44fad15b3c025",
       "fbx_reimport_max_position_error_m": 2.7567156735130993e-07,
       "fbx_reimport_max_joint_error_m": 3.6286698764222625e-07,
-      "coincident_vertex_nearest_weight_diagnostic": 2.9785404365156865e-08
+      "coincident_vertex_nearest_weight_diagnostic": 2.9785404365156865e-08,
+      "signed_050_sha256": "4712b1f9e50fa712755760919f881596d1d32b81fbf8243551a6b44a28b2776b",
+      "winding_outward_faces": 19973,
+      "winding_total_faces": 19980
     },
     {
       "gender": "female",
@@ -2160,12 +2175,15 @@
           "alpha_mode": 1
         }
       ],
-      "sha256": "8eecf1aab20085c5e6d20b03b802c372b1739457aca0773df5ef153dc5242aa8",
+      "sha256": "b72c95ed71df9b64b6cb5cf318911047b8d1babe203772c5129d850f5cdd23a4",
       "fbx_sha256": "a238d6e591bdbc8d579bc8be49cd7c7d952d1004cc16785fa80f5ad236a07626",
       "packed_source_sha256": "13cc713d09eb7341f6a1c5189836f87c0909402589ac008d4fa44fad15b3c025",
       "fbx_reimport_max_position_error_m": 2.7567156735130993e-07,
       "fbx_reimport_max_joint_error_m": 3.6286698764222625e-07,
-      "coincident_vertex_nearest_weight_diagnostic": 2.957553613125441e-08
+      "coincident_vertex_nearest_weight_diagnostic": 2.957553613125441e-08,
+      "signed_050_sha256": "8eecf1aab20085c5e6d20b03b802c372b1739457aca0773df5ef153dc5242aa8",
+      "winding_outward_faces": 11341,
+      "winding_total_faces": 11349
     }
   ],
   "images": {
@@ -2337,5 +2355,6 @@
     "0": "opaque",
     "1": "cutout, hair and actual eyeball cornea UV alpha",
     "2": "transparent blend, original fine brows and lashes"
-  }
+  },
+  "winding_convention": "Unity Draft.Profile +X cross +Y = +Z outward; canonical C determinant +1, preserve source triangle orientation; signed 0.50 reversed it incorrectly. Corrected indices ONLY; all UV, normals, vertices, weights, bind, alpha and textures identical."
 }

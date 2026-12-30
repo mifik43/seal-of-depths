@@ -10,7 +10,7 @@ namespace SealUnity
         DemoInteractable interaction;string caption;uint identity;float radius;bool artisan,townTerrain;
         readonly RaycastHit[] hits=new RaycastHit[20];readonly Collider[] overlaps=new Collider[20];
         float phase,gait,walkBlend,gestureBlend;int lastClock=-1;TownRoutineStep plan;
-        RealmProfession? profession;RealmMotion.Activity gestureMode;
+        RealmProfession? profession;RealmMotion.Activity gestureMode;RealmAuthoredNpcMotion authoredMotion;Vector3 rigHome;Quaternion rigHomeRotation;
         public static void BindGuides(Transform root,DemoBootstrap game,bool terrain)
         {
             foreach(var idle in root.GetComponentsInChildren<GuideIdle>(true)){
@@ -37,6 +37,7 @@ namespace SealUnity
         {
             var actor=n.AddComponent<RealmTownActor>();actor.game=game;actor.avatar=avatar;actor.rig=rig;actor.home=n.transform.localPosition;actor.homeRotation=n.transform.localRotation;
             actor.identity=RealmTownRoutine.StableId(id);actor.radius=radius;actor.artisan=artisan;actor.townTerrain=terrain;actor.profession=profession;actor.phase=RealmMotion.Offset(actor.identity)*2;
+            actor.rigHome=rig.localPosition;actor.rigHomeRotation=rig.localRotation;if(avatar.UsesAuthoredHuman)actor.authoredMotion.Reset(rig.position,rig.rotation);
             actor.interaction=n.GetComponent<DemoInteractable>();actor.caption=actor.interaction?actor.interaction.caption:null;
             return actor;
         }
@@ -95,8 +96,16 @@ namespace SealUnity
             // Visual-only gait amplitude, deceleration and gesture crossfade.
             // No movement/route change: these reflect actual successful steps.
             walkBlend=RealmMotion.Blend(walkBlend,walking?1:0,dt,7f);
-            float speed=travelled/Mathf.Max(.001f,dt);
-            gait=avatar.AdvanceLocomotion(gait,travelled,new RealmMotion.Gait(speed,walkBlend,false));
+            float speed=travelled/Mathf.Max(.001f,dt);float poseSpeed=speed,poseWalk=walkBlend,poseYaw=0;
+            if(avatar.UsesAuthoredHuman){
+                // Keep physical actor / interactions exactly at controller
+                // coordinates. Only its render child follows a small damped
+                // offset; measured render travel drives the visual foot phase.
+                var visual=authoredMotion.Track(transform.TransformPoint(rigHome),transform.rotation*rigHomeRotation,dt);
+                rig.position=visual.Position;rig.rotation=visual.Rotation;
+                poseSpeed=authoredMotion.VisualSpeed;poseWalk=authoredMotion.InputWeight;poseYaw=visual.LocalYaw;
+                gait=avatar.AdvanceLocomotion(gait,visual.Distance,RealmAuthoredNpcMotion.MeasuredGait(visual.Speed));
+            }else gait=avatar.AdvanceLocomotion(gait,travelled,new RealmMotion.Gait(speed,walkBlend,false));
             RealmMotion.Activity desired=talking?RealmMotion.Activity.Talk:
                 plan.Activity==TownActivity.Rest?RealmMotion.Activity.Rest:
                 plan.Activity==TownActivity.Social?RealmMotion.Activity.Talk:
@@ -105,7 +114,7 @@ namespace SealUnity
             if(walking)desired=RealmMotion.Activity.Idle;
             // Fade out old activity before switching so wrist/torso never snap.
             RealmMotion.AdvanceResidentActivity(ref gestureMode,ref gestureBlend,desired,dt);
-            avatar.PoseResident(phase,identity,gait,walkBlend,gestureMode,gestureBlend,speed);
+            avatar.PoseResident(phase,identity,gait,poseWalk,gestureMode,gestureBlend,poseSpeed,poseYaw,avatar.UsesAuthoredHuman?dt:0);
 
         }
     }

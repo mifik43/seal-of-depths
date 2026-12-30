@@ -39,6 +39,7 @@ class Program
             if(campaign)RealmHumanMotionSmoke.Verify(a);
         }
         AuthoredHumanHostSmoke.Verify(p);
+        AuthoredNpcMotionHostSmoke.Verify(p);
         Console.WriteLine($"Campaign outfit: {checks} exact body/weight/style checks; all eight production cloth fixtures passed, campaign/workshop animated leg/garment intersection gates passed. CPU Unity double; native device unmeasured.");
     }
 }

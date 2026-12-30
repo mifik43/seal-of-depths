@@ -68,6 +68,9 @@ namespace SealUnity
             if(materials.TryGetValue(name,out var cache))return cache;
             var shader=palette.uniformBlue.shader;Require(shader&&shader.name.Contains("Universal Render Pipeline/Lit"),"existing URP/Lit shader");
             var mat=new Material(shader){name=name,enableInstancing=true};materials.Add(name,mat);
+            // Correct outward geometry uses ordinary Back culling; do not
+            // hide inside-out payload errors with double-sided opaque skin.
+            mat.SetFloat("_Cull",2);
             // Blender source factors are linear; Unity material colors use
             // sRGB inspector representation, texture importer decodes maps.
             mat.SetColor("_BaseColor",new Color(Channel(color.x),Channel(color.y),Channel(color.z),1));mat.SetFloat("_Smoothness",smooth);mat.SetFloat("_Metallic",metal);
@@ -105,6 +108,14 @@ namespace SealUnity
                     int n=r.ReadInt32();Require(n>=0&&n%3==0&&n<=triangles*3-total,"triangle table count");total+=n;var row=new int[n];for(int k=0;k<n;k++){row[k]=r.ReadInt32();Require(row[k]>=0&&row[k]<count,"mesh index");}indices[i]=row;
                 }
                 Require(total==triangles*3&&r.BaseStream.Position==r.BaseStream.Length,"exact mesh stream");
+                // The original procedural Profile uses outward +X cross +Y
+                // = +Z. This fails closed on the signed 0.50 inward payload
+                // rather than rendering eyes/cuffs/lining through missing skin.
+                int outward=0;foreach(var row in indices)for(int k=0;k<row.Length;k+=3){
+                    int a=row[k],b=row[k+1],c=row[k+2];var cross=Vector3.Cross(vertices[b]-vertices[a],vertices[c]-vertices[a]);var n=normals[a]+normals[b]+normals[c];
+                    if(cross.x*n.x+cross.y*n.y+cross.z*n.z>0)outward++;
+                }
+                Require(outward>triangles*.94f,"outward triangle winding agrees with authored normals");
                 var mesh=new Mesh{name="Authored human surface",indexFormat=IndexFormat.UInt16};mesh.vertices=vertices;mesh.normals=normals;mesh.uv=uv;mesh.boneWeights=weights;
                 var bind=new Matrix4x4[18];for(int i=0;i<18;i++)bind[i]=Matrix4x4.Translate(-joints[i]);mesh.bindposes=bind;mesh.subMeshCount=slots;
                 for(int i=0;i<slots;i++)mesh.SetTriangles(indices[i],i,false);mesh.RecalculateTangents();mesh.RecalculateBounds();

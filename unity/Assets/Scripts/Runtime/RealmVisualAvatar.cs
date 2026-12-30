@@ -39,6 +39,8 @@ namespace SealUnity
         Vector3 pelvisRest=V(0,.865f,0);
         Vector3[][] authoredSoles; Vector3[] authoredRollPivots;
         float authoredLane=.134f;
+        Quaternion[] upperVisualPose;
+        static readonly B[] AuthoredUpper={B.Spine,B.Neck,B.Head,B.LArm,B.LElbow,B.LHand,B.RArm,B.RElbow,B.RHand};
 
         enum B { Pelvis, Spine, Neck, Head, LArm, LElbow, LHand, RArm, RElbow, RHand, LHip, LKnee, LFoot, RHip, RKnee, RFoot, LTail, RTail }
         enum M { Coat, Trousers, Leather, Gold, Steel, Ivory, Dark, Accent, Skin }
@@ -1049,9 +1051,9 @@ namespace SealUnity
         {
             var t=bones[(int)b];t.localRotation=Quaternion.Slerp(t.localRotation,Quaternion.Euler(x,y,z),weight);
         }
-        public void PoseResident(float time,uint identity,float phase,float walk,RealmMotion.Activity activity,float gesture,float speed=-1)
+        public void PoseResident(float time,uint identity,float phase,float walk,RealmMotion.Activity activity,float gesture,float speed=-1,float localYaw=0,float visualDt=0)
         {
-            PoseLocomotion(time,phase,walk,false,0,false,false,speed);UpdatePortrait(time,identity);
+            PoseLocomotion(time,phase,walk,false,0,false,false,speed,localYaw);UpdatePortrait(time,identity);
             // The controller's normalized raw walk blend is only .45 at an
             // ordinary 1.5 m/s. Do not mix in 55% idle gestures while this
             // authored civilian is visibly walking at normal pace.
@@ -1064,13 +1066,29 @@ namespace SealUnity
                 ordinary.LeftRoll+=1;ordinary.RightRoll-=1;
             }
             if(!naturalCivilian||pose.BaseWeight>0)ApplyGesture(ordinary,pose.BaseWeight);
-            if(pose.OverlayWeight>0)ApplyGesture(pose.OverlayGesture,pose.OverlayWeight);
+            if(pose.OverlayWeight>0){
+                var overlay=UsesAuthoredHuman&&(activity==RealmMotion.Activity.Talk||activity==RealmMotion.Activity.Trade)
+                    ?RealmAuthoredNpcMotion.CalmTalk(time,identity,AuthoredVariant==RealmAuthoredHuman.Variant.Female,ordinary):pose.OverlayGesture;
+                ApplyGesture(overlay,pose.OverlayWeight);
+            }
             if(pose.IdleFactor>0){
                 float shift=Mathf.Sin(time*.42f+RealmMotion.Offset(identity));Layer(B.Pelvis,0,shift*2.4f,shift*1.7f,pose.IdleFactor);
-                if(naturalCivilian)NaturalLegs(phase,new RealmMotion.Gait(speed<0?1.5f:speed,walk,false,true),0,1,false);
+                if(naturalCivilian)NaturalLegs(phase,new RealmMotion.Gait(speed<0?1.5f:speed,walk,false,true),localYaw,1,false);
             }
             // No second clearance correction on the same pure walk pose.
             if(!naturalCivilian||pose.BaseWeight>0||pose.OverlayWeight>0||pose.IdleFactor>0)ClearCampaignHands();
+            if(UsesAuthoredHuman&&visualDt>0)SmoothAuthoredUpper(visualDt);
+        }
+        void SmoothAuthoredUpper(float dt)
+        {
+            // Low-latency visual damping of torso/head/arm rotations only.
+            // Do not filter the pelvis, leg IK, ankles or cloth-tail phase:
+            // their measured geometric support and root contact must remain exact.
+            if(upperVisualPose==null){upperVisualPose=new Quaternion[AuthoredUpper.Length];for(int i=0;i<upperVisualPose.Length;i++)upperVisualPose[i]=bones[(int)AuthoredUpper[i]].localRotation;return;}
+            float w=1-Mathf.Exp(-RealmMotion.Clamp(dt,0,.06f)*22f);
+            for(int i=0;i<upperVisualPose.Length;i++){
+                var t=bones[(int)AuthoredUpper[i]];upperVisualPose[i]=Quaternion.Slerp(upperVisualPose[i],t.localRotation,w);t.localRotation=upperVisualPose[i];
+            }
         }
         void ApplyGesture(RealmMotion.Gesture g,float w)
         {

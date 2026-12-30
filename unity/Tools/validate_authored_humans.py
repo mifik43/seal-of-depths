@@ -43,8 +43,8 @@ def verify(root):
    for sub in range(slots):
     k=struct.unpack_from('<I',data,off)[0];off+=4;chk(k%3==0,'triangle index table');ints=struct.unpack_from('<%dI'%k,data,off);off+=4*k;indices+=k
     for j in range(0,k,3):
-     a,b,c=ints[j:j+3];chk(max(a,b,c)<n and len({a,b,c})==3,'three actual vertex indices');p0,p1,p2=(vertices[i]for i in (a,b,c));u=[x-y for x,y in zip(p1,p0)];v=[x-y for x,y in zip(p2,p0)];cross=(u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]);area=sum(x*x for x in cross);chk(area>1e-20,'real non-degenerate face');avg=[sum(normals[h][i]for h in (a,b,c))for i in range(3)];front+=sum(x*y for x,y in zip(cross,avg))<0
-   chk(indices==expected*3 and off==len(data),'exact complete mesh payload');chk(front>expected*.94,'Unity clockwise surface winding agrees with source normals')
+     a,b,c=ints[j:j+3];chk(max(a,b,c)<n and len({a,b,c})==3,'three actual vertex indices');p0,p1,p2=(vertices[i]for i in (a,b,c));u=[x-y for x,y in zip(p1,p0)];v=[x-y for x,y in zip(p2,p0)];cross=(u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]);area=sum(x*x for x in cross);chk(area>1e-20,'real non-degenerate face');avg=[sum(normals[h][i]for h in (a,b,c))for i in range(3)];front+=sum(x*y for x,y in zip(cross,avg))>0
+   chk(indices==expected*3 and off==len(data),'exact complete mesh payload');chk(front>expected*.94 and front==row['winding_outward_faces'] and row['winding_total_faces']==expected,'Unity outward cross product agrees with source normals, not reversed inward')
    for bone in (12,15):
     points=[p for p,(bs,ws) in zip(vertices,weights)if p[1]<.065 and bs[0]==bone and ws[0]>.95];chk(len(points)>=30,'actual rigid boot sole geometry');minimum=min(v[1]for v in points);zs=[v[2]for v in points if v[1]<minimum+.007];chk(max(zs)-min(zs)>.12,'actual boot heel-toe support')
    chk(row['fbx_reimport_max_position_error_m']<1e-5 and row['fbx_reimport_max_joint_error_m']<1e-5,'recorded real FBX roundtrip')
