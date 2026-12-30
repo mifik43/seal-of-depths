@@ -373,7 +373,13 @@ namespace SealUnity.Editor
             p.earthHomeOxide=EarthHomeFinish("Earth home oxide roof","earth_home_copper_albedo","#ae7465",.055f,"earth_home_copper_metal");
             p.earthHomeGlass=Flat("Earth home shadowed glass","#303f48",.16f,.56f);
             p.glow=Flat("Warm glow","#f0bf79",.0f,.35f);
-            p.glow.EnableKeyword("_EMISSION");p.glow.SetColor("_EmissionColor",C("#e9a754")*1.30f);EditorUtility.SetDirty(p.glow);
+            p.glow.SetColor("_EmissionColor",C("#e9a754")*1.30f);
+            // URP 17.3 validates material keywords from AnyEmissive during
+            // asset import. A keyword alone is not durable; a fresh material
+            // is marked EmissiveIsBlack. BakedEmissive keeps the intended
+            // surface emission variant without enabling realtime GI/baking.
+            p.glow.globalIlluminationFlags=MaterialGlobalIlluminationFlags.BakedEmissive;
+            p.glow.EnableKeyword("_EMISSION");EditorUtility.SetDirty(p.glow);
             p.sky=MaterialAsset("Day panorama","Skybox/Panoramic");
             p.sky.SetTexture("_MainTex",Texture("sky_day"));p.sky.SetColor("_Tint",Color.white);
             p.sky.SetFloat("_Exposure",.88f);p.sky.SetFloat("_Rotation",25);EditorUtility.SetDirty(p.sky);
