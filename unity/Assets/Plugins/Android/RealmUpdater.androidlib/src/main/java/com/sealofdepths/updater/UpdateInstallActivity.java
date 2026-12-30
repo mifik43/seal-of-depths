@@ -19,7 +19,8 @@ public final class UpdateInstallActivity extends Activity {
     private static final int SETTINGS=701, INSTALL=702;
     private RealmUpdater.Release release;
     private File candidate;
-    private int waiting;
+    private int waiting,waitingRequest,nextRequest=703;
+    private long returnGeneration;
     private boolean verifying,resumed,verifiedPending;
     private AlertDialog dialog;
     @Override public void onCreate(Bundle state){
@@ -33,10 +34,17 @@ public final class UpdateInstallActivity extends Activity {
             release=RealmUpdater.parse(j.toString());
             candidate=RealmUpdater.candidate(this,release);
         }catch(Exception e){showFailure("Некорректные данные обновления.",false);return;}
-        if(state!=null)waiting=state.getInt("waiting",0);
+        if(state!=null){
+            waiting=state.getInt("waiting",0);
+            waitingRequest=state.getInt("waitingRequest",waiting);
+            nextRequest=Math.max(703,state.getInt("nextRequest",703));
+            if(waiting!=SETTINGS&&waiting!=INSTALL)clearWaiting();
+        }
         if(waiting==0){
-            if(getPackageManager().canRequestPackageInstalls())verifyThenLaunch();
-            else showReady("APK готов к проверке и установке.");
+            // A recreated activity may have been awaiting a fresh confirmation after
+            // settings, retry or cancellation. Never infer consent from permission alone.
+            if(state==null&&getPackageManager().canRequestPackageInstalls())verifyThenLaunch();
+            else showReady(state==null?"APK готов к проверке и установке.":"Обновление восстановлено. Подтвердите установку.");
         }
     }
     @Override protected void onPostResume(){
@@ -44,38 +52,53 @@ public final class UpdateInstallActivity extends Activity {
         // OEM settings/install screens occasionally return without a result after recreation.
         resumed=true;
         if(verifiedPending){verifiedPending=false;launchInstaller();return;}
-        final int request=waiting;
-        if(request!=0)new android.os.Handler(getMainLooper()).postDelayed(()->{
-            if(live()&&waiting==request){
-                waiting=0;
-                if(request==SETTINGS)showReady("Возврат из настроек. Проверьте разрешение.");
+        final int kind=waiting,request=waitingRequest;
+        final long generation=++returnGeneration;
+        if(kind!=0)new android.os.Handler(getMainLooper()).postDelayed(()->{
+            if(live()&&resumed&&returnGeneration==generation&&waiting==kind&&waitingRequest==request){
+                clearWaiting();
+                if(kind==SETTINGS)showReady("Возврат из настроек. Проверьте разрешение.");
                 else showFailure("Android вернул управление без подтверждения установки. APK сохранён.",true);
             }
         },700);
     }
-    @Override protected void onPause(){resumed=false;super.onPause();}
-    @Override protected void onSaveInstanceState(Bundle out){super.onSaveInstanceState(out);out.putInt("waiting",waiting);}
+    @Override protected void onPause(){resumed=false;returnGeneration++;super.onPause();}
+    @Override protected void onSaveInstanceState(Bundle out){
+        super.onSaveInstanceState(out);
+        out.putInt("waiting",waiting);out.putInt("waitingRequest",waitingRequest);out.putInt("nextRequest",nextRequest);
+    }
+    private void clearWaiting(){waiting=0;waitingRequest=0;returnGeneration++;}
+    private int beginRequest(int kind)throws RealmUpdater.Problem{
+        if(nextRequest>65534)throw new RealmUpdater.Problem("Слишком много попыток. Откройте обновление заново.");
+        returnGeneration++;waiting=kind;waitingRequest=nextRequest++;
+        return waitingRequest;
+    }
     private boolean live(){return !isFinishing()&&!isDestroyed();}
     private void closeDialog(){if(dialog!=null)dialog.dismiss();dialog=null;}
     private void showReady(String detail){
         if(!live())return;
-        closeDialog();waiting=0;
+        closeDialog();clearWaiting();
         boolean permitted=getPackageManager().canRequestPackageInstalls();
         dialog=new AlertDialog.Builder(this).setTitle("Обновление "+release.version)
             .setMessage(detail+(permitted?"\nAndroid попросит подтвердить установку.":"\nРазрешите установку из этого приложения в настройках Android. После возврата нажмите «Установить»."))
             .setNegativeButton("Позже",(d,w)->finish())
             .setPositiveButton(permitted?"Установить":"Открыть настройки",(d,w)->{
-                if(!getPackageManager().canRequestPackageInstalls()){
+                boolean allowedNow=getPackageManager().canRequestPackageInstalls();
+                if(allowedNow!=permitted){
+                    // The button was labelled for a different action; ask again.
+                    showReady("Разрешение изменилось. Подтвердите следующий шаг.");return;
+                }
+                if(!allowedNow){
                     try{
-                        waiting=SETTINGS;
-                        startActivityForResult(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+RealmUpdater.APP)),SETTINGS);
-                    }catch(Exception e){waiting=0;showFailure("Не удалось открыть настройки разрешения.",true);}
+                        int request=beginRequest(SETTINGS);
+                        startActivityForResult(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+RealmUpdater.APP)),request);
+                    }catch(Exception e){clearWaiting();showFailure("Не удалось открыть настройки разрешения.",true);}
                 }else verifyThenLaunch();
             }).setOnCancelListener(d->finish()).show();
     }
     private void showFailure(String detail,boolean retry){
         if(!live())return;
-        closeDialog();waiting=0;
+        closeDialog();clearWaiting();
         AlertDialog.Builder builder=new AlertDialog.Builder(this).setTitle("Установка не завершена").setMessage(detail)
             .setNegativeButton("Вернуться в игру",(d,w)->finish()).setOnCancelListener(d->finish());
         if(retry)builder.setPositiveButton("Повторить",(d,w)->showReady("Скачанный APK будет проверен повторно."));
@@ -118,16 +141,17 @@ public final class UpdateInstallActivity extends Activity {
             }
             if(trusted==null)throw new RealmUpdater.Problem("Системный установщик APK недоступен.");
             install.setComponent(new ComponentName(trusted.activityInfo.packageName,trusted.activityInfo.name));
-            waiting=INSTALL;
-            startActivityForResult(install,INSTALL);
-        }catch(Exception e){waiting=0;showFailure(RealmUpdater.diagnostic(e,"Android Installer"),true);}
+            int request=beginRequest(INSTALL);
+            startActivityForResult(install,request);
+        }catch(Exception e){clearWaiting();showFailure(RealmUpdater.diagnostic(e,"Android Installer"),true);}
     }
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
-        waiting=0;
-        if(request==SETTINGS){
+        if(waiting==0||request!=waitingRequest)return; // Late/foreign results cannot clear a newer request.
+        int kind=waiting;clearWaiting();
+        if(kind==SETTINGS){
             showReady(getPackageManager().canRequestPackageInstalls()?"Разрешение получено.":"Разрешение не предоставлено. Можно повторить или вернуться в игру.");
-        }else if(request==INSTALL){
+        }else if(kind==INSTALL){
             try{
                 long installed=RealmUpdater.code(getPackageManager().getPackageInfo(RealmUpdater.APP,0));
                 if(installed>=release.code){finish();return;}
@@ -135,5 +159,5 @@ public final class UpdateInstallActivity extends Activity {
             showFailure(result==RESULT_CANCELED?"Android отменил или не завершил установку. APK сохранён.":"Android вернул результат "+result+", но новая версия ещё не установлена. APK сохранён.",true);
         }
     }
-    @Override protected void onDestroy(){closeDialog();super.onDestroy();}
+    @Override protected void onDestroy(){resumed=false;returnGeneration++;closeDialog();super.onDestroy();}
 }

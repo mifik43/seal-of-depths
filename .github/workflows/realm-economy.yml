@@ -39,6 +39,7 @@ jobs:
           trap 'rm -rf "$out"' EXIT
           javac -d "$out" unity/Assets/Plugins/Android/RealmUpdater.androidlib/src/main/java/com/sealofdepths/updater/UpdateTransfer.java unity/Tests/AndroidUpdater/UpdateTransferTest.java
           java -cp "$out" com.sealofdepths.updater.UpdateTransferTest
+          python3 unity/Tests/AndroidUpdater/test_install_lifecycle.py
       - name: Server HTTP, persistent NPC ticks and atomic transactions
         working-directory: unity/server
         run: python3 -m unittest -v test_economy.py
