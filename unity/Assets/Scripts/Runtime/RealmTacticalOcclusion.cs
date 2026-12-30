@@ -90,8 +90,16 @@ namespace SealUnity
                 bool occluded=renderer&&renderer.gameObject.activeInHierarchy&&seen.Contains(renderer);
                 if(!renderer){Release(item);remove.Add(pair.Key);continue;}
                 if(item.fallback||item.priorHidden){if(!occluded){Release(item);remove.Add(pair.Key);}continue;}
-                item.alpha=Mathf.MoveTowards(item.alpha,occluded?.16f:1,Mathf.Max(0,dt)*(occluded?9:5));
-                for(int i=0;i<item.transparent.Length;i++){var c=item.colors[i];c.a*=item.alpha;item.transparent[i].SetColor("_BaseColor",c);}
+                float alpha=Mathf.MoveTowards(item.alpha,occluded?.16f:1,Mathf.Max(0,dt)*(occluded?9:5));
+                // TransparentCopy owns these temporary materials exclusively
+                // for this entry; initial copies already retain the original
+                // base color. Do not dirty unchanged shader properties every
+                // tactical frame once the fade has reached its exact target.
+                // Exact comparison preserves every intermediate fade sample.
+                if(alpha!=item.alpha){
+                    item.alpha=alpha;
+                    for(int i=0;i<item.transparent.Length;i++){var c=item.colors[i];c.a*=alpha;item.transparent[i].SetColor("_BaseColor",c);}
+                }
                 if(!occluded&&item.alpha>=.999f){Release(item);remove.Add(pair.Key);}
             }
             foreach(var r in remove)entries.Remove(r);

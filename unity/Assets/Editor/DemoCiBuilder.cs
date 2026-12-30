@@ -394,6 +394,22 @@ namespace SealUnity.Editor
                 view.End(.2f);
                 if(view.Count!=1||!col.enabled||render.sharedMaterial==original||render.sharedMaterial.GetColor("_BaseColor").a>.20f||
                     original.GetColor("_BaseColor")!=originalColor)throw new InvalidOperationException("Camera cutaway mutated collision/real material.");
+                var copy=render.sharedMaterial;var stable=copy.GetColor("_BaseColor");
+                for(int frame=0;frame<60;frame++){
+                    // RealmDetailDensity's quality changes only Renderer.enabled.
+                    if(frame==15)render.enabled=false;if(frame==45)render.enabled=true;
+                    view.Begin();if(!view.Handle(col))throw new InvalidOperationException("Steady camera wall lost.");
+                    view.End(1f/60);
+                    if(render.sharedMaterial!=copy||copy.GetColor("_BaseColor")!=stable||original.GetColor("_BaseColor")!=originalColor||!col.enabled)
+                        throw new InvalidOperationException("Steady cutaway color or material changed.");
+                }
+                view.Begin();view.End(.07f);
+                var recovering=copy.GetColor("_BaseColor");
+                if(Mathf.Abs(recovering.a-originalColor.a*.51f)>.0001f)throw new InvalidOperationException("Cutaway recovery alpha changed.");
+                view.Begin();if(!view.Handle(col))throw new InvalidOperationException("Camera re-entry failed.");
+                view.End(.04f);
+                if(render.sharedMaterial!=copy||Mathf.Abs(copy.GetColor("_BaseColor").a-stable.a)>.0001f)
+                    throw new InvalidOperationException("Camera re-entry did not reverse the fade.");
                 view.Begin();view.End(.3f);
                 if(view.Count!=0||render.sharedMaterial!=original||render.forceRenderingOff||!col.enabled)throw new InvalidOperationException("Camera failed to restore wall on exit.");
                 view.Begin();view.Handle(col);view.End(.1f);view.Reset();
@@ -458,7 +474,7 @@ namespace SealUnity.Editor
 
             string output;
             BuildOptions options = BuildOptions.None;
-            PlayerSettings.bundleVersion = "0.35.0";
+            PlayerSettings.bundleVersion = "0.36.0";
             if (target == BuildTarget.Android)
             {
                 // Unique demo app ID: installing this must not overwrite
@@ -468,7 +484,7 @@ namespace SealUnity.Editor
                 PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
                 PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
                 PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevelAuto;
-                PlayerSettings.Android.bundleVersionCode = 35;
+                PlayerSettings.Android.bundleVersionCode = 36;
                 PlayerSettings.Android.useCustomKeystore = false;
                 EditorUserBuildSettings.buildAppBundle = false;
                 PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
