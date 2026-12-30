@@ -114,7 +114,7 @@ namespace SealUnity
         float visualGaitYaw,visualGaitSign=1;
         float gait,orbit,targetOrbit,cameraDistance=-1,smoothFocusY,focusVelocity,walkBlend,swingDuration=.35f;
         Vector3 horizontalVelocity;Quaternion attackFacing;bool faceAttack;
-        readonly RaycastHit[] cameraHits=new RaycastHit[64];
+        readonly RealmCameraCast cameraHits=new RealmCameraCast();
         readonly RealmTacticalOcclusion cutaway=new RealmTacticalOcclusion();
         public DemoInteractable Target {get;private set;}
         readonly Collider[] gatheringHits=new Collider[64];
@@ -203,12 +203,7 @@ namespace SealUnity
                 var focus=new Vector3(transform.position.x,smoothFocusY,transform.position.z);
                 var desired=transform.position+offset;var delta=desired-focus;
                 float distance=delta.magnitude;
-                int count=Physics.SphereCastNonAlloc(focus,.22f,delta.normalized,cameraHits,distance,~0,QueryTriggerInteraction.Ignore);
-                for(int i=0;i<count;i++){var hit=cameraHits[i];
-                    if(hit.collider.transform.IsChildOf(transform)||hit.collider.GetComponentInParent<DemoEnemy>()||hit.collider.GetComponentInParent<DemoInteractable>())continue;
-                    if(cutaway.Handle(hit.collider))continue;
-                    distance=Mathf.Min(distance,Mathf.Max(.30f,hit.distance-.12f));
-                }
+                distance=cameraHits.Resolve(focus,delta.normalized,distance,transform,cutaway);
                 // Move inward immediately to avoid walls; ease outward so
                 // the view does not snap while passing successive columns.
                 cameraDistance=cameraDistance<0||distance<cameraDistance?distance:Mathf.MoveTowards(cameraDistance,distance,Time.deltaTime*9);

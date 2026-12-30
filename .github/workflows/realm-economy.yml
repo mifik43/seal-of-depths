@@ -30,6 +30,7 @@ jobs:
           dotnet run --project unity/Tests/AndroidUpdater/BridgeTests.csproj -c Release
           dotnet run --project unity/Tests/Sight/SightSmoke.csproj -c Release
           dotnet run --project unity/Tests/Cutaway/CutawaySmoke.csproj -c Release
+          dotnet run --project unity/Tests/CameraCast/CameraCastSmoke.csproj -c Release
       - name: Android resumable update transfer and cancellation
         shell: bash
         run: |
