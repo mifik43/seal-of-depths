@@ -78,6 +78,12 @@ with Image.open(textures/"portrait_iris_albedo.png") as im:
     check(r.getpixel((128,128))<50 and r.getpixel((240,128))<r.getpixel((210,128))-20,"iris pupil/limbal pigment contrast")
     check(r.getextrema()[1]-r.getextrema()[0]>150,"non-flat original iris pigment")
     im.load()
+with Image.open(textures/"imperial_campaign_embroidery.png") as im:
+    check(im.size==(512,512) and im.mode=="RGB","compact original campaign embroidery atlas")
+    rgb=list(im.getdata());gold_count=sum(r>95 and r>g+15 and g>b+15 for r,g,b in rgb)
+    check(1000<gold_count<20000,"restrained actual gold-thread ornament on navy wool")
+    plain=im.crop((20,20,245,210))
+    check(all(r<65 and b>g>r for r,g,b in plain.getdata()),"plain torso textile island has no hem ornament")
 for n in ["sky_day","foliage-broadleaf","foliage-pine"]:
     with Image.open(textures/f"{n}.png") as im:
         check(im.mode=="RGBA" if n.startswith("foliage") else im.mode=="RGB",n)

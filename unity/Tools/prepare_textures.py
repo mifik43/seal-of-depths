@@ -32,6 +32,8 @@ from build_portrait_hair_detail import generate as generate_portrait_hair_detail
 generate_portrait_hair_detail(out)
 from build_portrait_iris import generate as generate_portrait_iris
 generate_portrait_iris(out)
+from build_campaign_embroidery import generate as generate_campaign_embroidery
+generate_campaign_embroidery(out)
 # The province has actual short grass, not the forest-floor leaf scatter.
 # Reuse the repository's existing ambientCG Ground037 maps (MATERIALS-CC0.md).
 save_rgb(Image.open(src/"terrain-grass.webp").resize((512,512),Image.Resampling.LANCZOS),out/"province_meadow_albedo.png")

@@ -15,6 +15,29 @@ namespace SealUnity.Editor
         static bool EqualWeight(BoneWeight a,BoneWeight b)=>
             a.boneIndex0==b.boneIndex0&&a.boneIndex1==b.boneIndex1&&a.boneIndex2==b.boneIndex2&&a.boneIndex3==b.boneIndex3&&
             Mathf.Abs(a.weight0-b.weight0)<.00001f&&Mathf.Abs(a.weight1-b.weight1)<.00001f&&Mathf.Abs(a.weight2-b.weight2)<.00001f&&Mathf.Abs(a.weight3-b.weight3)<.00001f;
+        readonly struct Triangle
+        {
+            public readonly Vector3 A,B,C,Min,Max;
+            public Triangle(Vector3 a,Vector3 b,Vector3 c){A=a;B=b;C=c;
+                Min=new Vector3(Mathf.Min(a.x,Mathf.Min(b.x,c.x)),Mathf.Min(a.y,Mathf.Min(b.y,c.y)),Mathf.Min(a.z,Mathf.Min(b.z,c.z)));
+                Max=new Vector3(Mathf.Max(a.x,Mathf.Max(b.x,c.x)),Mathf.Max(a.y,Mathf.Max(b.y,c.y)),Mathf.Max(a.z,Mathf.Max(b.z,c.z)));}
+        }
+        static float Dot(Vector3 a,Vector3 b)=>a.x*b.x+a.y*b.y+a.z*b.z;
+        // Interior segment/triangle crossing, with a small tolerance for
+        // merely touching seams. No game colliders or physics scene needed.
+        static bool Crosses(Vector3 from,Vector3 to,Triangle t){
+            Vector3 d=to-from,e1=t.B-t.A,e2=t.C-t.A,h=Vector3.Cross(d,e2);
+            float det=Dot(e1,h);if(Mathf.Abs(det)<1e-10f)return false;
+            float inv=1/det;Vector3 q=from-t.A;float u=Dot(q,h)*inv;
+            if(u<=.00001f||u>=.99999f)return false;
+            Vector3 r=Vector3.Cross(q,e1);float v=Dot(d,r)*inv;
+            if(v<=.00001f||u+v>=.99999f)return false;
+            float s=Dot(e2,r)*inv;return s>.00001f&&s<.99999f;
+        }
+        static bool Overlap(Triangle a,Triangle b){
+            if(a.Max.x<b.Min.x||a.Min.x>b.Max.x||a.Max.y<b.Min.y||a.Min.y>b.Max.y||a.Max.z<b.Min.z||a.Min.z>b.Max.z)return false;
+            return Crosses(a.A,a.B,b)||Crosses(a.B,a.C,b)||Crosses(a.C,a.A,b)||Crosses(b.A,b.B,a)||Crosses(b.B,b.C,a)||Crosses(b.C,b.A,a);
+        }
         public static void Verify(RealmVisualAvatar actor)
         {
             var skin=actor.BodyRenderer;var m=skin.sharedMesh;var v=m.vertices;var w=m.boneWeights;
@@ -55,6 +78,31 @@ namespace SealUnity.Editor
                 panels.Add(panel);
             }
             Check(panels.Count==2,"exact two lined split coattails");
+            bool campaign=skin.sharedMaterials[0].name=="Imperial campaign embroidery";
+            var clothTriangles=new List<int>();var legTriangles=new List<int>();
+            if(campaign){
+                // The selected campaign outfit uses the existing nine slots,
+                // same skeleton, and a single compact embroidery atlas only.
+                Check(actor.BodyTriangleCount<=4398,"campaign art stays within original civilian triangle budget");
+                var atlas=Resources.Load<Texture2D>("Textures/imperial_campaign_embroidery");
+                Check(atlas&&atlas.width==512&&atlas.height==512,"actual imported campaign embroidery atlas");
+                for(int i=0;i<skin.sharedMaterials.Length;i++){
+                    bool bound=skin.sharedMaterials[i].GetTexture("_BaseMap")==atlas;
+                    Check(bound==(i==0),"atlas only on wool coat, not skin/leather/waistcoat");
+                }
+                Check(skin.sharedMaterials[1].name=="Woven campaign breeches"&&skin.sharedMaterials[5].name=="Woven ivory waistcoat","woven cream textiles rather than plaster");
+                var panelRoots=new HashSet<int>();foreach(var panel in panels)panelRoots.Add(Find(parent,panel[0]));
+                var legs=new HashSet<int>();foreach(var pair in components){
+                    if(panelRoots.Contains(pair.Key))continue;
+                    float low=float.PositiveInfinity,high=float.NegativeInfinity;foreach(int i in pair.Value){low=Mathf.Min(low,v[i].y);high=Mathf.Max(high,v[i].y);}
+                    if(low<.45f&&high<=.871f)legs.Add(pair.Key);
+                }
+                foreach(var t in tris)for(int j=0;j<t.Length;j+=3){
+                    int root=Find(parent,t[j]);var destination=panelRoots.Contains(root)?clothTriangles:legs.Contains(root)?legTriangles:null;
+                    if(destination!=null){destination.Add(t[j]);destination.Add(t[j+1]);destination.Add(t[j+2]);}
+                }
+                Check(clothTriangles.Count==664*3&&legTriangles.Count>=800*3,"actual coat and leg/boot triangles for crossing test");
+            }
             var baked=new Mesh();
             void PoseCheck(){
                 skin.BakeMesh(baked);var p=baked.vertices;Check(p.Length==v.Length,"baked skin topology");
@@ -65,6 +113,13 @@ namespace SealUnity.Editor
                     }
                 }
             }
+            void CrossingCheck(){
+                if(!campaign)return;
+                var verts=baked.vertices;var cloth=new Triangle[clothTriangles.Count/3];var legs=new Triangle[legTriangles.Count/3];
+                for(int i=0;i<cloth.Length;i++)cloth[i]=new Triangle(verts[clothTriangles[i*3]],verts[clothTriangles[i*3+1]],verts[clothTriangles[i*3+2]]);
+                for(int i=0;i<legs.Length;i++)legs[i]=new Triangle(verts[legTriangles[i*3]],verts[legTriangles[i*3+1]],verts[legTriangles[i*3+2]]);
+                foreach(var a in cloth)foreach(var b in legs)Check(!Overlap(a,b),"campaign tailored skirt intersects actual animated leg/boot");
+            }
             try{
                 for(int i=0;i<8;i++){
                     float phase=i*Mathf.PI/4;actor.PoseLocomotion(i*.13f,phase,1,true,0,false,false,5.5f);PoseCheck();
@@ -72,6 +127,17 @@ namespace SealUnity.Editor
                 actor.Pose(0,0,false,true);PoseCheck();
                 actor.Pose(28,.4f,true,false);PoseCheck();
                 actor.PoseLocomotion(1,2.4f,.8f,false,0,false,false,1.5f);actor.PoseClassAttack(RealmClass.Warrior,.48f,false,false);PoseCheck();
+                if(campaign){
+                    actor.Pose(0,0,false,false);PoseCheck();CrossingCheck();
+                    foreach(float speed in new[]{1.5f,3.3f,6f})foreach(float direction in new[]{-1f,1f})for(int i=0;i<16;i++){
+                        actor.PoseLocomotion(i*.13f,i*Mathf.PI/8,1,speed>4,0,false,false,speed,0,direction);PoseCheck();CrossingCheck();
+                    }
+                    actor.Pose(0,0,false,true);PoseCheck();CrossingCheck();
+                    actor.Pose(28,.4f,true,false);PoseCheck();CrossingCheck();
+                    foreach(RealmClass cls in Enum.GetValues(typeof(RealmClass))){
+                        actor.PoseLocomotion(1,2.4f,.8f,false,0,false,false,1.5f);actor.PoseClassAttack(cls,.48f,false,false);PoseCheck();CrossingCheck();
+                    }
+                }
             }finally{
                 UnityEngine.Object.DestroyImmediate(baked);actor.Pose(0,0,false,false);
             }

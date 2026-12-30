@@ -52,7 +52,7 @@ namespace SealUnity
         Style bodyStyle;
         const float HeadHeight=.306f;
         static readonly Dictionary<int, Material[]> cachedMaterials = new Dictionary<int, Material[]>();
-        static Texture2D weave;
+        static Texture2D weave,campaignCoatDetail;
 
         static Vector3 V(float x,float y,float z)=>new Vector3(x,y,z);
         static Vector2 UV(float x,float y)=>new Vector2(x,y);
@@ -280,15 +280,34 @@ namespace SealUnity
                 }
                 return result;
             }
-            var coat=armored?p.imperialRed:style==Style.Scholar?p.imperialTeal:style==Style.Artisan?p.leather:style==Style.Veteran?p.imperialRed:p.uniformBlue;
-            Color wool=coat.GetColor("_BaseColor");
-            var lining=armored?p.uniformBlue:style==Style.Scholar?p.imperialGold:style==Style.Artisan?p.imperialTeal:p.imperialRed;
-            Color liningColor=lining.GetColor("_BaseColor");
-            var materials=new[]{
-                cloth(coat,wool,"Tailored wool"),cloth(p.uniformBlue,wool*.48f,"Dark woven trousers"),
-                p.leather,p.imperialGold,p.steel,p.ivory,p.dark,
-                cloth(lining,liningColor*.77f,"Velvet facing and lining"),PortraitMaterial(p,style,"PortraitSkin")
-            };
+            Material[] materials;
+            // Construct only the selected outfit's materials: no orphan
+            // copies of the old coat/lining when the campaign variant loads.
+            // Untouched armour and other professions keep their prior slots.
+            if(style==Style.Adventurer&&!armored){
+                var navy=cloth(p.uniformBlue,new Color(.10f,.15f,.23f),"Imperial campaign embroidery");
+                if(!campaignCoatDetail)campaignCoatDetail=Resources.Load<Texture2D>("Textures/imperial_campaign_embroidery");
+                if(campaignCoatDetail){navy.SetTexture("_BaseMap",campaignCoatDetail);navy.SetColor("_BaseColor",Color.white);}
+                navy.SetFloat("_BumpScale",.38f);navy.SetFloat("_Smoothness",.36f);
+                var breeches=cloth(p.uniformBlue,new Color(.58f,.52f,.40f),"Woven campaign breeches");
+                var waistcoat=cloth(p.uniformBlue,new Color(.77f,.69f,.53f),"Woven ivory waistcoat");
+                waistcoat.SetTextureScale("_BaseMap",UV(3,3));
+                breeches.SetTextureScale("_BaseMap",UV(2,2));
+                var warm=cloth(p.uniformBlue,new Color(.41f,.30f,.19f),"Warm campaign lining");
+                var hide=new Material(p.leather){name="Dark campaign riding leather",enableInstancing=true};
+                hide.SetColor("_BaseColor",new Color(.056f,.048f,.041f));hide.SetFloat("_Smoothness",.27f);
+                materials=new[]{navy,breeches,hide,p.imperialGold,p.steel,waistcoat,p.dark,warm,PortraitMaterial(p,style,"PortraitSkin")};
+            }else{
+                var coat=armored?p.imperialRed:style==Style.Scholar?p.imperialTeal:style==Style.Artisan?p.leather:style==Style.Veteran?p.imperialRed:p.uniformBlue;
+                Color wool=coat.GetColor("_BaseColor");
+                var lining=armored?p.uniformBlue:style==Style.Scholar?p.imperialGold:style==Style.Artisan?p.imperialTeal:p.imperialRed;
+                Color liningColor=lining.GetColor("_BaseColor");
+                materials=new[]{
+                    cloth(coat,wool,"Tailored wool"),cloth(p.uniformBlue,wool*.48f,"Dark woven trousers"),
+                    p.leather,p.imperialGold,p.steel,p.ivory,p.dark,
+                    cloth(lining,liningColor*.77f,"Velvet facing and lining"),PortraitMaterial(p,style,"PortraitSkin")
+                };
+            }
             cachedMaterials[id]=materials;return materials;
         }
 
@@ -311,24 +330,25 @@ namespace SealUnity
             void Quad(M mat,int a,int b,int c,int d){Tri(mat,a,b,c);Tri(mat,a,c,d);}
             // Closed or open elliptic ring surface. Adjacent rows share mesh
             // vertices; the cuff, elbow and knee really deform together.
-            public void Profile(M mat,Row[] rows,int sides,Func<float,BoneWeight> weight,float fold=0,float start=-Mathf.PI,float end=Mathf.PI,bool reverse=false,float frontHem=0,bool hemShape=false,bool closeCaps=false,Func<float,float,BoneWeight> surfaceWeight=null)
+            public void Profile(M mat,Row[] rows,int sides,Func<float,BoneWeight> weight,float fold=0,float start=-Mathf.PI,float end=Mathf.PI,bool reverse=false,float frontHem=0,bool hemShape=false,bool closeCaps=false,Func<float,float,BoneWeight> surfaceWeight=null,Func<float,float,Vector2> texture=null,Func<int,int,M> panelMaterial=null,Func<int,float,float> sampleAngle=null)
             {
                 int begin=v.Count;
                 for(int r=0;r<rows.Length;r++)
                 for(int j=0;j<=sides;j++)
                 {
-                    var q=rows[r];float u=(float)j/sides,a=Mathf.Lerp(start,end,u);
+                    var q=rows[r];float u=(float)j/sides,a=sampleAngle==null?Mathf.Lerp(start,end,u):sampleAngle(r,u);
                     float rip=1+fold*(Mathf.Sin(a*7+q.y*11)+.34f*Mathf.Sin(a*13-q.y*19));
                     float hem=hemShape?frontHem*Mathf.Cos(a)*(rows.Length==2?1:1-(float)r/(rows.Length-1)):0;
                     var pt=V(q.cx+Mathf.Sin(a)*q.x*rip,q.y+hem,q.cz+Mathf.Cos(a)*q.z*rip);
-                    Point(pt,UV(u,q.y*2),surfaceWeight==null?weight(q.y):surfaceWeight(q.y,a));
+                    Point(pt,texture==null?UV(u,q.y*2):texture(u,q.y),surfaceWeight==null?weight(q.y):surfaceWeight(q.y,a));
                 }
                 for(int r=0;r<rows.Length-1;r++)for(int j=0;j<sides;j++)
                 {
                     int a=begin+r*(sides+1)+j,b=a+1,c=a+sides+1,d=c+1;
                     // At +Z, increasing angle points +X and height +Y.
                     // Order faces outward; lining uses reversed triangles.
-                    if(!reverse)Quad(mat,a,b,d,c);else Quad(mat,a,c,d,b);
+                    M part=panelMaterial==null?mat:panelMaterial(r,j);
+                    if(!reverse)Quad(part,a,b,d,c);else Quad(part,a,c,d,b);
                 }
                 if(closeCaps&&Mathf.Abs(end-start)>6.2f){
                     for(int cap=0;cap<2;cap++){
@@ -343,13 +363,19 @@ namespace SealUnity
             // shape and weights. The narrow gilded welt is the actual
             // bevel between cloth and lining, not a separately floating,
             // differently weighted strip.
-            public void LinedPanel(Row[] rows,int sides,Func<float,BoneWeight> weight,float fold,float start,float end,float frontHem)
+            public void LinedPanel(Row[] rows,int sides,Func<float,BoneWeight> weight,float fold,float start,float end,float frontHem,bool campaign=false,int side=1)
             {
                 const float thickness=.006f;
                 int first=v.Count,stride=sides+1,count=rows.Length*stride;
                 Vector3 Sample(int r,int j,bool inner){
                     var q=rows[r];float u=(float)j/sides,a=Mathf.Lerp(start,end,u);
-                    float rip=1+fold*(Mathf.Sin(a*7+q.y*11)+.34f*Mathf.Sin(a*13-q.y*19));
+                    if(campaign){
+                        float flare=1-Ease(.82f,.94f,q.y);
+                        float lower=1-Ease(.57f,.72f,q.y);
+                        float front=Mathf.Lerp(.87f,1.20f,flare)-.30f*lower,back=Mathf.Lerp(.12f,1.10f,flare)-.11f*lower;
+                        a=side>0?Mathf.Lerp(front,Mathf.PI-back,u):Mathf.Lerp(-Mathf.PI+back,-front,u);
+                    }
+                    float rip=campaign?1+fold*(.75f*Mathf.Sin(u*Mathf.PI*4.4f+q.y*6)+.25f*Mathf.Sin(u*Mathf.PI*8.2f-q.y*9)):1+fold*(Mathf.Sin(a*7+q.y*11)+.34f*Mathf.Sin(a*13-q.y*19));
                     float hem=frontHem*Mathf.Cos(a)*(1-(float)r/(rows.Length-1));
                     float inset=inner?thickness:0;
                     return V(q.cx+Mathf.Sin(a)*(q.x-inset)*rip,q.y+hem+inset,q.cz+Mathf.Cos(a)*(q.z-inset)*rip);
@@ -358,7 +384,8 @@ namespace SealUnity
                 for(int r=0;r<rows.Length;r++)
                 for(int j=0;j<=sides;j++){
                     bool inner=layer!=0;float y=rows[r].y;
-                    Point(Sample(r,j,inner),UV((float)j/sides,y*2),weight(y));
+                    Vector2 tex=campaign&&!inner?UV(.05f+.90f*j/sides,.055f+.40f*r/(rows.Length-1)):UV((float)j/sides,y*2);
+                    Point(Sample(r,j,inner),tex,weight(y));
                 }
                 for(int r=0;r<rows.Length-1;r++)
                 for(int j=0;j<sides;j++){
@@ -444,7 +471,8 @@ namespace SealUnity
 
         Mesh MakeBody(bool armored,Style style)
         {
-            var d=new Draft();
+            var d=new Draft();bool campaign=style==Style.Adventurer&&!armored;
+            Vector2 Plain(float u,float y)=>UV(.04f+.43f*u,.57f+.38f*Mathf.InverseLerp(.80f,1.51f,y));
             BoneWeight Torso(float y)=>Blend(B.Pelvis,B.Spine,Ease(.87f,1.12f,y));
             // Fitted waist, chest volume, shoulder slope and high collar.
             var chest=new[]{
@@ -454,7 +482,16 @@ namespace SealUnity
                 R(1.385f,.191f,.107f),R(1.43f,.145f,.086f),
                 R(1.46f,.079f,.065f),R(1.475f,.065f,.061f)
             };
-            d.Profile(M.Coat,chest,18,Torso,.046f);
+            if(campaign){
+                // The center front is real fitted waistcoat, sharing the
+                // torso ring rather than a flat rectangle over the chest.
+                float Angle(int row,float u){
+                    float f=chest[row].y;float open=.31f+.24f*Ease(1.02f,1.32f,f)-.22f*Ease(1.34f,1.475f,f);
+                    float q=(u-.5f)*2,sign=q<0?-1:1;q=Mathf.Abs(q);
+                    return sign*(q<=2f/9?Mathf.Lerp(0,open,q/(2f/9)):Mathf.Lerp(open,Mathf.PI,(q-2f/9)/(7f/9)));
+                }
+                d.Profile(M.Coat,chest,18,Torso,.027f,texture:Plain,panelMaterial:(r,j)=>j>=7&&j<=10?(chest[r].y<.93f?M.Trousers:M.Ivory):M.Coat,sampleAngle:Angle);
+            }else d.Profile(M.Coat,chest,18,Torso,.046f);
             // Split, lined long coat: two independently weighted curved
             // skirts with asymmetric hem. The inner cloth is genuine volume.
             foreach(int side in new[]{-1,1})
@@ -466,7 +503,16 @@ namespace SealUnity
                 float HemY(float y)=>y+hemRise*(1-Ease(.45f,.86f,y));
                 var hem=new[]{R(.43f,.280f,.189f,0,-.014f),R(.48f,.278f,.187f,0,-.013f),R(.58f,.273f,.184f),R(.71f,.262f,.177f),R(.83f,.252f,.170f),R(.885f,.231f,.154f),R(.94f,.180f,.132f)};
                 for(int i=0;i<hem.Length;i++)hem[i].y=HemY(hem[i].y);
-                d.LinedPanel(hem,11,Tail,.078f,start,end,.075f);
+                if(campaign){
+                    // Split riding skirt: cut away the lower front and back
+                    // around the leg swing; on the side the long fabric still
+                    // hangs to the knee, with close waist and larger clearance.
+                    for(int i=0;i<hem.Length;i++){
+                        float flare=1-Ease(.76f,.93f,hem[i].y);
+                        hem[i].x+=.060f*flare;hem[i].z+=.035f*flare;
+                    }
+                    d.LinedPanel(hem,11,Tail,.035f,start,end,.040f,true,side);
+                }else d.LinedPanel(hem,11,Tail,.078f,start,end,.075f);
             }
             // Standing velvet collar with thin gilt crest, open at the throat.
             d.Profile(M.Skin,new[]{R(1.465f,.058f,.055f),R(1.50f,.064f,.059f),R(1.515f,.062f,.057f)},12,_=>Weight(B.Neck));
@@ -477,16 +523,23 @@ namespace SealUnity
             foreach(int side in new[]{-1,1})
             {
                 var seam=new[]{V(side*.035f,1.065f,.139f),V(side*.072f,1.15f,.149f),V(side*.092f,1.25f,.149f),V(side*.104f,1.35f,.132f),V(side*.060f,1.445f,.084f)};
-                d.Ribbon(M.Accent,seam,new[]{.025f,.045f,.058f,.062f,.022f},Torso,Vector3.right);
-                var edge=new Vector3[seam.Length];for(int i=0;i<edge.Length;i++)edge[i]=seam[i]+V(side*.028f,0,.004f);
-                d.Ribbon(M.Gold,edge,new[]{.007f,.007f,.007f,.007f,.005f},Torso,Vector3.right);
-                for(int i=0;i<4;i++)d.Disc(M.Gold,V(side*.050f,1.055f+i*.077f,.154f),.012f,.012f,.007f,Torso(1.055f+i*.077f),6);
+                if(campaign){
+                    // Tailored edge follows the actual curved coat/waistcoat
+                    // transition, not the broad floating contrasting panels.
+                    seam=new[]{V(side*.053f,1.065f,.115f),V(side*.080f,1.15f,.126f),V(side*.100f,1.25f,.131f),V(side*.102f,1.35f,.111f),V(side*.034f,1.445f,.081f)};
+                    d.Ribbon(M.Gold,seam,new[]{.006f,.009f,.009f,.008f,.005f},Torso,Vector3.right);
+                }else{
+                    d.Ribbon(M.Accent,seam,new[]{.025f,.045f,.058f,.062f,.022f},Torso,Vector3.right);
+                    var edge=new Vector3[seam.Length];for(int i=0;i<edge.Length;i++)edge[i]=seam[i]+V(side*.028f,0,.004f);
+                    d.Ribbon(M.Gold,edge,new[]{.007f,.007f,.007f,.007f,.005f},Torso,Vector3.right);
+                }
+                for(int i=0;i<4;i++)d.Disc(M.Gold,V(side*(campaign?.034f:.050f),1.055f+i*.077f,campaign?new[]{.117f,.136f,.138f,.131f}[i]:.154f),campaign?.0075f:.012f,campaign?.0085f:.012f,campaign?.0035f:.007f,Torso(1.055f+i*.077f),6);
             }
             d.Profile(M.Leather,new[]{R(.925f,.189f,.147f),R(.936f,.192f,.148f),R(.984f,.189f,.145f),R(.994f,.185f,.141f)},16,Torso);
             d.Disc(M.Gold,V(0,.959f,.155f),.044f,.027f,.009f,Torso(.959f),12);
             d.Disc(M.Dark,V(0,.959f,.166f),.027f,.014f,.004f,Torso(.959f),10);
-            BuildLimb(d,-1,armored);
-            BuildLimb(d,1,armored);
+            BuildLimb(d,-1,armored,campaign);
+            BuildLimb(d,1,armored,campaign);
             if(armored)
             {
                 // Shaped segmented cuirass. Extra material follows the body
@@ -524,7 +577,7 @@ namespace SealUnity
             return d.Finish(armored?"Imperial weighted armour":"Imperial weighted frock coat",bind,style);
         }
 
-        void BuildLimb(Draft d,int side,bool armored)
+        void BuildLimb(Draft d,int side,bool armored,bool campaign)
         {
             B upper=side<0?B.LArm:B.RArm,fore=side<0?B.LElbow:B.RElbow,hand=side<0?B.LHand:B.RHand;
             B thigh=side<0?B.LHip:B.RHip,shin=side<0?B.LKnee:B.RKnee,foot=side<0?B.LFoot:B.RFoot;
@@ -542,9 +595,10 @@ namespace SealUnity
                 float torso=Ease(1.19f,1.43f,y)*(.30f+.65f*medial);
                 return Blend(upper,B.Spine,torso);
             }
-            d.Profile(M.Coat,new[]{R(.826f,.032f,.037f,sx+side*.023f,.015f),R(.87f,.041f,.043f,sx+side*.023f,.016f),R(.96f,.051f,.052f,sx+side*.022f,.016f),R(1.015f,.052f,.055f,sx+side*.020f,.017f),R(1.045f,.055f,.054f,sx+side*.019f,.014f),R(1.075f,.051f,.052f,sx+side*.018f,.012f),R(1.10f,.054f,.054f,sx+side*.016f,.009f),R(1.15f,.060f,.061f,sx+side*.014f,.008f),R(1.22f,.066f,.065f,sx+side*.010f,.005f),R(1.30f,.072f,.069f,sx,0),R(1.365f,.066f,.061f,sx-side*.014f,0),R(1.409f,.049f,.049f,sx-side*.040f,0),R(1.435f,.032f,.034f,sx-side*.067f,0)},12,Arm,.058f,closeCaps:true,surfaceWeight:Shoulder);
+            Vector2 Plain(float u,float y)=>UV(.53f+.43f*u,.57f+.38f*Mathf.InverseLerp(.80f,1.51f,y));
+            d.Profile(M.Coat,new[]{R(.826f,.032f,.037f,sx+side*.023f,.015f),R(.87f,.041f,.043f,sx+side*.023f,.016f),R(.96f,.051f,.052f,sx+side*.022f,.016f),R(1.015f,.052f,.055f,sx+side*.020f,.017f),R(1.045f,.055f,.054f,sx+side*.019f,.014f),R(1.075f,.051f,.052f,sx+side*.018f,.012f),R(1.10f,.054f,.054f,sx+side*.016f,.009f),R(1.15f,.060f,.061f,sx+side*.014f,.008f),R(1.22f,.066f,.065f,sx+side*.010f,.005f),R(1.30f,.072f,.069f,sx,0),R(1.365f,.066f,.061f,sx-side*.014f,0),R(1.409f,.049f,.049f,sx-side*.040f,0),R(1.435f,.032f,.034f,sx-side*.067f,0)},12,Arm,campaign?.032f:.058f,closeCaps:true,surfaceWeight:Shoulder,texture:campaign?Plain:null);
             // Layered cuffs and leather wrist, fitted to the deforming arm.
-            d.Profile(M.Accent,new[]{R(.829f,.036f,.041f,sx+side*.023f,.014f),R(.842f,.041f,.045f,sx+side*.023f,.014f),R(.887f,.048f,.051f,sx+side*.021f,.014f),R(.901f,.048f,.051f,sx+side*.021f,.014f)},10,_=>Weight(fore));
+            d.Profile(campaign?M.Leather:M.Accent,new[]{R(.829f,.036f,.041f,sx+side*.023f,.014f),R(.842f,.041f,.045f,sx+side*.023f,.014f),R(.887f,.048f,.051f,sx+side*.021f,.014f),R(.901f,.048f,.051f,sx+side*.021f,.014f)},10,_=>Weight(fore));
             foreach(float y in new[]{.837f,.892f})
                 d.Profile(M.Gold,new[]{R(y,y<.86f?.044f:.052f,y<.86f?.047f:.055f,sx+side*.023f,.014f),R(y+.005f,y<.86f?.043f:.051f,y<.86f?.046f:.054f,sx+side*.023f,.014f)},10,_=>Weight(fore));
             // Anatomical glove: a shallow palm, four individually visible
@@ -579,8 +633,8 @@ namespace SealUnity
                 d.Profile(M.Steel,new[]{R(1.29f,.078f,.077f,sx,0),R(1.325f,.090f,.079f,sx-side*.002f,0),R(1.363f,.091f,.074f,sx-side*.012f,0),R(1.405f,.064f,.056f,sx-side*.026f,0),R(1.43f,.024f,.026f,sx-side*.048f,0)},10,_=>Weight(upper),closeCaps:true);
                 d.Profile(M.Gold,new[]{R(1.316f,.090f,.081f,sx,0),R(1.326f,.092f,.082f,sx-side*.003f,0)},10,_=>Weight(upper));
             }else{
-                d.Profile(M.Accent,new[]{R(1.285f,.075f,.073f,sx,0),R(1.305f,.077f,.074f,sx,0),R(1.329f,.077f,.073f,sx-side*.004f,0)},12,Arm,.041f,surfaceWeight:Shoulder);
-                d.Profile(M.Gold,new[]{R(1.296f,.079f,.076f,sx,0),R(1.302f,.078f,.075f,sx,0)},12,Arm,.041f,surfaceWeight:Shoulder);
+                if(!campaign)d.Profile(M.Accent,new[]{R(1.285f,.075f,.073f,sx,0),R(1.305f,.077f,.074f,sx,0),R(1.329f,.077f,.073f,sx-side*.004f,0)},12,Arm,.041f,surfaceWeight:Shoulder);
+                if(!campaign)d.Profile(M.Gold,new[]{R(1.296f,.079f,.076f,sx,0),R(1.302f,.078f,.075f,sx,0)},12,Arm,.041f,surfaceWeight:Shoulder);
             }
         }
 
