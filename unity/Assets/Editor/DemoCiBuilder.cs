@@ -435,8 +435,19 @@ namespace SealUnity.Editor
                 for(int i=0;i<max;i++)if((night||h==RealmLocalWildlife.Habitat.Cavern)&&RealmLocalWildlife.Kind(h,night,i)==RealmLocalWildlife.Species.Rabbit)throw new InvalidOperationException("Wildlife habitat mismatch.");
             }
             foreach(RealmLocalWildlife.Species type in System.Enum.GetValues(typeof(RealmLocalWildlife.Species))){
-                if(RealmLocalWildlife.Crushable(type,true,.04f,.12f,.10f)!=(type==RealmLocalWildlife.Species.Roach)||RealmLocalWildlife.Crushable(type,false,.04f,.12f,.10f))throw new InvalidOperationException("Ground insect-only interaction failed.");
+                if(RealmLocalWildlife.Crushable(type,true,.04f,.12f,.10f,1f/60)!=(type==RealmLocalWildlife.Species.Roach)||RealmLocalWildlife.Crushable(type,false,.04f,.12f,.10f,1f/60))throw new InvalidOperationException("Ground insect-only interaction failed.");
             }
+            foreach(int fps in new[]{30,60,90,120,240}){
+                float elapsed=1f/fps;
+                if(!RealmLocalWildlife.Crushable(RealmLocalWildlife.Species.Roach,true,elapsed,.12f,.1f,elapsed)
+                    ||RealmLocalWildlife.Crushable(RealmLocalWildlife.Species.Roach,true,.5f*elapsed,.12f,.1f,elapsed))
+                    throw new InvalidOperationException("Ground insect footfall depends on display refresh rate.");
+            }
+            if(!RealmLocalWildlife.Crushable(RealmLocalWildlife.Species.Roach,true,.08f,.12f,.1f,.2f)
+                ||RealmLocalWildlife.Crushable(RealmLocalWildlife.Species.Roach,true,.04f,.12f,.1f,.2f)
+                ||RealmLocalWildlife.Crushable(RealmLocalWildlife.Species.Roach,true,.04f,.12f,.1f,0)
+                ||RealmLocalWildlife.Crushable(RealmLocalWildlife.Species.Roach,true,5f,.12f,.1f,1f/60))
+                throw new InvalidOperationException("Ground insect footfall ignored movement timestep or relocation.");
             // Unity's actual vectors/quaternions must preserve the same
             // threat geometry used by the source-linked host Tick probe.
             foreach(float yaw in new[]{0f,47f,180f,271f}){
@@ -486,7 +497,7 @@ namespace SealUnity.Editor
 
             string output;
             BuildOptions options = BuildOptions.None;
-            PlayerSettings.bundleVersion = "0.40.0";
+            PlayerSettings.bundleVersion = "0.41.0";
             if (target == BuildTarget.Android)
             {
                 // Unique demo app ID: installing this must not overwrite
@@ -496,7 +507,7 @@ namespace SealUnity.Editor
                 PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
                 PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
                 PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevelAuto;
-                PlayerSettings.Android.bundleVersionCode = 40;
+                PlayerSettings.Android.bundleVersionCode = 41;
                 PlayerSettings.Android.useCustomKeystore = false;
                 EditorUserBuildSettings.buildAppBundle = false;
                 PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;

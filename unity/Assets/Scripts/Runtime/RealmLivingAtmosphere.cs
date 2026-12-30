@@ -125,11 +125,18 @@ namespace SealUnity
             return MeshFrom("Continuous billowing cloud",v,t);
         }
         static Mesh MeshFrom(string label,List<Vector3> v,List<int> t){var m=new Mesh{name=label};m.SetVertices(v);var uv=new List<Vector2>();foreach(var q in v)uv.Add(new Vector2(q.x+.5f,q.z+.5f));m.SetUVs(0,uv);m.SetTriangles(t,0);m.RecalculateNormals();m.RecalculateBounds();return m;}
+        // Sample actual player movement after every MonoBehaviour.Update,
+        // so the displacement and its elapsed frame time refer to the same
+        // frame even when display refresh varies. Enter's manual Update
+        // refreshes only the visuals; wildlife has one Tick per frame.
+        void LateUpdate(){
+            if(!game||game.Economy==null)return;
+            ground?.Tick(surface,water,IsNight);
+        }
         void Update(){
             if(!game||game.Economy==null)return;
             long time=game.Economy.GameMinutes;
             if(game.Hero)lanterns?.Tick(game.Hero.transform.position,surface,Daylight(time),RealmEnvironmentArt.Quality,Time.deltaTime,Time.time);
-            ground?.Tick(surface,water,IsNight);
             if(weather&&game.Hero){
                 var pos=game.Hero.transform.position;
                 // World-relative wind; center follows only when crossing a

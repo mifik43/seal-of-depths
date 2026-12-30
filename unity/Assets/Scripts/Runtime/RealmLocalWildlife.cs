@@ -25,8 +25,17 @@ namespace SealUnity
              :habitat==Habitat.Meadow?(index%3!=1?Species.Rabbit:Species.Mouse)
              :(index%3==0?Species.Rabbit:index%3==1?Species.Mouse:Species.Roach);
         public static float AlertRadius(Species type)=>type==Species.Rabbit?4.6f:type==Species.Mouse?2.1f:1.05f;
-        public static bool Crushable(Species type,bool grounded,float heroTravel,float distance,float vertical)
-            =>type==Species.Roach&&grounded&&heroTravel>.015f&&distance<.28f&&Mathf.Abs(vertical)<.23f;
+        public static bool Crushable(Species type,bool grounded,float heroTravel,float distance,float vertical,float elapsed)
+        {
+            // Preserve the original 1.5cm threshold at 60Hz (~.9m/s).
+            // Match FirstPersonHero's movement timestep cap, not the wildlife
+            // animation's .05s cap. A paused or missing sample cannot stomp.
+            // More than a metre in one sample is a relocation, not a local
+            // grounded step (max dash .6m plus controller step .35m).
+            return type==Species.Roach&&grounded&&elapsed>0&&!float.IsInfinity(elapsed)
+                &&heroTravel<=1f&&heroTravel>.015f*(Mathf.Min(elapsed,.08f)/(1f/60f))
+                &&distance<.28f&&Mathf.Abs(vertical)<.23f;
+        }
         // A fleeing animal may skirt an obstacle, but must never choose a
         // backward alternative into the approaching player. Keep exactly
         // five probes and use symmetric, outward-facing alternatives.
@@ -49,12 +58,12 @@ namespace SealUnity
         readonly RaycastHit[] hits=new RaycastHit[24];readonly Collider[] overlaps=new Collider[16];
         readonly GameObject root;readonly DemoBootstrap game;readonly DemoPalette palette;
         readonly System.Random random=new System.Random(97420);
-        Vector3 lastHero;float nextSpawn,nextStep,lastStep;Habitat lastBiome;bool lastNight;
+        FirstPersonHero sampledHero;Vector3 lastHero;float nextSpawn,nextStep,lastStep;Habitat lastBiome;bool lastNight;
         public int VisibleCount {get;private set;}
         public RealmLocalWildlife(DemoBootstrap owner,DemoPalette p,Transform parent)
         {
             game=owner;palette=p;root=Geometry.Group("Local noncombat wildlife pool",parent,Vector3.zero);
-            if(game.Hero)lastHero=game.Hero.transform.position;
+            if(game.Hero){sampledHero=game.Hero;lastHero=game.Hero.transform.position;}
         }
         float R(float min,float max)=>min+(float)random.NextDouble()*(max-min);
         // Parametric closed anatomy, not primitive sphere GameObjects.
@@ -187,9 +196,15 @@ namespace SealUnity
         }
         public void Tick(bool surface,bool water,bool night)
         {
-            if(!game||!game.Hero||game.CreationOpen||!root)return;
-            var hero=game.Hero.transform.position;float travel=Vector3.Distance(hero,lastHero);
-            Habitat biome=Biome(game.Area,surface,water||game.InWater);float now=Time.time,dt=Mathf.Min(Time.deltaTime,.05f);
+            if(!game||!game.Hero||!root){sampledHero=null;return;}
+            var hero=game.Hero.transform.position;
+            float travel=sampledHero==game.Hero?Vector3.Distance(hero,lastHero):0;
+            // Sample even when character creation is open, so a relocation
+            // while that UI is active isn't charged to the next active frame.
+            sampledHero=game.Hero;lastHero=hero;
+            if(game.CreationOpen)return;
+            float elapsed=Time.deltaTime;
+            Habitat biome=Biome(game.Area,surface,water||game.InWater);float now=Time.time,dt=Mathf.Min(elapsed,.05f);
             int budget=Budget(biome,RealmEnvironmentArt.Quality,night);VisibleCount=0;
             if(biome!=lastBiome||night!=lastNight){for(int s=0;s<3;s++)for(int i=0;i<PoolSize;i++)if(pool[s,i]!=null){pool[s,i].placed=false;pool[s,i].obj.SetActive(false);}lastBiome=biome;lastNight=night;}
             bool spawn=now>=nextSpawn;if(spawn)nextSpawn=now+.25f;
@@ -209,7 +224,7 @@ namespace SealUnity
                 }
                 float range=Vector3.Distance(hero,c.obj.transform.position);
                 if(range>20||Mathf.Abs(hero.y-c.actual.y)>3.5f){c.placed=false;c.obj.SetActive(false);continue;}
-                if(Crushable(c.type,game.Hero.Body.isGrounded,travel,range,hero.y-c.actual.y)){
+                if(Crushable(c.type,game.Hero.Body.isGrounded,travel,range,hero.y-c.actual.y,elapsed)){
                     // A tiny harmless squash animation; no blood, collection, reward or persistence.
                     c.obj.transform.localScale=new Vector3(1.1f,.12f,1.1f);c.wakeAt=now+15;
                     c.flattenedUntil=now+.35f;VisibleCount++;continue;
@@ -243,7 +258,6 @@ namespace SealUnity
                 for(int j=0;j<2;j++)c.ears[j].localRotation=Quaternion.Euler((fleeing?-24:0)+Mathf.Sin(now*3+j+c.phase)*9,0,j==0?8:-8);
                 VisibleCount++;
             }
-            lastHero=hero;
         }
         public void Dispose()
         {
