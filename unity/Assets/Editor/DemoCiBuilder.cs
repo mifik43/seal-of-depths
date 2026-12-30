@@ -437,7 +437,18 @@ namespace SealUnity.Editor
             foreach(RealmLocalWildlife.Species type in System.Enum.GetValues(typeof(RealmLocalWildlife.Species))){
                 if(RealmLocalWildlife.Crushable(type,true,.04f,.12f,.10f)!=(type==RealmLocalWildlife.Species.Roach)||RealmLocalWildlife.Crushable(type,false,.04f,.12f,.10f))throw new InvalidOperationException("Ground insect-only interaction failed.");
             }
-            Debug.Log("Native view safety and wildlife smoke: oversized mesh guard, district bounds, mobile pool and habitat/footfall policy.");
+            // Unity's actual vectors/quaternions must preserve the same
+            // threat geometry used by the source-linked host Tick probe.
+            foreach(float yaw in new[]{0f,47f,180f,271f}){
+                var away=Quaternion.Euler(0,yaw,0)*Vector3.forward;var from=away*2;
+                for(int attempt=0;attempt<5;attempt++){
+                    var to=from+Quaternion.Euler(0,yaw+RealmLocalWildlife.FleeOffset(attempt),0)*Vector3.forward*.25f;
+                    if(!RealmLocalWildlife.SafeEscapeStep(from,to,Vector3.zero))throw new InvalidOperationException("Wildlife fallback heads toward threat.");
+                }
+                if(RealmLocalWildlife.SafeEscapeStep(from,from-away*.25f,Vector3.zero)||RealmLocalWildlife.SafeEscapeStep(from,from+Vector3.up*.25f,Vector3.zero))
+                    throw new InvalidOperationException("Wildlife accepts inward or vertical-only escape.");
+            }
+            Debug.Log("Native view safety and wildlife smoke: oversized mesh guard, district bounds, mobile pool, habitat/footfall and escape direction policy.");
         }
 
         static void BuildPlayer()
@@ -475,7 +486,7 @@ namespace SealUnity.Editor
 
             string output;
             BuildOptions options = BuildOptions.None;
-            PlayerSettings.bundleVersion = "0.39.0";
+            PlayerSettings.bundleVersion = "0.40.0";
             if (target == BuildTarget.Android)
             {
                 // Unique demo app ID: installing this must not overwrite
@@ -485,7 +496,7 @@ namespace SealUnity.Editor
                 PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
                 PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
                 PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevelAuto;
-                PlayerSettings.Android.bundleVersionCode = 39;
+                PlayerSettings.Android.bundleVersionCode = 40;
                 PlayerSettings.Android.useCustomKeystore = false;
                 EditorUserBuildSettings.buildAppBundle = false;
                 PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;

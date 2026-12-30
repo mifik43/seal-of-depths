@@ -27,6 +27,16 @@ namespace SealUnity
         public static float AlertRadius(Species type)=>type==Species.Rabbit?4.6f:type==Species.Mouse?2.1f:1.05f;
         public static bool Crushable(Species type,bool grounded,float heroTravel,float distance,float vertical)
             =>type==Species.Roach&&grounded&&heroTravel>.015f&&distance<.28f&&Mathf.Abs(vertical)<.23f;
+        // A fleeing animal may skirt an obstacle, but must never choose a
+        // backward alternative into the approaching player. Keep exactly
+        // five probes and use symmetric, outward-facing alternatives.
+        public static float FleeOffset(int attempt)
+            =>attempt<1||attempt>4?0:(attempt%2==1?1f:-1f)*((attempt+1)/2)*38f;
+        public static bool SafeEscapeStep(Vector3 from,Vector3 to,Vector3 hero)
+        {
+            var before=from-hero;var after=to-hero;before.y=after.y=0;
+            return after.sqrMagnitude>before.sqrMagnitude+.000001f;
+        }
         sealed class Creature
         {
             public Species type; public GameObject obj; public Transform head,tail;
@@ -214,9 +224,9 @@ namespace SealUnity
                     bool stepped=false;
                     float size=c.type==Species.Rabbit?.13f:c.type==Species.Mouse?.055f:.022f;
                     for(int j=0;j<5;j++){
-                        float angle=c.heading+(j==0?0:j%2==1?j*38:-j*38);
+                        float angle=c.heading+(fleeing?FleeOffset(j):(j==0?0:j%2==1?j*38:-j*38));
                         Vector3 target=c.actual+Quaternion.Euler(0,angle,0)*Vector3.forward*speed*stepDt;
-                        if(Ground(target,c.actual.y,.22f,out var floor)&&Clear(c.actual,floor,size)){
+                        if(Ground(target,c.actual.y,.22f,out var floor)&&(!fleeing||SafeEscapeStep(c.actual,floor,hero))&&Clear(c.actual,floor,size)){
                             c.actual=floor;c.obj.transform.rotation=Quaternion.RotateTowards(c.obj.transform.rotation,Quaternion.Euler(0,angle,0),stepDt*540);
                             stepped=true;break;
                         }
