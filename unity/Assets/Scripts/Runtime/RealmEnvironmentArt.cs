@@ -56,6 +56,7 @@ namespace SealUnity
                 // doorways, quest objects, resource markers or player routes.
                 float x=sign*R(random,width*.34f,width*.475f),z=R(random,-depth*.45f,depth*.45f);
                 if(!ClearAvenues(x,z,road,cross))continue;
+                if(capital&&realm==0&&root.parent&&root.parent.Find(RealmRussianArchitecture.DistrictName)&&RealmRussianArchitecture.ReserveGround(x,z))continue;
                 int blades=realm==3?3:6;
                 for(int j=0;j<blades;j++){
                     var at=V(x+R(random,-.22f,.22f),.026f,z+R(random,-.22f,.22f));

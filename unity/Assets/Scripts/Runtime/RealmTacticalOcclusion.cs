@@ -40,6 +40,21 @@ namespace SealUnity
             // Colliders in authored architecture and walls are renderer-less
             // siblings. Never fade a whole region or arbitrary scene subtree.
             string label=blocker.name;
+            // Pilot has three native PBR LOD tiers; explicit building-only
+            // whitelist admits their renderers without fading the district
+            // or increasing the ordinary 16-sibling lookup limit. The
+            // existing 48-entry global cap still bounds temporary materials.
+            if(label.StartsWith("Russian architecture collision | ",System.StringComparison.Ordinal)){
+                var lod=parent.GetComponent<LODGroup>();
+                if(!lod||!parent.name.StartsWith("Russian ",System.StringComparison.Ordinal))return null;
+                var tiers=lod.GetLODs();if(tiers.Length!=3)return null;
+                var set=new List<Renderer>(45);
+                foreach(var tier in tiers){
+                    if(tier.renderers.Length<1||tier.renderers.Length>15)return null;
+                    foreach(var rr in tier.renderers)if(rr&&rr.transform.IsChildOf(parent))set.Add(rr);else return null;
+                }
+                return set.Count<=45?set.ToArray():null;
+            }
             bool architectural=label.Contains("Independent grounded building collision")||label=="Solid scenery collider"||label=="Scenery collider";
             if(!architectural)return null;
             var siblings=parent.GetComponentsInChildren<Renderer>(false);

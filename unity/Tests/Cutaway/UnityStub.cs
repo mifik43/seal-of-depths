@@ -18,6 +18,7 @@ namespace UnityEngine
         public bool activeInHierarchy=true;
         public readonly Transform transform;
         public Renderer renderer;
+        public LODGroup lod;
         public object actor;
         public GameObject(string name){this.name=name;transform=new Transform(this);}
     }
@@ -25,10 +26,14 @@ namespace UnityEngine
     {
         public readonly GameObject gameObject;
         public Transform parent;
-        public Transform(GameObject node){gameObject=node;}
+        public Transform(GameObject node){gameObject=node;name=node.name;}
+        public T GetComponent<T>() where T:class=>gameObject.lod as T??gameObject.renderer as T;
+        public bool IsChildOf(Transform ancestor){for(var t=this;t!=null;t=t.parent)if(t==ancestor)return true;return false;}
         public T[] GetComponentsInChildren<T>(bool inactive) where T:class
             =>gameObject.renderer is T r?new[]{r}:Array.Empty<T>();
     }
+    public struct LOD{public Renderer[] renderers;public LOD(Renderer[] r){renderers=r;}}
+    public sealed class LODGroup:Object{readonly LOD[] lods;public LODGroup(LOD[] l){lods=l;}public LOD[] GetLODs()=>lods;}
     public class Component:Object
     {
         public readonly GameObject gameObject;

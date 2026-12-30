@@ -30,6 +30,7 @@ namespace SealUnity.Editor
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
             ConfigureProject();
             PrepareTextureImports();
+            RealmRussianArchitectureImporter.Configure();
             CreatePipeline();
             // Changing the active render pipeline can invalidate texture imports.
             // Complete the refresh before assigning any material references.
@@ -91,7 +92,7 @@ namespace SealUnity.Editor
                 if(importer.wrapMode!=wrap){importer.wrapMode=wrap;changed=true;}
                 if(importer.filterMode!=FilterMode.Trilinear){importer.filterMode=FilterMode.Trilinear;changed=true;}
                 if(importer.anisoLevel!=4){importer.anisoLevel=4;changed=true;}
-                int max=ui?128:assetPath.EndsWith("sky_day.png")?2048:1024;
+                int max=ui?128:assetPath.StartsWith("Assets/Resources/Textures/ru_albedo_",StringComparison.Ordinal)?512:assetPath.EndsWith("sky_day.png")?2048:1024;
                 if(importer.maxTextureSize!=max){importer.maxTextureSize=max;changed=true;}
                 if(importer.textureCompression!=TextureImporterCompression.CompressedHQ){importer.textureCompression=TextureImporterCompression.CompressedHQ;changed=true;}
                 if(changed){

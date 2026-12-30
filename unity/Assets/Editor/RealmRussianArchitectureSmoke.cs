@@ -1,0 +1,113 @@
+using System;
+using UnityEngine;
+namespace SealUnity.Editor
+{
+    // Real native editor verification. Never substitute placeholder shapes
+    // for a missing import: BuildPlayer fails if any of nine FBXs, materials,
+    // alignment, collider or reserved access paths do not pass.
+    public static class RealmRussianArchitectureSmoke
+    {
+        static void Check(bool yes,string what){if(!yes)throw new InvalidOperationException("Russian architecture native smoke: "+what);}
+        static bool Occupied(Vector3 foot)
+        {return Physics.CheckCapsule(foot+Vector3.up*.36f,foot+Vector3.up*1.43f,.29f,~0,QueryTriggerInteraction.Ignore);}
+        static Vector3 P(RealmRussianArchitecture.Building b,float x,float y,float z)=>b.SourcePoint(x,y,z);
+        static void Open(RealmRussianArchitecture.Building b,float x,float y,float z,string what)=>Check(!Occupied(P(b,x,y,z)),what);
+        static void Blocked(RealmRussianArchitecture.Building b,float x,float y,float z,string what)=>Check(Occupied(P(b,x,y,z)),what);
+        public static void Verify()
+        {
+            var p=Resources.Load<DemoPalette>("Generated/DemoPalette");Check(p,"palette");
+            var root=new GameObject("Isolated Russian architecture probe");
+            root.transform.position=new Vector3(19000,30,19000);
+            try{
+                Check(RealmRussianArchitecture.TryBuildCapital(root.transform,p,out var b),"actual native 3-building district");
+                Check(b.Length==3,"three distinct buildings");Physics.SyncTransforms();
+                int totalTris=0,allChecks=0;var footprints=new System.Collections.Generic.List<Vector4>();
+                foreach(var house in b){
+                    var levels=house.Lod.GetLODs();Check(levels.Length==3&&house.Lod.fadeMode==LODFadeMode.None,"three exclusive LOD tiers "+house.Kind);
+                    long last=long.MaxValue;
+                    foreach(var level in levels){
+                        long tris=0;Check(level.renderers.Length>=10&&level.renderers.Length<=15,"bounded material groups "+house.Kind);
+                        foreach(var renderer in level.renderers){
+                            var mf=renderer.GetComponent<MeshFilter>();Check(mf&&mf.sharedMesh&&renderer.sharedMaterial,"native textured resource "+house.Kind);
+                            Check(renderer.sharedMaterial.name.StartsWith("Russian architecture ",StringComparison.Ordinal),"source PBR identity");
+                            if(!renderer.sharedMaterial.name.Contains("_glass")&&!renderer.sharedMaterial.name.Contains("_fire_orange"))
+                                Check(renderer.sharedMaterial.GetTexture("_BaseMap"),"real mapped texture");
+                            tris+=(long)mf.sharedMesh.GetIndexCount(0)/3;
+                        }
+                        Check(tris>2000&&tris<last&&tris<=60000,"LOD budget order "+house.Kind+" "+tris);
+                        if(last==long.MaxValue)totalTris+=(int)tris;
+                        last=tris;allChecks++;
+                    }
+                    var box=house.LocalBounds;
+                    Check(box.size.x>5&&box.size.y>4&&box.size.z>4&&Mathf.Abs(box.min.y)<.06f,"grounded plausible metres "+house.Kind);
+                    Check(house.Root.GetComponentsInChildren<BoxCollider>(true).Length>=5,"independent physical collisions");
+                    Check(house.Root.GetComponentsInChildren<DemoInteractable>(true).Length==0,"no new trigger or duplicate quest identity");
+                    Check(house.Scale>.79f&&house.Scale<1.01f,"uniform human-scale placement");
+                    // Bounds after actual model orientation and scale; retain
+                    // central merchant/NPC corridor |x| <= 6.5m.
+                    float minX=float.PositiveInfinity,maxX=float.NegativeInfinity,minZ=float.PositiveInfinity,maxZ=float.NegativeInfinity;
+                    foreach(float sx in new[]{-1f,1f})foreach(float sz in new[]{-1f,1f}){
+                        var loc=root.transform.InverseTransformPoint(house.Root.transform.TransformPoint(box.center+Vector3.Scale(box.extents,new Vector3(sx,0,sz))));
+                        minX=Mathf.Min(minX,loc.x);maxX=Mathf.Max(maxX,loc.x);minZ=Mathf.Min(minZ,loc.z);maxZ=Mathf.Max(maxZ,loc.z);
+                    }
+                    Check(minX>6.5f||maxX< -6.5f,"merchant and travel centre reserved "+house.Kind);
+                    Check(minX> -32&&maxX<32&&minZ> -30&&maxZ<30,"inside capital "+house.Kind);
+                    footprints.Add(new Vector4(minX,maxX,minZ,maxZ));
+                    Debug.Log("Russian architecture bounds "+house.Kind+" "+minX+","+maxX+" / "+minZ+","+maxZ);
+                }
+                Check(totalTris<120000&&allChecks==9,"bounded combined pilot budget");
+                for(int i=0;i<footprints.Count;i++)for(int j=i+1;j<footprints.Count;j++){
+                    var a=footprints[i];var c=footprints[j];
+                    Check(a.y+1<c.x||c.y+1<a.x||a.w+1<c.z||c.w+1<a.z,"pilot buildings have at least metre clearance");
+                }
+                // The old west fountain reaches x=-8.72; reserve a real walk
+                // gap wider than two .33m hero radii.
+                Check(footprints[1].y< -9.42f,"market/fountain pedestrian clearance");
+                for(float x=-6.25f;x<=6.25f;x+=2.5f)for(int z=-24;z<=22;z+=2)
+                    Check(!Occupied(root.transform.TransformPoint(new Vector3(x,.08f,z))),"old central route x="+x+" z="+z);
+                var house0=b[0];Blocked(house0,-2,0,.5f,"closed house stays a genuine solid");
+                BoxCollider cut=null;
+                foreach(var c in house0.Root.GetComponentsInChildren<BoxCollider>(true))if(c.name.Contains("Residence left enclosed wing")){cut=c;break;}
+                Check(cut,"physical house cutaway wall");
+                var original=house0.Lod.GetLODs()[0].renderers[0].sharedMaterial;
+                var cutaway=new RealmTacticalOcclusion();
+                try{
+                    cutaway.Begin();Check(cutaway.Handle(cut)&&cutaway.Count>=30&&cutaway.Count<=45,"bounded three-tier tactical cutaway");
+                    cutaway.End(.10f);Check(cut.enabled&&house0.Lod.GetLODs()[0].renderers[0].sharedMaterial!=original,"view-only native material fade");
+                }finally{cutaway.Reset();}
+                Check(cut.enabled&&house0.Lod.GetLODs()[0].renderers[0].sharedMaterial==original,"native material and collision restored");
+                Open(house0,-.23f,-5.50f,.1f,"house porch approach stays open");
+                var market=b[1];
+                // Deliberately stall-free third bay: enter a real clear arch
+                // and walk under the gallery, without a solid box collider.
+                foreach(float y in new[]{-3.20f,-2.62f,-2.0f,-1.2f,-.5f})
+                    Open(market,-1.275f,y,.28f,"open trading arcade bay "+y);
+                Blocked(market,-7.65f,-2.62f,.30f,"stone pier physically blocks");
+                Blocked(market,-1.275f,2.52f,.30f,"market rear masonry physically blocks");
+                var smith=b[2];foreach(float y in new[]{-4.25f,-3.72f,-3.18f,-2.9f,-2.45f})
+                    Open(smith,-.45f,y,y<=-4.0f?.06f:y<=-3.46f?.25f:y<=-3.02f?.45f:.53f,"walkable forge entry "+y);
+                Blocked(smith,-2.65f,-2.9f,.53f,"brick facade beside forge entrance");
+                Blocked(smith,-.45f,.25f,.53f,"forge pedestal physical");
+                // No obstacle outside of actual placed district/its structure.
+                Check(!Occupied(root.transform.TransformPoint(new Vector3(0,.08f,-10))),"unchanged hero spawn");
+            }finally{UnityEngine.Object.DestroyImmediate(root);Physics.SyncTransforms();}
+            // The same builder used when the user enters the capital: proves
+            // the actual branch replaces precisely three previous residences.
+            var real=new GameObject("Isolated actual earth capital entry probe");real.transform.position=new Vector3(19500,30,19500);
+            try{
+                RealmWorldArt.Build(real.transform,p,RealmWorldArt.Earth);
+                var district=real.transform.Find(RealmRussianArchitecture.DistrictName);
+                Check(district&&district.childCount==3,"real capital uses pilot");
+                int legacyHomes=0,gardens=0;
+                foreach(Transform child in real.transform){
+                    if(child.name.StartsWith("Detailed imperial structure arch_house_",StringComparison.Ordinal))legacyHomes++;
+                    if(child.name=="Formal garden of the court")gardens++;
+                }
+                Check(legacyHomes==1&&gardens==5,"only three residences and one overlapping planter replaced");
+                Physics.SyncTransforms();
+                Check(!Occupied(real.transform.TransformPoint(RealmWorldArt.Spawn)),"actual capital entrance remains clear");
+            }finally{UnityEngine.Object.DestroyImmediate(real);Physics.SyncTransforms();}
+            Debug.Log("Russian architecture native smoke passed: 9 FBXs, 3 actual earth-capital buildings, material/LOD units, real trade gallery and smithy access, unchanged arrival routes.");
+        }
+    }
+}

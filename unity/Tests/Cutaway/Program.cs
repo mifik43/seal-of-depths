@@ -82,6 +82,31 @@ internal static class Program
         Check(hidden.renderer.forceRenderingOff&&ReferenceEquals(hidden.renderer.At(0),SharedA),"no clone for prior-hidden renderer");
         view.Reset();Check(hidden.renderer.forceRenderingOff&&view.Count==0,"original hidden status retained");
     }
+    static void RussianPilot()
+    {
+        var root=new GameObject("Russian house");
+        var tiers=new LOD[3];var renderers=new List<Renderer>();
+        for(int i=0;i<tiers.Length;i++){
+            var rs=new Renderer[13];
+            for(int j=0;j<rs.Length;j++){
+                var child=new GameObject("authored native tier renderer");
+                child.transform.parent=root.transform;
+                rs[j]=new Renderer(child,new[]{SharedA});renderers.Add(rs[j]);
+            }
+            tiers[i]=new LOD(rs);
+        }
+        root.lod=new LODGroup(tiers);
+        var childWall=new GameObject("Russian architecture collision | stone facade");
+        childWall.transform.parent=root.transform;var c=new Collider(childWall);
+        var view=new RealmTacticalOcclusion();view.Begin();
+        Check(view.Handle(c)&&view.Count==39,"bounded explicit three-tier Russian cutaway");
+        view.End(.2f);foreach(var rr in renderers)ColorMatches(rr.At(0),ColorA,.16f,"native pilot fade");
+        Check(c.enabled,"pilot collision remains enabled");view.Reset();
+        foreach(var rr in renderers)Check(ReferenceEquals(rr.At(0),SharedA),"pilot native material restored");
+        var unrelated=new GameObject("Other district");unrelated.lod=root.lod;childWall.transform.parent=unrelated.transform;
+        var probe=new RealmTacticalOcclusion();probe.Begin();Check(!probe.Handle(c),"generic hierarchy not admitted by pilot label");
+        Check(probe.Count==0,"pilot cannot cut away unrelated district");
+    }
     static void Measure(bool baseline)
     {
         const int Frames=600,WallCount=48;
@@ -120,7 +145,7 @@ internal static class Program
     static void Main(string[] args)
     {
         bool baseline=Array.IndexOf(args,"--baseline")>=0;
-        Timeline();Cleanup();Measure(baseline);
+        Timeline();Cleanup();RussianPilot();Measure(baseline);
         Console.WriteLine($"{checks:N0} exact frame-color, original-material, collider, cleanup and call-count checks passed.");
     }
 }

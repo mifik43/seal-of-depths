@@ -30,6 +30,8 @@ jobs:
           dotnet run --project unity/Tests/AndroidUpdater/BridgeTests.csproj -c Release
           dotnet run --project unity/Tests/Sight/SightSmoke.csproj -c Release
           dotnet run --project unity/Tests/Cutaway/CutawaySmoke.csproj -c Release
+          sha256sum -c unity/SourceAssets/RussianArchitecture/SHA256SUMS
+          dotnet run --project unity/Tests/RussianArchitecture/RussianArchitectureSmoke.csproj -c Release -- .
           dotnet run --project unity/Tests/CameraCast/CameraCastSmoke.csproj -c Release
           dotnet run --project unity/Tests/Wildlife/WildlifeSmoke.csproj -c Release
           dotnet run --project unity/Tests/CampaignOutfit/CampaignOutfitSmoke.csproj -c Release

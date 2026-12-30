@@ -460,6 +460,8 @@ python unity/Tools/prepare_textures.py godot/assets
 blender -b --python unity/Tools/convert_models.py -- godot/assets
 blender -b --python unity/Tools/convert_fauna.py -- godot/assets
 blender -b --python unity/Tools/build_imperial_architecture.py
+sha256sum -c unity/SourceAssets/RussianArchitecture/SHA256SUMS
+blender -b --python-exit-code 1 --python unity/Tools/convert_russian_architecture.py
 python unity/Tools/validate_project.py
 ```
 
@@ -494,3 +496,11 @@ Unity сам создаст Library и временные файлы при пе
 ### 0.52.0 — continuous authored NPC frame timing
 
 The two already approved authored humans use exact critically damped integration of a **linearly moving** visual target sampled by the physical actor. This removes frame-duration-dependent root lag on a straight segment and preserves the 0.51 mesh, fitted outfits, face, original gait, collision controller and gameplay. A visual-only yaw spring uses the continuous shortest angle. Host runs use the same physical route at 20/30/60 Hz and alternating 16.7/50 ms: in the compared steady segment vs 60 Hz, body root mismatch at common timestamps was 14.1/7.1/11.0 mm before and below 0.001 mm afterward; corresponding ankle pose RMS mismatch was 19.1/9.7/16.0 mm before and about 1.06/0.44/0.87 mm afterward. Controlled irregular-frame planted roll slip decreased from about 2 mm to the order of 1 micrometer. Maximum visual lag is bounded below 0.12 m; complete existing motion, winding and outfit tests remain enabled. These are CPU host/controlled trajectory measurements, **not Android FPS or a device rendering result**.
+
+
+### 0.53.0 — три авторских здания в Златовенце (кандидат)
+
+- В одной земной столице три прежних декоративных особняка заменяются оригинальным резным купеческим домом, проходным Гостиным двором (10 арок) и кирпичной кузницей с рабочим интерьером. Остальные здания/царства, все NPC, торговые станции, квесты, порталы, координаты и сохранения остаются без изменений. Убрана только одна декоративная клумба под рынком; резерв центральной улицы и места появления героя сохранён.
+- Nine original reviewed static GLBs: house 59,465 / 19,572 / 4,864; market 26,980 / 9,348 / 8,460; smithy 25,426 / 4,170 / 2,590 triangles. Native FBXs generated reproducibly from exact SHA256-pinned game files, 20 deduplicated embedded albedo images; source editable Blender masters and offline high meshes intentionally excluded from repository. Three exclusive native LOD tiers; no crossfade duplication. Original material color/metal/roughness/emission, unit/front markers and measured source spaces, separate colliders. No gameplay modifications, no remote asset service.
+- Реальные Unity Editor checks during BuildPlayer: nine native FBX imports, distinct LOD tiers and UV/material identity, metre alignment, actual capital builder, protected central corridor, solid walls and clear arch/forge approaches, threshold steps, bounded tactical cutaway restoration. Local Blender FBX roundtrip + C# host stub regression exercise exact mounting/LOD/collider routine with real GLB metadata (host OBB approximations, not Unity physics). FPS, actual native Android rendering and visual feedback remain device/CI verification; reusing signed52 feed until new signed release.
+- Host regression run from repository root: `dotnet run --project unity/Tests/RussianArchitecture/RussianArchitectureSmoke.csproj -- .`.

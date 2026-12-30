@@ -115,9 +115,12 @@ namespace SealUnity
         static void BuildEarth(Transform r,DemoPalette p)
         {
             Palace(r,V(0,0,24),p,p.imperialTeal,p.roofTeal);
-            ImperialArt.Mansion(r,V(-12,0,-8),true,p);
-            ImperialArt.Mansion(r,V(12,0,-8),false,p);
-            ImperialArt.Mansion(r,V(-12,0,11),false,p);
+            bool russian=RealmRussianArchitecture.TryBuildCapital(r,p,out _);
+            if(!russian){
+                ImperialArt.Mansion(r,V(-12,0,-8),true,p);
+                ImperialArt.Mansion(r,V(12,0,-8),false,p);
+                ImperialArt.Mansion(r,V(-12,0,11),false,p);
+            }
             ImperialArt.Mansion(r,V(12,0,11),true,p);
             ImperialArt.Belfry(r,V(-20,0,22),p);
             foreach(int side in new[]{-1,1})
@@ -126,6 +129,7 @@ namespace SealUnity
                     ImperialArt.LanternPost(r,V(side*5.1f,0,z),p);
                 for(int i=0;i<3;i++)
                 {
+                    if(russian&&side<0&&i==2)continue; // the new covered trading court occupies this former planter
                     var n=Geometry.Group("Formal garden of the court",r,V(side*22,0,-17+i*13)).transform;
                     Geometry.Box("Ivory planter",n,V(0,.22f,0),V(3.5f,.44f,4.4f),p.ivory,true);
                     for(int j=0;j<3;j++)

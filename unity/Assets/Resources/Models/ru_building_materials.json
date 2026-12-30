@@ -1,0 +1,897 @@
+{
+  "materials": [
+    {
+      "key": "house_stone",
+      "texture": "ru_albedo_ca24865c16f7b7",
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "roughness": 0.8799999952316284,
+      "metallic": 0.0,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "emissionStrength": 1.0,
+      "doubleSided": true
+    },
+    {
+      "key": "house_quarry",
+      "texture": "ru_albedo_782d1367e05d58",
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "roughness": 0.8700000047683716,
+      "metallic": 0.0,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "emissionStrength": 1.0,
+      "doubleSided": true
+    },
+    {
+      "key": "house_pine",
+      "texture": "ru_albedo_a27988ecdfd2f6",
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "roughness": 0.7900000214576721,
+      "metallic": 0.0,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "emissionStrength": 1.0,
+      "doubleSided": true
+    },
+    {
+      "key": "house_glass",
+      "texture": "",
+      "color": [
+        0.10499999672174454,
+        0.18000000715255737,
+        0.20000000298023224
+      ],
+      "roughness": 0.18000000715255737,
+      "metallic": 0.07999999821186066,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "emissionStrength": 1.0,
+      "doubleSided": true
+    },
+    {
+      "key": "house_linden",
+      "texture": "ru_albedo_62cf0cb52f567e",
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "roughness": 0.6600000262260437,
+      "metallic": 0.0,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "emissionStrength": 1.0,
+      "doubleSided": true
+    },
+    {
+      "key": "house_sawn",
+      "texture": "ru_albedo_bf218432b46be0",
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "roughness": 0.7200000286102295,
+      "metallic": 0.0,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "emissionStrength": 1.0,
+      "doubleSided": true
+    },
+    {
+      "key": "house_teal",
+      "texture": "ru_albedo_59e29b7bfb873c",
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "roughness": 0.7200000286102295,
+      "metallic": 0.0,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "emissionStrength": 1.0,
+      "doubleSided": true
+    },
+    {
+      "key": "house_teal_edge",
+      "texture": "ru_albedo_cab5bb9ffc234c",
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "roughness": 0.6399999856948853,
+      "metallic": 0.0,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "emissionStrength": 1.0,
+      "doubleSided": true
+    },
+    {
+      "key": "house_iron",
+      "texture": "ru_albedo_f2141dd879a836",
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "roughness": 0.6200000047683716,
+      "metallic": 0.5,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "emissionStrength": 1.0,
+      "doubleSided": true
+    },
+    {
+      "key": "house_endgrain",
+      "texture": "ru_albedo_44dbc6e1ca9a29",
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "roughness": 0.8399999737739563,
+      "metallic": 0.0,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "emissionStrength": 1.0,
+      "doubleSided": true
+    },
+    {
+      "key": "house_roof",
+      "texture": "ru_albedo_ddafbddded7ae3",
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "roughness": 0.5799999833106995,
+      "metallic": 0.44999998807907104,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "emissionStrength": 1.0,
+      "doubleSided": true
+    },
+    {
+      "key": "house_seam",
+      "texture": "ru_albedo_d468d325dc6c25",
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "roughness": 0.6399999856948853,
+      "metallic": 0.4000000059604645,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "emissionStrength": 1.0,
+      "doubleSided": true
+    },
+    {
+      "key": "house_brick",
+      "texture": "ru_albedo_2db595437c5b14",
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "roughness": 0.8399999737739563,
+      "metallic": 0.0,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "emissionStrength": 1.0,
+      "doubleSided": true
+    },
+    {
+      "key": "market_stone",
+      "texture": "ru_albedo_ca24865c16f7b7",
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "roughness": 0.8799999952316284,
+      "metallic": 0.0,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "emissionStrength": 1.0,
+      "doubleSided": true
+    },
+    {
+      "key": "market_ochre",
+      "texture": "ru_albedo_5df95febd1b55b",
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "roughness": 0.8500000238418579,
+      "metallic": 0.0,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "emissionStrength": 1.0,
+      "doubleSided": true
+    },
+    {
+      "key": "market_cream",
+      "texture": "ru_albedo_2d8d39d2338126",
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "roughness": 0.8799999952316284,
+      "metallic": 0.0,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "emissionStrength": 1.0,
+      "doubleSided": true
+    },
+    {
+      "key": "market_glass",
+      "texture": "",
+      "color": [
+        0.10499999672174454,
+        0.18000000715255737,
+        0.20000000298023224
+      ],
+      "roughness": 0.18000000715255737,
+      "metallic": 0.07999999821186066,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "emissionStrength": 1.0,
+      "doubleSided": true
+    },
+    {
+      "key": "market_sawn",
+      "texture": "ru_albedo_bf218432b46be0",
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "roughness": 0.7200000286102295,
+      "metallic": 0.0,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "emissionStrength": 1.0,
+      "doubleSided": true
+    },
+    {
+      "key": "market_linden",
+      "texture": "ru_albedo_62cf0cb52f567e",
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "roughness": 0.6600000262260437,
+      "metallic": 0.0,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "emissionStrength": 1.0,
+      "doubleSided": true
+    },
+    {
+      "key": "market_endgrain",
+      "texture": "ru_albedo_44dbc6e1ca9a29",
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "roughness": 0.8399999737739563,
+      "metallic": 0.0,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "emissionStrength": 1.0,
+      "doubleSided": true
+    },
+    {
+      "key": "market_iron",
+      "texture": "ru_albedo_f2141dd879a836",
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "roughness": 0.6200000047683716,
+      "metallic": 0.5,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "emissionStrength": 1.0,
+      "doubleSided": true
+    },
+    {
+      "key": "market_pine",
+      "texture": "ru_albedo_a27988ecdfd2f6",
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "roughness": 0.7900000214576721,
+      "metallic": 0.0,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "emissionStrength": 1.0,
+      "doubleSided": true
+    },
+    {
+      "key": "market_clay",
+      "texture": "ru_albedo_1b35d498976028",
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "roughness": 0.8600000143051147,
+      "metallic": 0.0,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "emissionStrength": 1.0,
+      "doubleSided": true
+    },
+    {
+      "key": "market_produce",
+      "texture": "ru_albedo_9c09e508f54e86",
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "roughness": 0.8600000143051147,
+      "metallic": 0.0,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "emissionStrength": 1.0,
+      "doubleSided": true
+    },
+    {
+      "key": "market_canvas",
+      "texture": "ru_albedo_3974be7160ffe1",
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "roughness": 0.9300000071525574,
+      "metallic": 0.0,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "emissionStrength": 1.0,
+      "doubleSided": true
+    },
+    {
+      "key": "market_canvas_red",
+      "texture": "ru_albedo_4239bc18a84551",
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "roughness": 0.9200000166893005,
+      "metallic": 0.0,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "emissionStrength": 1.0,
+      "doubleSided": true
+    },
+    {
+      "key": "market_roof",
+      "texture": "ru_albedo_ddafbddded7ae3",
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "roughness": 0.5799999833106995,
+      "metallic": 0.44999998807907104,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "emissionStrength": 1.0,
+      "doubleSided": true
+    },
+    {
+      "key": "market_seam",
+      "texture": "ru_albedo_d468d325dc6c25",
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "roughness": 0.6399999856948853,
+      "metallic": 0.4000000059604645,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "emissionStrength": 1.0,
+      "doubleSided": true
+    },
+    {
+      "key": "smithy_stone",
+      "texture": "ru_albedo_ca24865c16f7b7",
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "roughness": 0.8799999952316284,
+      "metallic": 0.0,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "emissionStrength": 1.0,
+      "doubleSided": true
+    },
+    {
+      "key": "smithy_quarry",
+      "texture": "ru_albedo_782d1367e05d58",
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "roughness": 0.8700000047683716,
+      "metallic": 0.0,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "emissionStrength": 1.0,
+      "doubleSided": true
+    },
+    {
+      "key": "smithy_masonry",
+      "texture": "ru_albedo_8c2eb1c21a7011",
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "roughness": 0.8500000238418579,
+      "metallic": 0.0,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "emissionStrength": 1.0,
+      "doubleSided": true
+    },
+    {
+      "key": "smithy_brick",
+      "texture": "ru_albedo_2db595437c5b14",
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "roughness": 0.8399999737739563,
+      "metallic": 0.0,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "emissionStrength": 1.0,
+      "doubleSided": true
+    },
+    {
+      "key": "smithy_pine",
+      "texture": "ru_albedo_a27988ecdfd2f6",
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "roughness": 0.7900000214576721,
+      "metallic": 0.0,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "emissionStrength": 1.0,
+      "doubleSided": true
+    },
+    {
+      "key": "smithy_iron",
+      "texture": "ru_albedo_f2141dd879a836",
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "roughness": 0.6200000047683716,
+      "metallic": 0.5,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "emissionStrength": 1.0,
+      "doubleSided": true
+    },
+    {
+      "key": "smithy_roof",
+      "texture": "ru_albedo_ddafbddded7ae3",
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "roughness": 0.5799999833106995,
+      "metallic": 0.44999998807907104,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "emissionStrength": 1.0,
+      "doubleSided": true
+    },
+    {
+      "key": "smithy_seam",
+      "texture": "ru_albedo_d468d325dc6c25",
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "roughness": 0.6399999856948853,
+      "metallic": 0.4000000059604645,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "emissionStrength": 1.0,
+      "doubleSided": true
+    },
+    {
+      "key": "smithy_sawn",
+      "texture": "ru_albedo_bf218432b46be0",
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "roughness": 0.7200000286102295,
+      "metallic": 0.0,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "emissionStrength": 1.0,
+      "doubleSided": true
+    },
+    {
+      "key": "smithy_coal",
+      "texture": "ru_albedo_71ff182b398855",
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "roughness": 0.8999999761581421,
+      "metallic": 0.0,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "emissionStrength": 1.0,
+      "doubleSided": true
+    },
+    {
+      "key": "smithy_endgrain",
+      "texture": "ru_albedo_44dbc6e1ca9a29",
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "roughness": 0.8399999737739563,
+      "metallic": 0.0,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "emissionStrength": 1.0,
+      "doubleSided": true
+    },
+    {
+      "key": "smithy_fire_orange",
+      "texture": "",
+      "color": [
+        0.9200000166893005,
+        0.23999999463558197,
+        0.02500000037252903
+      ],
+      "roughness": 0.550000011920929,
+      "metallic": 0.0,
+      "emission": [
+        1,
+        0.18000000715255737,
+        0.009999999776482582
+      ],
+      "emissionStrength": 1.600000023841858,
+      "doubleSided": true
+    }
+  ],
+  "levels": [
+    {
+      "name": "house_0",
+      "sha256": "72874e9f9352a02decadbaeb2157b7cbe06211417c8eea34c58acd111daf6484",
+      "triangles": 59465,
+      "materialGroups": 13,
+      "bounds": [
+        [
+          -4.886721611022949,
+          -5.014739036560059,
+          0.0015580715844407678
+        ],
+        [
+          4.586721897125244,
+          3.3960325717926025,
+          8.720000267028809
+        ]
+      ],
+      "microDegenerates": 27
+    },
+    {
+      "name": "house_1",
+      "sha256": "3a425e588f5cbec0cdd6e2e54cebc14d72a0c9433300436aff00fc4cad6e5b5a",
+      "triangles": 19572,
+      "materialGroups": 13,
+      "bounds": [
+        [
+          -4.880000114440918,
+          -5.010000228881836,
+          -0.0009999871253967285
+        ],
+        [
+          4.579999923706055,
+          3.4000000953674316,
+          8.720000267028809
+        ]
+      ],
+      "microDegenerates": 4
+    },
+    {
+      "name": "house_2",
+      "sha256": "29d69668bb03bd8b9f8203e0c2b7c21f6803e5c0c30651007c12a5a50288305f",
+      "triangles": 4864,
+      "materialGroups": 11,
+      "bounds": [
+        [
+          -4.880000114440918,
+          -5.010000228881836,
+          -0.0009999871253967285
+        ],
+        [
+          4.579999923706055,
+          3.4000000953674316,
+          8.720000267028809
+        ]
+      ],
+      "microDegenerates": 0
+    },
+    {
+      "name": "market_0",
+      "sha256": "b3c059b90a9105af96ffda8b79fe6563f8cabdd1f34153e929fa486fc671de74",
+      "triangles": 26980,
+      "materialGroups": 15,
+      "bounds": [
+        [
+          -8.055000305175781,
+          -13.104999542236328,
+          0.0
+        ],
+        [
+          13.0,
+          2.930000066757202,
+          6.036999702453613
+        ]
+      ],
+      "microDegenerates": 70
+    },
+    {
+      "name": "market_1",
+      "sha256": "6bd5e3e6ced14d3ec5fa92410ffaa6ecf396d9af1d0fe6626dd22d4e81f625ab",
+      "triangles": 9348,
+      "materialGroups": 11,
+      "bounds": [
+        [
+          -8.055000305175781,
+          -13.104999542236328,
+          0.0
+        ],
+        [
+          13.0,
+          2.930000066757202,
+          6.036999702453613
+        ]
+      ],
+      "microDegenerates": 0
+    },
+    {
+      "name": "market_2",
+      "sha256": "72bb6552857b5fb52471e0bb89a64b6d812b72188c886cc54c983e40bbd00e8e",
+      "triangles": 8460,
+      "materialGroups": 10,
+      "bounds": [
+        [
+          -8.055000305175781,
+          -13.104999542236328,
+          0.0
+        ],
+        [
+          12.990533828735352,
+          2.9205338954925537,
+          6.036999702453613
+        ]
+      ],
+      "microDegenerates": 0
+    },
+    {
+      "name": "smithy_0",
+      "sha256": "b05a1e82bdf75405ff05b0e9a16f3a51f16196c2b522e06c1e1f1aab56fbfaa9",
+      "triangles": 25426,
+      "materialGroups": 12,
+      "bounds": [
+        [
+          -3.9221267700195312,
+          -3.519000291824341,
+          0.0
+        ],
+        [
+          5.85334587097168,
+          3.2400007247924805,
+          7.532500267028809
+        ]
+      ],
+      "microDegenerates": 0
+    },
+    {
+      "name": "smithy_1",
+      "sha256": "a2c0d57c125b98570f589b07ff83e068a9ccb4a3d10a3eaf4eaf88cbaf350074",
+      "triangles": 4170,
+      "materialGroups": 12,
+      "bounds": [
+        [
+          -3.9269161224365234,
+          -3.5,
+          0.0
+        ],
+        [
+          5.849999904632568,
+          3.2200000286102295,
+          7.532500267028809
+        ]
+      ],
+      "microDegenerates": 0
+    },
+    {
+      "name": "smithy_2",
+      "sha256": "e52c11d3533c67a6106774d000dec295476e3824cd0ac234d510d7f49ac90714",
+      "triangles": 2590,
+      "materialGroups": 11,
+      "bounds": [
+        [
+          -3.9269161224365234,
+          -3.5,
+          0.0
+        ],
+        [
+          5.849999904632568,
+          3.2200000286102295,
+          7.532500267028809
+        ]
+      ],
+      "microDegenerates": 0
+    }
+  ]
+}
