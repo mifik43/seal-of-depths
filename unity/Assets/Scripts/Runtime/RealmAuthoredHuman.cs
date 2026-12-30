@@ -139,6 +139,22 @@ namespace SealUnity
                 mesh.AddBlendShapeFrame("Blink",100f,delta,normals,tangents);
             }
         }
+        // A separate sparse anatomical right-hand grip on all three Gurt
+        // meshes. Existing body, weights, bind rig, UVs and blink remain exact.
+        static void ReadHammerGrip(Mesh mesh,byte[] bytes)
+        {
+            using(var stream=new MemoryStream(bytes,false))using(var r=new BinaryReader(stream)){
+                Require(r.ReadUInt32()==0x31474453,"SDG1 hand grip header");int vertices=r.ReadInt32(),rows=r.ReadInt32();
+                Require(vertices==mesh.vertexCount&&rows>300&&rows<2200,"exact sparse hammer grip vertex count");
+                var delta=new Vector3[vertices];var normals=new Vector3[vertices];var tangents=new Vector3[vertices];var weights=mesh.boneWeights;int last=-1,changed=0;
+                for(int i=0;i<rows;i++){
+                    int at=r.ReadInt32();Require(at>last&&at<vertices,"ordered distinct grip vertex");last=at;delta[at]=V(r);normals[at]=V(r);
+                    var w=weights[at];float hand=(w.boneIndex0==9?w.weight0:0)+(w.boneIndex1==9?w.weight1:0)+(w.boneIndex2==9?w.weight2:0)+(w.boneIndex3==9?w.weight3:0);
+                    Require(hand>.44f&&Finite(delta[at])&&Finite(normals[at])&&delta[at].magnitude<.085f&&normals[at].magnitude<2.01f,"right hand only, bounded finger and normal displacement");if(delta[at].magnitude>.000001f)changed++;
+                }
+                Require(changed>300&&r.BaseStream.Position==r.BaseStream.Length,"actual nonempty localized digit curl");mesh.AddBlendShapeFrame("HammerGrip",100f,delta,normals,tangents);
+            }
+        }
         public static bool TryGet(Variant variant,DemoPalette palette,out Asset asset)
         {
             if(assets.TryGetValue(variant,out asset))return true;if(variant==Variant.Legacy||failed.Contains(variant))return false;
@@ -150,6 +166,7 @@ namespace SealUnity
                 // Near-only eyelid shape. Lower LODs have no facial morph
                 // allocation and their eyes are not discernible at distance.
                 var blink=Resources.Load<TextAsset>(ResourceRoot+gender+"_blink");Require(blink!=null,"missing anatomical blink");ReadBlink(loaded[0].Mesh,blink.bytes);
+                if(variant==Variant.Smith)for(int i=0;i<3;i++){var grip=Resources.Load<TextAsset>(ResourceRoot+"smith_grip"+i);Require(grip!=null,"missing anatomical hammer grip "+i);ReadHammerGrip(loaded[i].Mesh,grip.bytes);}
                 asset=new Asset(joints,parents,loaded.ToArray());assets.Add(variant,asset);return true;
             }catch(Exception e){
                 foreach(var level in loaded)UnityEngine.Object.Destroy(level.Mesh);foreach(var mat in materials.Values)UnityEngine.Object.Destroy(mat);

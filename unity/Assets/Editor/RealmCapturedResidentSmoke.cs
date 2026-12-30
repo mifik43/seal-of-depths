@@ -28,7 +28,7 @@ namespace SealUnity.Editor
                 var smith=capital.GetComponentsInChildren<RealmVisualAvatar>(true).Single();Check(smith.AuthoredVariant==RealmAuthoredHuman.Variant.Smith&&smith.UsesCapturedWalk,"actual market Build selects new smith");
                 Check(capital.GetComponentsInChildren<DemoInteractable>(true).Count(x=>x.npcId=="gurt")==2,"shop and absence notice retain identity");
                 Check(capital.GetComponentsInChildren<RealmTownActor>(true).Length==1&&capital.GetComponentsInChildren<CapsuleCollider>(true).Any(c=>Mathf.Abs(c.radius-.30f)<1e-5f&&Mathf.Abs(c.height-1.8f)<1e-5f),"unchanged actor controller and capsule");
-                Check(smith.RightHand.childCount>0,"existing smith held hammer retained");VerifyNativeMaterials(smith,3);
+                Check(smith.HammerGripSocket&&smith.HammerGripSocket.parent==smith.RightHand&&smith.HammerGripSocket.Find("Imperial equipment · hammer"),"existing native hammer now mounted in actual grasp");VerifyNativeMaterials(smith,3);
                 var steppe=Geometry.Group("Пепельная степь",root.transform,Vector3.zero);RealmTownActor.AddRoadWorkers(steppe.transform,game,palette,Kingdom.Earth);
                 var guards=steppe.GetComponentsInChildren<RealmVisualAvatar>(true);Check(guards.Length==2&&guards.Count(x=>x.AuthoredVariant==RealmAuthoredHuman.Variant.Guard&&x.UsesCapturedWalk)==1&&guards.Count(x=>!x.UsesAuthoredHuman)==1,"actual first Earth patrol only; courier unchanged");
                 VerifyNativeMaterials(guards.Single(x=>x.AuthoredVariant==RealmAuthoredHuman.Variant.Guard),2);

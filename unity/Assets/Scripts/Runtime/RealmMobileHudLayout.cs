@@ -38,16 +38,28 @@ namespace SealUnity
             float chatY=topEnd+gap,chatW=Mathf.Min(width*.28f,shortSide*.45f);
             ChatButton=R(margin,chatY,d,d);
             Chat=R(margin+d+gap,chatY,Mathf.Max(44,chatW),Mathf.Max(d,line*2+2));
-            float joyD=Mathf.Max(80,shortSide*.19f),joyExtra=Mathf.Max(15,shortSide*.022f);
-            Joy=R(margin,height-margin-joyD,joyD,joyD);
-            JoyZone=R(0,height-margin-joyD-joyExtra,Mathf.Min(width*.32f,margin+joyD+joyExtra),margin+joyD+joyExtra);
-            JoyRadius=joyD*.40f/scale;
-            float travelY=JoyZone.y*scale-gap-d;
-            float travelW=Mathf.Max(72,d*1.65f);
-            Travel=R(margin,travelY,travelW,d);
-            Ascend=R(margin+travelW+gap,travelY,d,d);
-            Descend=R(margin+travelW+d+2*gap,travelY,d,d);
+            // Make the left thumb easy to acquire while keeping the idle
+            // anchor translucent and preserving room for bottom status bars.
             float ax=width-margin-attack,ay=height-margin-attack;
+            float right=ax-2*d-3*gap;
+            float joyCap=narrow?width*.40f:Mathf.Min(width*.40f,right-gap-48);
+            float joyD=Mathf.Min(Mathf.Max(102,shortSide*.235f),joyCap-margin-12);
+            float joyExtra=Mathf.Max(15,shortSide*.028f);
+            Joy=R(margin,height-margin-joyD,joyD,joyD);
+            JoyZone=R(0,height-margin-joyD-joyExtra,Mathf.Min(joyCap,margin+joyD+joyExtra),margin+joyD+joyExtra);
+            JoyRadius=joyD*.40f/scale;
+            // Leave a real dead corridor between the thumb zone and height
+            // commands. Wide phones can place the row beside the stick, out
+            // of chat, with compact displays using the space above it instead.
+            float travelW=Mathf.Max(72,d*1.65f),travelGap=Mathf.Max(22,shortSide*.033f);
+            float rowW=travelW+2*d+2*gap;
+            float sideX=JoyZone.xMax*scale+travelGap;
+            bool side=!narrow&&sideX+rowW+gap<=right;
+            float travelX=side?sideX:margin;
+            float travelY=side?Mathf.Min(height-margin-(2*line+thin+7)-gap-d,JoyZone.y*scale+joyD*.30f):JoyZone.y*scale-travelGap-d;
+            Travel=R(travelX,travelY,travelW,d);
+            Ascend=R(travelX+travelW+gap,travelY,d,d);
+            Descend=R(travelX+travelW+d+2*gap,travelY,d,d);
             float magicX=ax+(attack-d)*.5f,magicY=ay-gap-d;
             float runY=magicY-gap-d;
             Run=R(magicX,runY,d,d);
@@ -63,7 +75,7 @@ namespace SealUnity
                 Stats=R((width-sw)*.5f,sy,sw,statH);
                 statusY=Stats.yMax*scale+gap;
             }else{
-                float left=JoyZone.xMax*scale+gap,right=ax-2*d-3*gap;
+                float left=JoyZone.xMax*scale+gap;
                 float sw=Mathf.Min(Mathf.Max(110,shortSide*.21f),right-left);
                 Stats=R((left+right-sw)*.5f,height-margin-statH,sw,statH);
                 statusY=chatY;
@@ -179,6 +191,14 @@ namespace SealUnity
                 }
             }
             return Stats.Contains(p)?HudAction.Blocked:HudAction.None;
+        }
+        // The raw interaction origin is the actual first touch in floating
+        // mode. Clamping only the drawing keeps an edge tap neutral.
+        public static Vector2 JoystickVector(Vector2 position,Vector2 inputOrigin,float radius)
+        {
+            var raw=(position-inputOrigin)/Mathf.Max(1,radius);
+            float magnitude=raw.magnitude;
+            return magnitude<=.12f?Vector2.zero:raw.normalized*Mathf.Clamp01((magnitude-.12f)/.88f);
         }
         public Vector2 ClampJoy(Vector2 p)
         {

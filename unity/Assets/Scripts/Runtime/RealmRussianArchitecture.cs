@@ -267,6 +267,28 @@ namespace SealUnity
                 Debug.LogWarning("Russian architecture pilot unavailable; legacy buildings preserved. "+e.Message);return false;
             }
         }
+        // A single site beside the corner stall: clear of its low awning and posts.
+        // Calibrated against the real three imported source LOD meshes.
+        // Keep this independent of the economic slot order and never guess a
+        // reflected FBX axis. On fallback geometry, the usual street slot stays.
+        public static bool TryMarketMerchantStall(Transform capital,out Vector3 position,out Quaternion facing)
+        {
+            position=Vector3.zero;facing=Quaternion.identity;
+            if(!capital)return false;
+            var district=capital.Find(DistrictName);if(!district||!district.gameObject.activeSelf)return false;
+            var market=district.Find("Russian market");
+            if(!market||!market.gameObject.activeSelf)return false;
+            var lod=market.Find("Native market LOD 0");if(!lod)return false;
+            try{
+                var f=ReadFrame(market,lod.gameObject);
+                var home=market.TransformPoint(f.Point(5.25f,-4.75f,0));
+                var front=market.TransformPoint(f.Point(4.25f,-4.75f,0));
+                position=capital.InverseTransformPoint(home);
+                var localForward=capital.InverseTransformPoint(front)-position;localForward.y=0;
+                if(localForward.sqrMagnitude<.01f)return false;
+                facing=Quaternion.LookRotation(localForward,Vector3.up);return true;
+            }catch(InvalidOperationException){return false;}
+        }
         // Scenic herb patches previously decorated the market's lawn. Preserve
         // the deterministic road/NPC layout and skip only the new footprint.
         public static bool ReserveGround(float x,float z)=>x>=-26.95f&&x<=-9.5f&&z>=2.8f&&z<=16.2f;

@@ -158,12 +158,28 @@ namespace SealUnity
             Fire(r,V(-6.0f,0,14.7f),p);Fire(r,V(6.0f,0,14.7f),p);
             ImperialArt.Mansion(r,V(-17,0,-16),false,p);
             ImperialArt.Belfry(r,V(17,0,15),p);
+            // The old wayside rocks were three identical stretched spheres
+            // wearing a glossy stone scan texture. Use the actual irregular
+            // weathered rock mesh instead, with one shared, scoped matte
+            // material. Keep the original placements and cosmetic collision
+            // policy; no change to walking, portals or interactions.
+            var roadsideStone=new Material(p.rockScan){name="Crossroads matte roadside stone"};
+            roadsideStone.SetTexture("_MetallicGlossMap",null);
+            roadsideStone.DisableKeyword("_METALLICSPECGLOSSMAP");
+            roadsideStone.SetFloat("_Metallic",0f);
+            roadsideStone.SetFloat("_Smoothness",.22f);
             foreach(int side in new[]{-1,1})
             {
                 foreach(float z in new[]{-18f,2f,19f})ImperialArt.LanternPost(r,V(side*4.65f,0,z),p);
+                // Sub-metre boulders retain the same three sites per side;
+                // varying their height and yaw avoids repeated silhouettes.
                 for(int j=0;j<3;j++)
                 {
-                    Geometry.Ball("Green wayside stone",r,V(side*(18+j*1.7f),.54f,-1.5f+j*.52f),V(1.6f,1.06f,1.5f),p.rockScan);
+                    float height=j==0?.62f:j==1?.74f:.57f;
+                    float yaw=side*(j==0?23f:j==1?-36f:58f);
+                    var rock=Geometry.Scan("Natural wayside rock "+side+"/"+j,p.rockPrefab,r,
+                        V(side*(18+j*1.7f),0,-1.5f+j*.52f),height,roadsideStone);
+                    rock.transform.localRotation=Quaternion.Euler(0,yaw,0);
                 }
             }
         }

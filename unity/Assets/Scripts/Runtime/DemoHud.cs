@@ -751,9 +751,9 @@ namespace SealUnity
                 // A faint idle anchor shows where locomotion is available;
                 // holding the stick reveals the full floating control.
                 var j=Joy;bool held=Game.Hero.JoystickHeld;if(held)j.center=ToLogical(Game.Hero.JoystickOrigin);
-                var color=GUI.color;GUI.color=new Color(.30f,.65f,.82f,held ? .55f : .22f);GUI.DrawTexture(j,orb);GUI.color=new Color(1,1,1,held?1:.45f);GUI.DrawTexture(j,ring);
-                var stick=held?Game.Hero.TouchJoystick:Vector2.zero;var center=j.center+new Vector2(stick.x,-stick.y)*Play.JoyRadius;
-                float thumbD=j.width*.35f;var thumb=new Rect(center.x-thumbD*.5f,center.y-thumbD*.5f,thumbD,thumbD);GUI.color=new Color(.44f,.78f,.94f,held ? .95f : .35f);GUI.DrawTexture(thumb,orb);GUI.color=new Color(1,1,1,held?1:.45f);GUI.DrawTexture(thumb,ring);
+                var color=GUI.color;GUI.color=new Color(.30f,.65f,.82f,held ? .64f : .22f);GUI.DrawTexture(j,orb);GUI.color=new Color(1,1,1,held?1:.45f);GUI.DrawTexture(j,ring);
+                var stick=held?Game.Hero.TouchJoystick:Vector2.zero;var center=j.center+new Vector2(stick.x,-stick.y)*(j.width*.35f);
+                float thumbD=j.width*.30f;var thumb=new Rect(center.x-thumbD*.5f,center.y-thumbD*.5f,thumbD,thumbD);GUI.color=new Color(.44f,.78f,.94f,held ? .95f : .35f);GUI.DrawTexture(thumb,orb);GUI.color=new Color(1,1,1,held?1:.45f);GUI.DrawTexture(thumb,ring);
                 GUI.color=color;
                 if(Game.Hero.CanAdjustHeight){
                     DrawTravel(TravelButton,Game.Hero.TravelAction,Game.Hero.HeightCaption);

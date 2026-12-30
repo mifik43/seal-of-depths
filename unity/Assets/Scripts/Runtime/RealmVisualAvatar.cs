@@ -35,6 +35,9 @@ namespace SealUnity
         public int BodyTriangleCount { get; private set; }
         public bool UsesAuthoredHuman { get; private set; }
         public bool UsesCapturedWalk=>UsesAuthoredHuman&&RealmAuthoredHuman.CapturedPilot(AuthoredVariant);
+        public Transform HammerGripSocket {get;private set;}
+        public static readonly Vector3 SmithGripAxis=new Vector3(-.25248048f,-.11521041f,.96071857f);
+        public static readonly Vector3 SmithGripCenter=new Vector3(-.04548519f,-.07210565f,-.00242400f);
         public RealmAuthoredHuman.Variant AuthoredVariant { get; private set; }
         public SkinnedMeshRenderer[] AuthoredRenderers { get; private set; }
         Vector3 pelvisRest=V(0,.865f,0);
@@ -179,6 +182,27 @@ namespace SealUnity
             // Near face uses actual skin/eyelash morph only if supplied and
             // verified; retain the existing deterministic blink timing.
             portraitBlink=BodyRenderer;blinkIndex=BodyRenderer.sharedMesh.GetBlendShapeIndex("Blink");
+        }
+
+        // The authored hammer model's origin is the centre of its wrapped
+        // grip. Mount to the measured transversal palm socket, not the wrist.
+        public Transform EnableSmithHammerGrip()
+        {
+            if(!UsesAuthoredHuman||AuthoredVariant!=RealmAuthoredHuman.Variant.Smith)return null;
+            if(HammerGripSocket)return HammerGripSocket;
+            foreach(var skin in AuthoredRenderers){int grip=skin.sharedMesh.GetBlendShapeIndex("HammerGrip");if(grip<0)return null;skin.SetBlendShapeWeight(grip,100f);}
+            var axis=Unit(SmithGripAxis);var along=V(.02303055f,-.98878723f,.14754419f);var across=Unit(along-axis*Dot(along,axis));
+            var align=Quaternion.FromToRotation(Vector3.up,axis);var twist=Quaternion.FromToRotation(align*Vector3.right,across);
+            HammerGripSocket=Geometry.Group("Anatomical hammer grip",RightHand,SmithGripCenter).transform;HammerGripSocket.localRotation=twist*align;
+            AlignSmithHammerClearance();return HammerGripSocket;
+        }
+        void AlignSmithHammerClearance()
+        {
+            if(!HammerGripSocket)return;
+            // Small wrist pronation only while this particular held tool is
+            // equipped; body, shoulder, lower rig and captured path unchanged.
+            var outward=transform.rotation*Quaternion.Euler(0,25f,0)*Quaternion.Inverse(transform.rotation);
+            RightHand.localRotation=Quaternion.Inverse(RightHand.parent.rotation)*outward*RightHand.rotation;
         }
 
         static readonly Dictionary<string,Material> portraits=new Dictionary<string,Material>();
@@ -1134,6 +1158,7 @@ namespace SealUnity
             // No second clearance correction on the same pure walk pose.
             if(!naturalCivilian||pose.BaseWeight>0||pose.OverlayWeight>0||pose.IdleFactor>0)ClearCampaignHands();
             if(UsesAuthoredHuman&&visualDt>0)SmoothAuthoredUpper(visualDt);
+            AlignSmithHammerClearance();
         }
         void SmoothAuthoredUpper(float dt)
         {

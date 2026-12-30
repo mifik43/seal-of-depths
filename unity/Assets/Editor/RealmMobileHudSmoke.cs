@@ -21,9 +21,20 @@ namespace SealUnity.Editor
             foreach(var bar in new[]{l.Hp,l.Mp,l.Xp})Check(Inside(l.Stats,bar),"status bars clipped");
             Check(l.Font*scale>=10.99f&&l.SmallFont*scale>=9.99f,"physical readable text");
             Check(Inside(l.JoyZone,l.Joy),"idle joystick inside activation region");
+            Check(l.Joy.width*scale>=90&&l.JoyRadius*scale>=36,"comfortable joystick disc and input travel");
+            foreach(var heightCommand in new[]{l.Travel,l.Ascend,l.Descend}){
+                float dx=Mathf.Max(0,Mathf.Max(heightCommand.xMin-l.JoyZone.xMax,l.JoyZone.xMin-heightCommand.xMax));
+                float dy=Mathf.Max(0,Mathf.Max(heightCommand.yMin-l.JoyZone.yMax,l.JoyZone.yMin-heightCommand.yMax));
+                Check(Mathf.Sqrt(dx*dx+dy*dy)*scale>=21.99f,"height controls separated from joystick activation area");
+            }
             foreach(var at in new[]{l.JoyZone.min,l.JoyZone.max,l.JoyZone.center}){
                 var p=l.ClampJoy(at);float r=l.Joy.width*.5f;
                 Check(Inside(l.JoyZone,new Rect(p.x-r,p.y-r,2*r,2*r)),"floating joystick rim escapes activation area");
+                Check(RealmMobileHudLayout.JoystickVector(at,at,l.JoyRadius)==Vector2.zero,"a floating edge tap is neutral even when drawing is clamped");
+                foreach(var axis in new[]{Vector2.up,Vector2.down,Vector2.left,Vector2.right}){
+                    Check(RealmMobileHudLayout.JoystickVector(at+axis*l.JoyRadius*.10f,at,l.JoyRadius)==Vector2.zero,"stable joystick centre");
+                    Check(Vector2.Distance(RealmMobileHudLayout.JoystickVector(at+axis*l.JoyRadius,at,l.JoyRadius),axis)<.0001f,"full displacement in four directions");
+                }
             }
             HudAction Hit(Rect r,bool hidden=false,bool preview=true,bool context=true,bool vertical=true,bool zone=true,bool fight=true)
                 =>l.Hit(r.center,hidden,preview,context,vertical,zone,fight);
@@ -31,6 +42,8 @@ namespace SealUnity.Editor
             Check(Hit(l.ChatButton)==HudAction.Chat&&Hit(l.ChatButton,true)==HudAction.ChatShow&&Hit(l.Chat)==HudAction.Chat&&Hit(l.Chat,false,false)==HudAction.None&&Hit(l.Chat,true)==HudAction.None,"collapsed/transient/hidden journal hit states");
             Check(Hit(l.Quest)==HudAction.ChatQuest&&Hit(l.Context)==HudAction.Use&&Hit(l.Context,false,true,false)==HudAction.None,"quest and contextual action match visibility");
             Check(Hit(l.Run)==HudAction.RunToggle&&Hit(l.Target)==HudAction.CycleTarget&&Hit(l.Target,false,true,true,true,false)==HudAction.None,"run and combat target");
+            foreach(var at in new[]{l.Joy.center,l.JoyZone.center,new Vector2(l.JoyZone.xMin+.1f,l.JoyZone.yMax-.1f)})
+                foreach(bool canHeight in new[]{false,true})Check(l.Hit(at,false,true,true,canHeight,true,true)==HudAction.None,"ground, flight and underwater left-thumb start cannot trigger a height or combat action");
             Check(Hit(l.Travel)==HudAction.Travel&&Hit(l.Ascend)==HudAction.Ascend&&Hit(l.Descend)==HudAction.Descend&&Hit(l.Travel,false,true,true,false)==HudAction.None,"height actions match visibility");
             Check(Hit(l.Action(1))==HudAction.Attack&&Hit(l.Action(2))==HudAction.Magic&&Hit(l.Action(3))==HudAction.Guard&&Hit(l.Action(4))==HudAction.Dodge&&Hit(l.Action(5))==HudAction.Potion,"combat actions match visible locations");
             Check(Hit(l.Action(3),false,true,true,true,true,false)==HudAction.None&&Hit(l.Action(4),false,true,true,true,true,false)==HudAction.None,"peaceful actions not active");

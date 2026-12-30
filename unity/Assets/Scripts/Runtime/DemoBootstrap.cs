@@ -98,7 +98,9 @@ namespace SealUnity
             foreach(var npc in Economy.Npcs){
                 if(npc.Home!=k&&npc.Profession!=RealmProfession.Caravan)continue;
                 int side=i%2==0?-1:1;float z=-14+(i/2)*5.5f;i++;
-                RealmMarketActor.Build(this,palette,root,k,npc,new Vector3(side*4.30f,0,z));
+                if(k==Kingdom.Earth&&npc.Id=="earth_market"&&RealmRussianArchitecture.TryMarketMerchantStall(root,out var stall,out var face))
+                    RealmMarketActor.Build(this,palette,root,k,npc,stall,face,true);
+                else RealmMarketActor.Build(this,palette,root,k,npc,new Vector3(side*4.30f,0,z));
             }
             var n=Geometry.Group("Auction house",root,new Vector3(0,0,-19.2f));
             Geometry.MeshObject("Heraldic auction lectern",n.transform,Vector3.zero,Geometry.Lathe("Auction podium",new[]{new Vector2(.68f,0),new Vector2(.45f,.2f),new Vector2(.30f,.9f),new Vector2(.65f,1.14f)},28),palette.imperialGold);

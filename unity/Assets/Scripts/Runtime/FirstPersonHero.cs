@@ -16,8 +16,11 @@ namespace SealUnity
         public bool TouchMode {get;private set;}
         public bool Running {get;private set;}
         public bool Tactical {get;private set;}
-        public bool RunRequested{get;private set;}
-        public void ToggleRun(){RunRequested=!RunRequested;}
+        readonly RealmRunMode runMode=new RealmRunMode();
+        float runMovement;
+        public bool RunRequested=>runMode.Requested(RealmControlSettings.AutoSprint,runMovement);
+        public void ToggleRun()=>runMode.Toggle(RealmControlSettings.AutoSprint,runMovement);
+        public void ResetRunMode()=>runMode.Reset();
         const int HeroVisualLayer=27;
         int originalCameraMask=-1;
         public void RefreshControls(){
@@ -55,7 +58,7 @@ namespace SealUnity
         public string HeightCaption=>Game.InWater?"Глубина "+Mathf.Max(0,4.2f-transform.position.y).ToString("0.0")+" м":"Высота "+Mathf.Max(0,transform.position.y).ToString("0.0")+" м";
         float FloorHeight()=>Game.IsEarthWildland?Game.Stream.FloorAt(transform.position.x,transform.position.z):Game.Area==DemoArea.Forest?ImperialFrontier.Height(transform.position.x-200,transform.position.z):Game.Area==DemoArea.Town?DemoWorld.Height(transform.position.x,transform.position.z):0;
         float MaxFlightHeight=>Game.Area==DemoArea.Town||Game.Area==DemoArea.Forest?3f:Game.IsMinorTown?5f:12f;
-        public void ClearInput(){moveFinger=lookFinger=attackFinger=ascendFinger=descendFinger=-1;moveVector=Vector2.zero;lookTravel=0;horizontalVelocity=Vector3.zero;approachTarget=null;gatherFirst=gatherSecond=null;nextGatherScan=0;}
+        public void ClearInput(){moveFinger=lookFinger=attackFinger=ascendFinger=descendFinger=-1;moveVector=Vector2.zero;runMovement=0;Running=false;lookTravel=0;horizontalVelocity=Vector3.zero;approachTarget=null;gatherFirst=gatherSecond=null;nextGatherScan=0;}
         void VerticalCommand(int direction,float step)
         {
             if(direction==0||!CanAdjustHeight)return;
@@ -156,7 +159,7 @@ namespace SealUnity
         float speed,vertical,swing;
         int moveFinger=-1,lookFinger=-1,attackFinger=-1;
         DemoEnemy approachTarget;bool approachMagic;float approachUntil,nextApproachAt;
-        Vector2 moveOrigin,moveVector;
+        Vector2 moveOrigin,moveInputOrigin,moveVector;
         public Vector2 TouchJoystick=>moveVector;
         public static FirstPersonHero Create(DemoBootstrap game,DemoPalette palette)
         {
@@ -303,8 +306,9 @@ namespace SealUnity
                 }
             }
             movement=Vector2.ClampMagnitude(movement,1);
-            Running=movement.sqrMagnitude>.01f && Stamina>3 && (Input.GetKey(KeyCode.LeftShift)||Input.GetKey(KeyCode.RightShift)||(TouchMode&&(RunRequested||RealmControlSettings.AutoSprint&&movement.magnitude>.95f)));
-            float wanted=Running?6.0f:3.3f;
+            runMovement=movement.magnitude;
+            Running=RealmRunMode.IsRunning(runMovement,Stamina,Input.GetKey(KeyCode.LeftShift)||Input.GetKey(KeyCode.RightShift),TouchMode&&RunRequested);
+            float wanted=RealmRunMode.BaseSpeed(Running);
             if(Game.Progress.Character.Class==RealmClass.Tank)wanted*=.86f;
             if(Game.Progress.Character.Class==RealmClass.Duelist)wanted*=1.08f;
             if(Flying)wanted*=1.24f*Game.Progress.Crafting.WingLift(Game.Progress.Character.Origin,Game.Progress.Character.Wings);
@@ -399,15 +403,14 @@ namespace SealUnity
                         continue;
                     }
                     if(Game.Hud.MenuOpen)continue;
-                    if(Game.Hud.InJoystick(pos)&&moveFinger<0){moveFinger=touch.fingerId;moveOrigin=Game.Hud.ClampJoystickOrigin(pos);moveVector=Vector2.zero;}
+                    if(Game.Hud.InJoystick(pos)&&moveFinger<0){moveFinger=touch.fingerId;moveOrigin=Game.Hud.ClampJoystickOrigin(pos);moveInputOrigin=RealmControlSettings.FixedJoystick?moveOrigin:pos;moveVector=Vector2.zero;}
                     else if(lookFinger<0){lookFinger=touch.fingerId;lookTravel=0;}
                 }
                 if(touch.fingerId==ascendFinger||touch.fingerId==descendFinger){if(touch.phase==TouchPhase.Ended||touch.phase==TouchPhase.Canceled){if(touch.fingerId==ascendFinger)ascendFinger=-1;else descendFinger=-1;}continue;}
                 if(touch.fingerId==attackFinger){if(touch.phase==TouchPhase.Ended||touch.phase==TouchPhase.Canceled)attackFinger=-1;continue;}
                 if(touch.fingerId==moveFinger)
                 {
-                    var raw=(pos-moveOrigin)/Game.Hud.JoystickRadius;
-                    float magnitude=raw.magnitude;moveVector=magnitude<=.12f?Vector2.zero:raw.normalized*Mathf.Clamp01((magnitude-.12f)/.88f);
+                    moveVector=RealmMobileHudLayout.JoystickVector(pos,moveInputOrigin,Game.Hud.JoystickRadius);
                     if(touch.phase==TouchPhase.Ended||touch.phase==TouchPhase.Canceled){moveFinger=-1;moveVector=Vector2.zero;}
                 }
                 else if(touch.fingerId==lookFinger)

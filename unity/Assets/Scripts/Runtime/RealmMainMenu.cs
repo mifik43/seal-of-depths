@@ -164,11 +164,11 @@ namespace SealUnity
                 void Change(Action change){change();Game.Hero.RefreshControls();}
                 Btn(l.Setting(0),"Джойстик: "+(RealmControlSettings.FixedJoystick?"фиксированный":"плавающий"),()=>Change(RealmControlSettings.ToggleJoystick));
                 Btn(l.Setting(1),"Чувствительность: "+RealmControlSettings.Sensitivity.ToString("0.00")+"×",()=>Change(RealmControlSettings.CycleSensitivity));
-                Btn(l.Setting(2),"Бег: "+(RealmControlSettings.AutoSprint?"авто + кнопка":"только кнопка"),()=>Change(RealmControlSettings.ToggleAutoSprint));
+                Btn(l.Setting(2),"Бег: "+(RealmControlSettings.AutoSprint?"авто до выбора":"только кнопка"),()=>Change(()=>{RealmControlSettings.ToggleAutoSprint();Game.Hero.ResetRunMode();}));
                 Btn(l.Setting(3),"Инверсия взгляда Y: "+(RealmControlSettings.InvertY?"да":"нет"),()=>Change(RealmControlSettings.ToggleInvert));
                 Btn(l.Setting(4),"Оружие от 1-го лица: "+(RealmControlSettings.ShowWeapon?"видно":"скрыто"),()=>Change(RealmControlSettings.ToggleWeapon));
                 Btn(l.Setting(5),"Камера: "+RealmControlSettings.CameraCaption,()=>Change(RealmControlSettings.CycleZoom));
-                Btn(l.Setting(6),"Сброс управления",()=>Change(RealmControlSettings.Reset));
+                Btn(l.Setting(6),"Сброс управления",()=>Change(()=>{RealmControlSettings.Reset();Game.Hero.ResetRunMode();}));
                 Btn(l.Setting(7),"Назад",()=>Page(0),true);
                 GUI.Label(R(l.FullNote),"Коснись цели или кнопки «Цель», веди джойстик, поворачивай взгляд свободным пальцем.",text);
             }else if(page==3){

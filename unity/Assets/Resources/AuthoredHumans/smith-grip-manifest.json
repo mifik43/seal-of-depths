@@ -1,0 +1,55 @@
+{
+  "source": "Official MakeHuman CC0 phalange skeleton and skin weights remapped to reviewed Smith source LOD0/1/2; same actual runtime vertex stream, right hand only",
+  "source_commit": "a8bc2d54ff0ac92e78ff71431b1023eda42bf482",
+  "center": [
+    -0.04548519477248192,
+    -0.07210565358400345,
+    -0.0024240014608949423
+  ],
+  "axis": [
+    -0.25248047709465027,
+    -0.1152104064822197,
+    0.96071857213974
+  ],
+  "along": [
+    0.02303054742515087,
+    -0.9887872338294983,
+    0.14754419028759003
+  ],
+  "shaft_radius": 0.019,
+  "rows": [
+    {
+      "lod": 0,
+      "sha256": "422950b27c46d5e2c30f6029305825be6d2eb2c00c202aeb618b390d15afb30c",
+      "vertices": 19919,
+      "rows": 1767,
+      "moved": 1711,
+      "max_source_map_error_m": 0,
+      "max_delta_m": 0.07403281118646014,
+      "min_hand_radius_m": 0.01817187729511181,
+      "vertices_penetrating_gt_2mm": 0
+    },
+    {
+      "lod": 1,
+      "sha256": "d632438d74b95a101625655898cbb8debbe025f8692e7c84e1f269d06e058481",
+      "vertices": 12443,
+      "rows": 943,
+      "moved": 900,
+      "max_source_map_error_m": 0.0029951175674796104,
+      "max_delta_m": 0.07403281118646014,
+      "min_hand_radius_m": 0.01817187729511181,
+      "vertices_penetrating_gt_2mm": 0
+    },
+    {
+      "lod": 2,
+      "sha256": "30b6c06c1248332a4b03edb6cbf1078aaabc421a7a3fea6113f6aea7737277e1",
+      "vertices": 7611,
+      "rows": 533,
+      "moved": 509,
+      "max_source_map_error_m": 0.0032060008961707354,
+      "max_delta_m": 0.07327498846086428,
+      "min_hand_radius_m": 0.01817187729511181,
+      "vertices_penetrating_gt_2mm": 0
+    }
+  ]
+}

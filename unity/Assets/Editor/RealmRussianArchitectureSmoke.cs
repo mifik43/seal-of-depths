@@ -1,4 +1,6 @@
 using System;
+using System.Linq;
+using System.Reflection;
 using UnityEngine;
 namespace SealUnity.Editor
 {
@@ -84,6 +86,34 @@ namespace SealUnity.Editor
                     Open(market,-1.275f,y,.28f,"open trading arcade bay "+y);
                 Blocked(market,-7.65f,-2.62f,.30f,"stone pier physically blocks");
                 Blocked(market,-1.275f,2.52f,.30f,"market rear masonry physically blocks");
+                // Actual corner customer space and native collision geometry.
+                Check(RealmRussianArchitecture.TryMarketMerchantStall(root.transform,out var sellerLocal,out var sellerFacing),"actual market corner anchor available");
+                var sellerFoot=market.SourcePoint(5.25f,-4.75f,0);var approach=market.SourcePoint(3.05f,-4.75f,0);
+                Check(Vector3.Distance(root.transform.TransformPoint(sellerLocal),sellerFoot)<.0001f&&!Occupied(sellerFoot)&&!Occupied(approach),"real corner NPC capsule and customer approach clear");
+                Check(Vector3.Dot(root.transform.TransformDirection(sellerFacing*Vector3.forward),(market.SourcePoint(4.25f,-4.75f,0)-sellerFoot).normalized)>.999f,"market merchant orientation faces courtyard");
+                // Run the same SpawnMarkets entry used on the phone, on the
+                // actual imported market. Exactly one existing economy ID;
+                // no duplicate stall rotas or overlapping casks.
+                var gameRoot=new GameObject("Market seller native fixture");gameRoot.SetActive(false);
+                try{
+                    var game=gameRoot.AddComponent<DemoBootstrap>();var economy=new RealmEconomy();var world=new DemoWorld(p);world.Capitals[0]=root;
+                    typeof(DemoBootstrap).GetProperty("Economy").SetValue(game,economy);typeof(DemoBootstrap).GetProperty("SceneWorld").SetValue(game,world);typeof(DemoBootstrap).GetField("palette",BindingFlags.Instance|BindingFlags.NonPublic).SetValue(game,p);
+                    typeof(DemoBootstrap).GetMethod("SpawnMarkets",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(game,new object[]{Kingdom.Earth});Physics.SyncTransforms();
+                    var seller=root.transform.Find("Market actor earth_market");Check(seller&&Vector3.Distance(seller.position,sellerFoot)<.0001f,"existing Savely moved to exact corner, actual game entry");
+                    var sellers=root.GetComponentsInChildren<RealmMarketActor>(true).Where(a=>a.name=="Market actor earth_market").ToArray();Check(sellers.Length==1,"one original market actor");
+                    var items=seller.GetComponentsInChildren<DemoInteractable>(true);var item=items.Single(x=>x.npcId=="earth_market"&&x.gameObject.activeInHierarchy);Check(item.action==DemoInteraction.Craftsman&&items.Length==2&&seller.GetComponentsInChildren<RealmTownActor>(true).Length==1,"same working trade ID and absence notice");
+                    Check(seller.Find("Stationary workplace").childCount==0,"author-made counter and produce replace duplicated cask props");
+                    var eye=approach+Vector3.up*1.6f;Check(Vector3.Distance(eye,item.InteractionPoint)<3.15f&&game.ClearSight(eye,item.InteractionPoint,gameRoot.transform,item.transform),"actual first-person customer reach and clear sight beside counter");
+                    var direction=item.InteractionPoint-eye;var hits=Physics.RaycastAll(eye,direction.normalized,3.15f,~0,QueryTriggerInteraction.Collide);Array.Sort(hits,(a,b)=>a.distance.CompareTo(b.distance));
+                    DemoInteractable picked=null;foreach(var hit in hits){var found=hit.collider.GetComponentInParent<DemoInteractable>();if(found){picked=found;break;}if(!hit.collider.isTrigger)break;}
+                    Check(picked==item,"actual first-person selection finds merchant before solid environment");
+                }finally{
+                    // Do not leave real actor colliders in the subsequent
+                    // building probes in this same isolated test fixture.
+                    foreach(var actor in root.GetComponentsInChildren<RealmMarketActor>(true))UnityEngine.Object.DestroyImmediate(actor.gameObject);
+                    var auction=root.transform.Find("Auction house");if(auction)UnityEngine.Object.DestroyImmediate(auction.gameObject);
+                    UnityEngine.Object.DestroyImmediate(gameRoot);Physics.SyncTransforms();
+                }
                 var smith=b[2];foreach(float y in new[]{-4.25f,-3.72f,-3.18f,-2.9f,-2.45f})
                     Open(smith,-.45f,y,y<=-4.0f?.06f:y<=-3.46f?.25f:y<=-3.02f?.45f:.53f,"walkable forge entry "+y);
                 Blocked(smith,-2.65f,-2.9f,.53f,"brick facade beside forge entrance");

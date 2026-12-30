@@ -8,6 +8,33 @@ class Program
     static float Delta(RealmMotion.Gesture a,RealmMotion.Gesture b){var x=Fields(a);var y=Fields(b);float d=0;for(int i=0;i<x.Length;i++)d=Math.Max(d,Math.Abs(x[i]-y[i]));return d;}
     static void Main()
     {
+        // Recreate the reported case: max joystick, auto enabled on an old
+        // install, then explicit walk. Neither release nor re-grip may undo it.
+        foreach(bool automatic in new[]{false,true}){
+            var mode=new RealmRunMode();
+            Check(mode.Requested(automatic,1)==automatic,"initial auto/default mode");
+            if(!automatic)mode.Toggle(automatic,1);
+            Check(mode.Requested(automatic,1),"HUD signifies run before walk press");
+            mode.Toggle(automatic,1);
+            foreach(float magnitude in new[]{0f,.3f,.95f,1f})Check(!mode.Requested(automatic,magnitude),"explicit walk defeats full-stick auto, including re-grip");
+            mode.Toggle(automatic,0);
+            foreach(float magnitude in new[]{0f,.3f,1f})Check(mode.Requested(automatic,magnitude),"explicit run survives stick release");
+            Check(!RealmRunMode.IsRunning(1,3,false,mode.Requested(automatic,1)),"stamina gate remains");
+            Check(!RealmRunMode.IsRunning(0,100,false,mode.Requested(automatic,0)),"idle never running");
+            Check(RealmRunMode.IsRunning(1,100,true,false),"desktop shift remains");
+            mode.Reset();Check(mode.Requested(automatic,1)==automatic,"settings re-enable selected auto policy");
+        }
+        // Same class/medium multipliers on either mode, including flying,
+        // swimming and walking on seabed. Integrate the existing acceleration
+        // clamp at variable frame rates; steady gait responds to true speed.
+        foreach(float multiplier in new[]{1f,.86f,1.08f,1.24f,.72f,.92f})
+        foreach(float dt in new[]{1f/120,1f/60,1f/30,.08f}){
+            float walk=0,run=0;
+            for(float elapsed=0;elapsed<2;elapsed+=dt){walk=Math.Min(RealmRunMode.BaseSpeed(false)*multiplier,walk+dt*16);run=Math.Min(RealmRunMode.BaseSpeed(true)*multiplier,run+dt*16);}
+            Check(run>walk*1.7f,"run physically faster than walk after acceleration");
+            var walkGait=new RealmMotion.Gait(walk,1,false);var runGait=new RealmMotion.Gait(run,1,true);
+            Check(runGait.Extent>walkGait.Extent&&runGait.Lift>walkGait.Lift,"travel-driven gait changes with speed");
+        }
         const float t=56.783f;const uint id=1;
         foreach(float walk in new[]{0f,.35f,1f}){
             var basis=RealmMotion.ResidentLayers(t,id,walk,RealmMotion.Activity.Idle,0);

@@ -46,7 +46,7 @@ namespace SealUnity
     public sealed class DemoHud{public HudAction LastAction;public int CloseCalls,DispatchCalls;public bool Covered;
         public static float LayoutScale(float w,float h,bool touch)=>Math.Max(.2f,Math.Min(w/(touch?620f:940f),h/(touch?360f:580f)));
         public void ClosePanels(){CloseCalls++;Covered=false;}public bool TryCloseOverlay(){if(!Covered)return false;Covered=false;return true;}public void Dispatch(HudAction action){LastAction=action;DispatchCalls++;Covered=true;}}
-    public sealed class Hero{public bool TouchMode=true;public int Clears,Refreshes;public void ClearInput(){Clears++;}public void RefreshControls(){Refreshes++;}}
+    public sealed class Hero{public bool TouchMode=true;public int Clears,Refreshes,RunResets;public void ClearInput(){Clears++;}public void RefreshControls(){Refreshes++;}public void ResetRunMode(){RunResets++;}}
     public sealed class Sheet{public bool Open;public void Close(){Open=false;}}
     public sealed class ProgressInfo{public int SkillPoints=3;}
     public sealed class DemoBootstrap{
@@ -63,6 +63,6 @@ namespace SealUnity
         public const int Count=4;public static bool ValidSlot(int i)=>i>=0&&i<Count;
         public static RealmSlotSummary Summary(int i)=>new RealmSlotSummary{Occupied=i<2,Readable=i==0,Name="Synthetic "+i,Caption="Synthetic slot "+i};
     }
-    public static class RealmControlSettings{public static bool FixedJoystick,AutoSprint,InvertY,ShowWeapon=true;public static float Sensitivity=1;public static string CameraCaption="Средняя";public static void ToggleJoystick()=>FixedJoystick=!FixedJoystick;public static void CycleSensitivity()=>Sensitivity+=.1f;public static void ToggleAutoSprint()=>AutoSprint=!AutoSprint;public static void ToggleInvert()=>InvertY=!InvertY;public static void ToggleWeapon()=>ShowWeapon=!ShowWeapon;public static void CycleZoom()=>CameraCaption="Близко";public static void Reset(){FixedJoystick=false;Sensitivity=1;}}
+    public static class RealmControlSettings{public static bool FixedJoystick,AutoSprint,InvertY,ShowWeapon=true;public static float Sensitivity=1;public static string CameraCaption="Средняя";public static void ToggleJoystick()=>FixedJoystick=!FixedJoystick;public static void CycleSensitivity()=>Sensitivity+=.1f;public static void ToggleAutoSprint()=>AutoSprint=!AutoSprint;public static void ToggleInvert()=>InvertY=!InvertY;public static void ToggleWeapon()=>ShowWeapon=!ShowWeapon;public static void CycleZoom()=>CameraCaption="Близко";public static void Reset(){FixedJoystick=false;AutoSprint=false;Sensitivity=1;}}
     public static class RealmMobileUpdater{public static int Calls;public static void CheckNow(){Calls++;}}
 }

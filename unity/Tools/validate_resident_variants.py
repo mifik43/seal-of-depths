@@ -48,5 +48,26 @@ def verify(root):
  provenance=json.loads((p/'resident-variants-provenance.json').read_text());chk(provenance['base_commit']=='a8bc2d54ff0ac92e78ff71431b1023eda42bf482' and provenance['asset_license']=='CC0','verified source pin and license');notice=(root/'NOTICE.md').read_text();chk('Open Motion Project, ACCAD / The Ohio State University' in notice and 'creativecommons.org/licenses/by/3.0/' in notice,'required motion attribution')
  runtime=(root/'Assets/Scripts/Runtime/RealmAuthoredHuman.cs').read_text();town=(root/'Assets/Scripts/Runtime/RealmTownActor.cs').read_text();avatar=(root/'Assets/Scripts/Runtime/RealmVisualAvatar.cs').read_text();chk('id=="gurt"?Variant.Smith' in runtime and 'kingdom==Kingdom.Earth&&ordinal==0?Variant.Guard' in runtime and 'RoadPilot(kingdom,i)' in town,'exact two additive actor selectors');chk('UsesCapturedWalk?RealmCapturedWalk.Advance' in avatar and 'AdvanceResidentLocomotion(gait,visual.Distance,visual.Speed)' in town,'named resident motion production route');chk('RealmCapturedResidentSmoke.Verify();' in (root/'Assets/Editor/DemoCiBuilder.cs').read_text(),'native captured resident check wired');return count
 
+def verify_smith_grip(root):
+ p=root/'Assets/Resources/AuthoredHumans';m=json.loads((p/'smith-grip-manifest.json').read_text());count=0
+ def chk(v,msg):
+  nonlocal count
+  if not v:raise AssertionError(msg)
+  count+=1
+ chk(m['source_commit']=='a8bc2d54ff0ac92e78ff71431b1023eda42bf482','verified CC0 finger source')
+ axis=m['axis'];center=m['center'];chk(abs(sum(x*x for x in axis)-1)<1e-5 and .05<math.sqrt(sum(x*x for x in center))<.12,'actual unit grip axis and palm centre away from wrist')
+ for l,row in enumerate(m['rows']):
+  f=p/f'smith_grip{l}.bytes';d=f.read_bytes();chk(hashlib.sha256(d).hexdigest()==row['sha256'],'exact localized grip payload');magic,n,rows=struct.unpack_from('<4sII',d);chk(magic==b'SDG1' and n==row['vertices'] and rows==row['rows'] and len(d)==12+28*rows,'exact sparse right hand header')
+  body=(p/f'smith_lod{l}.bytes').read_bytes();_,vertices,slots,nt=struct.unpack_from('<4sIII',body);chk(n==vertices,'same exact signed Smith LOD geometry');off=304
+  for _ in range(slots):
+   for _ in range(3):length=struct.unpack_from('<H',body,off)[0];off+=2+length
+   off+=33
+  last=-1;moved=0
+  for i in range(rows):
+   idx,*a=struct.unpack_from('<I6f',d,12+i*28);chk(last<idx<n and all(map(math.isfinite,a)),'ordered finite grip deltas');last=idx
+   v=struct.unpack_from('<8f4B4f',body,off+idx*52);weight=sum(w for b,w in zip(v[8:12],v[12:])if b==9);chk(weight>.44,'only actual right-hand vertices');dv=math.sqrt(sum(x*x for x in a[:3]));chk(dv<.085 and sum(x*x for x in a[3:])<2.01**2,'bounded digit and normal changes');moved+=dv>1e-6
+  chk(moved==row['moved'] and moved>300 and row['vertices_penetrating_gt_2mm']==0,'actual localized anatomical grasp with measured cylinder clearance')
+ avatar=(root/'Assets/Scripts/Runtime/RealmVisualAvatar.cs').read_text();actor=(root/'Assets/Scripts/Runtime/RealmMarketActor.cs').read_text();world=(root/'Assets/Scripts/Runtime/DemoBootstrap.cs').read_text();arch=(root/'Assets/Scripts/Runtime/RealmRussianArchitecture.cs').read_text();chk('HammerGripSocket' in avatar and 'EnableSmithHammerGrip()' in actor and 'ReadHammerGrip(loaded[i].Mesh' in (root/'Assets/Scripts/Runtime/RealmAuthoredHuman.cs').read_text(),'actual native grip loading, tool attachment and all LOD');chk('npc.Id=="earth_market"&&RealmRussianArchitecture.TryMarketMerchantStall' in world and 'f.Point(5.25f,-4.75f,0)' in arch and 'fixedStall?0:1.35f' in actor,'one fixed authentic merchant corner with fallback');return count
+
 if __name__=='__main__':
- root=Path(__file__).resolve().parents[1]; print(f'ADDITIVE AUTHORED RESIDENT DATA CHECKS: {verify(root)} passed (native Unity not executed).')
+ root=Path(__file__).resolve().parents[1]; print(f'ADDITIVE AUTHORED RESIDENT DATA CHECKS: {verify(root)+verify_smith_grip(root)} passed (native Unity not executed).')

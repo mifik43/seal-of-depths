@@ -76,10 +76,10 @@ namespace SealUnity
                 var exit=CapitalGate(capital.transform,V(0,0,16),k,DemoInteraction.ToTown,"Путь в Речную Гавань");
                 if(k==Kingdom.Water){
                     var air=Geometry.Group("Воздушный источник",capital.transform,V(2.3f,0,-8));
-                    Geometry.Ball("Breathing bubble",air.transform,V(0,1.15f,0),V(.7f,.7f,.7f),p.glow);
+                    RealmWaterStationArt.Air(air.transform,V(0,1.15f,0),.7f,p);
                     DemoInteractable.Bind(air,DemoInteraction.AirPocket,"Источник воздуха",V(0,1,0),V(1.6f,2,1.6f));
                     var air2=Geometry.Group("Воздушный источник у ворот",capital.transform,V(2.3f,0,14));
-                    Geometry.Ball("Breathing bubble",air2.transform,V(0,1.15f,0),V(.7f,.7f,.7f),p.glow);
+                    RealmWaterStationArt.Air(air2.transform,V(0,1.15f,0),.7f,p);
                     DemoInteractable.Bind(air2,DemoInteraction.AirPocket,"Источник воздуха",V(0,1,0),V(1.6f,2,1.6f));
                 }
                 if(k==Kingdom.Sky){
@@ -133,7 +133,8 @@ namespace SealUnity
             foreach(var at in layout.RestStations){
                 var shrine=Geometry.Group("Labyrinth sanctuary",root.transform,at);
                 ImperialArchitecture.Waystone(shrine.transform,Vector3.zero,p,.84f,.92f);
-                Geometry.Ball("Blessing jewel",shrine.transform,V(0,1.15f,0),V(.42f,.42f,.42f),p.glow);
+                if(k==Kingdom.Water)RealmWaterStationArt.Power(shrine.transform,V(0,1.15f,0),p);
+                else Geometry.Ball("Blessing jewel",shrine.transform,V(0,1.15f,0),V(.42f,.42f,.42f),p.glow);
                 DemoInteractable.Bind(shrine,DemoInteraction.Heal,"Святилище · восстановление",V(0,1,0),V(1.6f,2,1.6f));
             }
             if(k==Kingdom.Water)foreach(var at in layout.AirStations)AirStation(root.transform,at);
@@ -180,7 +181,7 @@ namespace SealUnity
         {
             var n=Geometry.Group("Breathing sanctuary",root,at);
             ImperialArchitecture.Waystone(n.transform,Vector3.zero,p,.78f,.92f);
-            Geometry.Ball("Glowing air pearl",n.transform,V(0,1.21f,0),V(.50f,.53f,.50f),p.glow);
+            RealmWaterStationArt.Air(n.transform,V(0,1.21f,0),.50f,p);
             DemoInteractable.Bind(n,DemoInteraction.AirPocket,"Источник воздуха",V(0,1,0),V(1.6f,2,1.6f));
         }
         void Recruiter(Transform root,Vector3 at,Kingdom kingdom)

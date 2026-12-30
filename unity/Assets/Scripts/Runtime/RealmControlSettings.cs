@@ -10,7 +10,7 @@ namespace SealUnity
         static bool Flag(string k,bool value)=>PlayerPrefs.GetInt(Prefix+k,value?1:0)!=0;
         static void Set(string k,int value){PlayerPrefs.SetInt(Prefix+k,value);PlayerPrefs.Save();}
         public static bool FixedJoystick=>Flag("fixed",false);
-        public static bool AutoSprint=>Flag("auto_sprint",true);
+        public static bool AutoSprint=>Flag("auto_sprint",false);
         public static bool InvertY=>Flag("invert_y",false);
         public static bool ShowWeapon=>Flag("show_weapon",true);
         static int SensitivityIndex=>Mathf.Clamp(PlayerPrefs.GetInt(Prefix+"sens",1),0,3);

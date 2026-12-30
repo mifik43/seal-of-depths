@@ -54,9 +54,24 @@ class Program {
   Check(Occupied(root,b[2].SourcePoint(-.45f,.25f,.53f)),"smithy furnace");
   Check(Occupied(root,b[0].SourcePoint(-2,0,.5f)),"house closed");
   Check(!Occupied(root,b[0].SourcePoint(-.23f,-5.5f,.1f)),"house approach");
+  // The actual marker-derived seller spot must stand beside the corner stall,
+  // not in a table/column. Compare against source coordinates independently.
+  Check(RealmRussianArchitecture.TryMarketMerchantStall(root.transform,out var merchant,out var facing),"existing corner seller anchor");
+  var home=b[1].SourcePoint(5.25f,-4.75f,0);var front=b[1].SourcePoint(4.25f,-4.75f,0);var approach=b[1].SourcePoint(3.05f,-4.75f,0);
+  Check(Vector3.Distance(merchant,root.transform.InverseTransformPoint(home))<.0001f,"actual native marker position");
+  var orientation=Geometry.Group("Seller facing probe",root.transform,merchant);orientation.transform.localRotation=facing;
+  Check(Vector3.Dot(orientation.transform.TransformDirection(Vector3.forward),(front-home).normalized)>.999f,"seller faces court, including reflected import");
+  Check(!Occupied(root,home)&&!Occupied(root,approach)&&Vector3.Distance(home,approach)<2.8f,"real corner capsule and accessible customer space");
+  // Test line toward interaction point along the open side of the counter in the
+  // same OBB model – native gate separately exercises actual physics.
+  for(int step=0;step<=50;step++){
+   var q=approach+Vector3.up*1.6f+(home+Vector3.up*.8f-approach-Vector3.up*1.6f)*(step/50f);
+   foreach(var collider in root.GetComponentsInChildren<BoxCollider>(true)){var local=collider.transform.InverseTransformPoint(q);var half=collider.size*.5f;Check(Math.Abs(local.x)>half.x||Math.Abs(local.y)>half.y||Math.Abs(local.z)>half.z,"seller eye line outside actual market OBB");}
+  }
   var fallback=new GameObject("Missing resource probe");var saved=Resources.Data["Models/ru_market_2"];Resources.Data.Remove("Models/ru_market_2");
   Check(!RealmRussianArchitecture.TryBuildCapital(fallback.transform,pal,out var result),"missing model fallback");
   Check(result==null&&!fallback.transform.Find(RealmRussianArchitecture.DistrictName),"no partial building on failure");
+  Check(!RealmRussianArchitecture.TryMarketMerchantStall(fallback.transform,out _,out _),"original street seller fallback without market");
   Resources.Data["Models/ru_market_2"]=saved;
   Console.WriteLine("RUSSIAN HOST "+n+" checks passed: actual mounting C#, simulated imported assets/physics; NOT Unity native editor.");
  }
