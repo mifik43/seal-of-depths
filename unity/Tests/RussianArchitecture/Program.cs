@@ -31,7 +31,7 @@ class Program {
    var mins=A(l.GetProperty("bounds")[0]);var maxs=A(l.GetProperty("bounds")[1]);var lo=V(mins[0],mins[2],mins[1]);var hi=V(maxs[0],maxs[2],maxs[1]);var bounds=new Bounds((lo+hi)*.5f,hi-lo);
    var raw=File.ReadAllBytes(Path.Combine(source,key+".glb"));var js=JsonDocument.Parse(raw.AsMemory(20,BitConverter.ToInt32(raw,12))).RootElement;
    foreach(var mesh in js.GetProperty("meshes").EnumerateArray()){
-    var prim=mesh.GetProperty("primitives")[0];var ma=js.GetProperty("materials")[prim.GetProperty("material").GetInt32()].GetProperty("name").GetString().Split('.')[0];
+    var prim=mesh.GetProperty("primitives")[0];var ma=js.GetProperty("materials")[prim.GetProperty("material").GetInt32()].GetProperty("name").GetString().Split('.')[0].Replace('-','_');
     int tris=js.GetProperty("accessors")[prim.GetProperty("indices").GetInt32()].GetProperty("count").GetInt32()/3;
     var o=Geometry.Group("seal_ru_"+kind+"_"+ma,prefab.transform,Vector3.zero);
     o.AddComponent<MeshFilter>().sharedMesh=new Mesh{name=o.name,bounds=bounds,triangles=tris};o.AddComponent<MeshRenderer>();
@@ -68,6 +68,23 @@ class Program {
    var q=approach+Vector3.up*1.6f+(home+Vector3.up*.8f-approach-Vector3.up*1.6f)*(step/50f);
    foreach(var collider in root.GetComponentsInChildren<BoxCollider>(true)){var local=collider.transform.InverseTransformPoint(q);var half=collider.size*.5f;Check(Math.Abs(local.x)>half.x||Math.Abs(local.y)>half.y||Math.Abs(local.z)>half.z,"seller eye line outside actual market OBB");}
   }
+  Check(RealmRussianArchitecture.TryBuildMansion(root.transform,pal,out var mansion),"independent fourth green residence actual mount");
+  Check(mansion.Kind=="mansion"&&Math.Abs(mansion.Scale-.9f)<.001f&&mansion.Lod.GetLODs().Length==3,"human scale and 3 LODs");
+  var levelsM=mansion.Lod.GetLODs();Check(levelsM.Select(l=>l.renderers.Sum(r=>(long)r.GetComponent<MeshFilter>().sharedMesh.GetIndexCount(0)/3)).SequenceEqual(new long[]{53988,19816,8692}),"exact actual mansion triangle budgets");
+  var boxM=mansion.LocalBounds;Check(Math.Abs(boxM.min.y)<.06&&Math.Abs(boxM.size.y-8.86545f)<.02,"grounded exact imported metres");
+  var worldMin=mansion.Root.transform.TransformPoint(boxM.min);var worldMax=mansion.Root.transform.TransformPoint(boxM.max);
+  float xMinM=Math.Min(worldMin.x,worldMax.x),xMaxM=Math.Max(worldMin.x,worldMax.x),zMinM=Math.Min(worldMin.z,worldMax.z),zMaxM=Math.Max(worldMin.z,worldMax.z);
+  Check(xMinM>7.7f&&xMaxM<16.3f&&zMinM>7f&&zMaxM<15f,"central avenue and eastern fountain approach reserve");
+  var fx=Math.Max(0,xMinM-7.3f);var fz=Math.Max(0,17-zMaxM);Check(Math.Sqrt(fx*fx+fz*fz)-1.42f>.66f&&20.25f-xMaxM>4f,"actual imported visible clearance from fountain and garden");
+
+  for(float x=-6.25f;x<=6.25f;x+=2.5f)for(int z=-24;z<=22;z+=2)Check(!Occupied(root,V(x,.08f,z)),"unchanged central path after fourth house");
+  Check(!Occupied(root,V(7.3f,.08f,15.2f))&&!Occupied(root,V(17.2f,.08f,11)),"fountain and east garden passage clear");
+  foreach(float y in new[]{-5.45f,-5.00f,-4.58f,-4.24f,-3.85f})Check(!Occupied(root,mansion.SourcePoint(-2.9f,y,y<=-5.15f?0:y<=-4.78f?.19f:y<=-4.42f?.38f:.57f)),"leading capsule clears real doorstep tread "+y);
+  Check(Occupied(root,mansion.SourcePoint(-2.9f,-3.4f,.57f)),"closed entrance stays solid");
+  Check(Occupied(root,V(15.2f,.12f,11)),"expanded masonry catches stale save position; existing RestorePosition rejects blocked capsule");
+  var newFallback=new GameObject("Missing fourth mansion resource");var savedM=Resources.Data["Models/ru_mansion_2"];Resources.Data.Remove("Models/ru_mansion_2");
+  Check(RealmRussianArchitecture.TryBuildCapital(newFallback.transform,pal,out var original)&&original.Length==3,"missing fourth asset cannot destroy existing three-building pilot");
+  Check(!RealmRussianArchitecture.TryBuildMansion(newFallback.transform,pal,out _)&&!newFallback.transform.Find(RealmRussianArchitecture.MansionName),"missing fourth asset preserves original legacy residence");Resources.Data["Models/ru_mansion_2"]=savedM;
   var fallback=new GameObject("Missing resource probe");var saved=Resources.Data["Models/ru_market_2"];Resources.Data.Remove("Models/ru_market_2");
   Check(!RealmRussianArchitecture.TryBuildCapital(fallback.transform,pal,out var result),"missing model fallback");
   Check(result==null&&!fallback.transform.Find(RealmRussianArchitecture.DistrictName),"no partial building on failure");

@@ -5,7 +5,7 @@ using UnityEngine;
 namespace SealUnity.Editor
 {
     // Real native editor verification. Never substitute placeholder shapes
-    // for a missing import: BuildPlayer fails if any of nine FBXs, materials,
+    // for a missing import: BuildPlayer fails if any of twelve FBXs, materials,
     // alignment, collider or reserved access paths do not pass.
     public static class RealmRussianArchitectureSmoke
     {
@@ -118,11 +118,32 @@ namespace SealUnity.Editor
                     Open(smith,-.45f,y,y<=-4.0f?.06f:y<=-3.46f?.25f:y<=-3.02f?.45f:.53f,"walkable forge entry "+y);
                 Blocked(smith,-2.65f,-2.9f,.53f,"brick facade beside forge entrance");
                 Blocked(smith,-.45f,.25f,.53f,"forge pedestal physical");
+                Check(RealmRussianArchitecture.TryBuildMansion(root.transform,p,out var mansion),"independently mounted fourth merchant residence");
+                var levelsM=mansion.Lod.GetLODs();var expectedM=new[]{53988,19816,8692};
+                Check(levelsM.Length==3&&Mathf.Abs(mansion.Scale-.9f)<.001f,"actual mansion LOD and human-scale opening");
+                for(int tier=0;tier<3;tier++){
+                    long tris=0;Check(levelsM[tier].renderers.Length==13,"new unique mansion materials");
+                    foreach(var rr in levelsM[tier].renderers){var mf=rr.GetComponent<MeshFilter>();Check(mf&&mf.sharedMesh&&rr.sharedMaterial&&rr.sharedMaterial.name.StartsWith("Russian architecture mansion_",StringComparison.Ordinal),"real native mansion PBR");tris+=(long)mf.sharedMesh.GetIndexCount(0)/3;}
+                    Check(tris>=expectedM[tier]*.99f&&tris<=expectedM[tier],"native mansion exact source budget");
+                }
+                // Actual world bounds preserve the pedestrian corridor and
+                // clearance from the unchanged eastern fountain and planters.
+                var mb=mansion.LocalBounds;var ma0=root.transform.InverseTransformPoint(mansion.Root.transform.TransformPoint(mb.min));var ma1=root.transform.InverseTransformPoint(mansion.Root.transform.TransformPoint(mb.max));
+                float minMX=Mathf.Min(ma0.x,ma1.x),maxMX=Mathf.Max(ma0.x,ma1.x),minMZ=Mathf.Min(ma0.z,ma1.z),maxMZ=Mathf.Max(ma0.z,ma1.z);
+                Check(minMX>7.7f&&maxMX<16.3f&&minMZ>7f&&maxMZ<15f,"actual grounded mansion footprint");
+                float fx=Mathf.Max(0,minMX-7.3f),fz=Mathf.Max(0,17-maxMZ);
+                Check(Mathf.Sqrt(fx*fx+fz*fz)-1.42f>.66f&&20.25f-maxMX>4f,"visual gap > hero diameter from fountain and >4m to garden");
+                foreach(var oldFootprint in footprints)Check(oldFootprint.y+1<minMX||maxMX+1<oldFootprint.x||oldFootprint.w+1<minMZ||maxMZ+1<oldFootprint.z,"new house isolated from each existing district building");
+                Physics.SyncTransforms();Check(mansion.Root.GetComponentsInChildren<DemoInteractable>(true).Length==0,"closed residence no new trigger");
+                foreach(float y in new[]{-5.45f,-5.00f,-4.58f,-4.24f,-3.85f})Open(mansion,-2.9f,y,y<=-5.15f?0:y<=-4.78f?.19f:y<=-4.42f?.38f:.57f,"leading capsule clears exact new doorstep tread "+y);
+                Blocked(mansion,-2.9f,-3.4f,.57f,"closed door still physically solid");
+                for(float x=-6.25f;x<=6.25f;x+=2.5f)for(int z=-24;z<=22;z+=2)Check(!Occupied(root.transform.TransformPoint(new Vector3(x,.08f,z))),"central route after mansion");
+                Check(!Occupied(root.transform.TransformPoint(new Vector3(7.3f,.08f,15.2f)))&&!Occupied(root.transform.TransformPoint(new Vector3(17.2f,.08f,11))),"clear east fountain/garden approach");
                 // No obstacle outside of actual placed district/its structure.
                 Check(!Occupied(root.transform.TransformPoint(new Vector3(0,.08f,-10))),"unchanged hero spawn");
             }finally{UnityEngine.Object.DestroyImmediate(root);Physics.SyncTransforms();}
             // The same builder used when the user enters the capital: proves
-            // the actual branch replaces precisely three previous residences.
+            // the actual Earth branch replaces the final ordinary residence only.
             var real=new GameObject("Isolated actual earth capital entry probe");real.transform.position=new Vector3(19500,30,19500);
             try{
                 RealmWorldArt.Build(real.transform,p,RealmWorldArt.Earth);
@@ -133,11 +154,29 @@ namespace SealUnity.Editor
                     if(child.name.StartsWith("Detailed imperial structure arch_house_",StringComparison.Ordinal))legacyHomes++;
                     if(child.name=="Formal garden of the court")gardens++;
                 }
-                Check(legacyHomes==1&&gardens==5,"only three residences and one overlapping planter replaced");
+                Check(legacyHomes==0&&gardens==5&&real.transform.Find(RealmRussianArchitecture.MansionName),"only remaining ordinary residence replaced, same five original gardens");
                 Physics.SyncTransforms();
                 Check(!Occupied(real.transform.TransformPoint(RealmWorldArt.Spawn)),"actual capital entrance remains clear");
+                Check(!Occupied(real.transform.TransformPoint(new Vector3(7.3f,.08f,15.2f)))&&!Occupied(real.transform.TransformPoint(new Vector3(17.2f,.08f,11))),"actual eastern fountain and garden passages remain open");
             }finally{UnityEngine.Object.DestroyImmediate(real);Physics.SyncTransforms();}
-            Debug.Log("Russian architecture native smoke passed: 9 FBXs, 3 actual earth-capital buildings, material/LOD units, real trade gallery and smithy access, unchanged arrival routes.");
+            // Invoke the existing restore entry point with a stale coordinate
+            // which was outside the old 5.05m facade but inside new masonry.
+            // No save files or production hero are touched.
+            var restoreRoot=new GameObject("Mansion stale position isolated fixture");restoreRoot.transform.position=new Vector3(400,0,0);
+            var gameFixture=new GameObject("Restore game fixture");gameFixture.SetActive(false);
+            var heroFixture=new GameObject("Restore capsule fixture");
+            try{
+                Check(RealmRussianArchitecture.TryBuildMansion(restoreRoot.transform,p,out _),"actual mansion at Earth world offset 400");
+                var game=gameFixture.AddComponent<DemoBootstrap>();var hero=heroFixture.AddComponent<FirstPersonHero>();var cc=heroFixture.GetComponent<CharacterController>();
+                typeof(DemoBootstrap).GetProperty("Area").SetValue(game,DemoArea.EarthCapital);
+                typeof(DemoBootstrap).GetProperty("Hero").SetValue(game,hero);
+                typeof(FirstPersonHero).GetProperty("Body").SetValue(hero,cc);
+                var spawn=restoreRoot.transform.TransformPoint(RealmWorldArt.Spawn);heroFixture.transform.position=spawn;
+                Physics.SyncTransforms();Check(Occupied(new Vector3(415.2f,.12f,11)),"stale formerly free position now inside new masonry");
+                typeof(DemoBootstrap).GetMethod("TryRestorePosition",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(game,new object[]{15.2f,11f,90f});
+                Check(cc.enabled&&Vector3.Distance(heroFixture.transform.position,spawn)<.001f,"saved location blocked: existing actual restore keeps safe arrival");
+            }finally{UnityEngine.Object.DestroyImmediate(heroFixture);UnityEngine.Object.DestroyImmediate(gameFixture);UnityEngine.Object.DestroyImmediate(restoreRoot);Physics.SyncTransforms();}
+            Debug.Log("Russian architecture native smoke passed: 12 FBXs, 4 actual earth-capital buildings, material/LOD units, real trade gallery and smithy access, unchanged arrival routes.");
         }
     }
 }

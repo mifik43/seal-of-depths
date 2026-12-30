@@ -11,11 +11,12 @@ namespace SealUnity
     public static class RealmRussianArchitecture
     {
         public const string DistrictName="Russian imperial architecture pilot";
+        public const string MansionName="Russian green merchant mansion residence";
         public const string CollisionPrefix="Russian architecture collision | ";
-        public static readonly string[] Kinds={"house","market","smithy"};
-        public static readonly Vector3[] Centers={new Vector3(-13,0,-9.5f),new Vector3(-18.2f,0,9.5f),new Vector3(13.5f,0,-9.5f)};
-        static readonly float[] Yaws={-90,0,90};
-        static readonly float[] Scales={1,.8f,1};
+        public static readonly string[] Kinds={"house","market","smithy","mansion"};
+        public static readonly Vector3[] Centers={new Vector3(-13,0,-9.5f),new Vector3(-18.2f,0,9.5f),new Vector3(13.5f,0,-9.5f),new Vector3(12,0,11)};
+        static readonly float[] Yaws={-90,0,90,0};
+        static readonly float[] Scales={1,.8f,1,.9f};
         static readonly float[] Thresholds={.22f,.095f,.012f};
 
         [Serializable] sealed class MaterialDef
@@ -38,7 +39,7 @@ namespace SealUnity
             var text=Resources.Load<TextAsset>("Models/ru_building_materials");
             Require(text,"native material manifest");
             var read=JsonUtility.FromJson<Manifest>(text.text);
-            Require(read!=null&&read.materials!=null&&read.materials.Length>=30&&read.materials.Length<=50&&read.levels!=null&&read.levels.Length==9,"complete nine-tier manifest");
+            Require(read!=null&&read.materials!=null&&read.levels!=null&&((read.materials.Length==40&&read.levels.Length==9)||(read.materials.Length==53&&read.levels.Length==12)),"complete original or extended native tier manifest");
             manifest=read;
         }
         static Material MaterialOf(string key,DemoPalette palette)
@@ -183,7 +184,7 @@ namespace SealUnity
             }
             var lod=holder.AddComponent<LODGroup>();lod.fadeMode=LODFadeMode.None;lod.SetLODs(lods);lod.RecalculateBounds();
             var building=new Building(kind,holder,lod,first,new Bounds(bounds.center+centerShift,bounds.size));
-            if(kind=="house")HouseColliders(building);else if(kind=="market")MarketColliders(building);else SmithyColliders(building,palette);
+            if(kind=="house")HouseColliders(building);else if(kind=="market")MarketColliders(building);else if(kind=="smithy")SmithyColliders(building,palette);else MansionColliders(building);
             return building;
         }
         static void HouseColliders(Building b)
@@ -245,6 +246,41 @@ namespace SealUnity
             b.Solid("Smithy workbench",4.2f,-1.55f,.58f,1.54f,.66f,1.16f);
             var light=Geometry.Group("Smithy warm firelight",b.Root.transform,b.Root.transform.InverseTransformPoint(b.SourcePoint(-.45f,.10f,1.75f))).AddComponent<Light>();
             light.type=LightType.Point;light.color=new Color(1,.38f,.09f);light.intensity=2.1f;light.range=3.4f;light.shadows=LightShadows.None;
+        }
+        static void MansionColliders(Building b)
+        {
+            // Exact source metres from the reviewed editable model, using
+            // marker axes, not a guessed FBX transform. Residence remains
+            // closed; the three physical treads lead to its existing closed door.
+            b.Solid("Green mansion closed masonry",0,0,3.575f,8.65f,6.90f,5.85f);
+            b.Solid("Green mansion stone foundation",0,0,.325f,8.75f,7f,.65f);
+            b.Solid("Green mansion outer first tread",-2.9f,-4.22f,.095f,2,1.20f,.19f);
+            b.Solid("Green mansion middle tread",-2.9f,-4.00f,.19f,2,.91f,.38f);
+            b.Solid("Green mansion top tread",-2.9f,-3.78f,.285f,2,.62f,.57f);
+            foreach(float x in new[]{-3.98f,-1.82f})b.Solid("Green mansion planter",x,-4.35f,.215f,.64f,.62f,.43f);
+            b.Solid("Green mansion upper balcony deck",1.025f,-3.86f,3.48f,5.25f,1.12f,.18f);
+            // Conservative internal roof volumes permit flight outside the
+            // visible roof, without a solid box extending through the eaves.
+            b.Solid("Green mansion lower roof",0,0,6.87f,7.50f,5.90f,.44f);
+            b.Solid("Green mansion upper roof",0,0,7.40f,4.90f,3.50f,.53f);
+        }
+        public static bool TryBuildMansion(Transform capital,DemoPalette palette,out Building building)
+        {
+            building=null;GameObject section=null;
+            try{
+                LoadManifest();var models=new GameObject[3];
+                for(int tier=0;tier<3;tier++){
+                    models[tier]=Resources.Load<GameObject>("Models/ru_mansion_"+tier);
+                    Require(models[tier],"native FBX mansion/"+tier);
+                }
+                // The fourth residence is independently optional; a missing
+                // new asset never removes the already shipped district.
+                section=Geometry.Group(MansionName,capital,Vector3.zero);
+                building=Mount(section.transform,3,models,palette);return true;
+            }catch(Exception e){
+                if(section){section.SetActive(false);if(Application.isPlaying)UnityEngine.Object.Destroy(section);else UnityEngine.Object.DestroyImmediate(section);}
+                Debug.LogWarning("Green merchant mansion unavailable; previous residence preserved. "+e.Message);return false;
+            }
         }
         public static bool TryBuildCapital(Transform parent,DemoPalette palette,out Building[] buildings)
         {

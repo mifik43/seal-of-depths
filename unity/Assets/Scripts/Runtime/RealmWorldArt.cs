@@ -121,7 +121,7 @@ namespace SealUnity
                 ImperialArt.Mansion(r,V(12,0,-8),false,p);
                 ImperialArt.Mansion(r,V(-12,0,11),false,p);
             }
-            ImperialArt.Mansion(r,V(12,0,11),true,p);
+            if(!RealmRussianArchitecture.TryBuildMansion(r,p,out _))ImperialArt.Mansion(r,V(12,0,11),true,p);
             ImperialArt.Belfry(r,V(-20,0,22),p);
             foreach(int side in new[]{-1,1})
             {

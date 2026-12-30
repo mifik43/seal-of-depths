@@ -719,6 +719,240 @@
       ],
       "emissionStrength": 1.600000023841858,
       "doubleSided": true
+    },
+    {
+      "key": "mansion_plaster",
+      "texture": "ru_albedo_c103b24eb2f74c",
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "roughness": 0.8600000143051147,
+      "metallic": 0.0,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "emissionStrength": 1.0,
+      "doubleSided": true
+    },
+    {
+      "key": "mansion_glass",
+      "texture": "",
+      "color": [
+        0.1599999964237213,
+        0.2199999988079071,
+        0.23000000417232513
+      ],
+      "roughness": 0.2199999988079071,
+      "metallic": 0.07999999821186066,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "emissionStrength": 1.0,
+      "doubleSided": true
+    },
+    {
+      "key": "mansion_wood",
+      "texture": "ru_albedo_de20a6fcd1e822",
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "roughness": 0.6800000071525574,
+      "metallic": 0.0,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "emissionStrength": 1.0,
+      "doubleSided": true
+    },
+    {
+      "key": "mansion_pale_stone",
+      "texture": "ru_albedo_97597473ef3a2d",
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "roughness": 0.8299999833106995,
+      "metallic": 0.0,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "emissionStrength": 1.0,
+      "doubleSided": true
+    },
+    {
+      "key": "mansion_woodlight",
+      "texture": "ru_albedo_c87162a4bfb738",
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "roughness": 0.7200000286102295,
+      "metallic": 0.0,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "emissionStrength": 1.0,
+      "doubleSided": true
+    },
+    {
+      "key": "mansion_iron",
+      "texture": "ru_albedo_11594cd20c8e5c",
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "roughness": 0.6700000166893005,
+      "metallic": 0.47999998927116394,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "emissionStrength": 1.0,
+      "doubleSided": true
+    },
+    {
+      "key": "mansion_plinth",
+      "texture": "ru_albedo_c1f161f873a881",
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "roughness": 0.9100000262260437,
+      "metallic": 0.0,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "emissionStrength": 1.0,
+      "doubleSided": true
+    },
+    {
+      "key": "mansion_roof",
+      "texture": "ru_albedo_f950fa63a25af4",
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "roughness": 0.7200000286102295,
+      "metallic": 0.30000001192092896,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "emissionStrength": 1.0,
+      "doubleSided": true
+    },
+    {
+      "key": "mansion_lamp",
+      "texture": "",
+      "color": [
+        0.949999988079071,
+        0.6000000238418579,
+        0.20999999344348907
+      ],
+      "roughness": 0.3700000047683716,
+      "metallic": 0.0,
+      "emission": [
+        0.3499999940395355,
+        0.18199999022483837,
+        0.055999997794628165
+      ],
+      "emissionStrength": 1.0,
+      "doubleSided": true
+    },
+    {
+      "key": "mansion_leaf",
+      "texture": "ru_albedo_d43a9947511c84",
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "roughness": 0.7900000214576721,
+      "metallic": 0.0,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "emissionStrength": 1.0,
+      "doubleSided": true
+    },
+    {
+      "key": "mansion_petal",
+      "texture": "",
+      "color": [
+        0.9599999785423279,
+        0.7200000286102295,
+        0.41999998688697815
+      ],
+      "roughness": 0.7400000095367432,
+      "metallic": 0.0,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "emissionStrength": 1.0,
+      "doubleSided": true
+    },
+    {
+      "key": "mansion_flower",
+      "texture": "",
+      "color": [
+        0.7099999785423279,
+        0.2199999988079071,
+        0.10999999940395355
+      ],
+      "roughness": 0.6600000262260437,
+      "metallic": 0.0,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "emissionStrength": 1.0,
+      "doubleSided": true
+    },
+    {
+      "key": "mansion_seam",
+      "texture": "ru_albedo_383f03e15af02b",
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "roughness": 0.6499999761581421,
+      "metallic": 0.44999998807907104,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "emissionStrength": 1.0,
+      "doubleSided": true
     }
   ],
   "levels": [
@@ -889,6 +1123,63 @@
           5.849999904632568,
           3.2200000286102295,
           7.532500267028809
+        ]
+      ],
+      "microDegenerates": 0
+    },
+    {
+      "name": "mansion_0",
+      "sha256": "e64dfa68ade831ba12920a6ed2272620e66aca1a4b4bc7b6b521a6dbbacd5c82",
+      "triangles": 53988,
+      "materialGroups": 13,
+      "bounds": [
+        [
+          -4.66540002822876,
+          -4.819999694824219,
+          -0.009953022003173828
+        ],
+        [
+          4.665400505065918,
+          3.946925163269043,
+          8.855500221252441
+        ]
+      ],
+      "microDegenerates": 0
+    },
+    {
+      "name": "mansion_1",
+      "sha256": "a5bd61d8f6dbfe79c084339d6a4ba456dba1f2d67310ab6321de0851f80a562b",
+      "triangles": 19816,
+      "materialGroups": 13,
+      "bounds": [
+        [
+          -4.66540002822876,
+          -4.819999694824219,
+          -0.00995307881385088
+        ],
+        [
+          4.665400505065918,
+          3.946925163269043,
+          8.855500221252441
+        ]
+      ],
+      "microDegenerates": 0
+    },
+    {
+      "name": "mansion_2",
+      "sha256": "2fde1aafa530d49fd315909bcc5657ddd54a1001292b2fe59ffc97eda35ba8b2",
+      "triangles": 8692,
+      "materialGroups": 13,
+      "bounds": [
+        [
+          -4.66540002822876,
+          -4.819999694824219,
+          -0.009953022003173828
+        ],
+        [
+          4.665400505065918,
+          3.94482159614563,
+          8.855500221252441
         ]
       ],
       "microDegenerates": 0
