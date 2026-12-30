@@ -271,6 +271,16 @@ namespace SealUnity.Editor
             m.enableInstancing=true;EditorUtility.SetDirty(m);
             return m;
         }
+        // Original CC0 plaster grain remains visible at mobile scale, but
+        // a controlled hand-painted value range replaces the dark photo tint.
+        static Material EarthHomeFinish(string name,string albedo,string tint,float bump,string metal=null)
+        {
+            var m=Pbr("plaster",tint,name);
+            m.SetTexture("_BaseMap",Texture(albedo));m.SetFloat("_BumpScale",bump);
+            if(metal!=null)m.SetTexture("_MetallicGlossMap",Texture(metal));
+            // Avoid adding a new shader/pass or material group per building.
+            EditorUtility.SetDirty(m);return m;
+        }
         static Material Flat(string key,string tint,float metallic=0,float smooth=.2f)
         {
             var m=MaterialAsset(key,"Universal Render Pipeline/Lit");
@@ -355,6 +365,12 @@ namespace SealUnity.Editor
             p.uniformBlue=Pbr("fabric","#496891","Midnight blue wool");
             p.imperialRed=Pbr("fabric","#aa5268","Crimson velvet");
             p.windowBlue=Flat("Blue glass","#4b7797",.19f,.64f);
+            p.earthHomeTeal=EarthHomeFinish("Earth home lime sage","earth_home_lime_albedo","#a2c6b7",.34f);
+            p.earthHomeRose=EarthHomeFinish("Earth home lime rose","earth_home_lime_albedo","#d4ab99",.34f);
+            p.earthHomeTrim=EarthHomeFinish("Earth home carved limestone","earth_home_lime_albedo","#f6ead3",.17f);
+            p.earthHomeCopper=EarthHomeFinish("Earth home verdigris roof","earth_home_copper_albedo","#70a39b",.055f,"earth_home_copper_metal");
+            p.earthHomeOxide=EarthHomeFinish("Earth home oxide roof","earth_home_copper_albedo","#ae7465",.055f,"earth_home_copper_metal");
+            p.earthHomeGlass=Flat("Earth home shadowed glass","#303f48",.16f,.56f);
             p.glow=Flat("Warm glow","#f0bf79",.0f,.35f);
             p.glow.EnableKeyword("_EMISSION");p.glow.SetColor("_EmissionColor",C("#e9a754")*1.30f);EditorUtility.SetDirty(p.glow);
             p.sky=MaterialAsset("Day panorama","Skybox/Panoramic");

@@ -16,6 +16,8 @@ namespace SealUnity
         public GameObject[] architectureHigh,architectureLow;
         public GameObject wolfPrefab,ramPrefab,dragonPrefab;
         public Material imperialTeal, imperialRose, ivory, roofTeal, roofRed, imperialGold, uniformBlue, imperialRed, windowBlue;
+        // Artist-authored surface finishes for the two Earth homes only.
+        public Material earthHomeTeal, earthHomeRose, earthHomeTrim, earthHomeCopper, earthHomeOxide, earthHomeGlass;
         public Material Require(Material value, string label)
         {
             if (value == null) throw new System.InvalidOperationException("Missing demo material " + label + ". Run Seal of Depths > Create demo.");

@@ -23,6 +23,10 @@ for key in ["wall","plaster","oak","cobble","forest","trail","bark","tile","slat
     save_rgb(Image.open(p/f"{key}_diff.webp"),out/f"{key}_albedo.png")
     save_rgb(Image.open(p/f"{key}_normal.webp"),out/f"{key}_normal.png")
     pack(Image.open(p/f"{key}_arm.webp"),key)
+# The Earth-capital homes use a separate painterly finish. Leave the old
+# CC0 plaster/slate used by every other scene byte-for-byte unchanged.
+from build_earth_home_surfaces import generate as generate_earth_home_surfaces
+generate_earth_home_surfaces(src/"real"/"plaster_diff.webp",out)
 # The province has actual short grass, not the forest-floor leaf scatter.
 # Reuse the repository's existing ambientCG Ground037 maps (MATERIALS-CC0.md).
 save_rgb(Image.open(src/"terrain-grass.webp").resize((512,512),Image.Resampling.LANCZOS),out/"province_meadow_albedo.png")

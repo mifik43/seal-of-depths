@@ -50,6 +50,22 @@ for k in keys:
             check(im.width>0 and im.height>0 and max(im.size)<=2048,f"valid image {p.name}")
             if s=="metal":check(im.mode=="RGBA",f"metallic/smoothness alpha {k}")
             im.verify()
+# Verify the actual generated Earth residence material maps (not a concept image).
+for name,mode in [("earth_home_lime_albedo","RGB"),("earth_home_copper_albedo","RGB"),("earth_home_copper_metal","RGBA")]:
+    with Image.open(textures/f"{name}.png") as im:
+        check(im.size==(512,512) and im.mode==mode,f"Earth house compact map {name}")
+        samples=im.getchannel("R")
+        low,high=samples.getextrema()
+        check(high-low>=20 and low>=64 and high<=255,f"non-flat restrained Earth house tonal range {name}")
+        if mode=="RGBA":
+            lo,hi=im.getchannel("A").getextrema()
+            check(0<lo<hi<255 and hi-lo>24,"variable copper roughness alpha")
+            check(im.getchannel("R").tobytes()==im.getchannel("G").tobytes()==im.getchannel("B").tobytes(),"valid copper metallic packing")
+        im.load()
+with Image.open(textures/"earth_home_lime_albedo.png") as lime, Image.open(textures/"plaster_albedo.png") as previous:
+    from PIL import ImageStat
+    check(ImageStat.Stat(lime.convert("L")).mean[0]-ImageStat.Stat(previous.convert("L")).mean[0]>=70,
+          "lightened lime base instead of tinted dark phototexture")
 for n in ["sky_day","foliage-broadleaf","foliage-pine"]:
     with Image.open(textures/f"{n}.png") as im:
         check(im.mode=="RGBA" if n.startswith("foliage") else im.mode=="RGB",n)

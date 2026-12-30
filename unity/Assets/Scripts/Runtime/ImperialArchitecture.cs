@@ -13,25 +13,25 @@ namespace SealUnity
             "arch_rotunda","arch_belfry","arch_fortress","arch_citadel","arch_portal","arch_waystone","arch_chest_body","arch_chest_lid"};
         static Vector3 V(float x,float y,float z)=>new Vector3(x,y,z);
 
-        static Material Role(DemoPalette p,string name,int type,Material facade,Material roof)
+        static Material Role(DemoPalette p,string name,int type,Material facade,Material roof,bool earthHome)
         {
             if(name.StartsWith("seal_wall",StringComparison.Ordinal))return facade;
             if(name.StartsWith("seal_roof",StringComparison.Ordinal))return roof;
             if(name.StartsWith("seal_stone",StringComparison.Ordinal))return p.wall;
-            if(name.StartsWith("seal_trim",StringComparison.Ordinal))return type==2?p.steel:p.ivory;
-            if(name.StartsWith("seal_glass",StringComparison.Ordinal))return type==2?p.glow:p.windowBlue;
+            if(name.StartsWith("seal_trim",StringComparison.Ordinal))return earthHome?p.earthHomeTrim:type==2?p.steel:p.ivory;
+            if(name.StartsWith("seal_glass",StringComparison.Ordinal))return earthHome?p.earthHomeGlass:type==2?p.glow:p.windowBlue;
             if(name.StartsWith("seal_metal",StringComparison.Ordinal))return p.imperialGold;
             if(name.StartsWith("seal_wood",StringComparison.Ordinal))return p.oak;
             if(name.StartsWith("seal_shadow",StringComparison.Ordinal))return p.dark;
             if(name.StartsWith("seal_accent",StringComparison.Ordinal))return p.imperialRose;
             return null;
         }
-        static void SetMaterials(GameObject model,DemoPalette p,int type,Material facade,Material roof)
+        static void SetMaterials(GameObject model,DemoPalette p,int type,Material facade,Material roof,bool earthHome)
         {
             foreach(var r in model.GetComponentsInChildren<MeshRenderer>(true)){
-                Material mat=Role(p,r.name,type,facade,roof);
+                Material mat=Role(p,r.name,type,facade,roof,earthHome);
                 var mf=r.GetComponent<MeshFilter>();
-                if(!mat&&mf&&mf.sharedMesh)mat=Role(p,mf.sharedMesh.name,type,facade,roof);
+                if(!mat&&mf&&mf.sharedMesh)mat=Role(p,mf.sharedMesh.name,type,facade,roof,earthHome);
                 if(!mat)throw new InvalidOperationException("Unknown architectural material group "+r.name);
                 var materials=r.sharedMaterials;
                 if(materials.Length==0)materials=new Material[1];
@@ -63,7 +63,10 @@ namespace SealUnity
             var high=UnityEngine.Object.Instantiate(p.architectureHigh[index],root.transform,false);
             var low=UnityEngine.Object.Instantiate(p.architectureLow[index],root.transform,false);
             high.name="Near architectural detail";low.name="Distant architecture LOD";
-            SetMaterials(high,p,type,facade,roof);SetMaterials(low,p,type,facade,roof);
+            // Use the original reference finish only on the two residence FBXs.
+            // Palace, other kingdoms, landmarks, and collision stay untouched.
+            bool earthHome=index==0||index==1;
+            SetMaterials(high,p,type,facade,roof,earthHome);SetMaterials(low,p,type,facade,roof,earthHome);
             var b=BoundsLocal(root.transform,high);
             float horizontal=width/b.size.x;
             var scale=V(horizontal,targetHeight>0?targetHeight/b.size.y:horizontal,horizontal);
@@ -86,8 +89,8 @@ namespace SealUnity
             float width=type==0?5.75f:type==1?5.25f:type==2?5.15f:4.84f;
             float bodyW=type==0?5.05f:type==1?4.65f:type==2?4.50f:3.88f,bodyD=type==0?5.47f:type==1?4.30f:type==2?4.25f:3.88f;
             float h=type==0?(tall?5.8f:4.15f):type==1?(tall?5.1f:3.6f):type==2?(tall?5.04f:3.64f):(tall?3.82f:2.88f);
-            Material wall=type==0?(tall?p.imperialTeal:p.imperialRose):type==1?p.ivory:type==2?p.slate:p.imperialTeal;
-            Material roof=type==0?(tall?p.roofTeal:p.roofRed):type==1?p.roofTeal:type==2?p.steel:p.windowBlue;
+            Material wall=type==0?(tall?p.earthHomeTeal:p.earthHomeRose):type==1?p.ivory:type==2?p.slate:p.imperialTeal;
+            Material roof=type==0?(tall?p.earthHomeCopper:p.earthHomeOxide):type==1?p.roofTeal:type==2?p.steel:p.windowBlue;
             var root=Mount(parent,at,p,index,width,type,wall,roof);
             Box(root,V(0,h*.5f,0),V(bodyW,h,bodyD));
             Box(root,V(0,.18f,0),V(bodyW*1.04f,.36f,bodyD*1.04f));

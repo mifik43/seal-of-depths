@@ -84,8 +84,8 @@ class Model:
         return result
 
 class Face:
-    def __init__(self,m,ox,oy,nx,ny):
-        self.m=m;self.o=Vector((ox,oy,0));self.n=Vector((nx,ny,0));self.u=Vector((-ny,nx,0));self.up=Vector((0,0,1))
+    def __init__(self,m,ox,oy,nx,ny,earth_home=False):
+        self.earth_home=earth_home;self.m=m;self.o=Vector((ox,oy,0));self.n=Vector((nx,ny,0));self.u=Vector((-ny,nx,0));self.up=Vector((0,0,1))
         # cross(u,up)=n
     def p(self,x,z,d=0):return self.o+self.u*x+self.up*z+self.n*d
     def rect(self,key,l,b,r,t,d=0):
@@ -131,11 +131,25 @@ class Face:
         # moulded window jambs/keystone and sills, actually project out
         self.protrude("trim",left-width,bottom,left,spring,0,.088)
         self.protrude("trim",right,bottom,right+width,spring,0,.088)
-        self.protrude("stone",left-width-.055,bottom-.092,right+width+.055,bottom+.025,-.03,.15)
+        self.protrude("trim" if self.earth_home else "stone",left-width-.055,bottom-.092,right+width+.055,bottom+.025,-.03,.15)
         self.protrude("metal",cx-.048,spring+r-.022,cx+.048,spring+r+.11,.024,.115)
         # subdivide the recess to avoid a single flat blue block
-        self.protrude("trim",cx-.018,bottom,cx+.018,spring+r*.89,-depth+.003,-depth+.058)
-        self.protrude("trim",left,bottom+(spring-bottom)*.55,right,bottom+(spring-bottom)*.55+.035,-depth+.003,-depth+.057)
+        sash="wood" if self.earth_home else "trim"
+        self.protrude(sash,cx-.018,bottom,cx+.018,spring+r*.89,-depth+.003,-depth+.058)
+        self.protrude(sash,left,bottom+(spring-bottom)*.55,right,bottom+(spring-bottom)*.55+.035,-depth+.003,-depth+.057)
+        if self.earth_home and not door:
+            # Recessed, dark joinery surrounds the glass; the ivory hood stays
+            # structural stone. This is actual bevelled arch geometry, not an
+            # illustration of a window pasted over the wall.
+            # Ten inner arch sections are enough below the small ivory hood.
+            for i in range(0,segments,2):
+                a=PI-i*PI/segments;b=PI-(i+2)*PI/segments
+                def q(angle,rad,dep):return (cx+rad*math.cos(angle),spring+rad*math.sin(angle),dep)
+                self.strip("wood",q(a,r-.035,-depth+.044),q(b,r-.035,-depth+.044),q(b,r,-depth+.028),q(a,r,-depth+.028))
+                self.strip("wood",q(a,r-.035,-depth+.006),q(b,r-.035,-depth+.006),q(b,r-.035,-depth+.044),q(a,r-.035,-depth+.044))
+            self.protrude("wood",left,bottom,left+.035,spring,-depth+.007,-depth+.044)
+            self.protrude("wood",right-.035,bottom,right,spring,-depth+.007,-depth+.044)
+            self.protrude("wood",left+.035,bottom,right-.035,bottom+.035,-depth+.007,-depth+.044)
         if door:
             for offset in (-r*.45,r*.45):
                 self.protrude("shadow",cx+offset-.025,bottom+.17,cx+offset+.025,spring-.10,-depth+.004,-depth+.018)
@@ -153,14 +167,14 @@ class Face:
         for low,high,wide,dep in [(b,b+.13,.20,.15),(b+.13,b+.24,.17,.13),(b+.24,t-.23,.11,.10),(t-.23,t-.12,.17,.14),(t-.12,t,.21,.17)]:
             self.protrude("trim",x-wide*scale,low,x+wide*scale,high,0,dep*scale)
         for k in (-1,0,1):
-            self.protrude("stone",x+k*gap*.51-.009,b+.35,x+k*gap*.51+.009,t-.32,.097*scale,.107*scale)
+            self.protrude("trim" if self.earth_home else "stone",x+k*gap*.51-.009,b+.35,x+k*gap*.51+.009,t-.32,.097*scale,.107*scale)
 
-def facade(m,cx,cy,w,d,base,h,stories,bays,style):
+def facade(m,cx,cy,w,d,base,h,stories,bays,style,earth_home=False):
     # All four elevations: window openings, complete side walls, and trim.
     for side in range(4):
         angle=side*PI/2;nx=math.sin(angle);ny=-math.cos(angle)
         depth=d if side%2==0 else w;width=w if side%2==0 else d
-        f=Face(m,cx+nx*depth/2,cy+ny*depth/2,nx,ny)
+        f=Face(m,cx+nx*depth/2,cy+ny*depth/2,nx,ny,earth_home)
         count=bays if side%2==0 else max(2,bays-1)
         for floor in range(stories):
             y=base+h*floor/stories;top=base+h*(floor+1)/stories
@@ -177,9 +191,13 @@ def facade(m,cx,cy,w,d,base,h,stories,bays,style):
             x=-width/2+.14+j*.28
             f.protrude("trim",x-.06,base+h-.22,x+.06,base+h-.115,.02,.15)
 
-def roof(m,x,y,w,d,z,rise,style):
+def roof(m,x,y,w,d,z,rise,style,earth_home=False):
     w*=.5;d*=.5
-    if style=="sky":
+    if earth_home:
+        # A shallow flared metal eave under a steep, hipped upper roof.
+        # Same footprint, identical roof peak and independent colliders.
+        profile=[(1.08,0),(1.064,.018),(.978,.071),(.89,.19),(.72,.42),(.49,.67),(.25,.84),(.015,1)]
+    elif style=="sky":
         profile=[(1.09,0),(1.04,.02),(.88,.16),(.70,.40),(.48,.72),(.24,.91),(.025,1)]
     elif style=="deep":
         profile=[(1.08,0),(1.035,.13),(.65,.61),(.28,.92),(.025,1)]
@@ -191,22 +209,31 @@ def roof(m,x,y,w,d,z,rise,style):
     for s in sides:
         for i in range(len(profile)-1):
             q,h=profile[i];Q,H=profile[i+1]
-            for j in range(18):
-                a=-1+2*j/18;b=-1+2*(j+1)/18
+            panels=12 if earth_home else 18
+            for j in range(panels):
+                a=-1+2*j/panels;b=-1+2*(j+1)/panels
                 def p(A,q,h,off=0):
                     X,Y=s(A,q);flare=(.24*abs(A)**4*q**4 if style=="sky" else 0)
                     return (X,Y,z+h*rise+flare+off)
-                m.quad("roof",p(a,q,h),p(b,q,h),p(b,Q,H),p(a,Q,H),True)
+                # Copper sheets have distinct planar folds and clean hips.
+                m.quad("roof",p(a,q,h),p(b,q,h),p(b,Q,H),p(a,Q,H),not earth_home)
                 if j%2==0:
                     seamA=a+.007;seamB=a+.018
-                    m.quad("metal" if style=="sky" else "roof",p(seamA,q,h,.018),p(seamB,q,h,.019),p(seamB,Q,H,.019),p(seamA,Q,H,.018),True)
+                    if earth_home:
+                        # Standing copper folds have sides and a gently raised
+                        # crown to catch the light; no printed slate tiles.
+                        fold=[(seamA-.004,.003),(seamA,.024),(seamB,.024),(seamB+.004,.003)]
+                        for (left,low),(right,high) in zip(fold,fold[1:]):
+                            m.quad("roof",p(left,q,h,low),p(right,q,h,high),p(right,Q,H,high),p(left,Q,H,low))
+                    else:
+                        m.quad("metal" if style=="sky" else "roof",p(seamA,q,h,.018),p(seamB,q,h,.019),p(seamB,Q,H,.019),p(seamA,Q,H,.018),True)
     m.rectangular_profile("trim",x,y,[(w*1.04,d*1.04,z-.17),(w*1.085,d*1.085,z-.10),(w*1.09,d*1.09,z-.035),(w*1.08,d*1.08,z)])
     m.lathe("metal",x,y,[(.095,z+rise-.03),(.13,z+rise+.08),(.07,z+rise+.20),(.025,z+rise+.43)],16)
 
-def building(m,x,y,w,d,base,h,stories,bays,rise,style):
+def building(m,x,y,w,d,base,h,stories,bays,rise,style,earth_home=False):
     m.rectangular_profile("stone",x,y,[(w*.53,d*.53,0),(w*.53,d*.53,base*.45),(w*.51,d*.51,base*.75),(w*.50,d*.50,base)])
-    facade(m,x,y,w,d,base,h,stories,bays,style)
-    roof(m,x,y,w,d,base+h,rise,style)
+    facade(m,x,y,w,d,base,h,stories,bays,style,earth_home)
+    roof(m,x,y,w,d,base+h,rise,style,earth_home)
     # Entrance stonework, proportional steps; represented separately from
     # the main gameplay collider by the caller.
     for sign in (-1,1):
@@ -315,7 +342,7 @@ for name,style,tall in [("arch_house_short","earth",False),("arch_house_tall","e
                         ("arch_deep_short","deep",False),("arch_deep_tall","deep",True)]:
     w,d,base=(5.05,5.47,.60) if style=="earth" else (4.65,4.30,.40) if style=="sky" else (4.50,4.25,.44)
     h=(5.2 if tall else 3.55) if style=="earth" else (4.7 if tall else 3.2) if style=="sky" else (4.6 if tall else 3.2)
-    emit_export(name,lambda m,w=w,d=d,base=base,h=h,tall=tall,style=style:building(m,0,0,w,d,base,h,2 if tall else 1,3,1.65 if style=="earth" else 1.43 if style=="sky" else 1.18,style))
+    emit_export(name,lambda m,w=w,d=d,base=base,h=h,tall=tall,style=style:building(m,0,0,w,d,base,h,2 if tall else 1,3,1.65 if style=="earth" else 1.43 if style=="sky" else 1.18,style,earth_home=style=="earth"))
 emit_export("arch_marine_short",lambda m:marine(m,False))
 emit_export("arch_marine_tall",lambda m:marine(m,True))
 emit_export("arch_palace",palace)

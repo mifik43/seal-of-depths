@@ -89,6 +89,47 @@ namespace SealUnity.Editor
                     long near=Triangles(tiers[0].renderers),far=Triangles(tiers[1].renderers);
                     if(near<2000||near>42000||far<=0||far>near*.65)
                         throw new InvalidOperationException("Invalid architectural mobile LOD budget: "+near+" -> "+far);
+                    bool earthHome=group.name.EndsWith("arch_house_short",StringComparison.Ordinal)||
+                        group.name.EndsWith("arch_house_tall",StringComparison.Ordinal);
+                    if(earthHome){
+                        bool tall=group.name.EndsWith("arch_house_tall",StringComparison.Ordinal);
+                        Material expectedWall=tall?palette.earthHomeTeal:palette.earthHomeRose;
+                        Material expectedRoof=tall?palette.earthHomeCopper:palette.earthHomeOxide;
+                        void VerifyTexture(Material mat,string property,string expected){
+                            var map=mat?mat.GetTexture(property):null;
+                            if(!map||map.name!=expected||map.width!=512||map.height!=512)
+                                throw new InvalidOperationException("Earth home material texture missing: "+expected);
+                        }
+                        VerifyTexture(expectedWall,"_BaseMap","earth_home_lime_albedo");
+                        VerifyTexture(palette.earthHomeTrim,"_BaseMap","earth_home_lime_albedo");
+                        VerifyTexture(expectedRoof,"_BaseMap","earth_home_copper_albedo");
+                        VerifyTexture(expectedRoof,"_MetallicGlossMap","earth_home_copper_metal");
+                        // Both actual LOD renderer sets must mount the material
+                        // identities, not merely import unused atlas assets.
+                        foreach(var tier in tiers){
+                            int matched=0;
+                            foreach(var r in tier.renderers){
+                                var filter=r.GetComponent<MeshFilter>();
+                                string role=r.name.StartsWith("seal_",StringComparison.Ordinal)?r.name:
+                                    filter&&filter.sharedMesh?filter.sharedMesh.name:"";
+                                Material expected=role.StartsWith("seal_wall",StringComparison.Ordinal)?expectedWall:
+                                    role.StartsWith("seal_roof",StringComparison.Ordinal)?expectedRoof:
+                                    role.StartsWith("seal_trim",StringComparison.Ordinal)?palette.earthHomeTrim:
+                                    role.StartsWith("seal_glass",StringComparison.Ordinal)?palette.earthHomeGlass:null;
+                                if(!expected)continue;
+                                if(r.sharedMaterial!=expected)throw new InvalidOperationException("Wrong Earth home finish: "+role);
+                                matched++;
+                            }
+                            if(matched!=4)throw new InvalidOperationException("Incomplete Earth residence finish: "+matched);
+                        }
+                    }else{
+                        foreach(var tier in tiers)foreach(var r in tier.renderers){
+                            var m=r.sharedMaterial;
+                            if(m==palette.earthHomeTeal||m==palette.earthHomeRose||m==palette.earthHomeCopper||
+                                m==palette.earthHomeOxide||m==palette.earthHomeTrim||m==palette.earthHomeGlass)
+                                throw new InvalidOperationException("Earth residence finish leaked to another building: "+group.name);
+                        }
+                    }
                     Debug.Log("Architecture LOD triangles "+near+" -> "+far);
                 }
                 Debug.Log("Native architecture smoke: 9 buildings, 18 detail tiers, material groups and independent colliders");
@@ -497,7 +538,7 @@ namespace SealUnity.Editor
 
             string output;
             BuildOptions options = BuildOptions.None;
-            PlayerSettings.bundleVersion = "0.41.0";
+            PlayerSettings.bundleVersion = "0.42.0";
             if (target == BuildTarget.Android)
             {
                 // Unique demo app ID: installing this must not overwrite
@@ -507,7 +548,7 @@ namespace SealUnity.Editor
                 PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
                 PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
                 PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevelAuto;
-                PlayerSettings.Android.bundleVersionCode = 41;
+                PlayerSettings.Android.bundleVersionCode = 42;
                 PlayerSettings.Android.useCustomKeystore = false;
                 EditorUserBuildSettings.buildAppBundle = false;
                 PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
