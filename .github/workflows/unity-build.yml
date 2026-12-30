@@ -89,6 +89,7 @@ jobs:
           blender -b --python-exit-code 1 --python unity/Tools/validate_realm_heads.py
           blender -b --python-exit-code 1 --python unity/Tools/convert_fauna.py -- godot/assets
           blender -b --python-exit-code 1 --python unity/Tools/build_imperial_architecture.py
+          blender -b --python-exit-code 1 --python unity/Tools/build_realm_selection_plates.py
           blender -b --python-exit-code 1 --python unity/Tools/build_forge_equipment.py
           blender -b --python-exit-code 1 --python unity/Tools/validate_forge_equipment.py
           blender -b --python-exit-code 1 --python unity/Tools/build_realm_monsters.py

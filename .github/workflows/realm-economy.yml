@@ -24,6 +24,8 @@ jobs:
           dotnet run --project unity/Tests/Domain/RealmEconomySmoke.csproj -c Release
           dotnet run --project unity/Tests/Crafting/CraftingSmoke.csproj -c Release
           dotnet run --project unity/Tests/Saves/CharacterSaveSmoke.csproj -c Release
+          dotnet run --project unity/Tests/Profile/ProfileSmoke.csproj -c Release
+          dotnet run --project unity/Tests/ResidentMotion/ResidentMotionSmoke.csproj -c Release
           dotnet run --project unity/Tests/AndroidUpdater/BridgeTests.csproj -c Release
       - name: Android resumable update transfer and cancellation
         shell: bash

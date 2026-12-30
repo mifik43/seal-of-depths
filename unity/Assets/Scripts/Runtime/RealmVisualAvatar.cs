@@ -597,11 +597,10 @@ namespace SealUnity
         public void PoseResident(float time,uint identity,float phase,float walk,RealmMotion.Activity activity,float gesture,float speed=-1)
         {
             PoseLocomotion(time,phase,walk,false,0,false,false,speed);UpdatePortrait(time,identity);
-            float idle=1-Mathf.Clamp01(walk),w=Mathf.Clamp01(gesture)*idle;
-            var basePose=RealmMotion.Idle(time,identity,activity==RealmMotion.Activity.Rest);
-            ApplyGesture(basePose,idle*.96f);
-            if(activity!=RealmMotion.Activity.Idle&&activity!=RealmMotion.Activity.Rest)ApplyGesture(RealmMotion.Act(activity,time,identity),w);
-            if(idle>0){float shift=Mathf.Sin(time*.42f+RealmMotion.Offset(identity));Layer(B.Pelvis,0,shift*2.4f,shift*1.7f,idle);}
+            var pose=RealmMotion.ResidentLayers(time,identity,walk,activity,gesture);
+            ApplyGesture(pose.BaseGesture,pose.BaseWeight);
+            if(pose.OverlayWeight>0)ApplyGesture(pose.OverlayGesture,pose.OverlayWeight);
+            if(pose.IdleFactor>0){float shift=Mathf.Sin(time*.42f+RealmMotion.Offset(identity));Layer(B.Pelvis,0,shift*2.4f,shift*1.7f,pose.IdleFactor);}
         }
         void ApplyGesture(RealmMotion.Gesture g,float w)
         {

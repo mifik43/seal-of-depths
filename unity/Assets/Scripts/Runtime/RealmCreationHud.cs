@@ -17,6 +17,7 @@ namespace SealUnity
         string heroName;
         TouchScreenKeyboard keyboard;
         GUIStyle title,label,button;
+        readonly RealmSelectionArt realmArt=new RealmSelectionArt();
         readonly List<KeyValuePair<Rect,Action>> taps=new List<KeyValuePair<Rect,Action>>();
         Rect Safe=>Screen.safeArea.width>0?Screen.safeArea:new Rect(0,0,Screen.width,Screen.height);
         float Scale=>DemoHud.LayoutScale(Safe.width,Safe.height,true);
@@ -68,17 +69,20 @@ namespace SealUnity
             var old=GUI.matrix;GUI.matrix=Matrix4x4.TRS(new Vector3(Safe.x,Screen.height-Safe.yMax,0),Quaternion.identity,new Vector3(Scale,Scale,1))*old;
             var color=GUI.color;GUI.color=new Color(.025f,.055f,.095f,.965f);GUI.DrawTexture(new Rect(0,0,W,H),Texture2D.whiteTexture);GUI.color=color;
             string[] headings={"ВЕК ПЕРЕМИРИЯ","1/3 · ВЫБЕРИ ЦАРСТВО","2/3 · ВЫБЕРИ КЛАСС","3/3 · ИМЯ И ХАРАКТЕРИСТИКИ"};
+            if(step==1){
+                var layout=new RealmSelectionLayout(W,H,Scale);
+                var oldSize=title.fontSize;title.fontSize=layout.Heading;GUI.Label(layout.Header,headings[step],title);title.fontSize=oldSize;
+                var oldFont=button.fontSize;button.fontSize=layout.Font;
+                Btn(layout.Menu,"Меню",()=>Game.MainMenu.Show());
+                realmArt.Draw(layout,realm,(r,k)=>{if(Event.current.type==EventType.Repaint)taps.Add(new KeyValuePair<Rect,Action>(r,()=>Change(k,cls)));});
+                Btn(layout.Back,"Назад",()=>Next(0));Btn(layout.Next,"ДАЛЕЕ",()=>Next(2),true);button.fontSize=oldFont;
+                GUI.matrix=old;return;
+            }
             GUI.Label(new Rect(8,7,W-102,38),headings[step],title);Btn(new Rect(W-88,6,80,40),"Меню",()=>Game.MainMenu.Show());
             float margin=12, rowWidth=W-margin*2, bottom=H-54;
             if(step==0){
                 GUI.Label(new Rect(W*.08f,58,W*.84f,H-125),RealmLore.Prologue,label);
                 Btn(new Rect(W*.26f,bottom,W*.48f,45),"СОЗДАТЬ ГЕРОЯ",()=>Next(1),true);
-            }else if(step==1){
-                float card=(rowWidth-8)*.5f,y=55,h=Mathf.Min(79,(H-147)*.5f);
-                for(int i=0;i<4;i++){int index=i;Kingdom k=(Kingdom)i;
-                    Btn(new Rect(margin+(i%2)*(card+8),y+(i/2)*(h+5),card,h),RealmRules.Name(k)+"\n"+RealmRules.Capital(k),()=>Change((Kingdom)index,cls),realm==k);}
-                GUI.Label(new Rect(margin,y+2*(h+5)+4,rowWidth,48),"Выбрано: "+RealmRules.Name(realm)+" · "+RealmRules.Traits(realm),label);
-                Btn(new Rect(margin,bottom,104,45),"Назад",()=>Next(0));Btn(new Rect(W-180,bottom,168,45),"ДАЛЕЕ",()=>Next(2),true);
             }else if(step==2){
                 int columns=W>=600?4:2;float width=(rowWidth-6*(columns-1))/columns;
                 int rows=(7+columns-1)/columns;float h=Mathf.Min(70,(H-160)/rows-5);

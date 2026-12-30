@@ -27,6 +27,50 @@ namespace SealUnity.Editor
             }
             Check(rightHandFaces>=500,"sculpted palm/digits are present on existing wrist bone");
         }
+        static void VerifyResidentTransitions(RealmVisualAvatar avatar)
+        {
+            var bones=avatar.BodyRenderer.bones;const float t=56.783f;const uint id=1;
+            foreach(float walk in new[]{0f,.35f,1f}){
+                avatar.PoseResident(t,id,.4f,walk,RealmMotion.Activity.Idle,0,walk*.85f);
+                var ordinary=new Quaternion[bones.Length];for(int i=0;i<bones.Length;i++)ordinary[i]=bones[i].localRotation;
+                foreach(RealmMotion.Activity activity in Enum.GetValues(typeof(RealmMotion.Activity))){
+                    avatar.PoseResident(t,id,.4f,walk,activity,0,walk*.85f);
+                    for(int i=0;i<bones.Length;i++)Check(Quaternion.Angle(ordinary[i],bones[i].localRotation)<.05f,"zero-weight resident activity switch preserves actual bone "+i+" / "+activity);
+                }
+            }
+            // Rest and work must still visibly move the real rig when blended
+            // in, rather than hiding the discontinuity by removing movement.
+            avatar.PoseResident(t,id,.4f,0,RealmMotion.Activity.Idle,0);var idleHead=avatar.Head.localRotation;
+            avatar.PoseResident(t,id,.4f,0,RealmMotion.Activity.Rest,.5f);var halfway=avatar.Head.localRotation;
+            avatar.PoseResident(t,id,.4f,0,RealmMotion.Activity.Rest,1);var resting=avatar.Head.localRotation;
+            Check(Quaternion.Angle(idleHead,resting)>.20f,"rest overlay changes real head");
+            Check(Quaternion.Angle(idleHead,halfway)<Quaternion.Angle(idleHead,resting),"actual Rest head eases toward target");
+            // Measure actual quaternion residual near the old/new activity
+            // switch thresholds on the real skeletal pose, not Euler math.
+            float oldJump=0,newJump=0;var neutral=new Quaternion[bones.Length];
+            foreach(RealmMotion.Activity activity in Enum.GetValues(typeof(RealmMotion.Activity))){
+                for(int sample=0;sample<12;sample++){
+                    float time=sample*.17f;avatar.PoseResident(time,id,0,0,RealmMotion.Activity.Idle,0);
+                    for(int i=0;i<bones.Length;i++)neutral[i]=bones[i].localRotation;
+                    avatar.PoseResident(time,id,0,0,activity,.0599f);
+                    for(int i=0;i<bones.Length;i++)oldJump=Mathf.Max(oldJump,Quaternion.Angle(neutral[i],bones[i].localRotation));
+                    avatar.PoseResident(time,id,0,0,activity,RealmMotion.ResidentSwitchCutoff*.999f);
+                    for(int i=0;i<bones.Length;i++)newJump=Mathf.Max(newJump,Quaternion.Angle(neutral[i],bones[i].localRotation));
+                }
+            }
+            Check(oldJump>2&&newJump<1.1f&&newJump<oldJump*.12f,"resident switch residual old "+oldJump+" vs new "+newJump+" degrees");
+            // The stance stays attached to the same controller and no new
+            // skeleton/geometry is introduced by an idle accent.
+            var old=new Quaternion[bones.Length];avatar.PoseResident(0,123,0,0,RealmMotion.Activity.Idle,0);
+            for(int i=0;i<bones.Length;i++)old[i]=bones[i].localRotation;
+            for(int frame=1;frame<=320;frame++){
+                avatar.PoseResident(frame*.125f,123,0,0,RealmMotion.Activity.Idle,0);
+                for(int i=0;i<bones.Length;i++){
+                    Check(Quaternion.Angle(old[i],bones[i].localRotation)<15,"smooth real idle bone "+i);
+                    old[i]=bones[i].localRotation;
+                }
+            }
+        }
         static void VerifyQuadruped(Transform root,DemoPalette palette,bool ram,Mesh before,Mesh after)
         {
             string species=ram?"ram":"wolf";var rig=RealmFaunaArt.Build(root,species,ram?palette.ramPrefab:palette.wolfPrefab,ram?palette.ramSkin:palette.wolfSkin);
@@ -85,7 +129,7 @@ namespace SealUnity.Editor
                 float previous=0;
                 foreach(var style in new[]{RealmVisualAvatar.Style.Scholar,RealmVisualAvatar.Style.Adventurer,RealmVisualAvatar.Style.Veteran,RealmVisualAvatar.Style.Artisan}){
                     var a=RealmVisualAvatar.Build(root.transform,p,false,style);
-                    Check(a.BodyRenderer.bones.Length==18,"18 bone skeleton");VerifyAnatomy(a);
+                    Check(a.BodyRenderer.bones.Length==18,"18 bone skeleton");VerifyAnatomy(a);VerifyResidentTransitions(a);
                     var armored=RealmVisualAvatar.Build(root.transform,p,true,style);VerifyAnatomy(armored);
                     float width=Vector3.Distance(a.LeftArm.position,a.RightArm.position);Check(width>previous,"style-specific shoulder width");previous=width;
                     a.PoseResident(0,123,0,0,RealmMotion.Activity.Idle,0);a.BodyRenderer.BakeMesh(before);var wrist=a.RightHand.position;

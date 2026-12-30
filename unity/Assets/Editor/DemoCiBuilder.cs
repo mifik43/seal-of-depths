@@ -177,6 +177,7 @@ namespace SealUnity.Editor
         static void VerifySaveAndCreation()
         {
             RealmCharacterSlots.VerifyFileRoundTrip();
+            RealmSelectionSmoke.Verify();
             foreach(var dim in new[]{new Vector2(640,360),new Vector2(844,390),new Vector2(2048,942),new Vector2(390,844),new Vector2(360,640)}){
                 float scale=DemoHud.LayoutScale(dim.x,dim.y,true),w=dim.x/scale,h=dim.y/scale;
                 for(int i=0;i<7;i++){
@@ -426,6 +427,7 @@ namespace SealUnity.Editor
             VerifySaveAndCreation();
             VerifyMobileWorldAndTalents();
             RealmInventorySmoke.Verify();
+            RealmProfileSmoke.Verify();
             RealmHuntBoardSmoke.Verify();
             RealmCombatSmoke.Verify();
             RealmLandscapeSmoke.Verify();
@@ -445,7 +447,7 @@ namespace SealUnity.Editor
 
             string output;
             BuildOptions options = BuildOptions.None;
-            PlayerSettings.bundleVersion = "0.31.0";
+            PlayerSettings.bundleVersion = "0.32.0";
             if (target == BuildTarget.Android)
             {
                 // Unique demo app ID: installing this must not overwrite
@@ -455,7 +457,7 @@ namespace SealUnity.Editor
                 PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
                 PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
                 PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevelAuto;
-                PlayerSettings.Android.bundleVersionCode = 31;
+                PlayerSettings.Android.bundleVersionCode = 32;
                 PlayerSettings.Android.useCustomKeystore = false;
                 EditorUserBuildSettings.buildAppBundle = false;
                 PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;

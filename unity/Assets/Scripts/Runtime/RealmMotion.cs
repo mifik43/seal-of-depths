@@ -124,11 +124,88 @@ namespace SealUnity
             float hip=(upper-u0)*deg,knee=((lower-l0)-(upper-u0))*deg,foot=-(lower-l0)*deg+roll;
             return new Leg(hip,knee,foot,z,lift);
         }
+        // Original resident accents use bounded, independently salted slots.
+        // They are purely visual and never consume gameplay RNG. Each accent
+        // enters and leaves through a smooth zero envelope, with quiet time
+        // between events rather than identical continuous repeated gestures.
+        public enum IdleAccent { Quiet,Glance,CheckHand,Settle }
+        public readonly struct IdleBeat
+        {
+            public readonly IdleAccent Accent;
+            public readonly float Envelope,Strength,Side;
+            public IdleBeat(IdleAccent accent,float envelope,float strength,float side)
+            {Accent=accent;Envelope=envelope;Strength=strength;Side=side;}
+        }
+        static uint ResidentHash(uint identity,uint cycle)
+        {
+            unchecked {
+                uint h=(identity^cycle)*747796405u+2891336453u;
+                h=((h>>((int)(h>>28)+4))^h)*277803737u;
+                return (h>>22)^h;
+            }
+        }
+        public static IdleBeat ResidentBeat(float time,uint identity)
+        {
+            if(float.IsNaN(time)||float.IsInfinity(time))return default;
+            const double slot=6.8;
+            double t=Math.Max(0,time)+(identity%8191u)/8191.0*slot;
+            uint cycle=(uint)(Math.Floor(t/slot)%4294967296.0);
+            uint h=ResidentHash(identity,cycle);
+            var accent=(IdleAccent)(h&3u);if(accent==IdleAccent.Quiet)return default;
+            float start=.60f+1.50f*((h>>8)&255u)/255f,duration=1.65f+1.35f*((h>>16)&255u)/255f;
+            float u=((float)(t%slot)-start)/duration;if(u<=0||u>=1)return default;
+            float envelope=u<.28f?Smooth(u/.28f):u<.52f?1:1-Smooth((u-.52f)/.48f);
+            float strength=.65f+.35f*((h>>3)&31u)/31f;
+            return new IdleBeat(accent,envelope,strength,(h&4u)==0?-1:1);
+        }
         public static Gesture Idle(float time,uint identity,bool resting)
         {
-            float t=time+Offset(identity)*5.7f,breath=Sin(t*(resting?1.35f:1.75f));
-            float scan=Sin(t*.42f+Sin(t*.17f)*1.3f),turn=Sin(t*.23f);float check=Smooth((Sin(t*.31f+.3f)-.74f)/.26f);
-            return new Gesture{Torso=(resting?3f:0)+breath*1.1f,Turn=turn*3,HeadPitch=1.5f*breath+check*7,HeadYaw=scan*(resting?8:17),LeftShoulder=-3+breath*1.3f,RightShoulder=-4-check*17,LeftElbow=-12-4*breath,RightElbow=-13-check*32,LeftRoll=-7,RightRoll=7,RightWrist=check*9};
+            if(float.IsNaN(time)||float.IsInfinity(time))time=0;
+            float t=Math.Max(0,time)+Offset(identity)*5.7f,breath=Sin(t*(resting?1.35f:1.75f));
+            // Low-amplitude respiration and gaze remain visible during quiet
+            // intervals; deliberate looks and arm movements are brief accents.
+            float scan=Sin(t*.32f+Sin(t*.113f)*.65f),turn=Sin(t*.23f);
+            var g=new Gesture{Torso=(resting?3f:0)+breath*1.1f,Turn=turn*2.5f,HeadPitch=1.5f*breath,HeadYaw=scan*(resting?4:8),LeftShoulder=-3+breath*1.3f,RightShoulder=-4-breath*.8f,LeftElbow=-12-4*breath,RightElbow=-13+breath*2.5f,LeftRoll=-7,RightRoll=7};
+            var beat=ResidentBeat(time,identity);float a=beat.Envelope*beat.Strength*(resting?.55f:1),side=beat.Side;
+            switch(beat.Accent){
+                case IdleAccent.Glance:
+                    g.Turn+=side*5*a;g.HeadYaw+=side*21*a;g.HeadPitch-=3*a;
+                    g.LeftShoulder+=side*2*a;g.RightShoulder-=side*2*a;break;
+                case IdleAccent.CheckHand:
+                    g.HeadPitch+=9*a;g.HeadYaw+=side*7*a;g.Turn+=side*3*a;
+                    if(side<0){g.LeftShoulder-=16*a;g.LeftElbow-=31*a;g.LeftWrist+=12*a;g.LeftRoll-=3*a;}
+                    else{g.RightShoulder-=16*a;g.RightElbow-=31*a;g.RightWrist+=12*a;g.RightRoll+=3*a;}
+                    break;
+                case IdleAccent.Settle:
+                    g.Torso+=2.5f*a;g.Turn+=side*3*a;g.HeadYaw-=side*5*a;
+                    g.LeftShoulder+=side*5*a;g.RightShoulder-=side*5*a;
+                    g.LeftElbow-=4*a;g.RightElbow-=4*a;g.LeftRoll-=2*a;g.RightRoll+=2*a;break;
+            }
+            return g;
+        }
+        public readonly struct ResidentPose
+        {
+            public readonly Gesture BaseGesture,OverlayGesture;
+            public readonly float IdleFactor,BaseWeight,OverlayWeight;
+            public ResidentPose(Gesture basis,Gesture overlay,float idle,float baseWeight,float overlayWeight)
+            {BaseGesture=basis;OverlayGesture=overlay;IdleFactor=idle;BaseWeight=baseWeight;OverlayWeight=overlayWeight;}
+        }
+        // A 0.06 cutoff could discard more than seven degrees of a raised
+        // working arm in one frame. At 0.005 the maximum quaternion residual
+        // is under 0.9 degrees; exponential fade still reaches it in ~0.53 s.
+        public const float ResidentSwitchCutoff=.005f;
+        public static void AdvanceResidentActivity(ref Activity mode,ref float weight,Activity desired,float dt)
+        {
+            if(desired!=mode){weight=Blend(weight,0,dt,10);if(weight<ResidentSwitchCutoff){mode=desired;weight=0;}}
+            else weight=Blend(weight,1,dt,6);
+        }
+        public static ResidentPose ResidentLayers(float time,uint identity,float walk,Activity activity,float gesture)
+        {
+            float idle=1-Clamp(walk,0,1),w=activity==Activity.Idle?0:Clamp(gesture,0,1)*idle;
+            // Rest is an ordinary overlay, not a change of the base pose.
+            // TownActor's fade-out/switch/fade-in therefore also applies to
+            // the breathing/head/arm pose of a resting resident.
+            return new ResidentPose(Idle(time,identity,false),w>0?Act(activity,time,identity):default,idle,idle*.96f,w);
         }
         public static Gesture Act(Activity activity,float time,uint identity)
         {

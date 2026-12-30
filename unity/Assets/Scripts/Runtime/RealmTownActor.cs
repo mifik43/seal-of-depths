@@ -104,8 +104,7 @@ namespace SealUnity
                 plan.Activity==TownActivity.Work?WorkGesture():RealmMotion.Activity.Idle;
             if(walking)desired=RealmMotion.Activity.Idle;
             // Fade out old activity before switching so wrist/torso never snap.
-            if(desired!=gestureMode){gestureBlend=RealmMotion.Blend(gestureBlend,0,dt,10);if(gestureBlend<.06f){gestureMode=desired;gestureBlend=0;}}
-            else gestureBlend=RealmMotion.Blend(gestureBlend,1,dt,6);
+            RealmMotion.AdvanceResidentActivity(ref gestureMode,ref gestureBlend,desired,dt);
             avatar.PoseResident(phase,identity,gait,walkBlend,gestureMode,gestureBlend,speed);
 
         }
