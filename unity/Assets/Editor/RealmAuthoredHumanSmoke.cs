@@ -10,8 +10,27 @@ namespace SealUnity.Editor
     {
         static void Check(bool yes,string what){if(!yes)throw new InvalidOperationException("Authored human smoke: "+what);}
         static float Cycle(float phase){float u=phase/(2*Mathf.PI);return u-(float)Math.Floor(u);}
+        static void VerifyFramePacing()
+        {
+            // Exactly the same continuous controller target sampled at three
+            // uniform frame rates and a 16.7/50ms alternating schedule.
+            // Only the visual trajectory may lag; common timestamps agree.
+            var positions=new Vector3[11];var rotations=new Quaternion[11];
+            foreach(int schedule in new[]{60,30,20,99}){
+                var state=new RealmAuthoredNpcMotion();state.Reset(Vector3.zero,Quaternion.Euler(0,170,0));int tick=0,frame=0;
+                while(tick<120){
+                    int count=schedule==99?(frame++%2==0?1:3):60/schedule;tick+=count;float dt=count/60f,t=tick/60f;
+                    Vector3 target=Vector3.forward*(.85f*Mathf.Min(t,1.6f));var orientation=Quaternion.Euler(0,170+60*t,0);var vis=state.Track(target,orientation,dt);
+                    Check(Vector3.Distance(vis.Position,target)<.12f,"bounded real visual pose offset under uneven frame timing");
+                    if(tick%12!=0)continue;int index=tick/12;
+                    if(schedule==60){positions[index]=vis.Position;rotations[index]=vis.Rotation;}
+                    else Check(Vector3.Distance(positions[index],vis.Position)<.00001f&&Quaternion.Angle(rotations[index],vis.Rotation)<.1f,"native continuous visual target is independent of frame duration");
+                }
+            }
+        }
         public static void Verify()
         {
+            VerifyFramePacing();
             var palette=Resources.Load<DemoPalette>("Generated/DemoPalette");Check(palette,"existing palette");
             // Every texture remains readable through native imported assets;
             // source maps are not silently replaced by the old generic cloth.

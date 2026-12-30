@@ -6,8 +6,8 @@ namespace SealUnity
     // keys, foot IK, combat or player. The existing gait is exact at steady pace.
     public struct RealmAuthoredNpcMotion
     {
-        float envelope,visualSpeed;Vector3 visiblePosition,visibleVelocity;
-        float visibleYaw,yawVelocity,travelYaw;bool initialized;
+        float envelope,visualSpeed;Vector3 visiblePosition,visibleVelocity,previousTarget;
+        float visibleYaw,yawVelocity,travelYaw,previousTargetYaw;bool initialized;
         public float InputWeight=>.18f*envelope;
         public float VisualSpeed=>visualSpeed;
         public readonly struct VisualFrame
@@ -17,16 +17,22 @@ namespace SealUnity
         }
         static float Heading(Vector3 forward)=>(float)(System.Math.Atan2(forward.x,forward.z)*180/System.Math.PI);
         static float Delta(float from,float to){float d=to-from;return d-360f*(float)System.Math.Floor((d+180)/360);}
-        static float Damped(float current,float target,ref float velocity,float omega,float dt)
+        static float DampedMoving(float current,float from,float to,ref float velocity,float omega,float dt)
         {
-            // Exact critically damped integration (piecewise stationary
-            // target over this frame), retaining velocity across target changes.
-            float x=current-target,temp=(velocity+omega*x)*dt,e=(float)System.Math.Exp(-omega*dt);
-            velocity=(velocity-omega*temp)*e;return target+(x+temp)*e;
+            // Exact critical damping for a linearly moving target, not a
+            // sequence of end-of-frame stationary targets. Relative velocity
+            // and the constant-motion equilibrium are both integrated, so a
+            // 16ms/50ms frame pair produces the same visual path as even
+            // 33ms frames (on the same straight controller segment).
+            if(dt<=0)return current;
+            double v=((double)to-from)/dt,lag=2*v/omega;
+            double x=current-from+lag,dv=velocity-v;
+            double temp=(dv+omega*x)*dt,e=System.Math.Exp(-omega*dt);
+            velocity=(float)(v+(dv-omega*temp)*e);return (float)(to-lag+(x+temp)*e);
         }
         public void Reset(Vector3 position,Quaternion rotation)
         {
-            visiblePosition=position;visibleVelocity=Vector3.zero;visibleYaw=Heading(rotation*Vector3.forward);yawVelocity=0;travelYaw=0;envelope=0;visualSpeed=0;initialized=true;
+            visiblePosition=previousTarget=position;visibleVelocity=Vector3.zero;visibleYaw=previousTargetYaw=Heading(rotation*Vector3.forward);yawVelocity=0;travelYaw=0;envelope=0;visualSpeed=0;initialized=true;
         }
         public VisualFrame Track(Vector3 target,Quaternion rotation,float dt)
         {
@@ -35,10 +41,15 @@ namespace SealUnity
             // Snap only that invalid continuity, never drag a ghost body.
             if(!initialized||(target-visiblePosition).sqrMagnitude>.36f)Reset(target,rotation);
             Vector3 old=visiblePosition;float vx=visibleVelocity.x,vy=visibleVelocity.y,vz=visibleVelocity.z;
-            visiblePosition=new Vector3(Damped(old.x,target.x,ref vx,18,dt),Damped(old.y,target.y,ref vy,18,dt),Damped(old.z,target.z,ref vz,18,dt));visibleVelocity=new Vector3(vx,vy,vz);
+            visiblePosition=new Vector3(DampedMoving(old.x,previousTarget.x,target.x,ref vx,18,dt),DampedMoving(old.y,previousTarget.y,target.y,ref vy,18,dt),DampedMoving(old.z,previousTarget.z,target.z,ref vz,18,dt));visibleVelocity=new Vector3(vx,vy,vz);
+            previousTarget=target;
             // Shortest-angle continuous spring, not frame-dependent abrupt
             // yaw inheritance. The gameplay collider/facing remains the root.
-            visibleYaw=Damped(visibleYaw,visibleYaw+Delta(visibleYaw,yaw),ref yawVelocity,16,dt);
+            float nextYaw=previousTargetYaw+Delta(previousTargetYaw,yaw);
+            visibleYaw=DampedMoving(visibleYaw,previousTargetYaw,nextYaw,ref yawVelocity,16,dt);previousTargetYaw=nextYaw;
+            // Keep the unwrapped angles small over a long-running town
+            // session without changing their relative positions or velocities.
+            if(Mathf.Abs(previousTargetYaw)>720){float wrap=360*(float)System.Math.Floor((previousTargetYaw+180)/360);previousTargetYaw-=wrap;visibleYaw-=wrap;}
             Vector3 movement=visiblePosition-old;movement.y=0;float distance=movement.magnitude,speed=distance/Mathf.Max(.001f,dt);
             float aim=speed>.025f?Mathf.Clamp(Delta(visibleYaw,Heading(movement)),-40,40):0;
             travelYaw=RealmMotion.Blend(travelYaw,aim,dt,10);if(Mathf.Abs(travelYaw)<.01f&&aim==0)travelYaw=0;

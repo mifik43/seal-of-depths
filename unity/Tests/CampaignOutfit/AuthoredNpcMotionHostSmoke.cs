@@ -7,13 +7,46 @@ static class AuthoredNpcMotionHostSmoke
     static void Check(bool yes,string s){if(!yes)throw new InvalidOperationException("Authored NPC transition host: "+s);checks++;}
     static float Delta(float f,float t){float d=t-f;return d-360f*(float)Math.Floor((d+180)/360);}
     static float Heading(Quaternion q){var v=q*Vector3.forward;return (float)(Math.Atan2(v.x,v.z)*180/Math.PI);}
+    static void VerifyVariableFrames(GameObject root,DemoPalette palette,RealmAuthoredHuman.Variant variant)
+    {
+        // Same physical straight walk, from the exact same start to stop.
+        // Compare all poses on common 0.2s timestamps instead of equating
+        // frame indexes. 99 is the deliberately uneven 16.7/50ms schedule.
+        var referenceRoot=new Vector3[11];var referenceFoot=new Vector3[11,2];var referencePhase=new float[11];
+        uint identity=variant==RealmAuthoredHuman.Variant.Male?87u:193u;
+        foreach(int schedule in new[]{60,30,20,99}){
+            var avatar=RealmVisualAvatar.Build(root.transform,palette,false,RealmVisualAvatar.Style.Artisan,variant);var bones=avatar.BodyRenderer.bones;
+            var state=new RealmAuthoredNpcMotion();state.Reset(Vector3.zero,Quaternion.identity);float phase=0;int tick=0,frame=0;Vector3 prior=Vector3.zero;float travelled=0;
+            while(tick<120){
+                int next=schedule==99?(frame++%2==0?1:3):60/schedule;tick+=next;float dt=next/60f,t=tick/60f;
+                Vector3 target=Vector3.forward*(.85f*Mathf.Min(t,1.6f));var vis=state.Track(target,Quaternion.identity,dt);phase=avatar.AdvanceLocomotion(phase,vis.Distance,RealmAuthoredNpcMotion.MeasuredGait(vis.Speed));travelled+=vis.Distance;
+                avatar.PoseResident(t,identity,phase,state.InputWeight,RealmMotion.Activity.Idle,0,state.VisualSpeed,vis.LocalYaw,dt);
+                Check(Vector3.Distance(vis.Position,target)<.12f,"bounded uneven-frame render lag");Check(Vector3.Distance(vis.Position,prior)<.045f,"no irregular-frame position spike");prior=vis.Position;
+                if(tick%12!=0)continue;int index=tick/12;
+                if(schedule==60){referenceRoot[index]=vis.Position;referencePhase[index]=phase;for(int side=0;side<2;side++)referenceFoot[index,side]=avatar.transform.InverseTransformPoint(bones[side==0?12:15].position);}
+                else{
+                    Check(Vector3.Distance(referenceRoot[index],vis.Position)<.00001f,"analytic body trajectory invariant to frame interval");
+                    Check(Mathf.Abs(Delta(referencePhase[index]*180/Mathf.PI,phase*180/Mathf.PI))<.8f,"distance-driven phase remains synchronized across schedules");
+                    for(int side=0;side<2;side++)Check(Vector3.Distance(referenceFoot[index,side],avatar.transform.InverseTransformPoint(bones[side==0?12:15].position))<.009f,"actual uneven-frame ankle pose within nine millimeters");
+                }
+            }
+            Check(travelled>1.3f&&travelled<1.37f,"same measured path and settled braking");
+        }
+        // Exact analytic turn, including the +/-180-degree seam, on matching
+        // linear targets; no wrap discontinuity and no hidden gameplay move.
+        var turnRef=new Quaternion[11];foreach(int schedule in new[]{60,30,20,99}){
+            var state=new RealmAuthoredNpcMotion();state.Reset(Vector3.zero,Quaternion.Euler(0,170,0));int tick=0,frame=0;
+            while(tick<120){int next=schedule==99?(frame++%2==0?1:3):60/schedule;tick+=next;float dt=next/60f,t=tick/60f;var vis=state.Track(Vector3.zero,Quaternion.Euler(0,170+60*t,0),dt);if(tick%12!=0)continue;int idx=tick/12;if(schedule==60)turnRef[idx]=vis.Rotation;else Check(Quaternion.Angle(turnRef[idx],vis.Rotation)<.1f,"same continuous yaw through +/-180 across frame schedules");}
+        }
+        var reset=new RealmAuthoredNpcMotion();reset.Reset(Vector3.zero,Quaternion.identity);var tele=reset.Track(new Vector3(100,0,100),Quaternion.Euler(0,90,0),.05f);Check(Vector3.Distance(tele.Position,new Vector3(100,0,100))<.00001f&&tele.Distance<.00001f,"teleport resets target history without a ghost stride");
+    }
     public static void Verify(DemoPalette palette)
     {
         var root=new GameObject("Authored NPC motion transition probe");int poses=0;
         foreach(var variant in new[]{RealmAuthoredHuman.Variant.Male,RealmAuthoredHuman.Variant.Female}){
             var fixture=RealmVisualAvatar.Build(root.transform,palette,false,RealmVisualAvatar.Style.Artisan,variant);Check(fixture.UsesAuthoredHuman,"loaded corrected exact mesh");uint identity=variant==RealmAuthoredHuman.Variant.Male?87u:193u;
             foreach(var r in fixture.AuthoredRenderers){var m=r.sharedMesh;int aligned=0,all=0;for(int s=0;s<m.subMeshCount;s++){var tri=m.GetTriangles(s);for(int k=0;k<tri.Length;k+=3){int a=tri[k],b=tri[k+1],c=tri[k+2];var cross=Vector3.Cross(m.vertices[b]-m.vertices[a],m.vertices[c]-m.vertices[a]);var n=m.normals[a]+m.normals[b]+m.normals[c];if(cross.x*n.x+cross.y*n.y+cross.z*n.z>0)aligned++;all++;}}Check(aligned>all*.94f,"outward topology");}
-            Check(RealmAuthoredHuman.TryGet(variant,palette,out var asset),"exact shared asset");
+            Check(RealmAuthoredHuman.TryGet(variant,palette,out var asset),"exact shared asset");VerifyVariableFrames(root,palette,variant);
             foreach(int fps in new[]{20,30,60}){
                 var avatar=RealmVisualAvatar.Build(root.transform,palette,false,RealmVisualAvatar.Style.Artisan,variant);var bones=avatar.BodyRenderer.bones;
                 var state=new RealmAuthoredNpcMotion();float dt=1f/fps,phase=0,clock=RealmMotion.Offset(identity)*2,blend=0,controllerYaw=0;var mode=RealmMotion.Activity.Idle;Vector3 controller=Vector3.zero;state.Reset(controller,Quaternion.identity);
@@ -46,6 +79,6 @@ static class AuthoredNpcMotionHostSmoke
                 fixture.PoseResident(t,identity,phase,.18f,RealmMotion.Activity.Idle,0,.85f);for(int i=0;i<18;i++)Check(Quaternion.Angle(old[i],b0[i].localRotation)<.1f&&Vector3.Distance(p[i],fixture.transform.InverseTransformPoint(b0[i].position))<.00001f,"approved steady actual gait unchanged");
             }
         }
-        Console.WriteLine("Authored NPC winding/transition host: "+checks+" checks, "+poses+" real input-transition poses at 20/30/60Hz, approved steady gait and actual world support unchanged.");
+        Console.WriteLine("Authored NPC winding/transition host: "+checks+" checks, "+poses+" real input-transition poses at 20/30/60Hz, approved steady gait, actual world support and variable-frame continuous target checks.");
     }
 }
