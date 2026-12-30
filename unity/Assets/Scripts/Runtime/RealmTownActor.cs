@@ -69,6 +69,7 @@ namespace SealUnity
         void Update()
         {
             if(!game||game.Economy==null||!avatar)return;
+            if(game.Area==DemoArea.EarthCapital&&game.Hero&&(game.Hero.transform.position-transform.position).sqrMagnitude>14400f)return;
             long clock=RealmLivingAtmosphere.ClockMinute(game.Economy.GameMinutes);int cycle=(int)clock;
             if(cycle!=lastClock){lastClock=cycle;plan=RealmTownRoutine.At(clock,identity,artisan);if(interaction)interaction.caption=caption+" · "+plan.Caption;}
             float dt=Mathf.Min(Time.deltaTime,.06f);if(dt<=0)return;phase+=dt;

@@ -19,7 +19,7 @@ namespace SealUnity
         Vector2 mouseLast;
         Rect Domain(RealmAtlasMode mode,DemoArea area)=>mode==RealmAtlasMode.Province?RealmAtlasData.ProvinceDomain:mode==RealmAtlasMode.Realms?(wideRealms?RealmAtlasData.WideRealmsDomain:RealmAtlasData.RealmsDomain):RealmAtlasData.LocalDomain(area);
         static bool ProvinceAvailable(DemoBootstrap game)=>game.Stream&&game.Stream.Active;
-        public void Open(DemoBootstrap game){SetMode(ProvinceAvailable(game)?RealmAtlasMode.Province:RealmAtlasMode.Realms,game.Area);}
+        public void Open(DemoBootstrap game){SetMode(game.Area==DemoArea.EarthCapital?RealmAtlasMode.Local:ProvinceAvailable(game)?RealmAtlasMode.Province:RealmAtlasMode.Realms,game.Area);}
         void SetMode(RealmAtlasMode mode,DemoArea area){Mode=mode;View=new RealmAtlasView(Domain(mode,area));ResetContacts();}
         public void ResetContacts(){a=b=-1;waitRelease=true;mouseDragging=false;}
         public void Cycle(DemoBootstrap game){SetMode(NextMode(game),game.Area);}
@@ -122,14 +122,39 @@ namespace SealUnity
             for(int i=0;i<4;i++){Vector2 pos=View.Project(canvas,RealmAtlasData.Island(i,wideRealms)+new Vector2(0,135));if(canvas.Contains(pos))Name(canvas,pos,RealmRules.Name((Kingdom)i),0,true);}
             foreach(var n in RealmAtlasData.Nodes)if(Show(n)){var pos=View.Project(canvas,RealmAtlasData.Point(n,wideRealms));var s=Status(n,game);if(n.Area==game.Area||n.Realm<0||View.Zoom>=1.55f||n.Kind==RealmAtlasKind.Capital||n.Kind==RealmAtlasKind.Route||n.Kind==RealmAtlasKind.Region||n.Kind==RealmAtlasKind.Dungeon&&s!=RealmAtlasStatus.Locked)Name(canvas,pos,n.Name,size,false,n.Area==game.Area);}
         }
-        bool IsGate(DemoInteraction a)=>a==DemoInteraction.ToCapital||a==DemoInteraction.ToTown||a==DemoInteraction.ToRegion||a==DemoInteraction.ToMinorTown||a==DemoInteraction.ToRealmDungeon||a==DemoInteraction.ToRuins||a==DemoInteraction.ToForest||a==DemoInteraction.ToVault;
-        static bool GateOpen(DemoInteractable m,DemoBootstrap g){var p=g.Progress;switch(m.action){case DemoInteraction.ToRuins:return p.Accepted;case DemoInteraction.ToForest:return p.Completed;case DemoInteraction.ToVault:return p.VaultUnlocked;case DemoInteraction.ToRealmDungeon:return p.Enlisted&&g.Campaign.Briefed(m.targetRealm);case DemoInteraction.ToCapital:case DemoInteraction.ToRegion:case DemoInteraction.ToMinorTown:return p.Enlisted;default:return true;}}
+        bool IsGate(DemoInteraction a)=>a==DemoInteraction.ToCapital||a==DemoInteraction.ToTown||a==DemoInteraction.ToRegion||a==DemoInteraction.ToMinorTown||a==DemoInteraction.ToRealmDungeon||a==DemoInteraction.ToRuins||a==DemoInteraction.ToForest||a==DemoInteraction.ToVault||a==DemoInteraction.ToEarthProvince;
+        static bool GateOpen(DemoInteractable m,DemoBootstrap g){var p=g.Progress;switch(m.action){case DemoInteraction.ToRuins:return p.Accepted;case DemoInteraction.ToForest:return p.Completed;case DemoInteraction.ToVault:return p.VaultUnlocked;case DemoInteraction.ToRealmDungeon:return p.Enlisted&&g.Campaign.Briefed(m.targetRealm);case DemoInteraction.ToEarthProvince:case DemoInteraction.ToCapital:case DemoInteraction.ToRegion:case DemoInteraction.ToMinorTown:return p.Enlisted;default:return true;}}
         void DrawLocal(Rect canvas,DemoBootstrap game,GameObject root,float size){
             foreach(var b in walls){var r=View.ScreenRect(canvas,new Rect(b.center.x-b.size.x*.5f,b.center.z-b.size.z*.5f,b.size.x,b.size.z));Fill(r,new Color(.20f,.19f,.15f,.9f));Fill(new Rect(r.x+1,r.y+1,Mathf.Max(0,r.width-2),Mathf.Max(0,r.height-2)),new Color(.68f,.53f,.34f,.93f));}
             if(root)foreach(var m in localMarkers){if(!m||!m.gameObject.activeInHierarchy||m.Opened)continue;bool gate=IsGate(m.action),quest=m.action==DemoInteraction.Guide||m.action==DemoInteraction.Recruit||m.action==DemoInteraction.HuntingBoard||m.action==DemoInteraction.TownErrand;
                 // Only publicly visible doors and known quest-givers. Hidden
                 // evidence, treasure, secret traps and resources remain absent.
-                if(!gate&&!quest)continue;var p=root.transform.InverseTransformPoint(m.transform.position);var pos=View.Project(canvas,new Vector2(p.x,p.z));Mark(canvas,pos,gate?RealmAtlasKind.Dungeon:RealmAtlasKind.Quest,gate&&!GateOpen(m,game)?RealmAtlasStatus.Locked:RealmAtlasStatus.Available,size*.8f);if(View.Zoom>=2.1f)Name(canvas,pos,gate?"Врата":m.caption,size*.8f);}
+                if(!gate&&!quest)continue;var p=root.transform.InverseTransformPoint(m.transform.position);var pos=View.Project(canvas,new Vector2(p.x,p.z));Mark(canvas,pos,gate?RealmAtlasKind.Dungeon:RealmAtlasKind.Quest,gate&&!GateOpen(m,game)?RealmAtlasStatus.Locked:RealmAtlasStatus.Available,size*.8f);if(View.Zoom>=2.1f){
+                    string caption=gate&&game.Area!=DemoArea.EarthCapital?"Врата":m.caption;
+                    if(game.Area==DemoArea.EarthCapital){
+                        if(m.action==DemoInteraction.ToRealmDungeon)caption="ПРВ-1 · "+m.caption;
+                        else if(m.action==DemoInteraction.ToRegion)caption=(m.regionIndex==1?"ПРТ-2 · ":"ПРТ-3 · ")+m.caption;
+                        else if(m.action==DemoInteraction.ToTown)caption="ПРТ-4 · "+m.caption;
+                        else if(m.action==DemoInteraction.ToCapital)caption="Ц"+(int)m.targetRealm+" · "+m.caption;
+                    }
+                    Name(canvas,pos,caption,size*.8f);
+                }}
+            // Reserved Earth sites are public planning labels, not extra
+            // interactables, discovered secrets, or fabricated portals.
+            if(game.Area==DemoArea.EarthCapital&&View.Zoom>=2.1f){
+                foreach(var plot in RealmEarthCapitalLayout.Plots){
+                    switch(plot.Id){
+                        case "АРХ":case "ПОР":case "ПАК":case "МД":case "МД-В":case "СК-1":case "СК-2":case "ПЩ-1":case "ПЩ-2":case "ВОД-П":case "ПЗ-1":case "ПЛ-1":case "ПРВ-ПЛ":case "СТРАХ":case "ОП":
+                            var pos=View.Project(canvas,new Vector2(plot.X,plot.Z));if(canvas.Contains(pos))Name(canvas,pos,plot.Id+" · "+plot.Name+(plot.Id=="ПЛ-1"||plot.Id=="ПРВ-ПЛ"?"":" (план)"),size*.65f);break;
+                    }
+                }
+                // At high zoom show the individual reserved water/guard markers,
+                // not additional interaction dots or gameplay targets.
+                if(View.Zoom>=3f)foreach(var mark in RealmEarthCapitalLayout.PlannedMarkers){var at=View.Project(canvas,new Vector2(mark.X,mark.Z));if(canvas.Contains(at))Name(canvas,at,mark.Id+" · "+mark.Name+" (план)",size*.65f);}
+                for(int j=0;j<RealmEarthCapitalLayout.RiverGates.Length;j++){
+                    var q=RealmEarthCapitalLayout.RiverGates[j];var pos=View.Project(canvas,new Vector2(q.X,q.Z));if(canvas.Contains(pos))Name(canvas,pos,"РСТ-"+(j+1)+" · речной створ",size*.65f);
+                }
+            }
             if(root)foreach(var e in game.VisibleEnemies())if(e.Boss){var p=root.transform.InverseTransformPoint(e.transform.position);var at=View.Project(canvas,new Vector2(p.x,p.z));Mark(canvas,at,RealmAtlasKind.Quest,RealmAtlasStatus.Available,size);Name(canvas,at,e.Title,size);}
         }
         public void Draw(RealmAtlasLayout layout,DemoBootstrap game,GameObject root,float width,float height,bool touch,Action<HudAction> dispatch){
@@ -144,7 +169,7 @@ namespace SealUnity
             if(Mode==RealmAtlasMode.Province)DrawProvince(canvas,game,size);else if(Mode==RealmAtlasMode.Realms)DrawRealms(canvas,game,size);else DrawLocal(canvas,game,root,size);
             var hero=View.Project(canvas,HeroPoint(game,root));Hero(canvas,hero,size,Mode==RealmAtlasMode.Realms?0:game.Hero.transform.eulerAngles.y,Mode==RealmAtlasMode.Realms?null:"Ты здесь");
             GUI.EndGroup();Line(new Vector2(layout.Canvas.xMin,layout.Canvas.yMin),new Vector2(layout.Canvas.xMax,layout.Canvas.yMin),2,new Color(.79f,.70f,.46f));
-            if(!layout.Compact)Label(layout.Info,Mode==RealmAtlasMode.Province?"1,66 × 0,51 км · рельеф и дороги":Mode==RealmAtlasMode.Realms?"Схема связей · "+game.AreaName+" · Печать "+game.Campaign.Parts+"/4":"План местности · известные входы",text);
+            if(!layout.Compact)Label(layout.Info,Mode==RealmAtlasMode.Province?"1,66 × 0,51 км · рельеф и дороги":Mode==RealmAtlasMode.Realms?"Схема связей · "+game.AreaName+" · Печать "+game.Campaign.Parts+"/4":game.Area==DemoArea.EarthCapital?"Златовенец · 900 × 700 м · известные входы":"План местности · известные входы",text);
             Label(layout.StatusLegend,"Бирюза: ты · серый: закрыто · зелёный: выполнено",muted);
             var legend=layout.Legend;float lw=legend.width/4,ls=Mathf.Min(legend.height*.82f,layout.Font*1.3f);
             void LegendItem(int i,Texture2D icon,string value){var old=GUI.color;GUI.color=StatusColor(RealmAtlasStatus.Known);GUI.DrawTexture(new Rect(legend.x+i*lw,legend.center.y-ls*.5f,ls,ls),icon);GUI.color=old;Label(new Rect(legend.x+i*lw+ls+3,legend.y,lw-ls-5,legend.height),value,muted);}

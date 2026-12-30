@@ -142,7 +142,7 @@ namespace SealUnity
             Fountain(r,V(7.3f,0,17),p,p.wall,p.roofTeal);
         }
 
-        static void Fountain(Transform parent,Vector3 at,DemoPalette p,Material stone,Material basin)
+        internal static void Fountain(Transform parent,Vector3 at,DemoPalette p,Material stone,Material basin)
         {
             var n=Geometry.Group("Carved fountain",parent,at).transform;
             Profile("Round sculpted basin",n,Vector3.zero,stone,36,

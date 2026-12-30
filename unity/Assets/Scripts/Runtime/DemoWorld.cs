@@ -57,17 +57,11 @@ namespace SealUnity
         {
             if(Capitals[(int)k])return;
             var parent=Town.transform.parent;
-                int i=(int)k;var capital=Geometry.Group(RealmRules.Capital(k),parent,V(400+i*100,0,0));Capitals[i]=capital;
+                int i=(int)k;var capital=Geometry.Group(RealmRules.Capital(k),parent,V(k==Kingdom.Earth?RealmEarthCapitalLayout.WorldOriginX:400+i*100,0,0));Capitals[i]=capital;
+                if(k==Kingdom.Earth){BuildExpandedEarth(capital.transform);capital.SetActive(false);return;}
                 RealmWorldArt.Build(capital.transform,p,i);
                 Recruiter(capital.transform,V(2.4f,0,2.0f),k);
                 BuildTemple(capital.transform,V(1.8f,0,-23),k);
-                if(k==Kingdom.Earth)BuildHuntBoard(capital.transform,V(-3.25f,0,-22.4f));
-                if(k==Kingdom.Earth)for(int faction=1;faction<=3;faction++){
-                    var n=Geometry.Group("Senate emissary",capital.transform,V(-2.2f,0,-12+faction*3.5f));
-                    Geometry.Ball("Seal of political party",n.transform,V(0,1.2f,0),V(.53f,.53f,.25f),p.imperialGold);
-                    var name=faction==1?"Мир с Кроном":faction==2?"Война до конца":"Вернуть Императора";
-                    var factionMarker=DemoInteractable.Bind(n,DemoInteraction.SenateChoice,name,V(0,1,0),V(1.4f,2,1.4f));factionMarker.senateParty=(SenateParty)faction;
-                }
                 var dungeon=CapitalGate(capital.transform,V(-2.3f,0,8),k,DemoInteraction.ToRealmDungeon,RealmLore.Dungeon(k));
                 var region=CapitalGate(capital.transform,V(2.3f,0,8),k,DemoInteraction.ToRegion,RealmLore.Region(i+1));
                 region.GetComponent<DemoInteractable>().regionIndex=i+1;
@@ -92,6 +86,42 @@ namespace SealUnity
                     }
                 }
             capital.SetActive(false);
+        }
+        // Actual Earth entry; old art builder remains available to verify
+        // legacy imported assets separately. Only this realm gets the new city.
+        void BuildExpandedEarth(Transform root){
+            RealmEarthCapitalArt.Build(root,p);
+            Vector3 At(RealmEarthCapitalLayout.Point q)=>RealmEarthCapitalArt.At(q);
+            Recruiter(root,At(RealmEarthCapitalLayout.Recruiter),Kingdom.Earth);
+            BuildTemple(root,At(RealmEarthCapitalLayout.Temple),Kingdom.Earth);
+            BuildHuntBoard(root,At(RealmEarthCapitalLayout.Hunt));
+            for(int faction=1;faction<=3;faction++){
+                var n=Geometry.Group("Senate emissary",root,At(RealmEarthCapitalLayout.Envoys[faction-1]));
+                var rig=Geometry.Group("Emissary rig",n.transform,Vector3.zero).transform;
+                var avatar=RealmVisualAvatar.Build(rig,p,false,RealmVisualAvatar.Style.Scholar);
+                var idle=n.AddComponent<GuideIdle>();idle.rig=rig;idle.avatar=avatar;
+                var capsule=n.AddComponent<CapsuleCollider>();capsule.radius=.30f;capsule.center=V(0,.9f,0);capsule.height=1.8f;
+                var name=faction==1?"Мир с Кроном":faction==2?"Война до конца":"Вернуть Императора";
+                var marker=DemoInteractable.Bind(n,DemoInteraction.SenateChoice,name,V(0,1,0),V(1.4f,2,1.4f));marker.senateParty=(SenateParty)faction;
+            }
+            var sites=RealmEarthCapitalLayout.RegionPortals;
+            CapitalGate(root,At(sites[0]),Kingdom.Earth,DemoInteraction.ToRealmDungeon,RealmLore.Dungeon(Kingdom.Earth));
+            var steppe=CapitalGate(root,At(sites[1]),Kingdom.Earth,DemoInteraction.ToRegion,RealmLore.Region(1));
+            steppe.GetComponent<DemoInteractable>().regionIndex=1;
+            var crossroads=CapitalGate(root,At(sites[2]),Kingdom.Earth,DemoInteraction.ToRegion,RealmLore.Region(0));
+            crossroads.GetComponent<DemoInteractable>().regionIndex=0;
+            CapitalGate(root,At(sites[3]),Kingdom.Earth,DemoInteraction.ToTown,"Путь в Речную Гавань");
+            for(int i=1;i<=3;i++)
+                CapitalGate(root,At(RealmEarthCapitalLayout.CapitalPortals[i-1]),(Kingdom)i,DemoInteraction.ToCapital,"Портал: "+RealmRules.Capital((Kingdom)i));
+            CapitalGate(root,At(RealmEarthCapitalLayout.ProvinceExit),Kingdom.Earth,DemoInteraction.ToEarthProvince,"Дорога: Земные просторы");
+        }
+        // Physical travel waypoint at the original province coordinate:
+        // the large capital itself is not a streamed second scene.
+        public GameObject BuildEarthProvinceGate(Transform streamRoot)
+        {
+            var q=RealmEarthCapitalLayout.ProvincePortal;
+            float y=RealmOpenWorldLayout.Height(q.X,q.Z);
+            return CapitalGate(streamRoot,V(q.X-RealmOpenWorldLayout.OriginX,y,q.Z),Kingdom.Earth,DemoInteraction.ToCapital,"Ворота: Златовенец");
         }
         public void EnsureRegion(int i)
         {

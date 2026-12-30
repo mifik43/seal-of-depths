@@ -405,7 +405,7 @@ namespace SealUnity.Editor
                     if(!Physics.Raycast(at,Vector3.down,out var hit,40,~0,QueryTriggerInteraction.Ignore)||hit.collider.transform.parent!=root.transform)
                         throw new InvalidOperationException("Seamless terrain collision gap.");
                 }
-                if(RealmOpenWorldLayout.AreaAt(400,0,DemoArea.EarthWildlands)!=DemoArea.EarthCapital||
+                if(RealmOpenWorldLayout.AreaAt(400,0,DemoArea.EarthWildlands)!=DemoArea.EarthWildlands||RealmOpenWorldLayout.Supports(DemoArea.EarthCapital)||
                     RealmOpenWorldLayout.AreaAt(800,0,DemoArea.EarthCapital)!=DemoArea.EarthWildlands||
                     RealmOpenWorldLayout.AreaAt(900,0,DemoArea.EarthWildlands)!=DemoArea.AshSteppe||
                     RealmOpenWorldLayout.AreaAt(1800,0,DemoArea.EarthWildlands)!=DemoArea.HoneyOutpost||
@@ -561,6 +561,7 @@ namespace SealUnity.Editor
             VerifyEnvironmentAssets();
             VerifyArchitectureAssets();
             RealmRussianArchitectureSmoke.Verify();
+            RealmEarthCapitalSmoke.Verify();
             VerifyLandmarkAssets();
             VerifyPortraitAssets();
             RealmLivingMotionSmoke.Verify();
@@ -593,7 +594,7 @@ namespace SealUnity.Editor
 
             string output;
             BuildOptions options = BuildOptions.None;
-            PlayerSettings.bundleVersion = "0.57.0";
+            PlayerSettings.bundleVersion = "0.58.0";
             if (target == BuildTarget.Android)
             {
                 // Unique demo app ID: installing this must not overwrite
@@ -603,7 +604,7 @@ namespace SealUnity.Editor
                 PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
                 PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
                 PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevelAuto;
-                PlayerSettings.Android.bundleVersionCode = 57;
+                PlayerSettings.Android.bundleVersionCode = 58;
                 PlayerSettings.Android.useCustomKeystore = false;
                 EditorUserBuildSettings.buildAppBundle = false;
                 PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;

@@ -7,10 +7,10 @@ using UnityEngine;
 namespace SealUnity
 {
     [Serializable] public sealed class RealmEnemySlot {public string id;public int hp;public long readyAt;}
-    [Serializable] public sealed class RealmCorpseSlot {public int area;public float x,z;public string[] keys;public int[] counts;}
+    [Serializable] public sealed class RealmCorpseSlot {public int area,earthLayout;public float x,z;public string[] keys;public int[] counts;}
     [Serializable] public sealed class RealmCharacterSlotSave
     {
-        public int schema=1,slot,area,realm,heroClass,level,offlineRemainder;
+        public int schema=1,slot,area,realm,heroClass,level,offlineRemainder,earthLayout;
         [NonSerialized] public bool recovered;
         public string name;
         public long utc;
@@ -47,7 +47,8 @@ namespace SealUnity
         {
             if(s==null||s.schema!=1||s.slot!=slot||s.progress==null||s.campaign==null||s.errands==null||s.economy==null)return false;
             if(!Enum.IsDefined(typeof(DemoArea),s.area)||!Enum.IsDefined(typeof(Kingdom),s.realm)||!Enum.IsDefined(typeof(RealmClass),s.heroClass)||s.level<1||s.level>10000)return false;
-            if(!(s.utc>0&&Finite(s.x)&&Finite(s.z)&&Finite(s.yaw)&&(s.area==(int)DemoArea.EarthWildlands?RealmOpenWorldLayout.SavePosition(s.x,s.z):Mathf.Abs(s.x)<=45&&Mathf.Abs(s.z)<=45)&&s.enemies!=null&&s.enemies.Length<=512&&s.corpses!=null&&s.corpses.Length<=256))return false;
+            if(!(s.utc>0&&Finite(s.x)&&Finite(s.z)&&Finite(s.yaw)&&(s.area==(int)DemoArea.EarthCapital?RealmEarthCapitalLayout.PositionValid(s.earthLayout,s.x,s.z):
+                s.earthLayout==0&&(s.area==(int)DemoArea.EarthWildlands?RealmOpenWorldLayout.SavePosition(s.x,s.z):Mathf.Abs(s.x)<=45&&Mathf.Abs(s.z)<=45))&&s.enemies!=null&&s.enemies.Length<=512&&s.corpses!=null&&s.corpses.Length<=256))return false;
             var ids=new HashSet<string>(StringComparer.Ordinal);
             foreach(var e in s.enemies)if(e==null||string.IsNullOrEmpty(e.id)||e.id.Length>48||e.hp<0||e.hp>5000||e.readyAt<0||e.readyAt>1000000120L||e.hp>0&&e.readyAt!=0||!ids.Add(e.id))return false;
             foreach(var bag in s.corpses)if(!ValidCorpse(bag))return false;
@@ -60,7 +61,8 @@ namespace SealUnity
         }
         public static bool ValidCorpse(RealmCorpseSlot bag)
         {
-            if(bag==null||!Enum.IsDefined(typeof(DemoArea),bag.area)||!Finite(bag.x)||!Finite(bag.z)||(bag.area==(int)DemoArea.EarthWildlands?!RealmOpenWorldLayout.SavePosition(bag.x,bag.z):Mathf.Abs(bag.x)>44||Mathf.Abs(bag.z)>44)||
+            if(bag==null||!Enum.IsDefined(typeof(DemoArea),bag.area)||!Finite(bag.x)||!Finite(bag.z)||(bag.area==(int)DemoArea.EarthCapital?(bag.earthLayout==0?(Mathf.Abs(bag.x)>44||Mathf.Abs(bag.z)>44):!RealmEarthCapitalLayout.PositionValid(bag.earthLayout,bag.x,bag.z)):
+                bag.earthLayout!=0||(bag.area==(int)DemoArea.EarthWildlands?!RealmOpenWorldLayout.SavePosition(bag.x,bag.z):Mathf.Abs(bag.x)>44||Mathf.Abs(bag.z)>44))||
                 bag.keys==null||bag.counts==null||bag.keys.Length==0||bag.keys.Length!=bag.counts.Length||bag.keys.Length>RealmEconomy.Catalog.Count)return false;
             var distinct=new HashSet<string>();
             for(int i=0;i<bag.keys.Length;i++){
@@ -155,6 +157,20 @@ namespace SealUnity
                 if(!WriteIn(traveller,folder))throw new InvalidOperationException("Wilderness coordinates rejected.");
                 var route=Read(PathFor(0,folder),0);
                 if(route==null||route.x!=725||route.z!=-148||route.area!=(int)DemoArea.EarthWildlands||route.enemies[0].readyAt!=120)throw new InvalidOperationException("Wilderness coordinates did not persist.");
+                var expanded=Make(1,RealmClass.Warrior,RealmRules.Bonus(Kingdom.Earth,RealmClass.Warrior));
+                expanded.x=320;expanded.z=210;expanded.earthLayout=RealmEarthCapitalLayout.Version;
+                if(!WriteIn(expanded,folder))throw new InvalidOperationException("Expanded Earth local position rejected.");
+                var expandedRead=Read(PathFor(1,folder),1);
+                if(expandedRead==null||expandedRead.earthLayout!=RealmEarthCapitalLayout.Version||expandedRead.x!=320||expandedRead.z!=210)
+                    throw new InvalidOperationException("Expanded Earth position/version round trip failed.");
+                expanded.earthLayout=0;if(WriteIn(expanded,folder))throw new InvalidOperationException("Legacy layout must not accept large coordinates.");
+                expanded.x=12;expanded.z=17;if(!WriteIn(expanded,folder))throw new InvalidOperationException("Legacy small capital snapshot must remain readable.");
+                var legacy=Read(PathFor(1,folder),1);
+                if(legacy==null||legacy.earthLayout!=0||RealmEarthCapitalLayout.RestorePoint(legacy.earthLayout,legacy.x,legacy.z).X!=RealmEarthCapitalLayout.Spawn.X)
+                    throw new InvalidOperationException("Legacy capital migration failed.");
+                expanded.earthLayout=RealmEarthCapitalLayout.Version;expanded.area=(int)DemoArea.SkyCapital;
+                if(WriteIn(expanded,folder))throw new InvalidOperationException("Earth layout version accepted in other realm.");
+                expanded.earthLayout=0;expanded.x=320;if(WriteIn(expanded,folder))throw new InvalidOperationException("Other realm bounds changed.");
                 traveller.enemies[0].hp=1;
                 if(WriteIn(traveller,folder))throw new InvalidOperationException("Living creature has invalid respawn deadline.");
                 traveller.enemies[0].hp=0;traveller.z=900;

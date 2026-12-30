@@ -40,7 +40,7 @@ namespace SealUnity
             var templates=Geometry.Group("Shared woodland asset templates",root.transform,Vector3.zero);treeTemplates=new GameObject[3];
             string[] kind={"birch","spruce","linden"};float[] height={5.7f,6.4f,5.25f};
             for(int i=0;i<treeTemplates.Length;i++)treeTemplates[i]=RealmLandscapeArt.Tree(templates.transform,p,Vector3.zero,i,height[i],kind[i]);
-            templates.SetActive(false);root.SetActive(false);
+            templates.SetActive(false);game.SceneWorld.BuildEarthProvinceGate(root.transform);root.SetActive(false);
         }
         public void Begin(){
             if(!root)return;
@@ -144,6 +144,7 @@ namespace SealUnity
                 if(Mathf.Abs(dx)<=1&&Mathf.Abs(dz)<=1)AddTile(key.x,key.y);else pending.Add(key);
             }
             foreach(var site in RealmOpenWorldLayout.Sites){
+                if(site.Area==DemoArea.EarthCapital)continue; // only the explicit old-coordinate gateway exists here
                 bool nearby=site.Contains(pos.x,pos.z,112)||site.Area==game.Area;
                 var zone=game.StreamedSite(site.Area,nearby);
                 if(zone&&zone.activeSelf){

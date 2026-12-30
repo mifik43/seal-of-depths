@@ -514,12 +514,22 @@ namespace SealUnity
             if(Game.IsEarthWildland){DrawWildernessMap();return;}
             CacheMap();var r=MiniMap;GUI.DrawTexture(r,mapDisk);
             float offset=Game.ZoneOffset;
-            float span=Game.IsMinorTown?42:Game.IsCapital?66:Game.IsRegion?48:Game.IsRealmDungeon?RealmDungeonLayout.Depth:Game.Area==DemoArea.Town?70:Game.Area==DemoArea.Forest?44:Game.Area==DemoArea.Vault?36:24;
+            float span=Game.Area==DemoArea.EarthCapital?1320:Game.IsMinorTown?42:Game.IsCapital?66:Game.IsRegion?48:Game.IsRealmDungeon?RealmDungeonLayout.Depth:Game.Area==DemoArea.Town?70:Game.Area==DemoArea.Forest?44:Game.Area==DemoArea.Vault?36:24;
             float inner=r.width*.79f;
             Vector2 Point(Vector3 at)=>new Vector2(r.center.x+(at.x-offset)/span*inner,r.center.y-at.z/span*inner);
             if(!mapBase){
                 const int n=128;mapBase=new Texture2D(n,n,TextureFormat.RGBA32,false){name="Circular map geometry",filterMode=FilterMode.Bilinear,wrapMode=TextureWrapMode.Clamp};
                 var data=new Color32[n*n];
+                if(Game.Area==DemoArea.EarthCapital){
+                    for(int y=0;y<n;y++)for(int x=0;x<n;x++){
+                        float dx=(x+.5f)/n-.5f,dy=(y+.5f)/n-.5f;
+                        if(dx*dx+dy*dy<.425f*.425f){
+                            float wx=dx*span/.79f,wz=dy*span/.79f;
+                            if(Mathf.Abs(wx)<=RealmEarthCapitalLayout.OuterHalfX&&wz>=RealmEarthCapitalLayout.OuterSouth&&wz<=RealmEarthCapitalLayout.OuterNorth)
+                                data[y*n+x]=RealmAtlasRaster.EarthCapitalPixel(wx,wz);
+                        }
+                    }
+                }
                 foreach(var b in mapWalls){
                     var q=Point(b.center);float bw=Mathf.Max(1,b.size.x/span*inner),bh=Mathf.Max(1,b.size.z/span*inner);
                     int x0=Mathf.Clamp(Mathf.FloorToInt((q.x-bw/2-r.x)/r.width*n),0,n-1),x1=Mathf.Clamp(Mathf.CeilToInt((q.x+bw/2-r.x)/r.width*n),0,n-1);
@@ -535,7 +545,7 @@ namespace SealUnity
             GUI.DrawTexture(r,mapBase);
             foreach(var m in mapMarkers){
                 if(!m||!m.gameObject.activeInHierarchy||m.Opened)continue;
-                bool gate=m.action==DemoInteraction.ToCapital||m.action==DemoInteraction.ToTown||m.action==DemoInteraction.ToRegion||m.action==DemoInteraction.ToMinorTown||m.action==DemoInteraction.ToRealmDungeon;
+                bool gate=m.action==DemoInteraction.ToCapital||m.action==DemoInteraction.ToTown||m.action==DemoInteraction.ToRegion||m.action==DemoInteraction.ToMinorTown||m.action==DemoInteraction.ToRealmDungeon||m.action==DemoInteraction.ToEarthProvince;
                 MapDot(r,Point(m.transform.position),4,gate?new Color(.38f,.76f,1):m.action==DemoInteraction.Resource?new Color(.42f,.85f,.48f):new Color(1,.79f,.28f));
             }
             foreach(var e in Game.VisibleEnemies())MapDot(r,Point(e.transform.position),4,new Color(.95f,.25f,.24f));

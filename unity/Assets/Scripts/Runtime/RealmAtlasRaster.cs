@@ -21,6 +21,10 @@ namespace SealUnity
             if(Mathf.Abs(z)<=RealmOpenWorldLayout.RoadHalf+1.5f)color=Ink(.38f,.31f,.19f);
             if(Mathf.Abs(z)<=RealmOpenWorldLayout.RoadHalf)color=Ink(.88f,.72f,.43f);
             foreach(var site in RealmOpenWorldLayout.Sites)if(site.Contains(x,z,2)){
+                if(site.Area==DemoArea.EarthCapital){ // old province gateway marker, NOT a flat city
+                    if(Mathf.Abs(x-site.X)<3&&Mathf.Abs(z+3)<3)color=Ink(.90f,.76f,.48f);
+                    break;
+                }
                 bool inside=site.Contains(x,z);color=inside?Color.Lerp(Ink(.54f,.43f,.27f),Ink(.71f,.58f,.39f),grain):Ink(.30f,.27f,.18f);
                 if(inside&&(Mathf.Abs(z)<RealmOpenWorldLayout.RoadHalf||Mathf.Abs(x-site.X)<3))color=Ink(.90f,.76f,.48f);
                 break;
@@ -48,8 +52,39 @@ namespace SealUnity
             if(z>=(wide?55:35)&&z<=(wide?205:175)&&x>(wide?96:48)&&x<(wide?2304:1152))color=Tone(Ink(.61f,.50f,.31f),.89f+.14f*Grain(x,z));
             return Pixel(color);
         }
+        // The new city's map is derived from the exact layout, not the
+        // old nine-metre avenue template. Both HUD and atlas share this.
+        public static Color32 EarthCapitalPixel(float x,float z){
+            Color c=Ink(.51f,.60f,.37f);
+            if(Mathf.Abs(z)<RealmEarthCapitalLayout.RiverHalf)c=Ink(.28f,.58f,.72f);
+            if(RealmEarthCapitalLayout.OnRoad(x,z))c=Ink(.82f,.72f,.52f);
+            foreach(var p in RealmEarthCapitalLayout.Plots)if(p.Contains(x,z)){
+                if(p.Kind=="garden")c=Ink(.34f,.58f,.29f);
+                else if(p.Kind=="plaza"||p.Kind=="market")c=Ink(.79f,.69f,.49f);
+                else if(p.Kind=="portal")c=Ink(.48f,.44f,.67f);
+                else if(p.Kind=="landing")c=Ink(.60f,.73f,.78f);
+                else if(p.Kind=="reserve"||p.Kind=="residential")c=Ink(.55f,.61f,.48f);
+                // The not-yet-authored building plots are outlines, not
+                // fictional completed buildings. Real colliders overlay.
+                else if(Mathf.Min(Mathf.Abs(Mathf.Abs(x-p.X)-p.Width*.5f),Mathf.Abs(Mathf.Abs(z-p.Z)-p.Depth*.5f))<1.8f)c=Ink(.66f,.50f,.32f);
+            }
+            if(Mathf.Abs(Mathf.Abs(x)-450)<2.2f&&Mathf.Abs(z)<=350&&Mathf.Abs(z)>19&&Mathf.Abs(z-(x<0?70:-70))>9||
+                Mathf.Abs(Mathf.Abs(z)-350)<2.2f&&Mathf.Abs(x)<=450&&Mathf.Abs(x+40)>10)c=Ink(.29f,.30f,.26f);
+            // Actual fountain locations, separate from the darker rift;
+            // planned civic sites use small neutral non-interaction dots.
+            if((x+43)*(x+43)+(z-181)*(z-181)<=36||(x+125)*(x+125)+(z+120)*(z+120)<=36)c=Ink(.28f,.61f,.76f);
+            if(Mathf.Abs(x-72)+Mathf.Abs(z-320)<=8)c=Ink(.18f,.12f,.25f);
+            foreach(var q in RealmEarthCapitalLayout.PlannedMarkers){
+                float dx=x-q.X,dz=z-q.Z;
+                if(q.Id.StartsWith("Кл",System.StringComparison.Ordinal)){if(dx*dx+dz*dz<=4)c=Ink(.28f,.58f,.72f);}
+                else if(q.Id.StartsWith("ПЧ",System.StringComparison.Ordinal)){if(Mathf.Abs(dx)<=1.7f&&Mathf.Abs(dz)<=1.7f)c=Ink(.76f,.48f,.25f);}
+                else if(dx*dx+dz*dz<=2.25f)c=Ink(.52f,.47f,.40f);
+            }
+            return Pixel(c);
+        }
         public static Color32 LocalPixel(DemoArea area,Kingdom kingdom,float x,float z)
         {
+            if(area==DemoArea.EarthCapital)return EarthCapitalPixel(x,z);
             Color c=Color.Lerp(RealmTint((int)kingdom),Ink(.64f,.60f,.44f),.36f);c=Tone(c,.87f+.18f*Grain(x*9,z*9));
             bool capital=(int)area>=(int)DemoArea.EarthCapital&&(int)area<=(int)DemoArea.UndergroundCapital;
             bool town=(int)area>=(int)DemoArea.SaltFord&&(int)area<=(int)DemoArea.HammerGarrison;

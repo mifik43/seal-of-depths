@@ -16,7 +16,7 @@ namespace SealUnity
             public readonly float X,HalfX,HalfZ;
             public Site(DemoArea area,float x,float hx,float hz){Area=area;X=x;HalfX=hx;HalfZ=hz;}
             public bool Contains(float x,float z,float padding=0)=>Math.Abs(x-X)<=HalfX+padding&&Math.Abs(z)<=HalfZ+padding;
-            public string Name=>Area==DemoArea.EarthCapital?"Златовенец":Area==DemoArea.AshSteppe?"Пепельная степь":Area==DemoArea.SaltFord?"Соляной брод":"Медовая застава";
+            public string Name=>Area==DemoArea.EarthCapital?"Ворота Златовенца":Area==DemoArea.AshSteppe?"Пепельная степь":Area==DemoArea.SaltFord?"Соляной брод":"Медовая застава";
             public float Distance(float x,float z)=>(float)Math.Sqrt((x-X)*(x-X)+z*z);
         }
         public static readonly IReadOnlyList<Site> Sites=Array.AsReadOnly(new[]{
@@ -24,13 +24,13 @@ namespace SealUnity
             new Site(DemoArea.SaltFord,1700,19,21),new Site(DemoArea.HoneyOutpost,1800,19,21)
         });
         static float Smooth(float value){float v=Math.Max(0,Math.Min(1,value));return v*v*(3-2*v);}
-        public static bool Supports(DemoArea area)=>area==DemoArea.EarthWildlands||area==DemoArea.EarthCapital||area==DemoArea.AshSteppe||area==DemoArea.SaltFord||area==DemoArea.HoneyOutpost;
+        public static bool Supports(DemoArea area)=>area==DemoArea.EarthWildlands||area==DemoArea.AshSteppe||area==DemoArea.SaltFord||area==DemoArea.HoneyOutpost;
         public static bool Within(float x,float z)=>!float.IsNaN(x)&&!float.IsNaN(z)&&x>=MinX&&x<MaxX&&z>=MinZ&&z<MaxZ;
         public static bool SavePosition(float localX,float z)=>Within(OriginX+localX,z);
         public static DemoArea AreaAt(float x,float z,DemoArea prior){
             // Hysteresis covers the crossing only, not a second invisible wall.
-            foreach(var site in Sites)if(site.Area==prior&&site.Contains(x,z,0.35f))return prior;
-            foreach(var site in Sites)if(site.Contains(x,z))return site.Area;
+            foreach(var site in Sites)if(site.Area!=DemoArea.EarthCapital&&site.Area==prior&&site.Contains(x,z,0.35f))return prior;
+            foreach(var site in Sites)if(site.Area!=DemoArea.EarthCapital&&site.Contains(x,z))return site.Area;
             return DemoArea.EarthWildlands;
         }
         public static Site Nearest(float x,float z){

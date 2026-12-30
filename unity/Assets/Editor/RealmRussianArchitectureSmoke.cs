@@ -176,8 +176,8 @@ namespace SealUnity.Editor
                 // No obstacle outside of actual placed district/its structure.
                 Check(!Occupied(root.transform.TransformPoint(new Vector3(0,.08f,-10))),"unchanged hero spawn");
             }finally{UnityEngine.Object.DestroyImmediate(root);Physics.SyncTransforms();}
-            // The same builder used when the user enters the capital: proves
-            // the actual Earth branch replaces the final ordinary residence only.
+            // Legacy compact art builder: retain native verification of earlier authored assets;
+            // actual expanded capital entry is verified separately in RealmEarthCapitalSmoke.
             var real=new GameObject("Isolated actual earth capital entry probe");real.transform.position=new Vector3(19500,30,19500);
             try{
                 RealmWorldArt.Build(real.transform,p,RealmWorldArt.Earth);
@@ -197,21 +197,21 @@ namespace SealUnity.Editor
             // Invoke the existing restore entry point with a stale coordinate
             // which was outside the old 5.05m facade but inside new masonry.
             // No save files or production hero are touched.
-            var restoreRoot=new GameObject("Mansion stale position isolated fixture");restoreRoot.transform.position=new Vector3(400,0,0);
+            var restoreRoot=new GameObject("Mansion stale position isolated fixture");restoreRoot.transform.position=new Vector3(RealmEarthCapitalLayout.WorldOriginX,0,100);
             var gameFixture=new GameObject("Restore game fixture");gameFixture.SetActive(false);
             var heroFixture=new GameObject("Restore capsule fixture");
             try{
-                Check(RealmRussianArchitecture.TryBuildMansion(restoreRoot.transform,p,out _)&&RealmRussianArchitecture.TryBuildHotel(restoreRoot.transform,p,out _),"actual mansion and hotel at Earth world offset 400");
+                Check(RealmRussianArchitecture.TryBuildMansion(restoreRoot.transform,p,out _)&&RealmRussianArchitecture.TryBuildHotel(restoreRoot.transform,p,out _),"actual mansion and hotel at isolated Earth world offset");
                 var game=gameFixture.AddComponent<DemoBootstrap>();var hero=heroFixture.AddComponent<FirstPersonHero>();var cc=heroFixture.GetComponent<CharacterController>();
                 typeof(DemoBootstrap).GetProperty("Area").SetValue(game,DemoArea.EarthCapital);
                 typeof(DemoBootstrap).GetProperty("Hero").SetValue(game,hero);
                 typeof(FirstPersonHero).GetProperty("Body").SetValue(hero,cc);
                 var spawn=restoreRoot.transform.TransformPoint(RealmWorldArt.Spawn);heroFixture.transform.position=spawn;
-                Physics.SyncTransforms();Check(Occupied(new Vector3(415.2f,.12f,11)),"stale formerly free position now inside new masonry");
-                typeof(DemoBootstrap).GetMethod("TryRestorePosition",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(game,new object[]{15.2f,11f,90f});
+                Physics.SyncTransforms();Check(Occupied(new Vector3(RealmEarthCapitalLayout.WorldOriginX+15.2f,.12f,111)),"stale formerly free position now inside new masonry");
+                typeof(DemoBootstrap).GetMethod("TryRestorePosition",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(game,new object[]{15.2f,111f,90f});
                 Check(cc.enabled&&Vector3.Distance(heroFixture.transform.position,spawn)<.001f,"saved location blocked by mansion: existing actual restore keeps safe arrival");
-                Check(Occupied(new Vector3(423,.12f,22)),"stale empty-plot position now inside actual hotel");
-                typeof(DemoBootstrap).GetMethod("TryRestorePosition",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(game,new object[]{23f,22f,90f});
+                Check(Occupied(new Vector3(RealmEarthCapitalLayout.WorldOriginX+23f,.12f,122)),"stale empty-plot position now inside actual hotel");
+                typeof(DemoBootstrap).GetMethod("TryRestorePosition",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(game,new object[]{23f,122f,90f});
                 Check(cc.enabled&&Vector3.Distance(heroFixture.transform.position,spawn)<.001f,"saved location blocked by hotel: existing actual restore keeps safe arrival");
             }finally{UnityEngine.Object.DestroyImmediate(heroFixture);UnityEngine.Object.DestroyImmediate(gameFixture);UnityEngine.Object.DestroyImmediate(restoreRoot);Physics.SyncTransforms();}
             Debug.Log("Russian architecture native smoke passed: 15 FBXs, 5 actual earth-capital buildings, material/LOD units, real trade gallery and smithy access, unchanged arrival routes.");
