@@ -66,3 +66,5 @@ namespace SealUnity
     public static class RealmControlSettings{public static bool FixedJoystick,AutoSprint,InvertY,ShowWeapon=true;public static float Sensitivity=1;public static string CameraCaption="Средняя";public static void ToggleJoystick()=>FixedJoystick=!FixedJoystick;public static void CycleSensitivity()=>Sensitivity+=.1f;public static void ToggleAutoSprint()=>AutoSprint=!AutoSprint;public static void ToggleInvert()=>InvertY=!InvertY;public static void ToggleWeapon()=>ShowWeapon=!ShowWeapon;public static void CycleZoom()=>CameraCaption="Близко";public static void Reset(){FixedJoystick=false;AutoSprint=false;Sensitivity=1;}}
     public static class RealmMobileUpdater{public static int Calls;public static void CheckNow(){Calls++;}}
 }
+
+namespace SealUnity{public static class RealmCoopMode{public static bool LobbyOpen(RealmMainMenu menu)=>false;public static int Calls;public static void Open(RealmMainMenu menu){Calls++;}}}

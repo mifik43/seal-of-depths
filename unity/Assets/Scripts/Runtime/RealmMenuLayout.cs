@@ -1,7 +1,7 @@
 using System;
 namespace SealUnity
 {
-    public enum RealmMenuShortcut { Hero, Inventory, Atlas, Journal, Characters, Controls, Graphics, Update, Exit }
+    public enum RealmMenuShortcut { Hero, Inventory, Atlas, Journal, Characters, Controls, Graphics, Update, Exit, Coop }
     public readonly struct MenuRect
     {
         public readonly float X,Y,W,H;
@@ -32,7 +32,7 @@ namespace SealUnity
             ButtonFont=Math.Max(16,Math.Min(26,(int)Math.Ceiling(13/Scale)));
             float drawerW=Tall?w*.68f:Math.Min(w*.53f,Math.Max(310,w*.37f));
             // Right pane preserves a large visible portion of the paused world.
-            float noteH=Math.Max(SmallFont*3.3f,Touch*.60f);
+            float noteH=Math.Max(SmallFont*3.3f,Touch);
             float maxGrid=h-4*margin-Touch-noteH-2*Gap;
             DrawerColumns=maxGrid>=5*Touch+4*Gap?2:3;
             DrawerRows=(ShortcutCount+DrawerColumns-1)/DrawerColumns;

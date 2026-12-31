@@ -62,7 +62,7 @@ namespace SealUnity
         }
         void Update()
         {
-            if(Game==null)return;
+            if(Game==null||RealmCoopMode.LobbyOpen(this))return;
             if(Input.GetKeyDown(KeyCode.Escape)){
                 if(Open){if(page!=0)Page(0);else if(!Game.CreationOpen)Continue();else Page(2);}
                 else{
@@ -101,6 +101,11 @@ namespace SealUnity
             if(Game.Hero.TouchMode){if(Event.current.type==EventType.Repaint)taps.Add(new KeyValuePair<Rect,Action>(r,action));}
             else if(GUI.Button(r,GUIContent.none,GUIStyle.none))action();
         }
+        void OpenCoop(){
+            if(Game.CreationOpen){notice="Сначала выберите своего персонажа, затем играйте вместе.";Refresh();Page(1);return;}
+            if(!Game.SaveCharacter()){notice="Сохранение не удалось. Повторите сохранение перед совместной игрой.";return;}
+            RealmCoopMode.Open(this);
+        }
         void Shortcut(RealmMenuShortcut shortcut)
         {
             if(!DrawerOpen||Time.unscaledTime<menuTapAfter)return;
@@ -110,6 +115,7 @@ namespace SealUnity
                 case RealmMenuShortcut.Graphics:Game.CycleQuality();return;
                 case RealmMenuShortcut.Update:RealmMobileUpdater.CheckNow();return;
                 case RealmMenuShortcut.Exit:Page(2);return;
+                case RealmMenuShortcut.Coop:OpenCoop();return;
             }
             // Old modal closes before opening the existing target sheet. The
             // main-menu input cooldown still blocks the originating finger.
@@ -125,7 +131,7 @@ namespace SealUnity
         }
         void OnGUI()
         {
-            if(!Open||Game==null)return;if(title==null)Styles();
+            if(!Open||Game==null||RealmCoopMode.LobbyOpen(this))return;if(title==null)Styles();
             if(Event.current.type==EventType.Repaint){taps.Clear();tapSafe=Safe;tapReady=true;}
             var old=GUI.matrix;GUI.matrix=Matrix4x4.TRS(new Vector3(Safe.x,Screen.height-Safe.yMax,0),Quaternion.identity,new Vector3(Scale,Scale,1))*old;
             var l=Layout;title.fontSize=l.TitleFont;text.fontSize=l.BodyFont;button.fontSize=l.ButtonFont;
@@ -140,7 +146,8 @@ namespace SealUnity
                 GUI.Label(R(l.Subtitle),"Век Перемирия · "+Application.version,text);
                 int last=LastSlot();string resume=!Game.CreationOpen?"Продолжить · "+Game.ActiveName:last>=0?"Продолжить · "+slots[last].Name:"Начать новую игру";
                 Btn(l.Row(0),resume,Resume,true);
-                Btn(l.Row(1),"Персонажи · 4 ячейки",()=>{Refresh();Page(1);});
+                Btn(l.HalfRow(1,0),"Персонажи · 4 ячейки",()=>{Refresh();Page(1);});
+                Btn(l.HalfRow(1,1),"Играть с друзьями",OpenCoop);
                 Btn(l.HalfRow(2,0),"Графика · "+Game.QualityName,Game.CycleQuality);
                 Btn(l.HalfRow(2,1),"Управление",()=>Page(4));
                 Btn(l.HalfRow(3,0),"Обновление",RealmMobileUpdater.CheckNow);
@@ -155,6 +162,7 @@ namespace SealUnity
                 }
                 GUI.Label(R(l.SlotNote),string.IsNullOrEmpty(notice)?"Каждый герой имеет отдельный рюкзак, сюжет и мир.":notice,text);
                 Btn(l.SlotBack,"Назад",()=>Page(0));
+                Btn(new MenuRect(l.Screen.Right-l.SlotBack.Right,l.SlotBack.Y,l.SlotBack.W,l.SlotBack.H),"Играть вместе",OpenCoop);
             }else if(page==2){
                 GUI.Label(R(l.ConfirmPrompt),"Выйти из игры? Текущий герой будет сохранён.",text);
                 Btn(l.Confirm(0),"Отмена",()=>Page(0));

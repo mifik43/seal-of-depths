@@ -7,6 +7,8 @@ var peers:Dictionary={}
 var rooms:Dictionary={}
 var parties:Dictionary={}
 var exchanges:Dictionary={}
+const RoamRules=preload("res://network/roam_rules.gd")
+var roam:Dictionary={} # no persistent state; never joined to arena rooms
 var serial:int=0
 var accumulator:float=0
 var snapshot_clock:float=0
@@ -132,6 +134,7 @@ func send_packet(p:WebSocketPeer,payload:Dictionary)->void:
 		p.send_text(JSON.stringify(payload))
 
 func remove_peer(id:int)->void:
+	roam.erase(id)
 	if not peers.has(id):
 		return
 	var session:Dictionary=peers[id]
@@ -161,6 +164,23 @@ func packet(id:int,raw:PackedByteArray)->void:
 		p.close(1008,"Invalid JSON")
 		return
 	var msg:Dictionary=parsed
+	if roam.has(id):
+		if msg.get("type")!="roam_position" or msg.get("world")!=RoamRules.WORLD or not RoamRules.valid_state(msg):
+			p.close(1008,"Invalid presence input")
+			return
+		roam[id].state=RoamRules.state(msg)
+		roam[id].last=Time.get_ticks_msec()
+		return
+	if msg.get("type")=="join_roam":
+		if session.account=="" or session.room!="" or not RoamRules.valid_join(msg):
+			p.close(1008,"Invalid presence join")
+			return
+		if roam.size()>=ExpeditionNetworkRules.MAX_ROOM:
+			send_packet(p,{"type":"notice","text":"Комната друзей уже заполнена."})
+			return
+		roam[id]={"name":msg.name,"origin":int(msg.origin),"class":int(msg["class"]),"state":RoamRules.state(msg),"last":Time.get_ticks_msec()}
+		send_packet(p,{"type":"roam_welcome","world":RoamRules.WORLD,"version":ExpeditionNetworkRules.VERSION,"id":id})
+		return
 	if session.room=="":
 		if account_request(id,msg):
 			return
@@ -281,7 +301,7 @@ func _process(delta:float)->void:
 		var session:Dictionary=peers[id]
 		var ws:WebSocketPeer=session.peer
 		ws.poll()
-		if ws.get_ready_state()==WebSocketPeer.STATE_CLOSED or (session.room=="" and now-int(session.joined_at)>(120000 if session.account!="" else 10000)):
+		if ws.get_ready_state()==WebSocketPeer.STATE_CLOSED or (roam.has(id) and now-int(roam[id].last)>RoamRules.TIMEOUT_MS) or (session.room=="" and not roam.has(id) and now-int(session.joined_at)>(120000 if session.account!="" else 10000)):
 			remove_peer(id)
 			continue
 		if ws.get_ready_state()!=WebSocketPeer.STATE_OPEN:
@@ -318,6 +338,15 @@ func _process(delta:float)->void:
 		snapshot_clock+=TICK
 		if snapshot_clock>=0.1:
 			snapshot_clock=0
+			if not roam.is_empty():
+				var presence_rows:Array=[]
+				for member in roam:
+					var item:Dictionary=roam[member]
+					var row:Dictionary=item.state.duplicate()
+					row.merge({"id":member,"name":item.name,"origin":item.origin,"class":item["class"]})
+					presence_rows.append(row)
+				for member in roam:
+					send_packet(peers[member].peer,{"type":"roam_snapshot","world":RoamRules.WORLD,"players":presence_rows})
 			for room in rooms:
 				var party:ExpeditionParty=parties[room]
 				var positions:Dictionary={}

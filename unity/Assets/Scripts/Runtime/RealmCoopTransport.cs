@@ -1,0 +1,79 @@
+using System;
+using System.IO;
+using System.Net.WebSockets;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace SealUnity
+{
+    // Private protocol-6 presence transport for the existing Unity world.
+    // Only visual position and appearance metadata cross this boundary.
+    // Unity UI must obtain user's confirmation of the exact remote endpoint
+    // before dialing; no certificate callbacks or disabled verification.
+    public sealed class RealmCoopTransport : IDisposable
+    {
+        public const int Protocol=6, MaximumOutgoing=512, MaximumIncoming=65536;
+        readonly ClientWebSocket socket=new ClientWebSocket();
+        readonly SemaphoreSlim sending=new SemaphoreSlim(1,1);
+        readonly byte[] fragment=new byte[4096];
+        readonly UTF8Encoding utf8=new UTF8Encoding(false,true);
+        bool disposed;
+        public WebSocketState State=>socket.State;
+
+        public static bool ValidEndpoint(string text,bool allowLoopback)
+        {
+            if(string.IsNullOrEmpty(text)||text.Length>300||text.Trim()!=text||text.Contains("\\")||text.Contains("..")||text.Contains("%")||!Uri.TryCreate(text,UriKind.Absolute,out var uri))return false;
+            if(!string.IsNullOrEmpty(uri.UserInfo)||!string.IsNullOrEmpty(uri.Query)||!string.IsNullOrEmpty(uri.Fragment))return false;
+            if(uri.Scheme=="ws")return allowLoopback&&uri.IsLoopback&&(uri.Host=="127.0.0.1"||uri.Host=="localhost")&&uri.Port>=1024&&uri.Port<=65535&&uri.AbsolutePath=="/";
+            if(uri.Scheme!="wss"||uri.Port<1||uri.Port>65535||uri.AbsolutePath.Length>129||uri.AbsolutePath.Contains("..")||text.Contains("%"))return false;
+            foreach(char c in uri.Host)if(!((c>='a'&&c<='z')||(c>='A'&&c<='Z')||(c>='0'&&c<='9')||c=='.'||c=='-'))return false;
+            foreach(string label in uri.Host.Split('.'))if(label.Length==0||label.Length>63||label.StartsWith("-")||label.EndsWith("-"))return false;
+            foreach(char c in uri.AbsolutePath)if(!((c>='a'&&c<='z')||(c>='A'&&c<='Z')||(c>='0'&&c<='9')||c=='.'||c=='-'||c=='_'||c=='/'))return false;
+            return true;
+        }
+        public Task ConnectAsync(string endpoint,bool confirmedRemote,CancellationToken cancel,bool allowLoopback=false)
+        {
+            if(!ValidEndpoint(endpoint,allowLoopback))throw new ArgumentException("Invalid multiplayer endpoint.");
+            if(endpoint.StartsWith("wss:",StringComparison.OrdinalIgnoreCase)&&!confirmedRemote)throw new InvalidOperationException("Confirm server address before connecting.");
+            return socket.ConnectAsync(new Uri(endpoint),cancel);
+        }
+        static bool Key(string k)=>RealmCoopInvite.ValidKey(k);
+        static string Quote(string s)=>"\""+s.Replace("\\","\\\\").Replace("\"","\\\"")+"\"";
+        public Task LoginAsync(string key,CancellationToken cancel){if(!Key(key))throw new ArgumentException("Invalid invitation key.");return SendAsync("{\"type\":\"login\",\"version\":6,\"key\":"+Quote(key)+"}",cancel);}
+        static string Number(float value)=>value.ToString("R",System.Globalization.CultureInfo.InvariantCulture);
+        static string Flag(bool value)=>value?"true":"false";
+        static string PositionFields(RealmCoopPresence.State p){
+            if(!RealmCoopPresence.Valid(p))throw new ArgumentException("Invalid existing-world presence");
+            return "\"world\":"+Quote(RealmCoopPresence.World)+",\"area\":"+p.Area+",\"x\":"+Number(p.X)+",\"y\":"+Number(p.Y)+",\"z\":"+Number(p.Z)+",\"yaw\":"+Number(p.Yaw)+",\"wings\":"+p.Wings+",\"run\":"+Flag(p.Run)+",\"fly\":"+Flag(p.Fly)+",\"swim\":"+Flag(p.Swim);
+        }
+        public Task JoinRoamAsync(string name,int origin,int profession,RealmCoopPresence.State state,CancellationToken cancel){
+            if(!RealmCoopPresence.ValidName(name)||!RealmCoopPresence.ValidAppearance(origin,profession))throw new ArgumentException("Invalid presence appearance");
+            return SendAsync("{\"type\":\"join_roam\",\"version\":"+Protocol+",\"room\":"+Quote(RealmCoopInvite.Room)+",\"name\":"+Quote(name)+",\"origin\":"+origin+",\"class\":"+profession+","+PositionFields(state)+"}",cancel);
+        }
+        public Task PresenceAsync(RealmCoopPresence.State state,CancellationToken cancel)=>SendAsync("{\"type\":\"roam_position\","+PositionFields(state)+"}",cancel);
+        async Task SendAsync(string text,CancellationToken cancel)
+        {
+            if(disposed||socket.State!=WebSocketState.Open)throw new InvalidOperationException("Expedition is disconnected.");
+            byte[] data=utf8.GetBytes(text);
+            if(data.Length>MaximumOutgoing){Array.Clear(data,0,data.Length);throw new ArgumentException("Oversized expedition input.");}
+            try{await sending.WaitAsync(cancel).ConfigureAwait(false);try{await socket.SendAsync(new ArraySegment<byte>(data),WebSocketMessageType.Text,true,cancel).ConfigureAwait(false);}finally{sending.Release();}}
+            finally{Array.Clear(data,0,data.Length);}
+        }
+        // Exactly one receiver loop per connection. Bounds fragmented messages
+        // before decoding; no credentials, packets or remote payloads logged.
+        public async Task<string> ReceiveAsync(CancellationToken cancel)
+        {
+            using(var output=new MemoryStream()){
+                while(true){
+                    var part=await socket.ReceiveAsync(new ArraySegment<byte>(fragment),cancel).ConfigureAwait(false);
+                    if(part.MessageType==WebSocketMessageType.Close)return null;
+                    if(part.MessageType!=WebSocketMessageType.Text||output.Length+part.Count>MaximumIncoming){socket.Abort();throw new InvalidDataException("Invalid multiplayer packet.");}
+                    output.Write(fragment,0,part.Count);
+                    if(part.EndOfMessage)return utf8.GetString(output.ToArray());
+                }
+            }
+        }
+        public void Dispose(){if(disposed)return;disposed=true;socket.Abort();socket.Dispose();}
+    }
+}

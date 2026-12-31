@@ -74,8 +74,14 @@ namespace SealUnity
                 if(reveal>=1)hit(r,()=>shortcut((RealmMenuShortcut)current));
             }
             var foot=Slide(l.DrawerNote);bool error=!string.IsNullOrEmpty(notice);
-            if(error)Frame(foot,new Color(.78f,.46f,.34f),new Color(.22f,.13f,.15f,.97f),1);
-            Label(Inset(foot,3),error?notice:"Пауза · прогресс сохраняется на устройстве",small,l.SmallFont,error?new Color(1,.79f,.66f):Muted);
+            if(error){
+                Frame(foot,new Color(.78f,.46f,.34f),new Color(.22f,.13f,.15f,.97f),1);
+                Label(Inset(foot,3),notice,small,l.SmallFont,new Color(1,.79f,.66f));
+            }else{
+                Frame(foot,Gold,new Color(.12f,.29f,.35f),1.6f);
+                Label(Inset(foot,3),"Играть с друзьями",center,l.ButtonFont,Ivory);
+                if(reveal>=1)hit(foot,()=>shortcut(RealmMenuShortcut.Coop));
+            }
             GUI.EndGroup();
         }
     }
