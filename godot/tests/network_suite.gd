@@ -83,7 +83,21 @@ func pure_party()->void:
 	disconnect_room.remove(2,3)
 	check(disconnect_room.combat=="","empty encounter clears without reward")
 
+func pure_roam()->void:
+	var rules=preload("res://network/roam_rules.gd")
+	var state:Dictionary={"world":"unity-0592","room":"ZLATO","version":6,"name":"Герой","origin":0,"class":0,"wings":0,"area":4,"x":4000.0,"y":0.12,"z":0.0,"yaw":0.0,"run":false,"fly":false,"swim":false}
+	check(rules.valid_join(state),"presence accepts only exact current Unity world")
+	var bad:=state.duplicate();bad.world="other";check(not rules.valid_join(bad),"incompatible geometry rejected")
+	bad=state.duplicate();bad.x=40.0;check(not rules.valid_state(bad),"arena coordinates rejected in capital")
+	bad=state.duplicate();bad.z=270.0;check(rules.valid_state(bad),"outer capital approaches remain available")
+	bad=state.duplicate();bad.area=25;bad.x=712.0;bad.z=-30.0;check(rules.valid_state(bad),"seamless open world coordinates accepted")
+	bad.fly=true;bad.swim=true;check(not rules.valid_state(bad),"conflicting travel state rejected")
+	bad=state.duplicate();bad.x=NAN;check(not rules.valid_state(bad),"non-finite coordinate rejected")
+	bad=state.duplicate();bad.area=26;check(not rules.valid_state(bad),"unknown area rejected")
+	bad=state.duplicate();bad["private"]=123;var row:Dictionary=rules.state(bad);check(not row.has("private") and not row.has("name") and row.size()==9,"only visual data echoed")
+
 func run()->void:
+	pure_roam()
 	pure_party()
 	var a:=make_client("Радан","QA1")
 	var b:=make_client("Мира","QA1")
