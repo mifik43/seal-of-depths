@@ -169,7 +169,7 @@ namespace SealUnity
             if(Mode==RealmAtlasMode.Province)DrawProvince(canvas,game,size);else if(Mode==RealmAtlasMode.Realms)DrawRealms(canvas,game,size);else DrawLocal(canvas,game,root,size);
             var hero=View.Project(canvas,HeroPoint(game,root));Hero(canvas,hero,size,Mode==RealmAtlasMode.Realms?0:game.Hero.transform.eulerAngles.y,Mode==RealmAtlasMode.Realms?null:"Ты здесь");
             GUI.EndGroup();Line(new Vector2(layout.Canvas.xMin,layout.Canvas.yMin),new Vector2(layout.Canvas.xMax,layout.Canvas.yMin),2,new Color(.79f,.70f,.46f));
-            if(!layout.Compact)Label(layout.Info,Mode==RealmAtlasMode.Province?"1,66 × 0,51 км · рельеф и дороги":Mode==RealmAtlasMode.Realms?"Схема связей · "+game.AreaName+" · Печать "+game.Campaign.Parts+"/4":game.Area==DemoArea.EarthCapital?"Златовенец · 900 × 700 м · известные входы":"План местности · известные входы",text);
+            if(!layout.Compact)Label(layout.Info,Mode==RealmAtlasMode.Province?"1,66 × 0,51 км · рельеф и дороги":Mode==RealmAtlasMode.Realms?"Схема связей · "+game.AreaName+" · Печать "+game.Campaign.Parts+"/4":game.Area==DemoArea.EarthCapital?"Златовенец · 460 × 380 м · известные входы":"План местности · известные входы",text);
             Label(layout.StatusLegend,"Бирюза: ты · серый: закрыто · зелёный: выполнено",muted);
             var legend=layout.Legend;float lw=legend.width/4,ls=Mathf.Min(legend.height*.82f,layout.Font*1.3f);
             void LegendItem(int i,Texture2D icon,string value){var old=GUI.color;GUI.color=StatusColor(RealmAtlasStatus.Known);GUI.DrawTexture(new Rect(legend.x+i*lw,legend.center.y-ls*.5f,ls,ls),icon);GUI.color=old;Label(new Rect(legend.x+i*lw+ls+3,legend.y,lw-ls-5,legend.height),value,muted);}

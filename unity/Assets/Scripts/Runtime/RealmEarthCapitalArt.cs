@@ -52,30 +52,35 @@ namespace SealUnity
             Geometry.MeshObject("Zlatitsa water surface (noncolliding)",root,V(0,RealmEarthCapitalLayout.WaterSurface,0),
                 Geometry.Terrain(width,half*2-1.0f,9,5,(x,z)=>0,.09f),p.waterSurface?p.waterSurface:p.windowBlue);
             foreach(var bridge in RealmEarthCapitalLayout.Bridges){
-                var deck=Geometry.Box("Walkable bridge deck",root,V(bridge.X,RealmEarthCapitalLayout.BridgeTop-.10f,0),V(bridge.Width,.20f,66),p.cobble,true);
+                var deck=Geometry.Box("Walkable bridge deck",root,V(bridge.X,RealmEarthCapitalLayout.BridgeTop-.10f,0),V(bridge.Width,.20f,RealmEarthCapitalLayout.BridgeHalf*2),p.cobble,true);
                 RealmEarthPaving.TryApplyBridge(deck,imperialPaving);
                 foreach(int side in new[]{-1,1}){
-                    Geometry.Box("Solid bridge parapet",root,V(bridge.X+side*(bridge.Width*.5f-.19f),.54f,0),V(.38f,1.0f,44),p.wall,true);
+                    Geometry.Box("Solid bridge parapet",root,V(bridge.X+side*(bridge.Width*.5f-.19f),.54f,0),V(.38f,1.0f,30),p.wall,true);
                     Geometry.Box("Bridge pillar",root,V(bridge.X+side*bridge.Width*.30f,-.41f,0),V(1.0f,.65f,3.8f),p.wall);
                 }
             }
-            foreach(float x in new[]{280f,395f}){
-                Geometry.Box("Walkable river wharf",root,V(x,RealmEarthCapitalLayout.BridgeTop-.10f,-19),V(18,.20f,22),p.oak,true);
-                foreach(int side in new[]{-1,1})Geometry.Cylinder("River wharf bollard",root,V(x+side*7.7f,.36f,-8.6f),.15f,.63f,p.oak);
+            foreach(var berth in RealmEarthCapitalLayout.Wharves){
+                Geometry.Box("Walkable river wharf",root,At(berth,RealmEarthCapitalLayout.BridgeTop-.10f),V(18,.20f,22),p.oak,true);
+                foreach(int side in new[]{-1,1})Geometry.Cylinder("River wharf bollard",root,V(berth.X+side*7.7f,.36f,berth.Z+10.4f),.15f,.63f,p.oak);
             }
             // Boundaries are physical perimeter (12m masonry) plus outer
             // safety border, outside the four authentic open approach gates.
             void Wall(float x,float z,float w,float d){Geometry.Box("Capital foundation masonry wall",root,V(x,6,z),V(w,12,d),p.wall,true);}
-            foreach(int side in new[]{-1,1}){
-                Wall(-250,side*350,400,4.5f);Wall(210,side*350,480,4.5f);
+            float hx=RealmEarthCapitalLayout.HalfX,hz=RealmEarthCapitalLayout.HalfZ;
+            void Horizontal(float a,float b,float z){if(b>a)Wall((a+b)*.5f,z,b-a,4.5f);}
+            void Vertical(float a,float b,float x){if(b>a)Wall(x,(a+b)*.5f,4.5f,b-a);}
+            for(int i=0;i<2;i++){
+                var g=RealmEarthCapitalLayout.LandGates[i];Horizontal(-hx,g.X-10,g.Z);Horizontal(g.X+10,hx,g.Z);
             }
-            Wall(-450,-184.5f,4.5f,331);Wall(-450,40,4.5f,42);Wall(-450,214.5f,4.5f,271);
-            Wall(450,-214.5f,4.5f,271);Wall(450,-40,4.5f,42);Wall(450,184.5f,4.5f,331);
+            // Fixed river openings and the approved east/west dry gates.
+            var west=RealmEarthCapitalLayout.LandGates[2];var east=RealmEarthCapitalLayout.LandGates[3];
+            Vertical(-hz,-half,-hx);Vertical(half,west.Z-9,-hx);Vertical(west.Z+9,hz,-hx);
+            Vertical(-hz,east.Z-9,hx);Vertical(east.Z+9,-half,hx);Vertical(half,hz,hx);
             // River border chain barriers: symbolic architecture, not a new
             // controllable gate mechanic. No cross-river land exit here.
             foreach(int side in new[]{-1,1}){
-                Geometry.Box("River gate fixed protective rail",root,V(side*450,.65f,0),V(.42f,.38f,38),p.dark,true);
-                Collision(root,"River gate collision",V(side*450,.6f,0),V(.65f,2.4f,38));
+                Geometry.Box("River gate fixed protective rail",root,V(side*hx,.65f,0),V(.42f,.38f,half*2),p.dark,true);
+                Collision(root,"River gate collision",V(side*hx,.6f,0),V(.65f,2.4f,half*2));
             }
             foreach(var t in RealmEarthCapitalLayout.Towers){
                 var tower=Geometry.Cylinder("Foundation watchtower volume",root,At(t,7.5f),8.6f,15,p.wall);
@@ -91,7 +96,7 @@ namespace SealUnity
             }
             // Planned customs/guard sites only: neutral markers, no new
             // interaction or enforcement mechanic.
-            foreach(var at in new[]{V(-70,0,334),V(-70,0,-334),V(-429,0,85),V(429,0,-85)})
+            foreach(var at in new[]{V(-34,0,184),V(-34,0,-179),V(-214,0,54),V(214,0,-79)})
                 ImperialArt.LanternPost(root,at,p);
             float mid=(north+south)*.5f;
             foreach(int side in new[]{-1,1})Collision(root,"Outside capital safety boundary",V(side*RealmEarthCapitalLayout.OuterHalfX,19,mid),V(1,42,north-south));
@@ -144,20 +149,20 @@ namespace SealUnity
             else ImperialArt.Mansion(capital,Plot("Б2"),true,p);
             if(RealmRussianArchitecture.TryBuildHotel(capital,p,out var hotel))hotel.Root.transform.localPosition=Plot("Б6");
             foreach(string k in new[]{"К1","К2","К3"})ImperialArt.Belfry(capital,Plot(k),p);
-            RealmWorldArt.Fountain(capital,V(-43,0,181),p,p.wall,p.roofTeal);
+            RealmWorldArt.Fountain(capital,At(RealmEarthCapitalLayout.NorthFountain),p,p.wall,p.roofTeal);
             RealmEarthUrbanArt.BuildBuildings(capital,p);
             RealmEarthOchreArt.TryBuild(capital,p,out _);
             RealmEarthBrickMerchantArt.TryBuild(capital,p,out _);
-            if(!RealmEarthUrbanArt.TryBuildSouthPark(capital,p))RealmWorldArt.Fountain(capital,V(-125,0,-120),p,p.wall,p.roofTeal);
+            if(!RealmEarthUrbanArt.TryBuildSouthPark(capital,p))RealmWorldArt.Fountain(capital,At(RealmEarthCapitalLayout.SouthFountain),p,p.wall,p.roofTeal);
             if(RealmEarthUrbanArt.TryBuildUpperGarden(capital,p,out var upperGarden))RealmEnvironmentArt.UpperGardenFlowers(upperGarden,p);
             // Real shared vegetation only within garden sites, never near flight
             // approach, road centre or future capital portal pads.
             int seed=93;foreach(var plot in RealmEarthCapitalLayout.Plots)if(plot.Kind=="garden"&&plot.Id.StartsWith("С",StringComparison.Ordinal)){
                 foreach(int n in new[]{-1,0,1})
-                    RealmLandscapeArt.Tree(root,p,V(plot.X+n*plot.Width*.26f,0,plot.Z+plot.Depth*.15f),seed++,4.8f,"linden");
+                    RealmLandscapeArt.Tree(root,p,V(plot.X+n*plot.Width*.26f,0,plot.Z+(plot.Id=="САД-3"?8.85f:plot.Depth*.15f)),seed++,4.8f,"linden");
             }
             foreach(var bridge in RealmEarthCapitalLayout.Bridges)foreach(int side in new[]{-1,1})
-                foreach(int z in new[]{-28,28})ImperialArt.LanternPost(root,V(bridge.X+side*(bridge.Width*.5f+1.15f),0,z),p);
+                foreach(int z in new[]{-18,18})ImperialArt.LanternPost(root,V(bridge.X+side*(bridge.Width*.5f+1.15f),0,z),p);
             // Zero interactables here: planned reserve sockets are purely
             // renderable ring pads; DemoWorld wires actual portal actions.
             foreach(var q in RealmEarthCapitalLayout.SmallTownReserves)

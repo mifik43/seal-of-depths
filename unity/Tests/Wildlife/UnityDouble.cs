@@ -53,8 +53,10 @@ namespace UnityEngine {
         public static float Sin(float x)=>MathF.Sin(x);public static float Cos(float x)=>MathF.Cos(x);public static float Atan2(float a,float b)=>MathF.Atan2(a,b);
         public static float Clamp(float x,float a,float b)=>Math.Clamp(x,a,b);public static float Lerp(float a,float b,float t)=>a+(b-a)*Math.Clamp(t,0,1);
     }
-    public class Mesh:Object{}
-    public class Material:Object{}
+    public class Mesh:Object{public Vector3[] vertices=Array.Empty<Vector3>();public int[] triangles=Array.Empty<int>();public Vector2[] uv=Array.Empty<Vector2>();}
+    public class MeshFilter:Component{public Mesh sharedMesh;}
+    public struct Color{public float r,g,b,a;public Color(float R,float G,float B,float A=1){r=R;g=G;b=B;a=A;}}
+    public class Material:Object{public Material(){}public Material(Material m){}public void SetColor(string k,Color c){}public void SetFloat(string k,float v){}}
     public class Renderer:Component{public Rendering.ShadowCastingMode shadowCastingMode;}
     public class Collider:Component{}
     public class CharacterController:Collider{public bool isGrounded=true;}
@@ -78,8 +80,8 @@ namespace SealUnity {
     public static class RealmEnvironmentArt{public static int Quality=2;}
     public static class Geometry {
         public static GameObject Group(string name,Transform parent,Vector3 at){var g=new GameObject(name);g.transform.SetParent(parent,false);g.transform.localPosition=at;return g;}
-        public static GameObject MeshObject(string name,Transform parent,Vector3 at,Mesh m,Material mat){var g=Group(name,parent,at);g.AddComponent<Renderer>();return g;}
+        public static GameObject MeshObject(string name,Transform parent,Vector3 at,Mesh m,Material mat){var g=Group(name,parent,at);g.AddComponent<Renderer>();g.AddComponent<MeshFilter>().sharedMesh=m;return g;}
         public static GameObject Ball(string name,Transform parent,Vector3 at,Vector3 size,Material mat){var g=Group(name,parent,at);g.AddComponent<Renderer>();return g;}
-        public static Mesh Make(string name,List<Vector3> v,List<Vector2> uv,List<int> t)=>new Mesh{name=name};
+        public static Mesh Make(string name,List<Vector3> v,List<Vector2> uv,List<int> t)=>new Mesh{name=name,vertices=v.ToArray(),uv=uv.ToArray(),triangles=t.ToArray()};
     }
 }

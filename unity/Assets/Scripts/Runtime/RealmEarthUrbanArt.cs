@@ -10,12 +10,12 @@ namespace SealUnity
         public const string Park="Earth PL2 original park ensemble";
         public const string Fountain="Original southern classical fountain";
         public const string UpperGarden="Earth upper garden quiet seating";
-        public static readonly Vector3 UpperGardenPosition=new Vector3(399,0,169);
+        public static readonly Vector3 UpperGardenPosition=new Vector3(187,0,132);
         public static readonly Vector3 GardenBenchA=new Vector3(5,0,1),GardenBenchB=new Vector3(10,0,1);
         public static readonly Vector3 GardenLampA=new Vector3(2.5f,0,.2f),GardenLampB=new Vector3(12.2f,0,.2f);
-        public static readonly Vector3 ResidencePosition=new Vector3(270,0,168);
-        public static readonly Vector3 ShopPosition=new Vector3(254,0,-142);
-        public static readonly Vector3 FountainPosition=new Vector3(-125,0,-120);
+        public static readonly Vector3 ResidencePosition=new Vector3(92,0,123);
+        public static readonly Vector3 ShopPosition=new Vector3(110,0,-91);
+        public static readonly Vector3 FountainPosition=new Vector3(-62,0,-71);
         static void Box(RealmRussianArchitecture.Building b,string name,float x0,float y0,float z0,float x1,float y1,float z1)
         {b.Solid(name,(x0+x1)*.5f,(y0+y1)*.5f,(z0+z1)*.5f,x1-x0,y1-y0,z1-z0);}
         static void ResidenceCollision(RealmRussianArchitecture.Building b){

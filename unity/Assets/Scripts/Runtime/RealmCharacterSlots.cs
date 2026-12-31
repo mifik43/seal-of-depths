@@ -158,11 +158,31 @@ namespace SealUnity
                 var route=Read(PathFor(0,folder),0);
                 if(route==null||route.x!=725||route.z!=-148||route.area!=(int)DemoArea.EarthWildlands||route.enemies[0].readyAt!=120)throw new InvalidOperationException("Wilderness coordinates did not persist.");
                 var expanded=Make(1,RealmClass.Warrior,RealmRules.Bonus(Kingdom.Earth,RealmClass.Warrior));
-                expanded.x=320;expanded.z=210;expanded.earthLayout=RealmEarthCapitalLayout.Version;
+                expanded.x=190;expanded.z=145;expanded.earthLayout=RealmEarthCapitalLayout.Version;
                 if(!WriteIn(expanded,folder))throw new InvalidOperationException("Expanded Earth local position rejected.");
                 var expandedRead=Read(PathFor(1,folder),1);
-                if(expandedRead==null||expandedRead.earthLayout!=RealmEarthCapitalLayout.Version||expandedRead.x!=320||expandedRead.z!=210)
+                if(expandedRead==null||expandedRead.earthLayout!=RealmEarthCapitalLayout.Version||expandedRead.x!=190||expandedRead.z!=145)
                     throw new InvalidOperationException("Expanded Earth position/version round trip failed.");
+                expanded.x=320;expanded.z=210;expanded.earthLayout=1;
+                expanded.corpses=new[]{new RealmCorpseSlot{area=(int)DemoArea.EarthCapital,earthLayout=1,x=-320,z=0,keys=new[]{"wood"},counts=new[]{3}}};
+
+                if(!WriteIn(expanded,folder))throw new InvalidOperationException("Previous expanded v1 must remain readable.");
+                var prior=Read(PathFor(1,folder),1);
+                if(prior==null||prior.earthLayout!=1||prior.x!=320||prior.z!=210)throw new InvalidOperationException("Previous layout coordinates lost.");
+                var moved=RealmEarthCapitalLayout.UpgradeV1(prior.x,prior.z);
+                if(!RealmEarthCapitalLayout.SavePosition(moved.X,moved.Z))throw new InvalidOperationException("Previous layout coordinate did not migrate.");
+                if(prior.corpses.Length!=1||prior.corpses[0].earthLayout!=1||prior.corpses[0].x!=-320||prior.corpses[0].counts[0]!=3||prior.corpses[0].keys[0]!="wood")
+                    throw new InvalidOperationException("Previous corpse save lost its inventory.");
+                var bag=prior.corpses[0];var bagMoved=RealmEarthCapitalLayout.UpgradeV1(bag.x,bag.z);
+                bag.x=bagMoved.X;bag.z=bagMoved.Z;bag.earthLayout=RealmEarthCapitalLayout.Version;
+                prior.x=moved.X;prior.z=moved.Z;prior.earthLayout=RealmEarthCapitalLayout.Version;
+                if(!WriteIn(prior,folder))throw new InvalidOperationException("Migrated corpse save rejected.");
+                var migrated=Read(PathFor(1,folder),1);
+                if(migrated==null||migrated.corpses.Length!=1||migrated.corpses[0].earthLayout!=RealmEarthCapitalLayout.Version||
+                    migrated.corpses[0].x!=RealmEarthCapitalLayout.Bridges[0].X||migrated.corpses[0].z!=0||
+                    migrated.corpses[0].keys[0]!="wood"||migrated.corpses[0].counts[0]!=3)
+                    throw new InvalidOperationException("Migrated bridge corpse did not retain inventory.");
+                expanded.corpses=new RealmCorpseSlot[0];
                 expanded.earthLayout=0;if(WriteIn(expanded,folder))throw new InvalidOperationException("Legacy layout must not accept large coordinates.");
                 expanded.x=12;expanded.z=17;if(!WriteIn(expanded,folder))throw new InvalidOperationException("Legacy small capital snapshot must remain readable.");
                 var legacy=Read(PathFor(1,folder),1);

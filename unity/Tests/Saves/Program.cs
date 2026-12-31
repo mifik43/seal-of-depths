@@ -180,24 +180,30 @@ class Program
   Check(RealmCombatReach.ApproachAllowed(true,false,false,false,true,8,2.9f)&&!RealmCombatReach.ApproachAllowed(true,false,true,false,true,8,2.9f),"manual movement overrides auto approach");
   Check(!RealmCombatReach.ApproachAllowed(true,false,false,false,false,8,2.9f)&&!RealmCombatReach.ApproachAllowed(true,true,false,false,true,8,2.9f),"no auto approach through obstruction or peace zone");
   Check(!RealmCombatReach.ApproachAllowed(true,false,false,true,true,8,2.9f)&&!RealmCombatReach.ApproachAllowed(true,false,false,false,true,20,2.9f),"flight and cap respected");
-  // Approved 900 x 700m Earth plan and the isolated province doorway.
-  Check(RealmEarthCapitalLayout.Width==900&&RealmEarthCapitalLayout.Depth==700&&RealmEarthCapitalLayout.WorldOriginX-RealmEarthCapitalLayout.OuterHalfX>RealmOpenWorldLayout.MaxX+100,"large capital does not overlap streamed province");
+  // Approved compact 460 x 380m Earth plan and the isolated province doorway.
+  Check(RealmEarthCapitalLayout.Width==460&&RealmEarthCapitalLayout.Depth==380&&RealmEarthCapitalLayout.WorldOriginX-RealmEarthCapitalLayout.OuterHalfX>RealmOpenWorldLayout.MaxX+100,"large capital does not overlap streamed province");
   Check(RealmEarthCapitalLayout.Plots.Count>=39&&RealmEarthCapitalLayout.Plots.Select(p=>p.Id).Distinct().Count()==RealmEarthCapitalLayout.Plots.Count,"unique reserved site identities");
-  Check(RealmEarthCapitalLayout.Plots.Count==80&&RealmEarthCapitalLayout.Roads.Count==99,"exact revised approved plot and road counts");
-  var hardPlots=RealmEarthCapitalLayout.Plots.Where(q=>q.Kind=="existing"||q.Kind=="new"||q.Kind=="residential"||q.Kind=="garden"||q.Kind=="landing").ToArray();
-  foreach(var q in RealmEarthCapitalLayout.Plots)Check(Math.Abs(q.X)+q.Width*.5f<=RealmEarthCapitalLayout.OuterHalfX&&q.Z-q.Depth*.5f>=RealmEarthCapitalLayout.OuterSouth&&q.Z+q.Depth*.5f<=RealmEarthCapitalLayout.OuterNorth,"all revised parcels within physical planning boundary "+q.Id);
-  for(int j=0;j<hardPlots.Length;j++)for(int k=0;k<j;k++){var a=hardPlots[j];var b=hardPlots[k];Check(Math.Abs(a.X-b.X)>=(a.Width+b.Width)*.5f||Math.Abs(a.Z-b.Z)>=(a.Depth+b.Depth)*.5f,"independent nonoverlapping reserved parcel "+a.Id+"/"+b.Id);}
-  Check(!RealmEarthCapitalLayout.Roads.Any(r=>Math.Abs(r.A.X)>450&&Math.Abs(r.B.X)>450&&r.A.Z*r.B.Z<0),"outer bypass stops at river, not fictional fifth bridge");
+  Check(RealmEarthCapitalLayout.Plots.Count==80&&RealmEarthCapitalLayout.Roads.Count==111,"exact revised approved plot and road counts");
+  var allPlots=RealmEarthCapitalLayout.Plots;
+  foreach(var q in allPlots)Check(Math.Abs(q.X)+q.Width*.5f<=RealmEarthCapitalLayout.OuterHalfX&&q.Z-q.Depth*.5f>=RealmEarthCapitalLayout.OuterSouth&&q.Z+q.Depth*.5f<=RealmEarthCapitalLayout.OuterNorth,"all revised parcels within physical planning boundary "+q.Id);
+  for(int j=0;j<allPlots.Count;j++)for(int k=0;k<j;k++){
+   var a=allPlots[j];var b=allPlots[k];
+   if(a.Kind=="stall"&&b.Kind=="market"||b.Kind=="stall"&&a.Kind=="market"){
+    var stall=a.Kind=="stall"?a:b;var market=a.Kind=="market"?a:b;
+    Check(Math.Abs(stall.X-market.X)+stall.Width*.5f<=market.Width*.5f&&Math.Abs(stall.Z-market.Z)+stall.Depth*.5f<=market.Depth*.5f,"market stall entirely inside market "+stall.Id);
+   }else Check(Math.Abs(a.X-b.X)>=(a.Width+b.Width)*.5f||Math.Abs(a.Z-b.Z)>=(a.Depth+b.Depth)*.5f,"independent nonoverlapping reserved parcel "+a.Id+"/"+b.Id);
+  }
+  Check(!RealmEarthCapitalLayout.Roads.Any(r=>Math.Abs(r.A.X)>RealmEarthCapitalLayout.HalfX&&Math.Abs(r.B.X)>RealmEarthCapitalLayout.HalfX&&r.A.Z*r.B.Z<0),"outer bypass stops at river, not fictional fifth bridge");
   var port=RealmEarthCapitalLayout.Get("ПОР");var wet=RealmEarthCapitalLayout.Get("МД-В");var dry=RealmEarthCapitalLayout.Get("СК-1");var wharf=RealmEarthCapitalLayout.Get("Причал395");
-  Check(port.Z+port.Depth*.5f==-RealmEarthCapitalLayout.RiverHalf&&port.X-port.Width*.5f>347&&port.X+port.Width*.5f<wharf.X-wharf.Width*.5f,"planned riverside port touches shore, clear of M4 and existing wharf");
-  Check(wet.Z+wet.Depth*.5f==RealmEarthCapitalLayout.RiverHalf&&RealmEarthCapitalLayout.Get("МД").Z-RealmEarthCapitalLayout.Get("МД").Depth*.5f==RealmEarthCapitalLayout.RiverHalf,"wet dock reservation directly meets north bank and river");
-  Check(dry.Z+dry.Depth*.5f<-200&&RealmEarthCapitalLayout.Get("АРХ").Name=="Архив / Приказ"&&!RealmEarthCapitalLayout.Plots.Any(q=>q.Name.Contains("Тайная канцелярия")),"dry inland storage and no secret public label");
+  Check(Math.Abs((port.Z+port.Depth*.5f)-(wharf.Z-wharf.Depth*.5f))<=2&&Math.Abs(port.X-wharf.X)<(port.Width+wharf.Width)*.5f&&RealmEarthCapitalLayout.OnRoad(204,-22),"planned port adjacent to actual river wharf and dry bank road");
+  Check(wet.Z-wet.Depth*.5f<RealmEarthCapitalLayout.RiverHalf&&wet.Z+wet.Depth*.5f==RealmEarthCapitalLayout.Get("МД").Z-RealmEarthCapitalLayout.Get("МД").Depth*.5f,"wet dock reservation directly meets north bank and river");
+  Check(dry.Z+dry.Depth*.5f<-115&&RealmEarthCapitalLayout.Get("АРХ").Name=="Архив / Приказ"&&!RealmEarthCapitalLayout.Plots.Any(q=>q.Name.Contains("Тайная канцелярия")),"dry inland storage and no secret public label");
   Check(RealmEarthCapitalLayout.PlannedMarkers.Count(q=>q.Id.StartsWith("ДН-"))==6&&RealmEarthCapitalLayout.PlannedMarkers.Select(q=>q.Id).Distinct().Count()==RealmEarthCapitalLayout.PlannedMarkers.Count,"six visual watch markers; unique civic reservations");
-  Check(RealmEarthCapitalLayout.OnRoad(490,-200)&&RealmEarthCapitalLayout.OnRoad(220,-444)&&RealmEarthCapitalLayout.OnRoad(-290,372)&&RealmEarthCapitalLayout.OnRoad(428,-315),"east external bypass and airport/warehouse links");
+  Check(RealmEarthCapitalLayout.OnRoad(248,-200)&&RealmEarthCapitalLayout.OnRoad(0,-272)&&RealmEarthCapitalLayout.OnRoad(-167,208)&&RealmEarthCapitalLayout.OnRoad(220,-173),"east external bypass and airport/warehouse links");
   Check(RealmEarthCapitalLayout.Get("ПЩ-1").Kind=="plaza"&&RealmEarthCapitalLayout.Get("ПЩ-2").Kind=="plaza"&&RealmEarthCapitalLayout.Get("Ц-ГРУППА").Kind=="portal","two arrival plazas remain distinct from true three capital portals");
-  Check(RealmEarthCapitalLayout.Get("ВОД-П").X==370&&RealmEarthCapitalLayout.Get("ВОД-П").Z==55&&RealmEarthCapitalLayout.CapitalPortals.Length==3&&RealmEarthCapitalLayout.RegionPortals[3].X==420,"water embassy, three capitals and existing River Harbor entrance identity");
-  Check(RealmEarthCapitalLayout.PlannedMarkers.Any(q=>q.Id=="ДН-5"&&q.X==435&&q.Z==-25)&&RealmEarthCapitalLayout.PlannedMarkers.Any(q=>q.Id=="ДН-6"&&q.X==-70&&q.Z==-366),"two watch markers relocated to port and south gate");
-  Check(RealmEarthCapitalLayout.OnRoad(-20,-394)&&RealmEarthCapitalLayout.OnRoad(405,-48)&&RealmEarthCapitalLayout.OnRoad(400,-40)&&!RealmEarthCapitalLayout.OnRoad(415,0),"wide dry courtyard/service approach and no simulated water route");
+  Check(RealmEarthCapitalLayout.Get("ВОД-П").X==180&&RealmEarthCapitalLayout.Get("ВОД-П").Z==64&&RealmEarthCapitalLayout.CapitalPortals.Length==3&&RealmEarthCapitalLayout.RegionPortals[3].X==220,"water embassy, three capitals and existing River Harbor entrance identity");
+  Check(RealmEarthCapitalLayout.PlannedMarkers.Any(q=>q.Id=="ДН-5"&&q.X==222&&q.Z==-30)&&RealmEarthCapitalLayout.PlannedMarkers.Any(q=>q.Id=="ДН-6"&&q.X==-28&&q.Z==-204),"two watch markers relocated to port and south gate");
+  Check(RealmEarthCapitalLayout.OnRoad(-20,-220)&&RealmEarthCapitalLayout.OnRoad(220,-68)&&RealmEarthCapitalLayout.OnRoad(220,-45)&&!RealmEarthCapitalLayout.OnRoad(210,0),"wide dry courtyard/service approach and no simulated water route");
   var street=RealmEarthCapitalLayout.StreetSurface();
   int streetNx=(int)(RealmEarthCapitalLayout.OuterHalfX*2/RealmEarthCapitalLayout.StreetCell),streetNz=(int)((RealmEarthCapitalLayout.OuterNorth-RealmEarthCapitalLayout.OuterSouth)/RealmEarthCapitalLayout.StreetCell);
   var coverage=new bool[streetNx*streetNz];int streetCells=0;bool overlaps=false,submerged=false;
@@ -212,26 +218,36 @@ class Program
   Console.WriteLine($"Earth road junction union: {street.Count} nonoverlapping rectangles / {streetCells} 0.5m cells; physical river unpainted");
   Check(RealmEarthCapitalLayout.Bridges.Count==4&&RealmEarthCapitalLayout.LandGates.Length==4&&RealmEarthCapitalLayout.RiverGates.Length==2&&RealmEarthCapitalLayout.Towers.Length==12,"four crossings and six wall gates");
   foreach(var b in RealmEarthCapitalLayout.Bridges){
-   for(float z=-32;z<=32;z+=.5f)Check(RealmEarthCapitalLayout.BridgeAt(b.X,z)&&RealmEarthCapitalLayout.Floor(b.X,z)==RealmEarthCapitalLayout.BridgeTop&&RealmEarthCapitalLayout.OnRoad(b.X,z),"continuous four bridge spans");
+   for(float z=-21;z<=21;z+=.5f)Check(RealmEarthCapitalLayout.BridgeAt(b.X,z)&&RealmEarthCapitalLayout.Floor(b.X,z)==RealmEarthCapitalLayout.BridgeTop&&RealmEarthCapitalLayout.OnRoad(b.X,z),"continuous four bridge spans");
    Check(!RealmEarthCapitalLayout.BridgeAt(b.X+b.Width*.5f+.01f,0),"bridge exact physical width");
   }
-  for(float z=-19;z<=19;z+=.25f)Check(Math.Abs(RealmEarthCapitalLayout.Floor(0,z)-RealmEarthCapitalLayout.BedHeight(z))<.001f&&RealmEarthCapitalLayout.Floor(0,z)>=RealmEarthCapitalLayout.RiverBed,"actual wading river bed");
-  Check(RealmEarthCapitalLayout.Floor(0,0)==RealmEarthCapitalLayout.RiverBed&&RealmEarthCapitalLayout.Floor(0,19)==0&&RealmEarthCapitalLayout.Floor(280,-19)==RealmEarthCapitalLayout.BridgeTop,"no hidden land plane and actual dock top");
+  for(float z=-12;z<=12;z+=.25f)Check(Math.Abs(RealmEarthCapitalLayout.Floor(0,z)-RealmEarthCapitalLayout.BedHeight(z))<.001f&&RealmEarthCapitalLayout.Floor(0,z)>=RealmEarthCapitalLayout.RiverBed,"actual wading river bed");
+  Check(RealmEarthCapitalLayout.Floor(0,0)==RealmEarthCapitalLayout.RiverBed&&RealmEarthCapitalLayout.Floor(0,12)==0&&RealmEarthCapitalLayout.Floor(125,-12)==RealmEarthCapitalLayout.BridgeTop,"no hidden land plane and actual dock top");
   foreach(var q in new[]{RealmEarthCapitalLayout.Spawn,RealmEarthCapitalLayout.Revive,RealmEarthCapitalLayout.Temple,RealmEarthCapitalLayout.Auction,RealmEarthCapitalLayout.Hunt,RealmEarthCapitalLayout.ProvinceExit}.Concat(RealmEarthCapitalLayout.RegionPortals).Concat(RealmEarthCapitalLayout.CapitalPortals).Concat(RealmEarthCapitalLayout.Envoys).Concat(RealmEarthCapitalLayout.SmallTownReserves)){
    Check(RealmEarthCapitalLayout.SavePosition(q.X,q.Z)&&RealmEarthCapitalLayout.Floor(q.X,q.Z)==0,"dry valid assigned site "+q.X+"/"+q.Z);
   }
   Check(RealmEarthCapitalLayout.CapitalPortals.Length==3&&RealmEarthCapitalLayout.SmallTownReserves.Length==8&&RealmEarthCapitalLayout.Envoys.Length==3,"distinct plaza reservations");
-  Check(RealmEarthCapitalLayout.PositionValid(0,20,20)&&!RealmEarthCapitalLayout.PositionValid(0,320,210)&&RealmEarthCapitalLayout.PositionValid(1,320,210)&&!RealmEarthCapitalLayout.PositionValid(2,20,20),"versioned legacy and expanded positions");
-  Check(!RealmEarthCapitalLayout.PositionValid(1,float.NaN,0)&&!RealmEarthCapitalLayout.PositionValid(1,0,float.PositiveInfinity)&&!RealmEarthCapitalLayout.SavePosition(520,0)&&RealmEarthCapitalLayout.SavePosition(-100,-384)&&!RealmEarthCapitalLayout.SavePosition(100,-450),"bounded expanded city, landing field and caravan outskirts");
-  Check(RealmEarthCapitalLayout.Get("Л").Z-RealmEarthCapitalLayout.Get("Л").Depth*.5f>RealmEarthCapitalLayout.HalfZ&&RealmEarthCapitalLayout.SavePosition(-365,402)&&RealmEarthCapitalLayout.RegionPortals[0].Z==320,"external landing beyond northern wall and relocated P1");
+  Check(RealmEarthCapitalLayout.PositionValid(0,20,20)&&!RealmEarthCapitalLayout.PositionValid(0,320,210)&&RealmEarthCapitalLayout.PositionValid(1,320,210)&&RealmEarthCapitalLayout.PositionValid(2,20,20)&&!RealmEarthCapitalLayout.PositionValid(2,320,210),"versioned legacy and expanded positions");
+  Check(!RealmEarthCapitalLayout.PositionValid(1,float.NaN,0)&&!RealmEarthCapitalLayout.PositionValid(1,0,float.PositiveInfinity)&&!RealmEarthCapitalLayout.SavePosition(260,0)&&RealmEarthCapitalLayout.SavePosition(-64,-220)&&!RealmEarthCapitalLayout.SavePosition(100,-280),"bounded expanded city, landing field and caravan outskirts");
+  Check(RealmEarthCapitalLayout.Get("Л").Z-RealmEarthCapitalLayout.Get("Л").Depth*.5f>RealmEarthCapitalLayout.HalfZ&&RealmEarthCapitalLayout.SavePosition(-167,237)&&RealmEarthCapitalLayout.RegionPortals[0].Z==94,"external landing beyond northern wall and relocated P1");
   foreach(DemoArea area in Enum.GetValues(typeof(DemoArea)))foreach(bool targetEarth in new[]{false,true})foreach(bool capitalChild in new[]{false,true})foreach(bool provinceChild in new[]{false,true}){
     bool allowed=area==DemoArea.EarthCapital&&!targetEarth&&capitalChild||area==DemoArea.EarthWildlands&&targetEarth&&provinceChild;
     Check(RealmEarthCapitalLayout.CapitalPortalAllowed(area,targetEarth,capitalChild,provinceChild)==allowed,"only intended new direct capital and old province gate route accepted");
     Check(RealmEarthCapitalLayout.ProvinceExitAllowed(area,targetEarth,capitalChild)==(area==DemoArea.EarthCapital&&targetEarth&&capitalChild),"old provincial exit from enlisted Earth resident only");
   }
   Check(RealmOpenWorldLayout.Within(RealmEarthCapitalLayout.ProvinceArrival.X,RealmEarthCapitalLayout.ProvinceArrival.Z)&&RealmOpenWorldLayout.AreaAt(RealmEarthCapitalLayout.ProvinceArrival.X,RealmEarthCapitalLayout.ProvinceArrival.Z,DemoArea.EarthWildlands)==DemoArea.EarthWildlands,"explicit old province arrival remains original wildland");
-  var oldEarthPoint=RealmEarthCapitalLayout.RestorePoint(0,12,22);var current=RealmEarthCapitalLayout.RestorePoint(1,320,210);
-  Check(oldEarthPoint.X==RealmEarthCapitalLayout.Spawn.X&&oldEarthPoint.Z==RealmEarthCapitalLayout.Spawn.Z&&current.X==320&&current.Z==210,"old save safe migration and current exact local coordinates");
+  var oldEarthPoint=RealmEarthCapitalLayout.RestorePoint(0,12,22);var current=RealmEarthCapitalLayout.RestorePoint(2,190,145);var former=RealmEarthCapitalLayout.RestorePoint(1,320,269);
+  Check(oldEarthPoint.X==RealmEarthCapitalLayout.Spawn.X&&oldEarthPoint.Z==RealmEarthCapitalLayout.Spawn.Z&&current.X==190&&current.Z==145&&former.X==126&&former.Z==157,"old save safe migration and current exact local coordinates");
+  // Every valid historic v1 corner/interior sample can be mapped to
+  // bounded v2 local coordinates; preserve bridges and deny invalid inputs.
+  for(int x=-519;x<=519;x+=17)for(int z=-449;z<=449;z+=19){var mapped=RealmEarthCapitalLayout.UpgradeV1(x,z);Check(RealmEarthCapitalLayout.V1Position(x,z)&&RealmEarthCapitalLayout.SavePosition(mapped.X,mapped.Z),"valid v1 migration within v2 bounds");}
+  foreach(float x in new[]{-519f,519f})foreach(float z in new[]{-449f,449f}){var q=RealmEarthCapitalLayout.UpgradeV1(x,z);Check(RealmEarthCapitalLayout.PositionValid(1,x,z)&&RealmEarthCapitalLayout.SavePosition(q.X,q.Z),"v1 outer boundaries migrate");}
+  Check(!RealmEarthCapitalLayout.PositionValid(1,520,0)&&!RealmEarthCapitalLayout.PositionValid(1,0,450)&&!RealmEarthCapitalLayout.PositionValid(2,float.NaN,0),"invalid previous/current snapshots rejected");
+  var oldBridges=new[]{-320f,-40f,160f,340f};for(int i=0;i<4;i++){for(int z=-33;z<=33;z+=3){var q=RealmEarthCapitalLayout.UpgradeV1(oldBridges[i],z);Check(q.X==RealmEarthCapitalLayout.Bridges[i].X&&RealmEarthCapitalLayout.BridgeAt(q.X,q.Z),"old bridge migrates onto corresponding actual new bridge");}}
+  // Union connectivity includes the four actual decks, not a fictional river road.
+  int count=coverage.Count(v=>v);for(int z=0;z<streetNz;z++){float wz=RealmEarthCapitalLayout.OuterSouth+(z+.5f)*RealmEarthCapitalLayout.StreetCell;if(Math.Abs(wz)>RealmEarthCapitalLayout.BridgeHalf)continue;foreach(var b in RealmEarthCapitalLayout.Bridges){int a=(int)((b.X-b.Width/2+RealmEarthCapitalLayout.OuterHalfX)/RealmEarthCapitalLayout.StreetCell),bb=(int)((b.X+b.Width/2+RealmEarthCapitalLayout.OuterHalfX)/RealmEarthCapitalLayout.StreetCell);for(int x=a;x<bb;x++)if(!coverage[z*streetNx+x]){coverage[z*streetNx+x]=true;count++;}}}
+  var visited=new bool[coverage.Length];var queue=new Queue<int>();int start=Array.FindIndex(coverage,x=>x);visited[start]=true;queue.Enqueue(start);int reached=0;while(queue.Count>0){int at=queue.Dequeue();reached++;int x=at%streetNx,z=at/streetNx;void Add(int xx,int zz){if(xx<0||xx>=streetNx||zz<0||zz>=streetNz)return;int n=zz*streetNx+xx;if(coverage[n]&&!visited[n]){visited[n]=true;queue.Enqueue(n);}}Add(x-1,z);Add(x+1,z);Add(x,z-1);Add(x,z+1);}
+  Check(reached==count,"all 0.5m road and real bridge cells connected");Console.WriteLine($"Compact roads reachable: {reached}/{count} cells");
   for(int n=0;n<256;n++){var bagSite=RealmEarthCapitalLayout.LegacyCorpse(n);Check(RealmEarthCapitalLayout.SavePosition(bagSite.X,bagSite.Z)&&RealmEarthCapitalLayout.Floor(bagSite.X,bagSite.Z)==0,"old corpse relocated to dry arrival with contents retained by loader");}
   Console.WriteLine($"REALM SAVE DOMAIN {checks-failures}/{checks} passed ({failures} failed)");Environment.ExitCode=failures==0?0:1;
  }

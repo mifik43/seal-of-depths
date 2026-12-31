@@ -718,8 +718,9 @@ namespace SealUnity
                     var bagRecords=new List<RealmCorpseSlot>();
                     foreach(var bag in save.corpses){
                         if(!RealmCharacterSlots.ValidCorpse(bag)){invalid=true;break;}
-                        if(bag.area==(int)DemoArea.EarthCapital&&bag.earthLayout==0){
-                            var migrated=RealmEarthCapitalLayout.LegacyCorpse(bagRecords.Count);bag.x=migrated.X;bag.z=migrated.Z;bag.earthLayout=RealmEarthCapitalLayout.Version;
+                        if(bag.area==(int)DemoArea.EarthCapital&&bag.earthLayout!=RealmEarthCapitalLayout.Version){
+                            var migrated=bag.earthLayout==0?RealmEarthCapitalLayout.LegacyCorpse(bagRecords.Count):RealmEarthCapitalLayout.UpgradeV1(bag.x,bag.z);
+                            bag.x=migrated.X;bag.z=migrated.Z;bag.earthLayout=RealmEarthCapitalLayout.Version;
                         }
                         bagRecords.Add(bag);
                     }
@@ -740,6 +741,9 @@ namespace SealUnity
                         if(area==DemoArea.EarthCapital&&save.earthLayout==0){
                             // Old 66×62 positions cannot describe the new city;
                             // Enter has already moved to its known dry arrival.
+                        }else if(area==DemoArea.EarthCapital&&save.earthLayout==1){
+                            var migrated=RealmEarthCapitalLayout.UpgradeV1(save.x,save.z);
+                            TryRestorePosition(migrated.X,migrated.Z,save.yaw);
                         }else TryRestorePosition(save.x,save.z,save.yaw);
                     }
                     loadingSlot=false;SaveCharacter();Message=ActiveName+(save.recovered?" · восстановлена резервная копия.":" · игра продолжена.");return true;

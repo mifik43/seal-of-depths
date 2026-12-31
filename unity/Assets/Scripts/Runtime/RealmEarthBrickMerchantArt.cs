@@ -6,7 +6,7 @@ namespace SealUnity
     public static class RealmEarthBrickMerchantArt
     {
         public const string Name="Earth B5 original brick merchant residence";
-        public static readonly Vector3 Position=new Vector3(372,0,110);
+        public static readonly Vector3 Position=new Vector3(124,0,123);
         static void Box(RealmRussianArchitecture.Building b,string name,float x0,float y0,float z0,float x1,float y1,float z1)
         {b.Solid(name,(x0+x1)*.5f,(y0+y1)*.5f,(z0+z1)*.5f,x1-x0,y1-y0,z1-z0);}
         static void Colliders(RealmRussianArchitecture.Building b){

@@ -128,11 +128,11 @@ class Program {
    }
   }
   Check(Occupied(urban,RealmEarthUrbanArt.ResidencePosition)&&Occupied(urban,RealmEarthUrbanArt.ShopPosition),"new closed architecture has actual colliders");
-  foreach(var q in new[]{V(270,.08f,159),V(254,.08f,-151),V(-125,.08f,-128),V(-117,.08f,-120),V(-133,.08f,-120),V(-125,.08f,-112)})Check(!Occupied(urban,q),"open planned approach "+q);
+  foreach(var q in new[]{V(92,.08f,114),V(110,.08f,-100),V(-62,.08f,-79),V(-54,.08f,-71),V(-70,.08f,-71),V(-62,.08f,-63)})Check(!Occupied(urban,q),"open planned approach "+q);
   Check(Occupied(urban,RealmEarthUrbanArt.FountainPosition),"fountain central stem");
   for(int angle=0;angle<36;angle++){float a=angle*MathF.PI/18;var dir=V(MathF.Cos(a),0,MathF.Sin(a));Check(Occupied(urban,RealmEarthUrbanArt.FountainPosition+dir*2.2f),"continuous low visible basin rim");Check(!Occupied(urban,RealmEarthUrbanArt.FountainPosition+dir*3.1f),"clear path outside visible basin");}
 
-  foreach(var q in new[]{V(-119,.08f,-114),V(-131,.08f,-114),V(-119,.08f,-126),V(-131,.08f,-126)})Check(Occupied(urban,q),"physical bench "+q);
+  foreach(var q in new[]{V(-56,.08f,-65),V(-68,.08f,-65),V(-56,.08f,-77),V(-68,.08f,-77)})Check(Occupied(urban,q),"physical bench "+q);
   var upperFixture=new GameObject("Upper garden actual fixture");
   Check(RealmEarthUrbanArt.TryBuildUpperGarden(upperFixture.transform,pal,out var upperGarden),"upper garden actual separate furniture group");
   Check(Vector3.Distance(upperGarden.localPosition,RealmEarthUrbanArt.UpperGardenPosition)<.001f,"approved upper garden anchor");
@@ -144,9 +144,9 @@ class Program {
    Check(sharedUpper.All(g=>g.GetLODs()[0].renderers[0].GetComponent<MeshFilter>().sharedMesh==sharedSouth.GetLODs()[0].renderers[0].GetComponent<MeshFilter>().sharedMesh&&g.GetLODs()[0].renderers[0].sharedMaterial==sharedSouth.GetLODs()[0].renderers[0].sharedMaterial),"shared original bench/lamp resources across parks");
   }
   foreach(var site in new[]{RealmEarthUrbanArt.GardenBenchA,RealmEarthUrbanArt.GardenBenchB,RealmEarthUrbanArt.GardenLampA,RealmEarthUrbanArt.GardenLampB})Check(Occupied(upperFixture,RealmEarthUrbanArt.UpperGardenPosition+site),"actual furniture body collision");
-  for(float z=165;z<=178;z+=.5f)for(float x=413;x<=420;x+=.5f)Check(!Occupied(upperFixture,V(x,.08f,z)),"existing east avenue and clear grass approach");
-  for(float x=402;x<=420;x+=.5f)Check(!Occupied(upperFixture,V(x,.08f,166)),"clear central pedestrian cross approach");
-  foreach(float x in new[]{404f,409f})Check(!Occupied(upperFixture,V(x,.08f,172)),"usable open bench anterior side");
+  for(float z=128;z<=141;z+=.5f)for(float x=201;x<=208;x+=.5f)Check(!Occupied(upperFixture,V(x,.08f,z)),"existing east avenue and clear grass approach");
+  for(float x=190;x<=208;x+=.5f)Check(!Occupied(upperFixture,V(x,.08f,129)),"clear central pedestrian cross approach");
+  foreach(float x in new[]{192f,197f})Check(!Occupied(upperFixture,V(x,.08f,135)),"usable open bench anterior side");
   var failUpper=new GameObject("Missing upper lamp fixture");var savedUpperLamp=Resources.Data["Models/ru_lamp_2"];Resources.Data.Remove("Models/ru_lamp_2");
   Check(!RealmEarthUrbanArt.TryBuildUpperGarden(failUpper.transform,pal,out _)&&!failUpper.transform.Find(RealmEarthUrbanArt.UpperGarden)&&failUpper.GetComponentsInChildren<BoxCollider>(true).Length==0,"incomplete upper garden rollback removes actual preceding furniture and collisions");Resources.Data["Models/ru_lamp_2"]=savedUpperLamp;
   var missing=new GameObject("Missing urban resource probe");
@@ -231,7 +231,7 @@ class Program {
   Check(Occupied(templeFixture,temple.SourcePoint(0,0,.14f))&&Occupied(templeFixture,temple.SourcePoint(0,-3.45f,.94f)),"closed body and real closed door");
   Check(Occupied(templeFixture,temple.SourcePoint(4.75f,-9.6f,.14f))&&Occupied(templeFixture,temple.SourcePoint(-2.45f,-6.72f,.94f)),"visible planters and porch columns solid");
   Check(!Occupied(templeFixture,temple.SourcePoint(0,-11.8f,.1725f))&&!Occupied(templeFixture,temple.SourcePoint(0,-5.50f,.94f)),"open approach and covered porch");
-  Check(!Occupied(templeFixture,V(-280,.14f,93.1f))&&!Occupied(templeFixture,V(-270,0,82)),"approved waystone forecourt and original respawn position clear of architecture");
+  Check(!Occupied(templeFixture,V(-130,.14f,52.1f))&&!Occupied(templeFixture,V(-120,0,41)),"approved waystone forecourt and original respawn position clear of architecture");
   var missTemple=new GameObject("missing temple native fixture");var savedTemple=Resources.Data["Models/ru_temple_2"];Resources.Data.Remove("Models/ru_temple_2");
   Check(!RealmEarthTempleArt.TryBuild(missTemple.transform,pal,out _)&&!missTemple.transform.Find(RealmEarthTempleArt.Name),"missing asset leaves former reserve, no architecture colliders");Resources.Data["Models/ru_temple_2"]=savedTemple;
   Console.WriteLine("RUSSIAN HOST "+n+" checks passed: actual mounting C#, simulated imported assets/physics; NOT Unity native editor.");

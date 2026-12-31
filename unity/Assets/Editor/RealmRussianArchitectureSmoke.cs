@@ -214,7 +214,7 @@ namespace SealUnity.Editor
                 typeof(DemoBootstrap).GetMethod("TryRestorePosition",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(game,new object[]{23f,122f,90f});
                 Check(cc.enabled&&Vector3.Distance(heroFixture.transform.position,spawn)<.001f,"saved location blocked by hotel: existing actual restore keeps safe arrival");
                 RealmEarthUrbanArt.BuildBuildings(restoreRoot.transform,p);Physics.SyncTransforms();
-                foreach(var newSite in new[]{new Vector2(270,268),new Vector2(254,-42)}){
+                foreach(var newSite in new[]{new Vector2(92,223),new Vector2(110,9)}){
                     Check(RealmEarthCapitalLayout.SavePosition(newSite.x,newSite.y)&&Occupied(new Vector3(RealmEarthCapitalLayout.WorldOriginX+newSite.x,.12f,newSite.y)),"previously valid site now occupied by actual approved urban architecture");
                     typeof(DemoBootstrap).GetMethod("TryRestorePosition",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(game,new object[]{newSite.x,newSite.y,90f});
                     Check(cc.enabled&&Vector3.Distance(heroFixture.transform.position,spawn)<.001f,"new house/shop blocked save location retains safe arrival");
@@ -226,18 +226,18 @@ namespace SealUnity.Editor
                 Check(cc.enabled&&Vector3.Distance(heroFixture.transform.position,spawn)<.001f,"new palace blocked save location retains safe arrival");
                 Check(RealmEarthOchreArt.TryBuild(restoreRoot.transform,p,out _),"actual R1 site at isolated restore offset");
                 Physics.SyncTransforms();
-                Check(RealmEarthCapitalLayout.SavePosition(-380,-168)&&Occupied(new Vector3(RealmEarthCapitalLayout.WorldOriginX-380,.12f,-168)),"old free residential plot now occupied by actual closed body");
-                typeof(DemoBootstrap).GetMethod("TryRestorePosition",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(game,new object[]{-380f,-168f,90f});
+                Check(RealmEarthCapitalLayout.SavePosition(-191,-39)&&Occupied(new Vector3(RealmEarthCapitalLayout.WorldOriginX-191,.12f,-39)),"old free residential plot now occupied by actual closed body");
+                typeof(DemoBootstrap).GetMethod("TryRestorePosition",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(game,new object[]{-191f,-39f,90f});
                 Check(cc.enabled&&Vector3.Distance(heroFixture.transform.position,spawn)<.001f,"new R1 blocked save retains safe arrival");
                 Check(RealmEarthBrickMerchantArt.TryBuild(restoreRoot.transform,p,out _),"actual B5 site at isolated restore offset");
                 Physics.SyncTransforms();
-                Check(RealmEarthCapitalLayout.SavePosition(372,210)&&Occupied(new Vector3(RealmEarthCapitalLayout.WorldOriginX+372,.12f,210)),"old free B5 site now occupied by actual closed body");
-                typeof(DemoBootstrap).GetMethod("TryRestorePosition",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(game,new object[]{372f,210f,90f});
+                Check(RealmEarthCapitalLayout.SavePosition(124,223)&&Occupied(new Vector3(RealmEarthCapitalLayout.WorldOriginX+124,.12f,223)),"old free B5 site now occupied by actual closed body");
+                typeof(DemoBootstrap).GetMethod("TryRestorePosition",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(game,new object[]{124f,223f,90f});
                 Check(cc.enabled&&Vector3.Distance(heroFixture.transform.position,spawn)<.001f,"new B5 blocked save retains safe arrival");
                 Check(RealmEarthUrbanArt.TryBuildUpperGarden(restoreRoot.transform,p,out _),"actual upper garden fixture at inherited restore offset");
                 Physics.SyncTransforms();
-                Check(RealmEarthCapitalLayout.SavePosition(404,270f)&&Occupied(new Vector3(RealmEarthCapitalLayout.WorldOriginX+404,.12f,270f)),"old free upper garden site now occupied by actual bench");
-                typeof(DemoBootstrap).GetMethod("TryRestorePosition",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(game,new object[]{404f,270f,90f});
+                Check(RealmEarthCapitalLayout.SavePosition(192,233f)&&Occupied(new Vector3(RealmEarthCapitalLayout.WorldOriginX+192,.12f,233f)),"old free upper garden site now occupied by actual bench");
+                typeof(DemoBootstrap).GetMethod("TryRestorePosition",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(game,new object[]{192f,233f,90f});
                 Check(cc.enabled&&Vector3.Distance(heroFixture.transform.position,spawn)<.001f,"new garden bench blocked save retains safe arrival");
 
 

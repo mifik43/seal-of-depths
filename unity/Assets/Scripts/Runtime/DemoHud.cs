@@ -514,7 +514,7 @@ namespace SealUnity
             if(Game.IsEarthWildland){DrawWildernessMap();return;}
             CacheMap();var r=MiniMap;GUI.DrawTexture(r,mapDisk);
             float offset=Game.ZoneOffset;
-            float span=Game.Area==DemoArea.EarthCapital?1320:Game.IsMinorTown?42:Game.IsCapital?66:Game.IsRegion?48:Game.IsRealmDungeon?RealmDungeonLayout.Depth:Game.Area==DemoArea.Town?70:Game.Area==DemoArea.Forest?44:Game.Area==DemoArea.Vault?36:24;
+            float span=Game.Area==DemoArea.EarthCapital?Mathf.Max(RealmEarthCapitalLayout.OuterHalfX*2,RealmEarthCapitalLayout.OuterNorth-RealmEarthCapitalLayout.OuterSouth)*1.15f:Game.IsMinorTown?42:Game.IsCapital?66:Game.IsRegion?48:Game.IsRealmDungeon?RealmDungeonLayout.Depth:Game.Area==DemoArea.Town?70:Game.Area==DemoArea.Forest?44:Game.Area==DemoArea.Vault?36:24;
             float inner=r.width*.79f;
             Vector2 Point(Vector3 at)=>new Vector2(r.center.x+(at.x-offset)/span*inner,r.center.y-at.z/span*inner);
             if(!mapBase){

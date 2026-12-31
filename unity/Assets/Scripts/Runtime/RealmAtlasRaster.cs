@@ -68,12 +68,13 @@ namespace SealUnity
                 // fictional completed buildings. Real colliders overlay.
                 else if(Mathf.Min(Mathf.Abs(Mathf.Abs(x-p.X)-p.Width*.5f),Mathf.Abs(Mathf.Abs(z-p.Z)-p.Depth*.5f))<1.8f)c=Ink(.66f,.50f,.32f);
             }
-            if(Mathf.Abs(Mathf.Abs(x)-450)<2.2f&&Mathf.Abs(z)<=350&&Mathf.Abs(z)>19&&Mathf.Abs(z-(x<0?70:-70))>9||
-                Mathf.Abs(Mathf.Abs(z)-350)<2.2f&&Mathf.Abs(x)<=450&&Mathf.Abs(x+40)>10)c=Ink(.29f,.30f,.26f);
+            if(Mathf.Abs(Mathf.Abs(x)-RealmEarthCapitalLayout.HalfX)<2.2f&&Mathf.Abs(z)<=RealmEarthCapitalLayout.HalfZ&&Mathf.Abs(z)>RealmEarthCapitalLayout.RiverHalf&&Mathf.Abs(z-RealmEarthCapitalLayout.LandGates[x<0?2:3].Z)>9||
+                Mathf.Abs(Mathf.Abs(z)-RealmEarthCapitalLayout.HalfZ)<2.2f&&Mathf.Abs(x)<=RealmEarthCapitalLayout.HalfX&&Mathf.Abs(x-RealmEarthCapitalLayout.LandGates[0].X)>10)c=Ink(.29f,.30f,.26f);
             // Actual fountain locations, separate from the darker rift;
             // planned civic sites use small neutral non-interaction dots.
-            if((x+43)*(x+43)+(z-181)*(z-181)<=36||(x+125)*(x+125)+(z+120)*(z+120)<=36)c=Ink(.28f,.61f,.76f);
-            if(Mathf.Abs(x-72)+Mathf.Abs(z-320)<=8)c=Ink(.18f,.12f,.25f);
+            var nf=RealmEarthCapitalLayout.NorthFountain;var sf=RealmEarthCapitalLayout.SouthFountain;
+            if((x-nf.X)*(x-nf.X)+(z-nf.Z)*(z-nf.Z)<=36||(x-sf.X)*(x-sf.X)+(z-sf.Z)*(z-sf.Z)<=36)c=Ink(.28f,.61f,.76f);
+            var rift=RealmEarthCapitalLayout.RegionPortals[0];if(Mathf.Abs(x-rift.X)+Mathf.Abs(z-rift.Z)<=8)c=Ink(.18f,.12f,.25f);
             foreach(var q in RealmEarthCapitalLayout.PlannedMarkers){
                 float dx=x-q.X,dz=z-q.Z;
                 if(q.Id.StartsWith("Кл",System.StringComparison.Ordinal)){if(dx*dx+dz*dz<=4)c=Ink(.28f,.58f,.72f);}

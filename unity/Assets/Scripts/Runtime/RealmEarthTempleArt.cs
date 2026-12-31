@@ -8,7 +8,7 @@ namespace SealUnity
     {
         public const string Name="Earth T original red-brick revival temple";
         public const float CourtyardTop=.14f;
-        public static readonly Vector3 Position=new Vector3(-270,0,105);
+        public static readonly Vector3 Position=new Vector3(-120,0,64);
         static void Box(RealmRussianArchitecture.Building b,string name,float x0,float y0,float z0,float x1,float y1,float z1)
         {b.Solid(name,(x0+x1)*.5f,(y0+y1)*.5f,(z0+z1)*.5f,x1-x0,y1-y0,z1-z0);}
         static void Colliders(RealmRussianArchitecture.Building b){
