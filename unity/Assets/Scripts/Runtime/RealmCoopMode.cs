@@ -236,9 +236,9 @@ namespace SealUnity
                 if(GUI.Button(new Rect(second,half+48,bw,44),"Отдых",button))SendAction("rest");
                 if(GUI.Button(new Rect(second,half+96,bw,44),"Награда",button))SendAction("claim");
                 if(GUI.Button(new Rect(second,half+144,bw,44),"Отступить",button))SendAction("retreat");
-                foreach(var a in actors){
-                    Vector3 screen=cam.WorldToScreenPoint(a.Value.root.transform.position+Vector3.up*1.9f);if(screen.z<=0)continue;
-                    float x=(screen.x-safe.x)/scale,y=(safe.yMax-screen.y)/scale;GUI.Label(new Rect(x-70,y-22,140,28),a.Value.name,heading);
+                foreach(var entry in actors){
+                    Vector3 screen=cam.WorldToScreenPoint(entry.Value.root.transform.position+Vector3.up*1.9f);if(screen.z<=0)continue;
+                    float x=(screen.x-safe.x)/scale,y=(safe.yMax-screen.y)/scale;GUI.Label(new Rect(x-70,y-22,140,28),entry.Value.name,heading);
                 }
             }
             GUI.matrix=old;
