@@ -17,3 +17,65 @@ GLB coordinates are metre scale, glTF Y-up, converted from original Blender x/y/
 One visible closed residence replaces only the remaining legacy Earth capital mansion at (12,0,11), uniformly scaled .90, front orientation unchanged. The other three authored buildings, palace, fountains, gardens, quests, town routines, lighting, spawns and economy are unchanged. Independent closed shell/step/planter/overhead colliders follow source geometry. Missing new resources fall back to the old remaining residence without removing the existing three-building district. The existing saved-position collision check rejects any stale coordinates now inside the larger shell. No interior, interactive door, new building function or new kingdom is included.
 
 The original corner brick hotel is the independently added fifth Earth capital structure (north-east plot 23,22; 90° yaw; .9 uniformly scaled). Source GLBs are byte-identical to the approved authored near/middle/far models: 51,128 / 19,532 / 8,512 triangles, 13 / 13 / 12 materials. Existing four author-made buildings stay in place, optional hotel mounting is independent, its angled closed entrance has physical stairs and no interaction or new gameplay. It has no new furnished interior, NPC or station. No other realm is touched.
+
+## 0.59 expanded Zlatovenets architectural cohort
+Original approved house #9, shop #11, and park #2 meshes, with independent
+three-tier authored LODs, retain the original procedural material maps and scale.
+| Source | Near | Mid | Far |
+|---|---:|---:|---:|
+| house2 | 46862 | 12918 | 6934 |
+| shop | 48412 | 17580 | 4408 |
+| fountain | 12114 | 7586 | 4678 |
+| bench | 5804 | 2384 | 880 |
+| lamp | 4424 | 2572 | 1032 |
+
+House B4 at (270,168), closed shop in R2 at (254,-142), and a single replacement
+southern PL2 fountain at (-125,-120) with four benches/eight emissive lamps.
+No additional merchant, opening, interior, mechanics or city-wide replication.
+The north Senate plaza and existing five imported buildings remain. Asset
+failure retains the former southern fountain and does not remove independent
+existing assets or instantiate invisible collisions. All new file digests are
+listed in SHA256SUMS; their source is the approved original Blender assets.
+Transparent glTF water/highlights/amber glass retain original opacity and
+do not cast opaque shadows. No dynamic point lights for the park lamps.
+
+## Optional B1 palace section delta (private 0.59 candidate)
+Original approved mansion-palace master SHA256:
+c5eb84f4ed5654d91c97b240ea5568b1279e16abf5e4bd5b3afdb65e2065f47d.
+Approved mobile section source package SHA256:
+17637b59b4e35a621eac09031322db7bc89a5364a849c51ce29b7f0b3bbc4467.
+All eighteen source GLBs are byte-identical to the reviewed package; only
+source names adapted to the established converter naming convention.
+Five independently authored building corps plus one original 12-triangle
+120×80m courtyard. Original near/mid/far total 193736/63592/17932.
+Native assembly preserves the common measured source axes and original
+metre-scale pivots, with eleven shared material definitions and one original
+512×1024 far facade atlas (all other previous import caps unchanged).
+One near and at most two mid corps; other corps and court far, hence
+77,128 triangle worst selectable budget before scene frustum culling.
+No new mechanics, interior, door interaction, NPC, lift or flight cap.
+Entire master root translated down .188m, so the original .20m court top
+sits .012m above existing true flat ground without coplanar overlap or a
+new save floor. Persistent solid exterior body and visible stair/parapet
+colliders are independent of section LOD. Incomplete import falls back
+atomically to the previous palace.
+
+## Original ochre courtyard house #2, isolated R1 residential plot
+Three approved source GLBs are byte-identical to the original reviewed
+asset (12,340 / 5,568 / 3,868 triangles, 15/15/11 material groups). The
+original editable master and art QA are retained separately. Nine packed
+original procedural 512px maps, no additional third-party assets.
+One unique residence at (-380,-268), front facing east toward the existing
+navigable district; human scale, no replication. Grounded visible paving,
+measured closed masonry body/gate and courtyard walls plus open shed
+colliders. No interior, merchant, new interaction or service. Missing
+native source leaves the prior R1 residential reservation as-is.
+
+## Original red-brick merchant residence #6, B5
+Three original approved GLBs are byte-identical (32,742 / 14,646 / 8,962
+triangles, 14/14/11 material chunks), eight packed procedural original maps.
+One closed decorative residence at (372,110), front facing west toward
+existing avenue x340, on previously reserved B5. No new service, NPC,
+interior or map/route change. Measured visible stone foundation, masonry,
+conservative roof and awning collision; accessible low front pavement.
+Missing imported tier yields an empty previous reservation atomically.

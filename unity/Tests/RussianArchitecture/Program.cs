@@ -22,7 +22,7 @@ class Program {
   Resources.Data["Models/ru_building_materials"]=new TextAsset{text=text};
   var j=JsonDocument.Parse(text).RootElement;
   foreach(var d in j.GetProperty("materials").EnumerateArray()){
-   var file=d.GetProperty("texture").GetString();if(file!="")Resources.Data["Textures/"+file]=new Texture2D();
+   var file=d.GetProperty("texture").GetString();if(file!="")Resources.Data["Textures/"+file]=file=="ru_albedo_c51d041d6a2309"?new Texture2D{width=512,height=1024}:new Texture2D();
   }
   foreach(var l in j.GetProperty("levels").EnumerateArray()){
    string key=l.GetProperty("name").GetString();var kind=key.Split('_')[0];
@@ -33,7 +33,7 @@ class Program {
    foreach(var mesh in js.GetProperty("meshes").EnumerateArray()){
     var prim=mesh.GetProperty("primitives")[0];var ma=js.GetProperty("materials")[prim.GetProperty("material").GetInt32()].GetProperty("name").GetString().Split('.')[0].Replace('-','_');
     int tris=js.GetProperty("accessors")[prim.GetProperty("indices").GetInt32()].GetProperty("count").GetInt32()/3;
-    var o=Geometry.Group("seal_ru_"+kind+"_"+ma,prefab.transform,Vector3.zero);
+    var o=Geometry.Group("seal_ru_"+(kind.StartsWith("palace")?"palace":kind)+"_"+ma,prefab.transform,Vector3.zero);
     o.AddComponent<MeshFilter>().sharedMesh=new Mesh{name=o.name,bounds=bounds,triangles=tris};o.AddComponent<MeshRenderer>();
    }
    Resources.Data["Models/ru_"+key]=prefab;
@@ -114,6 +114,114 @@ class Program {
   Check(result==null&&!fallback.transform.Find(RealmRussianArchitecture.DistrictName),"no partial building on failure");
   Check(!RealmRussianArchitecture.TryMarketMerchantStall(fallback.transform,out _,out _),"original street seller fallback without market");
   Resources.Data["Models/ru_market_2"]=saved;
+  var urban=new GameObject("Expanded Earth urban asset probe");
+  RealmEarthUrbanArt.BuildBuildings(urban.transform,pal);
+  Check(RealmEarthUrbanArt.TryBuildSouthPark(urban.transform,pal),"approved park mounts");
+  var modern=urban.transform.Find(RealmEarthUrbanArt.Residence);var timber=urban.transform.Find(RealmEarthUrbanArt.Shop);var park=urban.transform.Find(RealmEarthUrbanArt.Park);
+  Check(modern&&timber&&park,"distinct actual buildings and park");
+  Check(urban.GetComponentsInChildren<LODGroup>(true).Length==15,"2 buildings, 1 fountain, 4 benches and 8 lamps with 3 LOD");
+  foreach(var lod in urban.GetComponentsInChildren<LODGroup>(true)) {
+   var levels=lod.GetLODs();Check(levels.Length==3,"each has all three tiers");
+   long last=long.MaxValue;foreach(var level in levels){long total=level.renderers.Sum(rr=>(long)rr.GetComponent<MeshFilter>().sharedMesh.GetIndexCount(0)/3);Check(total<last&&total<=60000,"actual new native source triangle budget");last=total;
+    foreach(var rr in level.renderers){var m=rr.sharedMaterial;bool transparent=m.name.EndsWith("fountain_water")||m.name.EndsWith("fountain_waterlight")||m.name.EndsWith("lamp_amber_glass");if(transparent){float alpha=m.name.EndsWith("fountain_water")?.59f:m.name.EndsWith("fountain_waterlight")?.4f:.65f;Check(Math.Abs(m.GetColor("_BaseColor").a-alpha)<.001f&&m.renderQueue==3000&&m.GetFloat("_Surface")==1&&m.GetFloat("_ZWrite")==0&&m.IsKeywordEnabled("_SURFACE_TYPE_TRANSPARENT")&&m.GetFloat("_SrcBlend")==5&&m.GetFloat("_DstBlend")==10&&rr.shadowCastingMode==UnityEngine.Rendering.ShadowCastingMode.Off,"authored alpha / transparent render queue / no shadow");}
+    }
+   }
+  }
+  Check(Occupied(urban,RealmEarthUrbanArt.ResidencePosition)&&Occupied(urban,RealmEarthUrbanArt.ShopPosition),"new closed architecture has actual colliders");
+  foreach(var q in new[]{V(270,.08f,159),V(254,.08f,-151),V(-125,.08f,-128),V(-117,.08f,-120),V(-133,.08f,-120),V(-125,.08f,-112)})Check(!Occupied(urban,q),"open planned approach "+q);
+  Check(Occupied(urban,RealmEarthUrbanArt.FountainPosition),"fountain central stem");
+  for(int angle=0;angle<36;angle++){float a=angle*MathF.PI/18;var dir=V(MathF.Cos(a),0,MathF.Sin(a));Check(Occupied(urban,RealmEarthUrbanArt.FountainPosition+dir*2.2f),"continuous low visible basin rim");Check(!Occupied(urban,RealmEarthUrbanArt.FountainPosition+dir*3.1f),"clear path outside visible basin");}
+
+  foreach(var q in new[]{V(-119,.08f,-114),V(-131,.08f,-114),V(-119,.08f,-126),V(-131,.08f,-126)})Check(Occupied(urban,q),"physical bench "+q);
+  var upperFixture=new GameObject("Upper garden actual fixture");
+  Check(RealmEarthUrbanArt.TryBuildUpperGarden(upperFixture.transform,pal,out var upperGarden),"upper garden actual separate furniture group");
+  Check(Vector3.Distance(upperGarden.localPosition,RealmEarthUrbanArt.UpperGardenPosition)<.001f,"approved upper garden anchor");
+  var upperLods=upperGarden.gameObject.GetComponentsInChildren<LODGroup>(true);
+  Check(upperLods.Length==4&&upperLods.Count(g=>g.name=="Russian bench")==2&&upperLods.Count(g=>g.name=="Russian lamp")==2,"two benches and two lamps only");
+  Check(upperLods[0].GetLODs().Length==3&&Enumerable.Range(0,3).Select(i=>upperLods.Sum(g=>g.GetLODs()[i].renderers.Sum(rr=>(long)rr.GetComponent<MeshFilter>().sharedMesh.GetIndexCount(0)/3))).SequenceEqual(new long[]{20456,9912,3824}),"upper garden complete bounded furniture near/mid/far budgets");
+  foreach(var pair in new[]{"Russian bench","Russian lamp"}){
+   var sharedUpper=upperLods.Where(g=>g.name==pair).ToArray();var sharedSouth=park.gameObject.GetComponentsInChildren<LODGroup>(true).First(g=>g.name==pair);
+   Check(sharedUpper.All(g=>g.GetLODs()[0].renderers[0].GetComponent<MeshFilter>().sharedMesh==sharedSouth.GetLODs()[0].renderers[0].GetComponent<MeshFilter>().sharedMesh&&g.GetLODs()[0].renderers[0].sharedMaterial==sharedSouth.GetLODs()[0].renderers[0].sharedMaterial),"shared original bench/lamp resources across parks");
+  }
+  foreach(var site in new[]{RealmEarthUrbanArt.GardenBenchA,RealmEarthUrbanArt.GardenBenchB,RealmEarthUrbanArt.GardenLampA,RealmEarthUrbanArt.GardenLampB})Check(Occupied(upperFixture,RealmEarthUrbanArt.UpperGardenPosition+site),"actual furniture body collision");
+  for(float z=165;z<=178;z+=.5f)for(float x=413;x<=420;x+=.5f)Check(!Occupied(upperFixture,V(x,.08f,z)),"existing east avenue and clear grass approach");
+  for(float x=402;x<=420;x+=.5f)Check(!Occupied(upperFixture,V(x,.08f,166)),"clear central pedestrian cross approach");
+  foreach(float x in new[]{404f,409f})Check(!Occupied(upperFixture,V(x,.08f,172)),"usable open bench anterior side");
+  var failUpper=new GameObject("Missing upper lamp fixture");var savedUpperLamp=Resources.Data["Models/ru_lamp_2"];Resources.Data.Remove("Models/ru_lamp_2");
+  Check(!RealmEarthUrbanArt.TryBuildUpperGarden(failUpper.transform,pal,out _)&&!failUpper.transform.Find(RealmEarthUrbanArt.UpperGarden)&&failUpper.GetComponentsInChildren<BoxCollider>(true).Length==0,"incomplete upper garden rollback removes actual preceding furniture and collisions");Resources.Data["Models/ru_lamp_2"]=savedUpperLamp;
+  var missing=new GameObject("Missing urban resource probe");
+  var savedF=Resources.Data["Models/ru_fountain_2"];Resources.Data.Remove("Models/ru_fountain_2");
+  Check(!RealmEarthUrbanArt.TryBuildSouthPark(missing.transform,pal)&&!missing.transform.Find(RealmEarthUrbanArt.Park),"missing fountain removes incomplete group");Resources.Data["Models/ru_fountain_2"]=savedF;
+  var savedS=Resources.Data["Models/ru_shop_2"];Resources.Data.Remove("Models/ru_shop_2");RealmEarthUrbanArt.BuildBuildings(missing.transform,pal);
+  Check(missing.transform.Find(RealmEarthUrbanArt.Residence)&&!missing.transform.Find(RealmEarthUrbanArt.Shop),"missing shop leaves other house intact");Resources.Data["Models/ru_shop_2"]=savedS;
+  var palaceFixture=new GameObject("Approved palace section probe");
+  Check(RealmEarthPalaceArt.TryBuild(palaceFixture.transform,V(-40,0,275),pal),"actual palace atomic mount");
+  var palaceRoot=palaceFixture.transform.Find(RealmEarthPalaceArt.Name);
+  var controller=palaceRoot.GetComponent<RealmPalaceSectionLod>();
+  Check(controller&&palaceRoot.gameObject.GetComponentsInChildren<LODGroup>(true).Length==6,"six actual original LOD groups");
+  Check(controller.ActiveTriangles==17932&&palaceRoot.gameObject.GetComponentsInChildren<LODGroup>(true).All(l=>l.forced==2),"initial all far, no simultaneous expensive LODs");
+  Check(Math.Abs(palaceRoot.localPosition.y-RealmEarthPalaceArt.RootHeight)<.001f,"flat visual terrace avoids overlapping ground");
+  for(int i=0;i<6;i++){
+   var section=palaceRoot.Find("Original palace section "+RealmEarthPalaceArt.Kinds[i]);Check(section,"named native section");
+   var pos=section.localPosition;Check(Math.Abs(Math.Abs(pos.x)-Math.Abs(RealmEarthPalaceArt.Pivots[i].x))<.015f&&Math.Abs(pos.z-RealmEarthPalaceArt.Pivots[i].y)<.015f,"source pivot preserved at physical metre "+RealmEarthPalaceArt.Kinds[i]+" actual "+pos+" expected "+RealmEarthPalaceArt.Pivots[i].x+","+RealmEarthPalaceArt.Pivots[i].y);
+  }
+  var allMats=palaceRoot.gameObject.GetComponentsInChildren<MeshRenderer>(true).Select(rr=>rr.sharedMaterial).ToArray();
+  Check(allMats.Distinct().Count()==11,"eleven original shared material instances across all 18 FBXs");
+  foreach(var q in new[]{V(-40,.08f,275),V(-40,.08f,260),V(-40,.08f,250),V(-110,.08f,275),V(30,.08f,275),V(37,.08f,328),V(-117,.08f,328)})Check(!Occupied(palaceFixture,q),"dry open court and approach "+q);
+  foreach(var q in new[]{V(-40,.08f,298.6f),V(-77,.08f,300.25f),V(-3,.08f,300.25f),V(-87.5f,.08f,261.25f),V(7.5f,.08f,261.25f)})Check(Occupied(palaceFixture,q),"visible palace body "+q);
+  var eyes=new[]{V(-40,1.7f,247),V(-40,1.7f,286),V(-90,1.7f,275),V(10,1.7f,275),V(-40,1.7f,160),V(-40,16f,275),V(-40,1.7f,-110)};
+  foreach(var eye in eyes){controller.RefreshForCamera(eye);var active=Enumerable.Range(0,6).Select(controller.TierAt).ToArray();Check(active.Count(t=>t==0)<=1&&active.Count(t=>t==1)<=2&&controller.ActiveTriangles<=RealmPalaceBudget.MaxTriangles&&active[5]==2,"actual section camera budget");}
+  var dist=new float[6];var priorT=new[]{2,2,2,2,2,2};var chosen=new int[6];var rng=new Random(590);
+  for(int iter=0;iter<10000;iter++){for(int k=0;k<6;k++)dist[k]=(float)rng.NextDouble()*130;RealmPalaceBudget.Choose(dist,priorT,chosen);Check(chosen.Count(t=>t==0)<=1&&chosen.Count(t=>t==1)<=2&&chosen[5]==2&&RealmPalaceBudget.TriangleCount(chosen)<=77128,"bounded camera sequence");Array.Copy(chosen,priorT,6);}
+  Array.Fill(dist,99);Array.Fill(priorT,2);dist[0]=17;RealmPalaceBudget.Choose(dist,priorT,chosen);Check(chosen[0]==0,"near threshold");Array.Copy(chosen,priorT,6);dist[0]=21.8f;RealmPalaceBudget.Choose(dist,priorT,chosen);Check(chosen[0]==0,"four metre near hysteresis");Array.Copy(chosen,priorT,6);dist[0]=22.1f;RealmPalaceBudget.Choose(dist,priorT,chosen);Check(chosen[0]==1,"exit near at quiet threshold");
+  int tested=0,worst=0;for(int code=0;code<243;code++){int rem=code;for(int x=0;x<5;x++){chosen[x]=rem%3;rem/=3;}chosen[5]=2;if(chosen.Count(t=>t==0)>1||chosen.Count(t=>t==1)>2)continue;tested++;worst=Math.Max(worst,RealmPalaceBudget.TriangleCount(chosen));}
+  Check(tested==71&&worst==77128,"exhaustive legal native LOD combinations exact worst budget");
+  Array.Fill(dist,25);Array.Fill(priorT,2);RealmPalaceBudget.Choose(dist,priorT,chosen);
+  long allocationStart=GC.GetAllocatedBytesForCurrentThread();for(int nudge=0;nudge<100000;nudge++){dist[0]=10+nudge%31;RealmPalaceBudget.Choose(dist,priorT,chosen);Array.Copy(chosen,priorT,6);}
+  Check(GC.GetAllocatedBytesForCurrentThread()-allocationStart==0,"no managed allocations in fixed section selection");
+  var missingPalace=new GameObject("Missing final palace section");var savedPalace=Resources.Data["Models/ru_palacecourt_2"];Resources.Data.Remove("Models/ru_palacecourt_2");
+  Check(!RealmEarthPalaceArt.TryBuild(missingPalace.transform,V(-40,0,275),pal)&&!missingPalace.transform.Find(RealmEarthPalaceArt.Name),"atomic failure leaves no hidden partial palace/colliders");Resources.Data["Models/ru_palacecourt_2"]=savedPalace;
+  Check(!RealmEarthPaving.TryGet(pal,out _),"missing original texture fallback");
+  foreach(string key in new[]{"albedo","normal","metal"})Resources.Data[RealmEarthPaving.ResourcePrefix+key]=new Texture2D{width=1024,height=1024,name=key};
+  Check(RealmEarthPaving.TryGet(pal,out var paving)&&RealmEarthPaving.TryGet(pal,out var pavingAgain)&&ReferenceEquals(paving,pavingAgain),"one shared exact paving material");
+  var texScale=paving.GetTextureScale("_BaseMap");Check(Math.Abs(texScale.x*.45f*2.68f-1)<1e-5&&Math.Abs(texScale.y*.45f*3-1)<1e-5,"exact original physical repeat");
+  Check(paving.GetFloat("_Metallic")==0&&paving.GetFloat("_Smoothness")==1&&paving.IsKeywordEnabled("_NORMALMAP")&&paving.IsKeywordEnabled("_METALLICSPECGLOSSMAP"),"original nonmetal normal/roughness actual material");
+  var oldCube=new Mesh{name="Simulated original Unity cube",triangles=12,vertices=new Vector3[24],normals=new Vector3[24],uv=new Vector2[24]};
+  for(int face=0;face<6;face++)for(int corner=0;corner<4;corner++){
+   float a=corner%2==0?-.5f:.5f,cornerV=corner/2==0?-.5f:.5f;int index=face*4+corner;float sign=face%2==0?1:-1;
+   if(face<2){oldCube.vertices[index]=V(a,.5f*sign,cornerV);oldCube.normals[index]=V(0,sign,0);}
+   else if(face<4){oldCube.vertices[index]=V(.5f*sign,a,cornerV);oldCube.normals[index]=V(sign,0,0);}
+   else{oldCube.vertices[index]=V(a,cornerV,.5f*sign);oldCube.normals[index]=V(0,0,sign);}
+  }
+  foreach(var pair in new[]{(-320f,16f),(-40f,12f),(160f,12f),(340f,14f)}){
+   var deck=Geometry.Group("actual bridge host",urban.transform,V(pair.Item1,-.055f,0));deck.transform.localScale=V(pair.Item2,.2f,66);
+   deck.AddComponent<MeshFilter>().sharedMesh=oldCube;deck.AddComponent<MeshRenderer>().sharedMaterial=pal.cobble;var collider=deck.AddComponent<BoxCollider>();
+   Check(RealmEarthPaving.TryApplyBridge(deck,paving),"actual bridge mesh re-UV");var copied=deck.GetComponent<MeshFilter>().sharedMesh;
+   Check(copied!=oldCube&&copied.vertices.SequenceEqual(oldCube.vertices)&&copied.GetIndexCount(0)==oldCube.GetIndexCount(0)&&deck.GetComponent<BoxCollider>()==collider&&ReferenceEquals(deck.GetComponent<Renderer>().sharedMaterial,paving),"same vertices/indices/collider and one material");
+   for(int i=0;i<24;i++){var pt=deck.transform.localPosition+Vector3.Scale(oldCube.vertices[i],deck.transform.localScale);var uvExpected=RealmEarthPaving.BridgeUv(pt,oldCube.normals[i]);Check(Math.Abs(copied.uv[i].x-uvExpected.x)<1e-5&&Math.Abs(copied.uv[i].y-uvExpected.y)<1e-5,"actual top/side world repeat");}
+   Check(RealmEarthPaving.TryApplyBridge(deck,paving)&&ReferenceEquals(deck.GetComponent<MeshFilter>().sharedMesh,copied),"fixed bridge copy shared on remount");
+  }
+  Check(oldCube.uv.All(v=>v.x==0&&v.y==0),"original primitive UV unchanged globally");
+  var ochreFixture=new GameObject("Approved courtyard host");
+  Check(RealmEarthOchreArt.TryBuild(ochreFixture.transform,pal,out var ochre),"one unique residential R1 actual mount");
+  Check(ochre.Kind=="ochre"&&ochre.Lod.GetLODs().Length==3&&Vector3.Distance(ochreFixture.transform.Find(RealmEarthOchreArt.Name).localPosition,RealmEarthOchreArt.Position)<.001f,"real R1 position and LODs");
+  Check(ochre.Lod.GetLODs().Select(l=>l.renderers.Sum(rr=>(long)rr.GetComponent<MeshFilter>().sharedMesh.GetIndexCount(0)/3)).SequenceEqual(new long[]{12340,5568,3868}),"exact source triangle budgets");
+  Check(Occupied(ochreFixture,ochre.SourcePoint(-2,0,.12f))&&Occupied(ochreFixture,ochre.SourcePoint(3.54f,-3.25f,.12f)),"closed house and actually closed gates");
+  Check(Occupied(ochreFixture,ochre.SourcePoint(5.85f,0,.12f))&&Occupied(ochreFixture,ochre.SourcePoint(-1,4.8f,.12f)),"actual courtyard walls");
+  Check(!Occupied(ochreFixture,ochre.SourcePoint(3.54f,-5.7f,.12f))&&!Occupied(ochreFixture,ochre.SourcePoint(3.4f,-1.7f,.13f))&&!Occupied(ochreFixture,ochre.SourcePoint(3.68f,1.65f,.27f)),"clear exterior, open yard and open shed aisle");
+  var missOchre=new GameObject("missing ochre asset fixture");var savedOchre=Resources.Data["Models/ru_ochre_2"];Resources.Data.Remove("Models/ru_ochre_2");
+  Check(!RealmEarthOchreArt.TryBuild(missOchre.transform,pal,out _)&&!missOchre.transform.Find(RealmEarthOchreArt.Name),"missing asset leaves former reserved plot, no hidden collider");Resources.Data["Models/ru_ochre_2"]=savedOchre;
+  var brickFixture=new GameObject("Approved brick merchant host");
+  Check(RealmEarthBrickMerchantArt.TryBuild(brickFixture.transform,pal,out var brickMerchant),"one unique B5 approved merchant residence mount");
+  Check(brickMerchant.Kind=="brickmerchant"&&brickMerchant.Lod.GetLODs().Length==3&&Vector3.Distance(brickFixture.transform.Find(RealmEarthBrickMerchantArt.Name).localPosition,RealmEarthBrickMerchantArt.Position)<.001f,"actual B5 position and 3 LODs");
+  Check(brickMerchant.Lod.GetLODs().Select(l=>l.renderers.Sum(rr=>(long)rr.GetComponent<MeshFilter>().sharedMesh.GetIndexCount(0)/3)).SequenceEqual(new long[]{32742,14646,8962}),"exact actual merchant triangle budgets");
+  Check(brickMerchant.Lod.GetLODs().Select(l=>l.renderers.Length).SequenceEqual(new[]{14,14,11}),"exact actual material groups");
+  Check(Occupied(brickFixture,brickMerchant.SourcePoint(0,0,.49f))&&Occupied(brickFixture,brickMerchant.SourcePoint(0,-4.3f,.49f)),"closed body and opaque display frontage");
+  Check(Occupied(brickFixture,brickMerchant.SourcePoint(-4.12f,-5.12f,.12f))&&Occupied(brickFixture,brickMerchant.SourcePoint(4.12f,-5.12f,.12f))&&Occupied(brickFixture,brickMerchant.SourcePoint(.5f,-4.70f,.12f)),"real storefront display and actual flower pots block capsule");
+  Check(!Occupied(brickFixture,brickMerchant.SourcePoint(0,-5.55f,.12f))&&!Occupied(brickFixture,brickMerchant.SourcePoint(0,-6.5f,0)),"actual front pavement and canopy approach clear");
+  Check(Vector3.Dot((brickMerchant.SourcePoint(0,-1,0)-brickMerchant.SourcePoint(0,0,0)).normalized,V(-1,0,0))>.99f,"front faces west toward existing road");
+  var missBrick=new GameObject("missing brick merchant native fixture");var savedBrick=Resources.Data["Models/ru_brickmerchant_2"];Resources.Data.Remove("Models/ru_brickmerchant_2");
+  Check(!RealmEarthBrickMerchantArt.TryBuild(missBrick.transform,pal,out _)&&!missBrick.transform.Find(RealmEarthBrickMerchantArt.Name),"missing asset leaves former B5 reservation, no hidden collider");Resources.Data["Models/ru_brickmerchant_2"]=savedBrick;
   Console.WriteLine("RUSSIAN HOST "+n+" checks passed: actual mounting C#, simulated imported assets/physics; NOT Unity native editor.");
  }
 }

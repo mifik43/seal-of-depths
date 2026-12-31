@@ -81,6 +81,54 @@ namespace SealUnity
             var renderer=detail.GetComponent<Renderer>();renderer.shadowCastingMode=ShadowCastingMode.Off;
             if(extra){var toggle=detail.AddComponent<RealmDetailDensity>();toggle.Target=renderer;toggle.Refresh();}
         }
+        static Material upperGardenMeadow;
+        // Assign the existing grass texture to the exact original S3 pair of
+        // triangles, not a second plane or material override for other gardens.
+        public static Material UpperGardenMeadow(DemoPalette p){
+            if(upperGardenMeadow)return upperGardenMeadow;
+            var albedo=Resources.Load<Texture2D>("Textures/province_meadow_albedo");
+            var normal=Resources.Load<Texture2D>("Textures/province_meadow_normal");
+            if(!albedo||!normal||!p.uniformBlue||!p.uniformBlue.shader)return p.forest;
+            upperGardenMeadow=new Material(p.uniformBlue.shader){name="Upper garden original meadow grass",enableInstancing=true};
+            upperGardenMeadow.SetTexture("_BaseMap",albedo);upperGardenMeadow.SetColor("_BaseColor",new Color(.83f,.96f,.72f));
+            upperGardenMeadow.SetTexture("_BumpMap",normal);upperGardenMeadow.SetFloat("_BumpScale",.66f);upperGardenMeadow.EnableKeyword("_NORMALMAP");
+            upperGardenMeadow.SetFloat("_Metallic",0);upperGardenMeadow.SetFloat("_Smoothness",.12f);return upperGardenMeadow;
+        }
+        // Reuse the same original meadow blade/petal art in two small
+        // garden planting beds. No horizontal coplanar surface, collider,
+        // harvestable resource or new procedural high-density global cover.
+        public static void UpperGardenFlowers(Transform garden,DemoPalette p){
+            if(!p.natureDetail)return;
+            var random=new System.Random(3871);var draft=new Draft();
+            var low=new Color(.13f,.26f,.13f);var high=new Color(.40f,.59f,.24f);
+            foreach(float centerX in new[]{5f,10f}){
+                for(int i=0;i<36;i++){
+                    // Two irregular soft-edged flower clusters by the existing
+                    // lindens. Same bounded original blade/petal art, no grid.
+                    float phase=i*2.399963f,radius=Mathf.Sqrt((i+.5f)/36f);
+                    float x=centerX+Mathf.Cos(phase)*radius*1.52f+R(random,-.09f,.09f),z=5.5f+Mathf.Sin(phase)*radius*.84f+R(random,-.09f,.09f);
+                    for(int j=0;j<4;j++)draft.Blade(V(x+R(random,-.10f,.10f),.026f,z+R(random,-.10f,.10f)),R(random,.12f,.29f),R(random,.025f,.055f),R(random,0,Mathf.PI*2),low,high);
+                    if(i%3==0){
+                        float h=R(random,.24f,.37f);var flower=i%2==0?new Color(.90f,.54f,.30f):new Color(.95f,.84f,.61f);
+                        var center=V(x,.03f+h,z);draft.Blade(V(x,.03f,z),h,.022f,0,low,high);
+                        for(int petal=0;petal<5;petal++){
+                            float a=petal*Mathf.PI*2/5;Vector3 tip=center+V(Mathf.Cos(a)*.11f,.045f,Mathf.Sin(a)*.11f);
+                            Vector3 edge=V(-Mathf.Sin(a)*.045f,0,Mathf.Cos(a)*.045f);
+                            draft.Triangle(center,tip+edge,tip-edge,flower,flower,1);
+                        }
+                    }
+                }
+            }
+            var flowers=Geometry.MeshObject("Upper garden original batched flowerbeds",garden,Vector3.zero,draft.Make("Upper garden low blade and petal cover"),p.natureDetail);
+            flowers.GetComponent<Renderer>().shadowCastingMode=ShadowCastingMode.Off;
+            if(p.fernPrefab&&p.fernScan){
+                int i=0;foreach(float x in new[]{3.1f,6.9f,8.1f,11.9f}){
+                    var fern=Geometry.Scan("Upper garden original fern "+(++i),p.fernPrefab,garden,V(x,.02f,5.5f),.52f,p.fernScan);
+                    fern.transform.localRotation=Quaternion.Euler(0,37+i*83,0);
+                    foreach(var rr in fern.GetComponentsInChildren<Renderer>(true))rr.shadowCastingMode=ShadowCastingMode.Off;
+                }
+            }
+        }
         public static void Decorate(Transform root,DemoPalette p,int realm,float width,float depth,int seed,bool capital,bool connected=false)
         {
             if(p.natureDetail==null||p.cliffPrefab==null)return;

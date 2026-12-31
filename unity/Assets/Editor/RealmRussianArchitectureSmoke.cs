@@ -213,6 +213,34 @@ namespace SealUnity.Editor
                 Check(Occupied(new Vector3(RealmEarthCapitalLayout.WorldOriginX+23f,.12f,122)),"stale empty-plot position now inside actual hotel");
                 typeof(DemoBootstrap).GetMethod("TryRestorePosition",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(game,new object[]{23f,122f,90f});
                 Check(cc.enabled&&Vector3.Distance(heroFixture.transform.position,spawn)<.001f,"saved location blocked by hotel: existing actual restore keeps safe arrival");
+                RealmEarthUrbanArt.BuildBuildings(restoreRoot.transform,p);Physics.SyncTransforms();
+                foreach(var newSite in new[]{new Vector2(270,268),new Vector2(254,-42)}){
+                    Check(RealmEarthCapitalLayout.SavePosition(newSite.x,newSite.y)&&Occupied(new Vector3(RealmEarthCapitalLayout.WorldOriginX+newSite.x,.12f,newSite.y)),"previously valid site now occupied by actual approved urban architecture");
+                    typeof(DemoBootstrap).GetMethod("TryRestorePosition",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(game,new object[]{newSite.x,newSite.y,90f});
+                    Check(cc.enabled&&Vector3.Distance(heroFixture.transform.position,spawn)<.001f,"new house/shop blocked save location retains safe arrival");
+                }
+                Check(RealmEarthPalaceArt.TryBuild(restoreRoot.transform,new Vector3(-40,0,175),p),"new full palace at actual isolated offset");
+                Physics.SyncTransforms();
+                Check(RealmEarthCapitalLayout.SavePosition(-87.5f,261.25f)&&Occupied(new Vector3(RealmEarthCapitalLayout.WorldOriginX-87.5f,.12f,261.25f)),"old free B1 west wing site now occupied");
+                typeof(DemoBootstrap).GetMethod("TryRestorePosition",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(game,new object[]{-87.5f,261.25f,90f});
+                Check(cc.enabled&&Vector3.Distance(heroFixture.transform.position,spawn)<.001f,"new palace blocked save location retains safe arrival");
+                Check(RealmEarthOchreArt.TryBuild(restoreRoot.transform,p,out _),"actual R1 site at isolated restore offset");
+                Physics.SyncTransforms();
+                Check(RealmEarthCapitalLayout.SavePosition(-380,-168)&&Occupied(new Vector3(RealmEarthCapitalLayout.WorldOriginX-380,.12f,-168)),"old free residential plot now occupied by actual closed body");
+                typeof(DemoBootstrap).GetMethod("TryRestorePosition",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(game,new object[]{-380f,-168f,90f});
+                Check(cc.enabled&&Vector3.Distance(heroFixture.transform.position,spawn)<.001f,"new R1 blocked save retains safe arrival");
+                Check(RealmEarthBrickMerchantArt.TryBuild(restoreRoot.transform,p,out _),"actual B5 site at isolated restore offset");
+                Physics.SyncTransforms();
+                Check(RealmEarthCapitalLayout.SavePosition(372,210)&&Occupied(new Vector3(RealmEarthCapitalLayout.WorldOriginX+372,.12f,210)),"old free B5 site now occupied by actual closed body");
+                typeof(DemoBootstrap).GetMethod("TryRestorePosition",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(game,new object[]{372f,210f,90f});
+                Check(cc.enabled&&Vector3.Distance(heroFixture.transform.position,spawn)<.001f,"new B5 blocked save retains safe arrival");
+                Check(RealmEarthUrbanArt.TryBuildUpperGarden(restoreRoot.transform,p,out _),"actual upper garden fixture at inherited restore offset");
+                Physics.SyncTransforms();
+                Check(RealmEarthCapitalLayout.SavePosition(404,270f)&&Occupied(new Vector3(RealmEarthCapitalLayout.WorldOriginX+404,.12f,270f)),"old free upper garden site now occupied by actual bench");
+                typeof(DemoBootstrap).GetMethod("TryRestorePosition",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(game,new object[]{404f,270f,90f});
+                Check(cc.enabled&&Vector3.Distance(heroFixture.transform.position,spawn)<.001f,"new garden bench blocked save retains safe arrival");
+
+
             }finally{UnityEngine.Object.DestroyImmediate(heroFixture);UnityEngine.Object.DestroyImmediate(gameFixture);UnityEngine.Object.DestroyImmediate(restoreRoot);Physics.SyncTransforms();}
             Debug.Log("Russian architecture native smoke passed: 15 FBXs, 5 actual earth-capital buildings, material/LOD units, real trade gallery and smithy access, unchanged arrival routes.");
         }

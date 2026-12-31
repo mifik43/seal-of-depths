@@ -95,6 +95,19 @@ namespace SealUnity.Editor
                 int max=ui?128:assetPath.StartsWith("Assets/Resources/Textures/ru_albedo_",StringComparison.Ordinal)?512:assetPath.EndsWith("sky_day.png")?2048:1024;
                 if(importer.maxTextureSize!=max){importer.maxTextureSize=max;changed=true;}
                 if(importer.textureCompression!=TextureImporterCompression.CompressedHQ){importer.textureCompression=TextureImporterCompression.CompressedHQ;changed=true;}
+                if(assetPath=="Assets/Resources/Textures/earth_imperial_paving_albedo.png"||
+                   assetPath=="Assets/Resources/Textures/earth_imperial_paving_normal.png"||
+                   assetPath=="Assets/Resources/Textures/earth_imperial_paving_metal.png"){
+                    if(data&&importer.alphaSource!=TextureImporterAlphaSource.FromInput){importer.alphaSource=TextureImporterAlphaSource.FromInput;changed=true;}
+                    if(importer.alphaIsTransparency){importer.alphaIsTransparency=false;changed=true;}
+                    var android=importer.GetPlatformTextureSettings("Android");
+                    if(!android.overridden||android.maxTextureSize!=1024||android.format!=TextureImporterFormat.ASTC_6x6||android.allowsAlphaSplitting){
+                        android.name="Android";android.overridden=true;android.maxTextureSize=1024;android.format=TextureImporterFormat.ASTC_6x6;
+                        android.textureCompression=TextureImporterCompression.CompressedHQ;android.allowsAlphaSplitting=false;
+                        importer.SetPlatformTextureSettings(android);changed=true;
+                    }
+                }
+
                 if(changed){
                     AssetDatabase.WriteImportSettingsIfDirty(assetPath);
                     AssetDatabase.ImportAsset(assetPath, ImportAssetOptions.ForceUpdate | ImportAssetOptions.ForceSynchronousImport);

@@ -37,6 +37,7 @@ namespace SealUnity
         }
         public static void Build(Transform capital,DemoPalette p){
             var root=Geometry.Group(PlanRoot,capital,Vector3.zero).transform;
+            RealmEarthPaving.TryGet(p,out var imperialPaving);
             // No full-width old terrain/collision plane through the new river.
             // Separate banks and true shallow sloped riverbed, matching the
             // pure layout Floor() query. Water is render only.
@@ -51,7 +52,8 @@ namespace SealUnity
             Geometry.MeshObject("Zlatitsa water surface (noncolliding)",root,V(0,RealmEarthCapitalLayout.WaterSurface,0),
                 Geometry.Terrain(width,half*2-1.0f,9,5,(x,z)=>0,.09f),p.waterSurface?p.waterSurface:p.windowBlue);
             foreach(var bridge in RealmEarthCapitalLayout.Bridges){
-                Geometry.Box("Walkable bridge deck",root,V(bridge.X,RealmEarthCapitalLayout.BridgeTop-.10f,0),V(bridge.Width,.20f,66),p.cobble,true);
+                var deck=Geometry.Box("Walkable bridge deck",root,V(bridge.X,RealmEarthCapitalLayout.BridgeTop-.10f,0),V(bridge.Width,.20f,66),p.cobble,true);
+                RealmEarthPaving.TryApplyBridge(deck,imperialPaving);
                 foreach(int side in new[]{-1,1}){
                     Geometry.Box("Solid bridge parapet",root,V(bridge.X+side*(bridge.Width*.5f-.19f),.54f,0),V(.38f,1.0f,44),p.wall,true);
                     Geometry.Box("Bridge pillar",root,V(bridge.X+side*bridge.Width*.30f,-.41f,0),V(1.0f,.65f,3.8f),p.wall);
@@ -95,19 +97,22 @@ namespace SealUnity
             foreach(int side in new[]{-1,1})Collision(root,"Outside capital safety boundary",V(side*RealmEarthCapitalLayout.OuterHalfX,19,mid),V(1,42,north-south));
             Collision(root,"North edge safety boundary",V(0,19,north-.3f),V(width,42,1));
             Collision(root,"South edge safety boundary",V(0,19,south+.3f),V(width,42,1));
+            // One atomic original palace; missing any section leaves the
+            // prior palace and B1 reservation outline intact.
+            bool palaceBuilt=RealmEarthPalaceArt.TryBuild(capital,Plot("Б1"),p);
             // Three shared flat batches, no thousands of primitive tiles.
-            var streets=new FlatDraft();foreach(var patch in RealmEarthCapitalLayout.StreetSurface())streets.Rect(patch.X,patch.Z,patch.Width,patch.Depth,.022f);streets.Attach("Approved imperial street network",root,p.trail?p.trail:p.cobble);
-            var plaza=new FlatDraft();var pads=new FlatDraft();var garden=new FlatDraft();var outlines=new FlatDraft();
+            var streets=new FlatDraft();foreach(var patch in RealmEarthCapitalLayout.StreetSurface())streets.Rect(patch.X,patch.Z,patch.Width,patch.Depth,.022f);streets.Attach("Approved imperial street network",root,imperialPaving?imperialPaving:(p.trail?p.trail:p.cobble));
+            var plaza=new FlatDraft();var pads=new FlatDraft();var garden=new FlatDraft();var upperGardenBed=new FlatDraft();var outlines=new FlatDraft();
             foreach(var plot in RealmEarthCapitalLayout.Plots){
                 switch(plot.Kind){
                     case "plaza":case "market":plaza.Rect(plot.X,plot.Z,plot.Width,plot.Depth,.034f);break;
                     case "portal":case "landing":pads.Rect(plot.X,plot.Z,plot.Width,plot.Depth,.033f);outlines.Outline(plot,.046f);break;
-                    case "garden":garden.Rect(plot.X,plot.Z,plot.Width,plot.Depth,.012f);break;
+                    case "garden":(plot.Id=="САД-3"?upperGardenBed:garden).Rect(plot.X,plot.Z,plot.Width,plot.Depth,.012f);break;
                     case "dock":if(plot.Id!="МД-В"&&!plot.Id.StartsWith("Причал",StringComparison.Ordinal))outlines.Outline(plot,.041f);break;
-                    case "existing":case "new":case "reserve":case "residential":case "stall":outlines.Outline(plot,.041f);break;
+                    case "existing":case "new":case "reserve":case "residential":case "stall":if(!palaceBuilt||plot.Id!="Б1")outlines.Outline(plot,.041f);break;
                 }
             }
-            plaza.Attach("Two plazas and open trade rows",root,p.cobble);pads.Attach("Portal and landing foundations",root,p.plaster);garden.Attach("Approved garden beds",root,p.forest);outlines.Attach("Reserved plots awaiting authored structures",root,p.wall);
+            plaza.Attach("Two plazas and open trade rows",root,imperialPaving?imperialPaving:p.cobble);pads.Attach("Portal and landing foundations",root,p.plaster);garden.Attach("Approved garden beds",root,p.forest);upperGardenBed.Attach("Upper garden original surface",root,RealmEnvironmentArt.UpperGardenMeadow(p));outlines.Attach("Reserved plots awaiting authored structures",root,p.wall);
             // Planned civic sites are flat visual reservation pads, never
             // functional wells, defenses, new NPCs or collision barriers.
             foreach(var mark in RealmEarthCapitalLayout.PlannedMarkers){
@@ -124,7 +129,7 @@ namespace SealUnity
             Geometry.Box("Rift plaza foundation rail",root,V(rift.X+rift.Width*.5f,.58f,rift.Z),V(.48f,1.16f,rift.Depth),p.wall,true);
             foreach(int side in new[]{-1,1})Geometry.Box("Rift plaza foundation rail",root,V(rift.X-rift.Width*.5f,.58f,rift.Z+side*10),V(.48f,1.16f,12),p.wall,true);
             // Reuse distinct imported assets WITHOUT enlarging doorways.
-            ImperialArchitecture.Palace(capital,Plot("Б1"),p,p.imperialTeal,p.roofTeal);
+            if(!palaceBuilt)ImperialArchitecture.Palace(capital,Plot("Б1"),p,p.imperialTeal,p.roofTeal);
             if(RealmRussianArchitecture.TryBuildCapital(capital,p,out var buildings)){
                 buildings[0].Root.transform.localPosition=Plot("Б3");
                 buildings[1].Root.transform.localPosition=Plot("Б9");
@@ -139,7 +144,11 @@ namespace SealUnity
             if(RealmRussianArchitecture.TryBuildHotel(capital,p,out var hotel))hotel.Root.transform.localPosition=Plot("Б6");
             foreach(string k in new[]{"К1","К2","К3"})ImperialArt.Belfry(capital,Plot(k),p);
             RealmWorldArt.Fountain(capital,V(-43,0,181),p,p.wall,p.roofTeal);
-            RealmWorldArt.Fountain(capital,V(-125,0,-120),p,p.wall,p.roofTeal);
+            RealmEarthUrbanArt.BuildBuildings(capital,p);
+            RealmEarthOchreArt.TryBuild(capital,p,out _);
+            RealmEarthBrickMerchantArt.TryBuild(capital,p,out _);
+            if(!RealmEarthUrbanArt.TryBuildSouthPark(capital,p))RealmWorldArt.Fountain(capital,V(-125,0,-120),p,p.wall,p.roofTeal);
+            if(RealmEarthUrbanArt.TryBuildUpperGarden(capital,p,out var upperGarden))RealmEnvironmentArt.UpperGardenFlowers(upperGarden,p);
             // Real shared vegetation only within garden sites, never near flight
             // approach, road centre or future capital portal pads.
             int seed=93;foreach(var plot in RealmEarthCapitalLayout.Plots)if(plot.Kind=="garden"&&plot.Id.StartsWith("С",StringComparison.Ordinal)){

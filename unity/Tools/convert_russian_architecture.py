@@ -9,8 +9,8 @@ from mathutils import Vector
 ROOT=Path(__file__).resolve().parents[1]
 SRC=ROOT/'SourceAssets/RussianArchitecture'
 OUT=ROOT/'Assets/Resources/Models';TEX=ROOT/'Assets/Resources/Textures'
-KINDS=('house','market','smithy','mansion','hotel')
-EXPECTED={'house':(59465,19572,4864),'market':(26980,9348,8460),'smithy':(25426,4170,2590),'mansion':(53988,19816,8692),'hotel':(51128,19532,8512)}
+KINDS=('house','market','smithy','mansion','hotel','house2','shop','fountain','bench','lamp','palacecentral','palacewestconnector','palaceeastconnector','palacewestwing','palaceeastwing','palacecourt','ochre','brickmerchant')
+EXPECTED={'house':(59465,19572,4864),'market':(26980,9348,8460),'smithy':(25426,4170,2590),'mansion':(53988,19816,8692),'hotel':(51128,19532,8512),'house2':(46862,12918,6934),'shop':(48412,17580,4408),'fountain':(12114,7586,4678),'bench':(5804,2384,880),'lamp':(4424,2572,1032),'palacecentral':(27364,8684,3616),'palacewestconnector':(40548,13440,3420),'palaceeastconnector':(40548,13440,3420),'palacewestwing':(42632,14008,3732),'palaceeastwing':(42632,14008,3732),'palacecourt':(12,12,12),'ochre':(12340,5568,3868),'brickmerchant':(32742,14646,8962)}
 DOC={}
 def sha(b):return hashlib.sha256(b).hexdigest()
 def canonical(s):
@@ -22,7 +22,7 @@ def glb(path):
 def materials(kind,path):
  j,b,h=glb(path);result={}
  for mat in j['materials']:
-  key=kind+'_'+canonical(mat['name']);p=mat.get('pbrMetallicRoughness',{});tex=''
+  key=('palace' if kind.startswith('palace') else kind)+'_'+canonical(mat['name']);p=mat.get('pbrMetallicRoughness',{});tex=''
   ref=p.get('baseColorTexture')
   if ref:
    image=j['images'][j['textures'][ref['index']]['source']];assert image['mimeType']=='image/png'
@@ -34,6 +34,9 @@ def materials(kind,path):
   c=p.get('baseColorFactor',[1,1,1,1]);em=mat.get('emissiveFactor',[0,0,0]);strength=mat.get('extensions',{}).get('KHR_materials_emissive_strength',{}).get('emissiveStrength',1)
   d=dict(key=key,texture=tex,color=c[:3],roughness=float(p.get('roughnessFactor',1)),metallic=float(p.get('metallicFactor',1)),emission=em,emissionStrength=float(strength),doubleSided=bool(mat.get('doubleSided',False)))
   assert all(math.isfinite(x) for x in d['color']+d['emission']+[d['roughness'],d['metallic'],d['emissionStrength']])
+  if mat.get('alphaMode','OPAQUE')=='BLEND':
+   assert 0 < c[3] < 1 and math.isfinite(c[3]);d['transparent']=True;d['opacity']=c[3]
+  else:assert mat.get('alphaMode','OPAQUE')=='OPAQUE' and c[3]==1
   old=DOC.get(key)
   if old is not None and old!=d:
    # The rebuilt lower LOD maps can be equivalently encoded but pixel bytes
@@ -41,6 +44,7 @@ def materials(kind,path):
    # glTF factors must be identical across tiers.
    compare=lambda m:{k:v for k,v in m.items() if k!='texture'}
    assert compare(old)==compare(d),(key,old,d)
+   if kind.startswith('palace'): assert old==d,(key,'palace shared material/map must be byte-identical')
   else:DOC[key]=d
   result[canonical(mat['name'])]=key
  return result,h
@@ -98,4 +102,4 @@ if __name__=='__main__':
  OUT.mkdir(parents=True,exist_ok=True);TEX.mkdir(parents=True,exist_ok=True)
  levels=[convert(k,l) for k in KINDS for l in range(3)]
  (OUT/'ru_building_materials.json').write_text(json.dumps({'materials':list(DOC.values()),'levels':levels},indent=2)+'\n')
- print('RUSSIAN ARCHITECTURE: all fifteen native FBX round-trips verified',flush=True)
+ print(f'RUSSIAN ARCHITECTURE: all {len(levels)} native FBX round-trips verified',flush=True)

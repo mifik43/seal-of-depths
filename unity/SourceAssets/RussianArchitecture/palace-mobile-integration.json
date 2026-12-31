@@ -1,0 +1,1294 @@
+{
+  "name": "Zlatovenets Palace 120×80 m — mobile derivative of approved palace01 v2",
+  "units": "metres, no automatic fit-to-width / height scaling",
+  "status": "standalone validated GLB asset package only; no native Unity import or Android performance test, no Git/scene edits",
+  "source_master_sha256": "c5eb84f4ed5654d91c97b240ea5568b1279e16abf5e4bd5b3afdb65e2065f47d",
+  "source_near_glb_sha256": "3e4bed5810324add3b15565bd85e3d9d34fe5a17d3db530c53d0e87935567d7e",
+  "whole_palace_axes": {
+    "Blender": "X east-west, Y horizontal (front = -Y), Z vertical",
+    "glTF": "X same, Y vertical, Z = -Blender Y; entrance faces +Z. This is right-handed glTF data; after Blender->FBX->Unity use exact converter axis policy and verify marker positions once, no extra unverified sign flip.",
+    "placement": "all GLBs local ground pivot, translation from rows pivot_blender or pivot_gltf; one common master root transform. No per-section independent width normalization. All sections yaw0 relative to common root; no scaling."
+  },
+  "sections": [
+    {
+      "section": "central",
+      "tier": 0,
+      "file": "palace_central_lod0.glb",
+      "sha256": "3eb62ab991b01534166bae1e07cda8474681f673a4a7a75e8280d8e25177ade5",
+      "bytes": 2526816,
+      "tris": 27364,
+      "materials": [
+        "base",
+        "azure",
+        "dark",
+        "glass",
+        "ivory",
+        "wood",
+        "gold",
+        "roof",
+        "banner"
+      ],
+      "local_bounds_blender": [
+        [
+          -15.574999809265137,
+          -20.1299991607666,
+          0.0
+        ],
+        [
+          15.574999809265137,
+          16.543500900268555,
+          28.75
+        ]
+      ],
+      "pivot_blender": [
+        0,
+        23.6,
+        0
+      ],
+      "pivot_gltf": [
+        0,
+        0,
+        -23.6
+      ]
+    },
+    {
+      "section": "west_connector",
+      "tier": 0,
+      "file": "palace_west_connector_lod0.glb",
+      "sha256": "833ab37b4429d0ad1149a1aee593b939e2ebba3846298c9fa818fadb29e73279",
+      "bytes": 3349112,
+      "tris": 40548,
+      "materials": [
+        "base",
+        "azure",
+        "dark",
+        "glass",
+        "ivory",
+        "wood",
+        "gold",
+        "roof"
+      ],
+      "local_bounds_blender": [
+        [
+          -23.018455505371094,
+          -14.768455505371094,
+          0.0
+        ],
+        [
+          22.54754066467285,
+          14.768455505371094,
+          30.514999389648438
+        ]
+      ],
+      "pivot_blender": [
+        -37,
+        25.25,
+        0
+      ],
+      "pivot_gltf": [
+        -37,
+        0,
+        -25.25
+      ]
+    },
+    {
+      "section": "east_connector",
+      "tier": 0,
+      "file": "palace_east_connector_lod0.glb",
+      "sha256": "23ac95b23c7541837f5b0ff6fb0208aa5b1df4246286e90681d54d888a6155e9",
+      "bytes": 3349144,
+      "tris": 40548,
+      "materials": [
+        "base",
+        "azure",
+        "dark",
+        "glass",
+        "ivory",
+        "wood",
+        "gold",
+        "roof"
+      ],
+      "local_bounds_blender": [
+        [
+          -22.54754066467285,
+          -14.768455505371094,
+          0.0
+        ],
+        [
+          23.018455505371094,
+          14.768455505371094,
+          30.514999389648438
+        ]
+      ],
+      "pivot_blender": [
+        37,
+        25.25,
+        0
+      ],
+      "pivot_gltf": [
+        37,
+        0,
+        -25.25
+      ]
+    },
+    {
+      "section": "west_wing",
+      "tier": 0,
+      "file": "palace_west_wing_lod0.glb",
+      "sha256": "54cdd1f7480c34f8555c4caf1338b653ff1242181496603ce515238c35cb4cf1",
+      "bytes": 3446944,
+      "tris": 42632,
+      "materials": [
+        "base",
+        "azure",
+        "dark",
+        "glass",
+        "ivory",
+        "wood",
+        "gold",
+        "roof"
+      ],
+      "local_bounds_blender": [
+        [
+          -12.518455505371094,
+          -26.268455505371094,
+          0.0
+        ],
+        [
+          12.518455505371094,
+          25.776142120361328,
+          30.514999389648438
+        ]
+      ],
+      "pivot_blender": [
+        -47.5,
+        -13.75,
+        0
+      ],
+      "pivot_gltf": [
+        -47.5,
+        0,
+        13.75
+      ]
+    },
+    {
+      "section": "east_wing",
+      "tier": 0,
+      "file": "palace_east_wing_lod0.glb",
+      "sha256": "600bcc2a99ac7a3b2bfa833000c10e55567a12fb52757da44669cd9ee24b431a",
+      "bytes": 3446944,
+      "tris": 42632,
+      "materials": [
+        "base",
+        "azure",
+        "dark",
+        "glass",
+        "ivory",
+        "wood",
+        "gold",
+        "roof"
+      ],
+      "local_bounds_blender": [
+        [
+          -12.518455505371094,
+          -26.268455505371094,
+          0.0
+        ],
+        [
+          12.518455505371094,
+          25.776142120361328,
+          30.514999389648438
+        ]
+      ],
+      "pivot_blender": [
+        47.5,
+        -13.75,
+        0
+      ],
+      "pivot_gltf": [
+        47.5,
+        0,
+        13.75
+      ]
+    },
+    {
+      "section": "court",
+      "tier": 0,
+      "file": "palace_court_lod0.glb",
+      "sha256": "04881cf34c4031ee81206551c0d9cedfa6afdbc07041e31de366cefb93142307",
+      "bytes": 282924,
+      "tris": 12,
+      "materials": [
+        "paving"
+      ],
+      "local_bounds_blender": [
+        [
+          -60.0,
+          -40.0,
+          0.0
+        ],
+        [
+          60.0,
+          40.0,
+          0.20000000298023224
+        ]
+      ],
+      "pivot_blender": [
+        0,
+        0,
+        0
+      ],
+      "pivot_gltf": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "section": "central",
+      "tier": 1,
+      "file": "palace_central_lod1.glb",
+      "sha256": "58546c6e9d915826799250a810b9ec5f946594a7cd6715a8ddf08efb4c83e0eb",
+      "bytes": 1723508,
+      "tris": 8684,
+      "materials": [
+        "base",
+        "azure",
+        "ivory",
+        "glass",
+        "wood",
+        "gold",
+        "roof",
+        "banner"
+      ],
+      "local_bounds_blender": [
+        [
+          -15.574999809265137,
+          -20.1299991607666,
+          0.0
+        ],
+        [
+          15.574999809265137,
+          16.543500900268555,
+          28.75
+        ]
+      ],
+      "pivot_blender": [
+        0,
+        23.6,
+        0
+      ],
+      "pivot_gltf": [
+        0,
+        0,
+        -23.6
+      ]
+    },
+    {
+      "section": "west_connector",
+      "tier": 1,
+      "file": "palace_west_connector_lod1.glb",
+      "sha256": "9b652e57ff0e13e75899cf31f6acbf84202f3261884107900cfc3e96935fdc6f",
+      "bytes": 2012388,
+      "tris": 13440,
+      "materials": [
+        "base",
+        "azure",
+        "ivory",
+        "glass",
+        "wood",
+        "gold",
+        "roof"
+      ],
+      "local_bounds_blender": [
+        [
+          -23.01300048828125,
+          -14.76300048828125,
+          0.0
+        ],
+        [
+          22.54754066467285,
+          14.76300048828125,
+          30.514999389648438
+        ]
+      ],
+      "pivot_blender": [
+        -37,
+        25.25,
+        0
+      ],
+      "pivot_gltf": [
+        -37,
+        0,
+        -25.25
+      ]
+    },
+    {
+      "section": "east_connector",
+      "tier": 1,
+      "file": "palace_east_connector_lod1.glb",
+      "sha256": "ab9db0fa82301675dcddcca65268955fd8e6371d5b105b4fad94f65d9c763292",
+      "bytes": 2012260,
+      "tris": 13440,
+      "materials": [
+        "base",
+        "azure",
+        "ivory",
+        "glass",
+        "wood",
+        "gold",
+        "roof"
+      ],
+      "local_bounds_blender": [
+        [
+          -22.54754066467285,
+          -14.76300048828125,
+          0.0
+        ],
+        [
+          23.01300048828125,
+          14.76300048828125,
+          30.514999389648438
+        ]
+      ],
+      "pivot_blender": [
+        37,
+        25.25,
+        0
+      ],
+      "pivot_gltf": [
+        37,
+        0,
+        -25.25
+      ]
+    },
+    {
+      "section": "west_wing",
+      "tier": 1,
+      "file": "palace_west_wing_lod1.glb",
+      "sha256": "f6a0e00ea904f54a6bf1c28245a9ebdf35bcd0a5d17c30d13bf722f7c1127a68",
+      "bytes": 2043200,
+      "tris": 14008,
+      "materials": [
+        "base",
+        "azure",
+        "ivory",
+        "glass",
+        "wood",
+        "gold",
+        "roof"
+      ],
+      "local_bounds_blender": [
+        [
+          -12.51300048828125,
+          -26.26300048828125,
+          0.0
+        ],
+        [
+          12.51300048828125,
+          25.776142120361328,
+          30.514999389648438
+        ]
+      ],
+      "pivot_blender": [
+        -47.5,
+        -13.75,
+        0
+      ],
+      "pivot_gltf": [
+        -47.5,
+        0,
+        13.75
+      ]
+    },
+    {
+      "section": "east_wing",
+      "tier": 1,
+      "file": "palace_east_wing_lod1.glb",
+      "sha256": "aaf3200db916e2c887a57fe718b7220a26c04fd8bf6a014655a7afc5c74e7179",
+      "bytes": 2043200,
+      "tris": 14008,
+      "materials": [
+        "base",
+        "azure",
+        "ivory",
+        "glass",
+        "wood",
+        "gold",
+        "roof"
+      ],
+      "local_bounds_blender": [
+        [
+          -12.51300048828125,
+          -26.26300048828125,
+          0.0
+        ],
+        [
+          12.51300048828125,
+          25.776142120361328,
+          30.514999389648438
+        ]
+      ],
+      "pivot_blender": [
+        47.5,
+        -13.75,
+        0
+      ],
+      "pivot_gltf": [
+        47.5,
+        0,
+        13.75
+      ]
+    },
+    {
+      "section": "court",
+      "tier": 1,
+      "file": "palace_court_lod1.glb",
+      "sha256": "04881cf34c4031ee81206551c0d9cedfa6afdbc07041e31de366cefb93142307",
+      "bytes": 282924,
+      "tris": 12,
+      "materials": [
+        "paving"
+      ],
+      "local_bounds_blender": [
+        [
+          -60.0,
+          -40.0,
+          0.0
+        ],
+        [
+          60.0,
+          40.0,
+          0.20000000298023224
+        ]
+      ],
+      "pivot_blender": [
+        0,
+        0,
+        0
+      ],
+      "pivot_gltf": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "section": "central",
+      "tier": 2,
+      "file": "palace_central_lod2.glb",
+      "sha256": "8f96b3d2414f697c418b4bacfaa7e495ec6fbbdb1718c08db98125303fd43b3e",
+      "bytes": 1573588,
+      "tris": 3616,
+      "materials": [
+        "base",
+        "far_facade",
+        "ivory",
+        "gold",
+        "wood",
+        "roof",
+        "azure",
+        "banner"
+      ],
+      "local_bounds_blender": [
+        [
+          -15.574999809265137,
+          -20.1299991607666,
+          0.0
+        ],
+        [
+          15.574999809265137,
+          16.543500900268555,
+          28.75
+        ]
+      ],
+      "pivot_blender": [
+        0,
+        23.6,
+        0
+      ],
+      "pivot_gltf": [
+        0,
+        0,
+        -23.6
+      ]
+    },
+    {
+      "section": "west_connector",
+      "tier": 2,
+      "file": "palace_west_connector_lod2.glb",
+      "sha256": "877a8ee293cc093d9ba87fdc43906dd65058985f8ce57393e60cd4e80c7fdff3",
+      "bytes": 1481036,
+      "tris": 3420,
+      "materials": [
+        "base",
+        "far_facade",
+        "ivory",
+        "gold",
+        "roof",
+        "azure",
+        "glass"
+      ],
+      "local_bounds_blender": [
+        [
+          -23.01300048828125,
+          -14.76300048828125,
+          0.0
+        ],
+        [
+          22.54754066467285,
+          14.76300048828125,
+          30.514999389648438
+        ]
+      ],
+      "pivot_blender": [
+        -37,
+        25.25,
+        0
+      ],
+      "pivot_gltf": [
+        -37,
+        0,
+        -25.25
+      ]
+    },
+    {
+      "section": "east_connector",
+      "tier": 2,
+      "file": "palace_east_connector_lod2.glb",
+      "sha256": "02a5c7d2f04d8e01427c7e4667832ee5b314723614bb9b2853d17e4839efc532",
+      "bytes": 1480904,
+      "tris": 3420,
+      "materials": [
+        "base",
+        "far_facade",
+        "ivory",
+        "gold",
+        "roof",
+        "azure",
+        "glass"
+      ],
+      "local_bounds_blender": [
+        [
+          -22.54754066467285,
+          -14.76300048828125,
+          0.0
+        ],
+        [
+          23.01300048828125,
+          14.76300048828125,
+          30.514999389648438
+        ]
+      ],
+      "pivot_blender": [
+        37,
+        25.25,
+        0
+      ],
+      "pivot_gltf": [
+        37,
+        0,
+        -25.25
+      ]
+    },
+    {
+      "section": "west_wing",
+      "tier": 2,
+      "file": "palace_west_wing_lod2.glb",
+      "sha256": "020d7be5b189d5d90901f193d56c07ecab58504270a114d3a5dd0e9117ea6733",
+      "bytes": 1501564,
+      "tris": 3732,
+      "materials": [
+        "base",
+        "far_facade",
+        "ivory",
+        "gold",
+        "roof",
+        "azure",
+        "glass"
+      ],
+      "local_bounds_blender": [
+        [
+          -12.51300048828125,
+          -26.26300048828125,
+          0.0
+        ],
+        [
+          12.51300048828125,
+          25.776142120361328,
+          30.514999389648438
+        ]
+      ],
+      "pivot_blender": [
+        -47.5,
+        -13.75,
+        0
+      ],
+      "pivot_gltf": [
+        -47.5,
+        0,
+        13.75
+      ]
+    },
+    {
+      "section": "east_wing",
+      "tier": 2,
+      "file": "palace_east_wing_lod2.glb",
+      "sha256": "f525515f1a1ed6c5cc22c950f541e9381850924b985017a3012b7f624595fe5c",
+      "bytes": 1501564,
+      "tris": 3732,
+      "materials": [
+        "base",
+        "far_facade",
+        "ivory",
+        "gold",
+        "roof",
+        "azure",
+        "glass"
+      ],
+      "local_bounds_blender": [
+        [
+          -12.51300048828125,
+          -26.26300048828125,
+          0.0
+        ],
+        [
+          12.51300048828125,
+          25.776142120361328,
+          30.514999389648438
+        ]
+      ],
+      "pivot_blender": [
+        47.5,
+        -13.75,
+        0
+      ],
+      "pivot_gltf": [
+        47.5,
+        0,
+        13.75
+      ]
+    },
+    {
+      "section": "court",
+      "tier": 2,
+      "file": "palace_court_lod2.glb",
+      "sha256": "04881cf34c4031ee81206551c0d9cedfa6afdbc07041e31de366cefb93142307",
+      "bytes": 282924,
+      "tris": 12,
+      "materials": [
+        "paving"
+      ],
+      "local_bounds_blender": [
+        [
+          -60.0,
+          -40.0,
+          0.0
+        ],
+        [
+          60.0,
+          40.0,
+          0.20000000298023224
+        ]
+      ],
+      "pivot_blender": [
+        0,
+        0,
+        0
+      ],
+      "pivot_gltf": [
+        0,
+        0,
+        0
+      ]
+    }
+  ],
+  "totals": [
+    {
+      "LOD": 0,
+      "triangles": 193736,
+      "largest_section_triangles": 42632,
+      "materials_total_instances_before_sharing": 42,
+      "world_bounds_blender": [
+        [
+          -60.018455505371094,
+          -40.018455505371094,
+          0.0
+        ],
+        [
+          60.018455505371094,
+          40.143500900268556,
+          30.514999389648438
+        ]
+      ]
+    },
+    {
+      "LOD": 1,
+      "triangles": 63592,
+      "largest_section_triangles": 14008,
+      "materials_total_instances_before_sharing": 37,
+      "world_bounds_blender": [
+        [
+          -60.01300048828125,
+          -40.01300048828125,
+          0.0
+        ],
+        [
+          60.01300048828125,
+          40.143500900268556,
+          30.514999389648438
+        ]
+      ]
+    },
+    {
+      "LOD": 2,
+      "triangles": 17932,
+      "largest_section_triangles": 3732,
+      "materials_total_instances_before_sharing": 37,
+      "world_bounds_blender": [
+        [
+          -60.01300048828125,
+          -40.01300048828125,
+          0.0
+        ],
+        [
+          60.01300048828125,
+          40.143500900268556,
+          30.514999389648438
+        ]
+      ]
+    }
+  ],
+  "body_shells_design": {
+    "central": {
+      "body_world_blender_center": [
+        0.0,
+        23.6,
+        9.645
+      ],
+      "body_world_blender_dimensions": [
+        30,
+        30.8,
+        19.29
+      ],
+      "body_world_gltf_center": [
+        0.0,
+        9.645,
+        -23.6
+      ],
+      "body_gltf_dimensions": [
+        30,
+        19.29,
+        30.8
+      ],
+      "roof_simplified_convex_rings_world_blender": [
+        {
+          "center_xy": [
+            0.0,
+            23.6
+          ],
+          "size_xy": [
+            31,
+            31.8
+          ],
+          "height": 19.29
+        },
+        {
+          "center_xy": [
+            0.0,
+            23.6
+          ],
+          "size_xy": [
+            25.73,
+            21.942
+          ],
+          "height": 23.25
+        },
+        {
+          "center_xy": [
+            0.0,
+            23.6
+          ],
+          "size_xy": [
+            22.32,
+            16.218
+          ],
+          "height": 25.29
+        }
+      ],
+      "note": "Proposal only: solid box body exterior, convex roof optional for flight; verify native colliders, avoid mesh colliders for all ornate surfaces. Body has no interior, no real door. Do not mount colliders on LOD children."
+    },
+    "west_connector": {
+      "body_world_blender_center": [
+        -37.0,
+        25.25,
+        9.645
+      ],
+      "body_world_blender_dimensions": [
+        44,
+        27.5,
+        19.29
+      ],
+      "body_world_gltf_center": [
+        -37.0,
+        9.645,
+        -25.25
+      ],
+      "body_gltf_dimensions": [
+        44,
+        19.29,
+        27.5
+      ],
+      "roof_simplified_convex_rings_world_blender": [
+        {
+          "center_xy": [
+            -37.0,
+            25.25
+          ],
+          "size_xy": [
+            45,
+            28.5
+          ],
+          "height": 19.29
+        },
+        {
+          "center_xy": [
+            -37.0,
+            25.25
+          ],
+          "size_xy": [
+            37.35,
+            19.665
+          ],
+          "height": 22.358999999999998
+        },
+        {
+          "center_xy": [
+            -37.0,
+            25.25
+          ],
+          "size_xy": [
+            32.4,
+            14.535
+          ],
+          "height": 23.939999999999998
+        }
+      ],
+      "note": "Proposal only: solid box body exterior, convex roof optional for flight; verify native colliders, avoid mesh colliders for all ornate surfaces. Body has no interior, no real door. Do not mount colliders on LOD children."
+    },
+    "east_connector": {
+      "body_world_blender_center": [
+        37.0,
+        25.25,
+        9.645
+      ],
+      "body_world_blender_dimensions": [
+        44,
+        27.5,
+        19.29
+      ],
+      "body_world_gltf_center": [
+        37.0,
+        9.645,
+        -25.25
+      ],
+      "body_gltf_dimensions": [
+        44,
+        19.29,
+        27.5
+      ],
+      "roof_simplified_convex_rings_world_blender": [
+        {
+          "center_xy": [
+            37.0,
+            25.25
+          ],
+          "size_xy": [
+            45,
+            28.5
+          ],
+          "height": 19.29
+        },
+        {
+          "center_xy": [
+            37.0,
+            25.25
+          ],
+          "size_xy": [
+            37.35,
+            19.665
+          ],
+          "height": 22.358999999999998
+        },
+        {
+          "center_xy": [
+            37.0,
+            25.25
+          ],
+          "size_xy": [
+            32.4,
+            14.535
+          ],
+          "height": 23.939999999999998
+        }
+      ],
+      "note": "Proposal only: solid box body exterior, convex roof optional for flight; verify native colliders, avoid mesh colliders for all ornate surfaces. Body has no interior, no real door. Do not mount colliders on LOD children."
+    },
+    "west_wing": {
+      "body_world_blender_center": [
+        -47.5,
+        -13.75,
+        9.645
+      ],
+      "body_world_blender_dimensions": [
+        23,
+        50.5,
+        19.29
+      ],
+      "body_world_gltf_center": [
+        -47.5,
+        9.645,
+        13.75
+      ],
+      "body_gltf_dimensions": [
+        23,
+        19.29,
+        50.5
+      ],
+      "roof_simplified_convex_rings_world_blender": [
+        {
+          "center_xy": [
+            -47.5,
+            -13.75
+          ],
+          "size_xy": [
+            24,
+            51.5
+          ],
+          "height": 19.29
+        },
+        {
+          "center_xy": [
+            -47.5,
+            -13.75
+          ],
+          "size_xy": [
+            19.919999999999998,
+            35.535
+          ],
+          "height": 22.358999999999998
+        },
+        {
+          "center_xy": [
+            -47.5,
+            -13.75
+          ],
+          "size_xy": [
+            17.28,
+            26.265
+          ],
+          "height": 23.939999999999998
+        }
+      ],
+      "note": "Proposal only: solid box body exterior, convex roof optional for flight; verify native colliders, avoid mesh colliders for all ornate surfaces. Body has no interior, no real door. Do not mount colliders on LOD children."
+    },
+    "east_wing": {
+      "body_world_blender_center": [
+        47.5,
+        -13.75,
+        9.645
+      ],
+      "body_world_blender_dimensions": [
+        23,
+        50.5,
+        19.29
+      ],
+      "body_world_gltf_center": [
+        47.5,
+        9.645,
+        13.75
+      ],
+      "body_gltf_dimensions": [
+        23,
+        19.29,
+        50.5
+      ],
+      "roof_simplified_convex_rings_world_blender": [
+        {
+          "center_xy": [
+            47.5,
+            -13.75
+          ],
+          "size_xy": [
+            24,
+            51.5
+          ],
+          "height": 19.29
+        },
+        {
+          "center_xy": [
+            47.5,
+            -13.75
+          ],
+          "size_xy": [
+            19.919999999999998,
+            35.535
+          ],
+          "height": 22.358999999999998
+        },
+        {
+          "center_xy": [
+            47.5,
+            -13.75
+          ],
+          "size_xy": [
+            17.28,
+            26.265
+          ],
+          "height": 23.939999999999998
+        }
+      ],
+      "note": "Proposal only: solid box body exterior, convex roof optional for flight; verify native colliders, avoid mesh colliders for all ornate surfaces. Body has no interior, no real door. Do not mount colliders on LOD children."
+    }
+  },
+  "court_terrace": {
+    "world_blender_bounds": [
+      [
+        -60,
+        -40,
+        0
+      ],
+      [
+        60,
+        40,
+        0.2
+      ]
+    ],
+    "glTF_bounds": [
+      [
+        -60,
+        0,
+        -40
+      ],
+      [
+        60,
+        0.2,
+        40
+      ]
+    ],
+    "note": "One original 12-triangle terrace only (not multiple copies). Use existing flat terrain collision or one .20m platform if game step policy allows; no massive courtyard block. No plants/fountain newly invented."
+  },
+  "stair_boxes_design": [
+    {
+      "index": 1,
+      "world_blender_center": [
+        0,
+        6.050000000000001,
+        0.0765
+      ],
+      "size_xyz_blender": [
+        19.2,
+        4.0,
+        0.153
+      ],
+      "world_gltf_center": [
+        0,
+        0.0765,
+        -6.050000000000001
+      ],
+      "size_xyz_gltf": [
+        19.2,
+        0.153,
+        4.0
+      ]
+    },
+    {
+      "index": 2,
+      "world_blender_center": [
+        0,
+        6.300000000000001,
+        0.153
+      ],
+      "size_xyz_blender": [
+        19.2,
+        3.5,
+        0.306
+      ],
+      "world_gltf_center": [
+        0,
+        0.153,
+        -6.300000000000001
+      ],
+      "size_xyz_gltf": [
+        19.2,
+        0.306,
+        3.5
+      ]
+    },
+    {
+      "index": 3,
+      "world_blender_center": [
+        0,
+        6.550000000000001,
+        0.22949999999999998
+      ],
+      "size_xyz_blender": [
+        19.2,
+        3.0,
+        0.45899999999999996
+      ],
+      "world_gltf_center": [
+        0,
+        0.22949999999999998,
+        -6.550000000000001
+      ],
+      "size_xyz_gltf": [
+        19.2,
+        0.45899999999999996,
+        3.0
+      ]
+    },
+    {
+      "index": 4,
+      "world_blender_center": [
+        0,
+        6.800000000000001,
+        0.306
+      ],
+      "size_xyz_blender": [
+        19.2,
+        2.5,
+        0.612
+      ],
+      "world_gltf_center": [
+        0,
+        0.306,
+        -6.800000000000001
+      ],
+      "size_xyz_gltf": [
+        19.2,
+        0.612,
+        2.5
+      ]
+    },
+    {
+      "index": 5,
+      "world_blender_center": [
+        0,
+        7.050000000000001,
+        0.3825
+      ],
+      "size_xyz_blender": [
+        19.2,
+        2.0,
+        0.765
+      ],
+      "world_gltf_center": [
+        0,
+        0.3825,
+        -7.050000000000001
+      ],
+      "size_xyz_gltf": [
+        19.2,
+        0.765,
+        2.0
+      ]
+    },
+    {
+      "index": 6,
+      "world_blender_center": [
+        0,
+        7.300000000000001,
+        0.45899999999999996
+      ],
+      "size_xyz_blender": [
+        19.2,
+        1.5,
+        0.9179999999999999
+      ],
+      "world_gltf_center": [
+        0,
+        0.45899999999999996,
+        -7.300000000000001
+      ],
+      "size_xyz_gltf": [
+        19.2,
+        0.9179999999999999,
+        1.5
+      ]
+    },
+    {
+      "index": 7,
+      "world_blender_center": [
+        0,
+        7.550000000000001,
+        0.5355
+      ],
+      "size_xyz_blender": [
+        19.2,
+        1.0,
+        1.071
+      ],
+      "world_gltf_center": [
+        0,
+        0.5355,
+        -7.550000000000001
+      ],
+      "size_xyz_gltf": [
+        19.2,
+        1.071,
+        1.0
+      ]
+    },
+    {
+      "index": 8,
+      "world_blender_center": [
+        0,
+        7.800000000000001,
+        0.612
+      ],
+      "size_xyz_blender": [
+        19.2,
+        0.5,
+        1.224
+      ],
+      "world_gltf_center": [
+        0,
+        0.612,
+        -7.800000000000001
+      ],
+      "size_xyz_gltf": [
+        19.2,
+        1.224,
+        0.5
+      ]
+    }
+  ],
+  "stairs_notes": "8 nominal .153m rises, 4m run. Existing terrace top .20m partly submerges bottom riser; design collision on actual visible step surfaces, add 0.15m arrival threshold between upper step and closed facade if needed. Test player capsule and slope. Ground level front stair z=+4.05..+8.05 Blender Y; closed entrance doors cosmetic. Two parapets at X ±10, Y=6.0, size .7×4.2×1.24 Blender. No accessible interior.",
+  "collider_scope": "No authored Unity colliders in GLB. Proposed body, stairs, optional roof/attic and parapets are separate persistent colliders, not switched by LOD. Test walking/flight/respawn, verify camera culling on actual phone. Raised attic pavilion approximate shells centered X±47.5,Y=-30.8/31.0, bottom22, width12.8 depth10.4 height3.0, roofs above to <30.52.",
+  "material_sharing": "shared-materials.json includes all common material parameters + content-addressed PNGs in shared/. All old material names/images/parameters equal original approved near GLB. New far_facade is original 512×1024 repeat atlas drawn from our dimensional geometry, not a 2D reference texture. Import one shared Texture/Material asset per SHA/name; do not multiply textures per 18 GLBs. Existing seven original textures + one far atlas = eight distinct images.",
+  "lod_design": {
+    "guidance": "Use section bounds distance, one closest visible section LOD0 only when camera near ~18m, up to 2 next sections LOD1 within ~45m, remainder LOD2. Hysteresis ~4m, cull sections only if existing normal camera-frustum culling permits; no global hiding; no native timing claim. Court 12 tris may always remain. Never enable both LOD meshes simultaneously (except deliberately budgeted transition; prefer hard switch).",
+    "worst_case_tested_policy_combinations": 71,
+    "worst_triangles_calculated": 77128,
+    "worst_tiers_by_section": {
+      "central": 2,
+      "west_connector": 2,
+      "east_connector": 1,
+      "west_wing": 1,
+      "east_wing": 0
+    },
+    "mixed_demonstration": {
+      "central": 0,
+      "west_connector": 2,
+      "east_connector": 2,
+      "west_wing": 1,
+      "east_wing": 1,
+      "court": 2
+    },
+    "mixed_triangles": 62232,
+    "far_triangles": 17932,
+    "near_largest_section": 42632
+  },
+  "QA": "all 18 actual Blender GLB reimports with exact hash, zero degenerate geometry/UV/oriented edge imbalance; pivot-relative bounds match; 36 projected adjacency bounds overlap checks for all LOD pairs, not watertight Boolean union; see mobile-qa.json. All fixed geometry remains in original physical locations."
+}

@@ -30,18 +30,21 @@ namespace SealUnity.Editor
         static bool SetTexture(TextureImporter t)
         {
             bool changed=false;
+            // Keep the sole original 512×1024 far-palace atlas intact.
+            // Every previously shipped map retains its existing 512 cap.
+            int maxSize=t.assetPath.EndsWith("/ru_albedo_c51d041d6a2309.png",StringComparison.Ordinal)?1024:512;
             if(t.textureType!=TextureImporterType.Default){t.textureType=TextureImporterType.Default;changed=true;}
             if(!t.sRGBTexture){t.sRGBTexture=true;changed=true;}
             if(t.textureShape!=TextureImporterShape.Texture2D){t.textureShape=TextureImporterShape.Texture2D;changed=true;}
             if(t.wrapMode!=TextureWrapMode.Repeat){t.wrapMode=TextureWrapMode.Repeat;changed=true;}
             if(t.filterMode!=FilterMode.Trilinear){t.filterMode=FilterMode.Trilinear;changed=true;}
-            if(t.maxTextureSize!=512){t.maxTextureSize=512;changed=true;}
+            if(t.maxTextureSize!=maxSize){t.maxTextureSize=maxSize;changed=true;}
             if(!t.mipmapEnabled){t.mipmapEnabled=true;changed=true;}
             if(t.anisoLevel!=4){t.anisoLevel=4;changed=true;}
             if(t.textureCompression!=TextureImporterCompression.CompressedHQ){t.textureCompression=TextureImporterCompression.CompressedHQ;changed=true;}
             var a=t.GetPlatformTextureSettings("Android");
-            if(!a.overridden||a.maxTextureSize!=512||a.format!=TextureImporterFormat.ASTC_6x6){
-                a.name="Android";a.overridden=true;a.maxTextureSize=512;a.format=TextureImporterFormat.ASTC_6x6;a.textureCompression=TextureImporterCompression.CompressedHQ;t.SetPlatformTextureSettings(a);changed=true;
+            if(!a.overridden||a.maxTextureSize!=maxSize||a.format!=TextureImporterFormat.ASTC_6x6){
+                a.name="Android";a.overridden=true;a.maxTextureSize=maxSize;a.format=TextureImporterFormat.ASTC_6x6;a.textureCompression=TextureImporterCompression.CompressedHQ;t.SetPlatformTextureSettings(a);changed=true;
             }
             return changed;
         }

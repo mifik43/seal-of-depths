@@ -21,7 +21,7 @@ namespace SealUnity
         static readonly float[] Thresholds={.22f,.095f,.012f};
 
         [Serializable] sealed class MaterialDef
-        {public string key="",texture="";public float[] color=null,emission=null;public float roughness=1,metallic=0,emissionStrength=1;public bool doubleSided=false;}
+        {public string key="",texture="";public float[] color=null,emission=null;public float roughness=1,metallic=0,emissionStrength=1;public bool doubleSided=false,transparent=false;public float opacity=1;}
         [Serializable] sealed class LevelDef
         {public string name="";public int triangles=0,materialGroups=0;}
         [Serializable] sealed class Manifest
@@ -40,7 +40,7 @@ namespace SealUnity
             var text=Resources.Load<TextAsset>("Models/ru_building_materials");
             Require(text,"native material manifest");
             var read=JsonUtility.FromJson<Manifest>(text.text);
-            Require(read!=null&&read.materials!=null&&read.levels!=null&&((read.materials.Length==40&&read.levels.Length==9)||(read.materials.Length==53&&read.levels.Length==12)||(read.materials.Length==66&&read.levels.Length==15)),"complete original or extended native tier manifest");
+            Require(read!=null&&read.materials!=null&&read.levels!=null&&((read.materials.Length==40&&read.levels.Length==9)||(read.materials.Length==53&&read.levels.Length==12)||(read.materials.Length==66&&read.levels.Length==15)||(read.materials.Length==102&&read.levels.Length==30)||(read.materials.Length==113&&read.levels.Length==48)||(read.materials.Length==128&&read.levels.Length==51)||(read.materials.Length==142&&read.levels.Length==54)),"complete original or extended native tier manifest");
             manifest=read;
         }
         static Material MaterialOf(string key,DemoPalette palette)
@@ -54,11 +54,23 @@ namespace SealUnity
             // Preserve explicit glTF source's backface setting for actual
             // cloth/trim underside fidelity. Geometry remains real, not a card.
             mat.SetFloat("_Cull",def.doubleSided?0:2);
-            mat.SetColor("_BaseColor",LinearToSrgb(def.color));mat.SetFloat("_Smoothness",1-Mathf.Clamp01(def.roughness));mat.SetFloat("_Metallic",Mathf.Clamp01(def.metallic));
+            var baseColor=LinearToSrgb(def.color);
+            if(def.transparent){
+                Require(Finite(def.opacity)&&def.opacity>0&&def.opacity<1,"valid original transparent opacity "+key);
+                baseColor.a=def.opacity;
+                mat.SetFloat("_Surface",1);mat.SetFloat("_Blend",0);
+                mat.SetFloat("_SrcBlend",(float)BlendMode.SrcAlpha);mat.SetFloat("_DstBlend",(float)BlendMode.OneMinusSrcAlpha);
+                mat.SetFloat("_SrcBlendAlpha",(float)BlendMode.One);mat.SetFloat("_DstBlendAlpha",(float)BlendMode.OneMinusSrcAlpha);
+                mat.SetFloat("_ZWrite",0);mat.SetOverrideTag("RenderType","Transparent");
+                mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");mat.DisableKeyword("_ALPHAPREMULTIPLY_ON");
+                mat.renderQueue=(int)RenderQueue.Transparent;
+            }
+            mat.SetColor("_BaseColor",baseColor);mat.SetFloat("_Smoothness",1-Mathf.Clamp01(def.roughness));mat.SetFloat("_Metallic",Mathf.Clamp01(def.metallic));
             if(!string.IsNullOrEmpty(def.texture)){
                 Require(def.texture.StartsWith("ru_albedo_",StringComparison.Ordinal)&&def.texture.IndexOf('/')<0,"safe texture key");
                 var tex=Resources.Load<Texture2D>("Textures/"+def.texture);
-                Require(tex&&tex.width>0&&tex.width<=512&&tex.height>0&&tex.height<=512,"authored material albedo "+def.texture);
+                bool palaceAtlas=def.texture=="ru_albedo_c51d041d6a2309";
+                Require(tex&&tex.width>0&&tex.width<=512&&tex.height>0&&tex.height<=(palaceAtlas?1024:512),"authored material albedo "+def.texture);
                 mat.SetTexture("_BaseMap",tex);
             }
             if(def.emission!=null&&def.emission.Length==3&&(def.emission[0]+def.emission[1]+def.emission[2])>.001f){
@@ -74,7 +86,7 @@ namespace SealUnity
             throw new InvalidOperationException("Missing native FBX orientation marker "+name);
         }
         static Vector3 Local(Transform root,Transform marker)=>root.InverseTransformPoint(marker.position);
-        static Bounds BoundsLocal(Transform root,GameObject model)
+        static Bounds BoundsLocal(Transform root,GameObject model,float minimum=.5f)
         {
             bool found=false;Bounds result=new Bounds();
             foreach(var mf in model.GetComponentsInChildren<MeshFilter>(true)){
@@ -84,7 +96,7 @@ namespace SealUnity
                     if(!found){result=new Bounds(point,Vector3.zero);found=true;}else result.Encapsulate(point);
                 }
             }
-            Require(found&&result.size.x>.5f&&result.size.y>.5f&&result.size.z>.5f,"nonempty model bounds");return result;
+            Require(found&&result.size.x>minimum&&result.size.y>minimum&&result.size.z>minimum,"nonempty model bounds");return result;
         }
         // Conversion tests import both Blender FBX and native Unity. Measure
         // four actual non-rendering metre markers instead of assuming axis or
@@ -146,17 +158,22 @@ namespace SealUnity
         }
         static Building Mount(Transform district,int index,GameObject[] prefabs,DemoPalette palette)
         {
-            string kind=Kinds[index];
-            var holder=Geometry.Group("Russian "+kind,district,Centers[index]);
-            holder.transform.localRotation=Quaternion.Euler(0,Yaws[index],0);
-            holder.transform.localScale=Vector3.one*Scales[index];
+            var building=MountAt(district,Kinds[index],Centers[index],Yaws[index],Scales[index],prefabs,palette);
+            string kind=building.Kind;
+            if(kind=="house")HouseColliders(building);else if(kind=="market")MarketColliders(building);else if(kind=="smithy")SmithyColliders(building,palette);else if(kind=="mansion")MansionColliders(building);else HotelColliders(building);
+            return building;
+        }
+        static Building MountAt(Transform district,string kind,Vector3 position,float yaw,float scale,GameObject[] prefabs,DemoPalette palette,bool preservePivot=false){
+            var holder=Geometry.Group("Russian "+kind,district,position);
+            holder.transform.localRotation=Quaternion.Euler(0,yaw,0);
+            holder.transform.localScale=Vector3.one*scale;
             var lods=new LOD[3];Frame first=null;Bounds bounds=new Bounds();Vector3 centerShift=Vector3.zero;
             for(int tier=0;tier<3;tier++){
                 var model=UnityEngine.Object.Instantiate(prefabs[tier],holder.transform,false);
                 model.name="Native "+kind+" LOD "+tier;
                 var f=Normalize(holder.transform,model);
-                var b=BoundsLocal(holder.transform,model);
-                if(tier==0){centerShift=-V(b.center.x,b.min.y,b.center.z);bounds=b;}
+                var b=BoundsLocal(holder.transform,model,kind=="lamp"||kind=="palacecourt"?.05f:.5f);
+                if(tier==0){centerShift=preservePivot?Vector3.zero:-V(b.center.x,b.min.y,b.center.z);bounds=b;}
                 else{
                     Require(Vector3.Distance(b.size,bounds.size)<.35f,"aligned LOD bounds "+kind);
                     Require(Vector3.Distance(f.X,first.X)<.02f&&Vector3.Distance(f.Back,first.Back)<.02f&&Vector3.Distance(f.Up,first.Up)<.02f,"common axis "+kind);
@@ -169,12 +186,12 @@ namespace SealUnity
                 foreach(var r in renderers){
                     var mf=r.GetComponent<MeshFilter>();Require(mf&&mf.sharedMesh,"native renderer mesh");
                     string role=r.name.StartsWith("seal_ru_",StringComparison.Ordinal)?r.name:mf.sharedMesh.name;
-                    Require(role.StartsWith("seal_ru_"+kind+"_",StringComparison.Ordinal),"authored material role "+role);
+                    Require(role.StartsWith("seal_ru_"+(kind.StartsWith("palace",StringComparison.Ordinal)?"palace":kind)+"_",StringComparison.Ordinal),"authored material role "+role);
                     var mat=MaterialOf(role.Substring("seal_ru_".Length),palette);
                     var slots=r.sharedMaterials;if(slots.Length==0)slots=new Material[1];
                     Require(slots.Length==1&&mf.sharedMesh.subMeshCount==1,"one native mesh per PBR material");
                     slots[0]=mat;r.sharedMaterials=slots;
-                    r.shadowCastingMode=tier==2?ShadowCastingMode.Off:ShadowCastingMode.On;r.receiveShadows=true;
+                    r.shadowCastingMode=tier==2||mat.renderQueue>=(int)RenderQueue.Transparent?ShadowCastingMode.Off:ShadowCastingMode.On;r.receiveShadows=true;
                     tris+=(long)mf.sharedMesh.GetIndexCount(0)/3;
                 }
                 // Native import may discard microscopic degenerate bevel-tip
@@ -184,9 +201,20 @@ namespace SealUnity
                 lods[tier]=new LOD(Thresholds[tier],renderers);
             }
             var lod=holder.AddComponent<LODGroup>();lod.fadeMode=LODFadeMode.None;lod.SetLODs(lods);lod.RecalculateBounds();
-            var building=new Building(kind,holder,lod,first,new Bounds(bounds.center+centerShift,bounds.size));
-            if(kind=="house")HouseColliders(building);else if(kind=="market")MarketColliders(building);else if(kind=="smithy")SmithyColliders(building,palette);else if(kind=="mansion")MansionColliders(building);else HotelColliders(building);
-            return building;
+            return new Building(kind,holder,lod,first,new Bounds(bounds.center+centerShift,bounds.size));
+        }
+        internal static bool TryBuildUrbanAsset(Transform parent,string name,string kind,Vector3 position,float yaw,DemoPalette palette,Action<Building> colliders,out Building building,bool preservePivot=false){
+            building=null;GameObject section=null;
+            try{
+                LoadManifest();var models=new GameObject[3];
+                for(int tier=0;tier<3;tier++){models[tier]=Resources.Load<GameObject>("Models/ru_"+kind+"_"+tier);Require(models[tier],"native urban asset "+kind+"/"+tier);}
+                section=Geometry.Group(name,parent,position);
+                building=MountAt(section.transform,kind,Vector3.zero,yaw,1,models,palette,preservePivot);
+                colliders(building);return true;
+            }catch(Exception e){
+                if(section){section.SetActive(false);if(Application.isPlaying)UnityEngine.Object.Destroy(section);else UnityEngine.Object.DestroyImmediate(section);}
+                building=null;Debug.LogWarning("Optional urban asset unavailable "+name+": "+e.Message);return false;
+            }
         }
         static void HouseColliders(Building b)
         {
