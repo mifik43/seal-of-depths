@@ -11,6 +11,7 @@ namespace SealUnity
         static void Install()
         {
 #if UNITY_ANDROID && !UNITY_EDITOR
+            if (Application.identifier != "com.sealofdepths.unitydemo") return;
             if (instance != null) return;
             var obj = new GameObject("Realm Mobile Updater");
             DontDestroyOnLoad(obj);
@@ -23,6 +24,7 @@ namespace SealUnity
         public static void CheckNow()
         {
 #if UNITY_ANDROID && !UNITY_EDITOR
+            if (Application.identifier != "com.sealofdepths.unitydemo") return;
             if (instance == null) {
                 var obj = new GameObject("Realm Mobile Updater");
                 DontDestroyOnLoad(obj);

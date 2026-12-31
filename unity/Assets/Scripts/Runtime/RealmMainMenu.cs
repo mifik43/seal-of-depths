@@ -140,7 +140,8 @@ namespace SealUnity
                 GUI.Label(R(l.Subtitle),"Век Перемирия · "+Application.version,text);
                 int last=LastSlot();string resume=!Game.CreationOpen?"Продолжить · "+Game.ActiveName:last>=0?"Продолжить · "+slots[last].Name:"Начать новую игру";
                 Btn(l.Row(0),resume,Resume,true);
-                Btn(l.Row(1),"Персонажи · 4 ячейки",()=>{Refresh();Page(1);});
+                Btn(l.HalfRow(1,0),"Персонажи · 4 ячейки",()=>{Refresh();Page(1);});
+                Btn(l.HalfRow(1,1),"Совместный поход · тест",()=>RealmCoopMode.Open(this));
                 Btn(l.HalfRow(2,0),"Графика · "+Game.QualityName,Game.CycleQuality);
                 Btn(l.HalfRow(2,1),"Управление",()=>Page(4));
                 Btn(l.HalfRow(3,0),"Обновление",RealmMobileUpdater.CheckNow);
@@ -155,6 +156,7 @@ namespace SealUnity
                 }
                 GUI.Label(R(l.SlotNote),string.IsNullOrEmpty(notice)?"Каждый герой имеет отдельный рюкзак, сюжет и мир.":notice,text);
                 Btn(l.SlotBack,"Назад",()=>Page(0));
+                Btn(new MenuRect(l.Screen.Right-l.SlotBack.Right,l.SlotBack.Y,l.SlotBack.W,l.SlotBack.H),"Поход · тест",()=>RealmCoopMode.Open(this));
             }else if(page==2){
                 GUI.Label(R(l.ConfirmPrompt),"Выйти из игры? Текущий герой будет сохранён.",text);
                 Btn(l.Confirm(0),"Отмена",()=>Page(0));

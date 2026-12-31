@@ -23,6 +23,9 @@ static class Program
         for(int i=0;i<4;i++){Target(l.Row(i),l,s);Target(l.SlotSelect(i,true),l,s);Target(l.SlotActions(i),l,s);Inside(l.SlotGrid,l.SlotSelect(i,true),s);Check(!l.SlotSelect(i,true).Overlaps(l.SlotActions(i)),s+" independent archive");}
         for(int i=0;i<8;i++){Target(l.Setting(i),l,s);Inside(l.FullRows,l.Setting(i),s);}
         foreach(var r in new[]{l.SlotBack,l.Confirm(0),l.Confirm(1)})Target(r,l,s);
+        var coopSlot=new MenuRect(l.Screen.Right-l.SlotBack.Right,l.SlotBack.Y,l.SlotBack.W,l.SlotBack.H);
+        Inside(l.Screen,coopSlot,s);Target(coopSlot,l,s);Check(!coopSlot.Overlaps(l.SlotBack)&&!coopSlot.Overlaps(l.SlotNote)&&!coopSlot.Overlaps(l.SlotGrid),s+" cooperative character-sheet navigation independent");
+        Target(l.HalfRow(1,1),l,s);Check(!l.HalfRow(1,1).Overlaps(l.HalfRow(1,0)),s+" cooperative title button independent");
         Check(!l.FullRows.Overlaps(l.FullNote)&&!l.SlotBack.Overlaps(l.SlotNote)&&!l.SlotGrid.Overlaps(l.SlotNote)&&!l.ConfirmPrompt.Overlaps(l.ConfirmActions),s+" old sheets and confirmations remain separate");
     }
     static void Paint(RealmMainMenu m){GUI.cmds.Clear();Invoke(m,"OnGUI");Check(GUI.GroupDepth==0,"balanced clipping group");}
@@ -57,6 +60,9 @@ static class Program
             Esc(m);Check(m.DrawerOpen,"Back leaves sheet");Settled(m);Tap(m,l.DrawerClose,l);Check(!m.Open&&m.InputBlocked&&Time.timeScale==1,"explicit resume safely unpauses");
             // Title page is still full-screen and selection works independently.
             game.CreationOpen=true;int saves=game.SaveCalls;m.Show();Check(m.Open&&!m.DrawerOpen&&game.SaveCalls==saves,"title does not write save");Settled(m);Check(GUI.cmds.Any(c=>c.Kind=="texture"&&c.Color.a>.9f&&c.Rect.width==l.Screen.W),"title remains full sheet");Tap(m,l.Row(0),l);Check(game.RequestedSlot==0&&!game.RequestedCreate,"resume reads last available slot");
+            Paint(m);int coopBefore=RealmCoopMode.Calls;Tap(m,l.HalfRow(1,1),l);Check(RealmCoopMode.Calls==coopBefore+1,"title co-op opens dedicated route");Paint(m);
+            Tap(m,l.HalfRow(1,0),l);Settled(m);var coopSlot=new MenuRect(l.Screen.Right-l.SlotBack.Right,l.SlotBack.Y,l.SlotBack.W,l.SlotBack.H);
+            Tap(m,coopSlot,l);Check(RealmCoopMode.Calls==coopBefore+2,"co-op accessible from character sheet");
             game.CreationOpen=false;game.SaveResult=false;m.Show();Settled(m);Check(GUI.cmds.Any(c=>c.Kind=="label"&&c.Text.Contains("Сохранение не удалось")),"failed save warning visible in drawer");game.SaveResult=true;game.Hero.TouchMode=false;GUI.click=new Vector2(l.Shortcut(2).CenterX,l.Shortcut(2).CenterY);Paint(m);Check(!m.Open&&game.Hud.LastAction==HudAction.Map,"desktop button dispatch");
         }
         Console.WriteLine("Actual C# menu/layout/view/tap-map with isolated Unity and game doubles: "+checks+" checks passed");

@@ -1,0 +1,157 @@
+name: Unity closed co-op test — Android
+on:
+  push:
+    branches: ['test/coop-unity']
+    paths:
+      - 'unity/**'
+      - '!unity/mobile-update.json'
+      - 'godot/assets/**'
+      - '.github/workflows/unity-coop-test.yml'
+
+permissions:
+  contents: read
+
+# A Personal license may have only one available seat; never activate two
+# editors at once, and do not cancel the active editor mid-return.
+concurrency:
+  group: unity-demo-license
+  cancel-in-progress: false
+
+jobs:
+  license-preflight:
+    if: github.ref == 'refs/heads/test/coop-unity'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Confirm CI license credentials are configured
+        shell: bash
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          missing=0
+          for name in UNITY_LICENSE UNITY_EMAIL UNITY_PASSWORD; do
+            if [[ -z "${!name:-}" ]]; then
+              echo "::error::Missing Actions secret: $name"
+              missing=1
+            fi
+          done
+          if [[ "$missing" != 0 ]]; then
+            echo "Configure the license through the GitHub Settings UI and rerun all jobs."
+            exit 1
+          fi
+          echo "Required secret names are configured. Activation will be checked by Unity."
+
+  build:
+    needs: license-preflight
+    if: github.ref == 'refs/heads/test/coop-unity'
+    name: Build ${{ matrix.target }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    strategy:
+      max-parallel: 1
+      fail-fast: false
+      matrix:
+        include:
+          - target: Android
+            image: 'unityci/editor:ubuntu-6000.3.31f1-android-4.0.0@sha256:4b3b326db52e6dd414cc81f065df9b68b2b4fe04e36d4da1e4670692456c940f'
+            artifact-path: unity/Builds/Android/SealOfDepths-Unity-demo.apk
+
+    steps:
+      - name: Checkout reviewed co-op test branch
+        uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
+        with:
+          persist-credentials: false
+
+      - name: Recreate CC0 material and mesh assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Each large editor container includes its own platform toolchain.
+          # Reclaim only unused preinstalled SDKs on this ephemeral runner.
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/local/lib/android /opt/hostedtoolcache/CodeQL
+          sudo apt-get update -qq
+          # Ubuntu's Blender glTF importer uses system NumPy; --no-install-recommends would omit it.
+          sudo apt-get install -y --no-install-recommends blender python3-pil python3-numpy apksigner aapt
+          blender -b --python-exit-code 1 --python-expr 'import numpy; print("Blender NumPy:", numpy.__version__)'
+          /usr/bin/python3 unity/Tools/prepare_textures.py godot/assets
+          sha256sum -c unity/SourceAssets/EarthPaving/SHA256SUMS
+          /usr/bin/python3 unity/Tools/build_earth_paving.py
+          /usr/bin/python3 unity/Tools/validate_inventory_art.py
+          blender -b --python-exit-code 1 --python unity/Tools/convert_models.py -- godot/assets
+          blender -b --python-exit-code 1 --python unity/Tools/build_realm_heads.py
+          blender -b --python-exit-code 1 --python unity/Tools/validate_realm_heads.py
+          blender -b --python-exit-code 1 --python unity/Tools/convert_fauna.py -- godot/assets
+          blender -b --python-exit-code 1 --python unity/Tools/build_imperial_architecture.py
+          sha256sum -c unity/SourceAssets/RussianArchitecture/SHA256SUMS
+          blender -b --python-exit-code 1 --python unity/Tools/convert_russian_architecture.py
+          blender -b --python-exit-code 1 --python unity/Tools/build_realm_selection_plates.py
+          blender -b --python-exit-code 1 --python unity/Tools/build_forge_equipment.py
+          blender -b --python-exit-code 1 --python unity/Tools/validate_forge_equipment.py
+          blender -b --python-exit-code 1 --python unity/Tools/build_realm_monsters.py
+          blender -b --python-exit-code 1 --python unity/Tools/validate_realm_monsters.py
+          blender -b --python-exit-code 1 --python unity/Tools/build_landscape_trees.py
+          blender -b --python-exit-code 1 --python unity/Tools/validate_landscape_trees.py
+          /usr/bin/python3 unity/Tools/validate_coop_project.py
+          df -h .
+
+      - name: Licensed Unity player compilation
+        id: unity_compile
+        # The pinned GameCI wrapper has reported failure after BuildReport.Succeeded
+        # and a real APK at its own customBuildPath. Its exit code is not sufficient.
+        # Only the strict independent verification below can allow artifact upload.
+        continue-on-error: true
+        uses: game-ci/unity-builder@0f5bb589bc44895b88a5ce023182e4271420cf54 # v6.0.1
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          cliVersion: v0.1.78
+          unityVersion: auto
+          projectPath: unity
+          targetPlatform: ${{ matrix.target }}
+          customImage: ${{ matrix.image }}
+          buildMethod: SealUnity.Editor.DemoCiBuilder.Build
+          buildName: SealOfDepths-Unity-demo
+          buildsPath: unity/Builds
+          androidExportType: androidPackage
+          versioning: None
+          allowDirtyBuild: false
+
+      - name: Verify native artifact
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+          WRAPPER_OUTCOME: ${{ steps.unity_compile.outcome }}
+          PLAYER_PATH: ${{ matrix.artifact-path }}
+        run: |
+          set -euo pipefail
+          # A failed/cancelled Unity compilation or license activation must never
+          # publish an artifact. This marker is written only on BuildReport.Succeeded.
+          marker="unity/Builds/.unity-$TARGET.success"
+          test -f "$marker"
+          test "$(cat "$marker")" = "$TARGET"
+          echo "Unity player BuildReport.Succeeded; GameCI wrapper outcome: $WRAPPER_OUTCOME"
+          # The editor runs in a container, so its output directory is root-owned.
+          # Read and upload the verified player in place; no rename/chmod/chown needed.
+          /usr/bin/python3 unity/Tools/verify_coop_player_build.py "$TARGET" "$PLAYER_PATH"
+          if [[ "$TARGET" == Android ]]; then
+            apksigner verify --verbose "$PLAYER_PATH"
+            badging="$(aapt dump badging "$PLAYER_PATH")"
+            grep -q "^package: name='com.sealofdepths.unitycooptest'" <<< "$badging"
+          fi
+          if [[ "$WRAPPER_OUTCOME" != success ]]; then
+            echo "::warning::GameCI wrapper returned failure after Unity succeeded; native player independently verified."
+          fi
+
+      - name: Upload verified player
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: SealOfDepths-Coop-Test-${{ matrix.target }}-${{ github.run_number }}
+          path: ${{ matrix.artifact-path }}
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
