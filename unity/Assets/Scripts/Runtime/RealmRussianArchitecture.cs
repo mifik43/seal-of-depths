@@ -40,7 +40,7 @@ namespace SealUnity
             var text=Resources.Load<TextAsset>("Models/ru_building_materials");
             Require(text,"native material manifest");
             var read=JsonUtility.FromJson<Manifest>(text.text);
-            Require(read!=null&&read.materials!=null&&read.levels!=null&&((read.materials.Length==40&&read.levels.Length==9)||(read.materials.Length==53&&read.levels.Length==12)||(read.materials.Length==66&&read.levels.Length==15)||(read.materials.Length==102&&read.levels.Length==30)||(read.materials.Length==113&&read.levels.Length==48)||(read.materials.Length==128&&read.levels.Length==51)||(read.materials.Length==142&&read.levels.Length==54)),"complete original or extended native tier manifest");
+            Require(read!=null&&read.materials!=null&&read.levels!=null&&((read.materials.Length==40&&read.levels.Length==9)||(read.materials.Length==53&&read.levels.Length==12)||(read.materials.Length==66&&read.levels.Length==15)||(read.materials.Length==102&&read.levels.Length==30)||(read.materials.Length==113&&read.levels.Length==48)||(read.materials.Length==128&&read.levels.Length==51)||(read.materials.Length==142&&read.levels.Length==54)||(read.materials.Length==155&&read.levels.Length==57)),"complete original or extended native tier manifest");
             manifest=read;
         }
         static Material MaterialOf(string key,DemoPalette palette)

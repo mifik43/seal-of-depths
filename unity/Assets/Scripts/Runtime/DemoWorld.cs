@@ -93,7 +93,13 @@ namespace SealUnity
             RealmEarthCapitalArt.Build(root,p);
             Vector3 At(RealmEarthCapitalLayout.Point q)=>RealmEarthCapitalArt.At(q);
             Recruiter(root,At(RealmEarthCapitalLayout.Recruiter),Kingdom.Earth);
-            BuildTemple(root,At(RealmEarthCapitalLayout.Temple),Kingdom.Earth);
+            // The same interaction and existing safe respawn point stay intact.
+            // Fall back to the original waystone if the optional native
+            // temple art did not load, avoiding a displaced floating object.
+            var templeAt=root.Find(RealmEarthTempleArt.Name)?
+                At(RealmEarthCapitalLayout.TempleWaystone)+Vector3.up*RealmEarthTempleArt.CourtyardTop:
+                At(RealmEarthCapitalLayout.Temple);
+            BuildTemple(root,templeAt,Kingdom.Earth);
             BuildHuntBoard(root,At(RealmEarthCapitalLayout.Hunt));
             for(int faction=1;faction<=3;faction++){
                 var n=Geometry.Group("Senate emissary",root,At(RealmEarthCapitalLayout.Envoys[faction-1]));

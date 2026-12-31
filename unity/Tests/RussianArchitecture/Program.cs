@@ -222,6 +222,18 @@ class Program {
   Check(Vector3.Dot((brickMerchant.SourcePoint(0,-1,0)-brickMerchant.SourcePoint(0,0,0)).normalized,V(-1,0,0))>.99f,"front faces west toward existing road");
   var missBrick=new GameObject("missing brick merchant native fixture");var savedBrick=Resources.Data["Models/ru_brickmerchant_2"];Resources.Data.Remove("Models/ru_brickmerchant_2");
   Check(!RealmEarthBrickMerchantArt.TryBuild(missBrick.transform,pal,out _)&&!missBrick.transform.Find(RealmEarthBrickMerchantArt.Name),"missing asset leaves former B5 reservation, no hidden collider");Resources.Data["Models/ru_brickmerchant_2"]=savedBrick;
+  var templeFixture=new GameObject("Approved temple host");
+  Check(RealmEarthTempleArt.TryBuild(templeFixture.transform,pal,out var temple),"approved native-format temple mount");
+  Check(temple.Kind=="temple"&&temple.Lod.GetLODs().Length==3&&Vector3.Distance(templeFixture.transform.Find(RealmEarthTempleArt.Name).localPosition,RealmEarthTempleArt.Position)<.001f,"exact isolated T plot, no scale change");
+  Check(temple.Lod.GetLODs().Select(l=>l.renderers.Sum(rr=>(long)rr.GetComponent<MeshFilter>().sharedMesh.GetIndexCount(0)/3)).SequenceEqual(new long[]{57328,24652,12524}),"exact actual temple triangle budgets");
+  Check(temple.Lod.GetLODs().Select(l=>l.renderers.Length).SequenceEqual(new[]{13,12,11}),"exact original temple material groups");
+  Check(Vector3.Distance(temple.SourcePoint(0,0,0),RealmEarthTempleArt.Position)<.01f,"preserved original metre pivot");
+  Check(Occupied(templeFixture,temple.SourcePoint(0,0,.14f))&&Occupied(templeFixture,temple.SourcePoint(0,-3.45f,.94f)),"closed body and real closed door");
+  Check(Occupied(templeFixture,temple.SourcePoint(4.75f,-9.6f,.14f))&&Occupied(templeFixture,temple.SourcePoint(-2.45f,-6.72f,.94f)),"visible planters and porch columns solid");
+  Check(!Occupied(templeFixture,temple.SourcePoint(0,-11.8f,.1725f))&&!Occupied(templeFixture,temple.SourcePoint(0,-5.50f,.94f)),"open approach and covered porch");
+  Check(!Occupied(templeFixture,V(-280,.14f,93.1f))&&!Occupied(templeFixture,V(-270,0,82)),"approved waystone forecourt and original respawn position clear of architecture");
+  var missTemple=new GameObject("missing temple native fixture");var savedTemple=Resources.Data["Models/ru_temple_2"];Resources.Data.Remove("Models/ru_temple_2");
+  Check(!RealmEarthTempleArt.TryBuild(missTemple.transform,pal,out _)&&!missTemple.transform.Find(RealmEarthTempleArt.Name),"missing asset leaves former reserve, no architecture colliders");Resources.Data["Models/ru_temple_2"]=savedTemple;
   Console.WriteLine("RUSSIAN HOST "+n+" checks passed: actual mounting C#, simulated imported assets/physics; NOT Unity native editor.");
  }
 }

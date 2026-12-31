@@ -79,3 +79,13 @@ existing avenue x340, on previously reserved B5. No new service, NPC,
 interior or map/route change. Measured visible stone foundation, masonry,
 conservative roof and awning collision; accessible low front pavement.
 Missing imported tier yields an empty previous reservation atomically.
+
+## Original red-brick revival temple #12, approved T plot
+Three original GLBs remain byte-identical (57,328 / 24,652 / 12,524 tris,
+13/12/11 material groups), seven original 512px albedo maps. Source pivot
+retained at (-270,105), entrance facing south. True shallow courtyard and
+porch/stair colliders, closed exterior volumes; no interior or new action.
+The sole existing Temple waystone moves to the approved exterior forecourt
+(-280,93.1), at the actual .14m paving top. Existing safe revival spawn,
+other kingdoms, actor IDs and saved coordinates stay unchanged. Optional
+asset fallback retains the old waystone at the plot centre.

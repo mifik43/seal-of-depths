@@ -34,6 +34,7 @@ namespace SealUnity
         public readonly struct Bridge {public readonly float X,Width;public Bridge(float x,float w){X=x;Width=w;}}
         public static readonly Point Spawn=new Point(-49,-116),Revive=new Point(-270,82),ProvinceArrival=new Point(412,0);
         public static readonly Point Recruiter=new Point(-53,-122),Temple=new Point(-270,105),Auction=new Point(-125,-172),Hunt=new Point(-85,-310);
+        public static readonly Point TempleWaystone=new Point(-280,93.1f);
         public static readonly Point ProvinceExit=new Point(-40,-337),ProvincePortal=new Point(400,-3);
         public static readonly Point[] RegionPortals={new Point(72,320),new Point(-15,-315),new Point(-420,48),new Point(420,-48)};
         public static readonly Point[] CapitalPortals={new Point(150,132),new Point(185,132),new Point(220,132)};

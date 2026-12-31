@@ -2561,6 +2561,240 @@
       ],
       "emissionStrength": 1.0,
       "doubleSided": true
+    },
+    {
+      "key": "temple_paving",
+      "texture": "ru_albedo_016a072dff5052",
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "roughness": 0.9100000262260437,
+      "metallic": 0.0,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "emissionStrength": 1.0,
+      "doubleSided": true
+    },
+    {
+      "key": "temple_plinth",
+      "texture": "ru_albedo_67936c8fcd79fb",
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "roughness": 0.8899999856948853,
+      "metallic": 0.0,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "emissionStrength": 1.0,
+      "doubleSided": true
+    },
+    {
+      "key": "temple_brick",
+      "texture": "ru_albedo_0a662ad5833061",
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "roughness": 0.8600000143051147,
+      "metallic": 0.0,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "emissionStrength": 1.0,
+      "doubleSided": true
+    },
+    {
+      "key": "temple_dark",
+      "texture": "",
+      "color": [
+        0.15000000596046448,
+        0.15000000596046448,
+        0.12999999523162842
+      ],
+      "roughness": 0.8700000047683716,
+      "metallic": 0.0,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "emissionStrength": 1.0,
+      "doubleSided": true
+    },
+    {
+      "key": "temple_glass",
+      "texture": "",
+      "color": [
+        0.10000000149011612,
+        0.18000000715255737,
+        0.2199999988079071
+      ],
+      "roughness": 0.25999999046325684,
+      "metallic": 0.10000000149011612,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "emissionStrength": 1.0,
+      "doubleSided": true
+    },
+    {
+      "key": "temple_ivory",
+      "texture": "ru_albedo_1af0ad898381b6",
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "roughness": 0.7900000214576721,
+      "metallic": 0.0,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "emissionStrength": 1.0,
+      "doubleSided": true
+    },
+    {
+      "key": "temple_wood",
+      "texture": "ru_albedo_434c826a75bb1c",
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "roughness": 0.7200000286102295,
+      "metallic": 0.0,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "emissionStrength": 1.0,
+      "doubleSided": true
+    },
+    {
+      "key": "temple_ceramic",
+      "texture": "ru_albedo_25ae8255cc5f1a",
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "roughness": 0.6499999761581421,
+      "metallic": 0.07999999821186066,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "emissionStrength": 1.0,
+      "doubleSided": true
+    },
+    {
+      "key": "temple_copper",
+      "texture": "ru_albedo_a7fba2c4ce9688",
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "roughness": 0.6899999976158142,
+      "metallic": 0.20000000298023224,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "emissionStrength": 1.0,
+      "doubleSided": true
+    },
+    {
+      "key": "temple_gold",
+      "texture": "",
+      "color": [
+        0.8299999833106995,
+        0.5699999928474426,
+        0.17000000178813934
+      ],
+      "roughness": 0.4300000071525574,
+      "metallic": 0.44999998807907104,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "emissionStrength": 1.0,
+      "doubleSided": true
+    },
+    {
+      "key": "temple_soil",
+      "texture": "",
+      "color": [
+        0.20000000298023224,
+        0.17000000178813934,
+        0.12999999523162842
+      ],
+      "roughness": 0.9200000166893005,
+      "metallic": 0.0,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "emissionStrength": 1.0,
+      "doubleSided": true
+    },
+    {
+      "key": "temple_leaf",
+      "texture": "",
+      "color": [
+        0.09000000357627869,
+        0.20999999344348907,
+        0.07999999821186066
+      ],
+      "roughness": 0.9200000166893005,
+      "metallic": 0.0,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "emissionStrength": 1.0,
+      "doubleSided": true
+    },
+    {
+      "key": "temple_bloom",
+      "texture": "",
+      "color": [
+        0.699999988079071,
+        0.4000000059604645,
+        0.47999998927116394
+      ],
+      "roughness": 0.8500000238418579,
+      "metallic": 0.0,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "emissionStrength": 1.0,
+      "doubleSided": true
     }
   ],
   "levels": [
@@ -3586,6 +3820,63 @@
           5.195000171661377,
           4.99500036239624,
           12.397500038146973
+        ]
+      ],
+      "microDegenerates": 0
+    },
+    {
+      "name": "temple_0",
+      "sha256": "619c4eb7ba79dba9371c8d7de4bf1583c54ea4bb41c099757d2450a178e4677b",
+      "triangles": 57328,
+      "materialGroups": 13,
+      "bounds": [
+        [
+          -17.0,
+          -14.25,
+          0.0
+        ],
+        [
+          17.0,
+          13.25,
+          24.049999237060547
+        ]
+      ],
+      "microDegenerates": 0
+    },
+    {
+      "name": "temple_1",
+      "sha256": "e0a8da0aa0f08d5044e79b232d5825d7708de428cb4c2437158f1fb0a6950686",
+      "triangles": 24652,
+      "materialGroups": 12,
+      "bounds": [
+        [
+          -17.0,
+          -14.25,
+          0.0
+        ],
+        [
+          17.0,
+          13.25,
+          24.049999237060547
+        ]
+      ],
+      "microDegenerates": 0
+    },
+    {
+      "name": "temple_2",
+      "sha256": "d2c55a48d45966b77e835faa8d68b9bf5e928f3a59b86cf156c36d95dcaa3b1d",
+      "triangles": 12524,
+      "materialGroups": 11,
+      "bounds": [
+        [
+          -17.0,
+          -14.25,
+          0.0
+        ],
+        [
+          17.0,
+          13.25,
+          24.049999237060547
         ]
       ],
       "microDegenerates": 0

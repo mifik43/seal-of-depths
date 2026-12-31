@@ -100,6 +100,7 @@ namespace SealUnity
             // One atomic original palace; missing any section leaves the
             // prior palace and B1 reservation outline intact.
             bool palaceBuilt=RealmEarthPalaceArt.TryBuild(capital,Plot("Б1"),p);
+            bool templeBuilt=RealmEarthTempleArt.TryBuild(capital,p,out _);
             // Three shared flat batches, no thousands of primitive tiles.
             var streets=new FlatDraft();foreach(var patch in RealmEarthCapitalLayout.StreetSurface())streets.Rect(patch.X,patch.Z,patch.Width,patch.Depth,.022f);streets.Attach("Approved imperial street network",root,imperialPaving?imperialPaving:(p.trail?p.trail:p.cobble));
             var plaza=new FlatDraft();var pads=new FlatDraft();var garden=new FlatDraft();var upperGardenBed=new FlatDraft();var outlines=new FlatDraft();
@@ -109,7 +110,7 @@ namespace SealUnity
                     case "portal":case "landing":pads.Rect(plot.X,plot.Z,plot.Width,plot.Depth,.033f);outlines.Outline(plot,.046f);break;
                     case "garden":(plot.Id=="САД-3"?upperGardenBed:garden).Rect(plot.X,plot.Z,plot.Width,plot.Depth,.012f);break;
                     case "dock":if(plot.Id!="МД-В"&&!plot.Id.StartsWith("Причал",StringComparison.Ordinal))outlines.Outline(plot,.041f);break;
-                    case "existing":case "new":case "reserve":case "residential":case "stall":if(!palaceBuilt||plot.Id!="Б1")outlines.Outline(plot,.041f);break;
+                    case "existing":case "new":case "reserve":case "residential":case "stall":if((!palaceBuilt||plot.Id!="Б1")&&(!templeBuilt||plot.Id!="Т"))outlines.Outline(plot,.041f);break;
                 }
             }
             plaza.Attach("Two plazas and open trade rows",root,imperialPaving?imperialPaving:p.cobble);pads.Attach("Portal and landing foundations",root,p.plaster);garden.Attach("Approved garden beds",root,p.forest);upperGardenBed.Attach("Upper garden original surface",root,RealmEnvironmentArt.UpperGardenMeadow(p));outlines.Attach("Reserved plots awaiting authored structures",root,p.wall);

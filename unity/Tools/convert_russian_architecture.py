@@ -9,8 +9,8 @@ from mathutils import Vector
 ROOT=Path(__file__).resolve().parents[1]
 SRC=ROOT/'SourceAssets/RussianArchitecture'
 OUT=ROOT/'Assets/Resources/Models';TEX=ROOT/'Assets/Resources/Textures'
-KINDS=('house','market','smithy','mansion','hotel','house2','shop','fountain','bench','lamp','palacecentral','palacewestconnector','palaceeastconnector','palacewestwing','palaceeastwing','palacecourt','ochre','brickmerchant')
-EXPECTED={'house':(59465,19572,4864),'market':(26980,9348,8460),'smithy':(25426,4170,2590),'mansion':(53988,19816,8692),'hotel':(51128,19532,8512),'house2':(46862,12918,6934),'shop':(48412,17580,4408),'fountain':(12114,7586,4678),'bench':(5804,2384,880),'lamp':(4424,2572,1032),'palacecentral':(27364,8684,3616),'palacewestconnector':(40548,13440,3420),'palaceeastconnector':(40548,13440,3420),'palacewestwing':(42632,14008,3732),'palaceeastwing':(42632,14008,3732),'palacecourt':(12,12,12),'ochre':(12340,5568,3868),'brickmerchant':(32742,14646,8962)}
+KINDS=('house','market','smithy','mansion','hotel','house2','shop','fountain','bench','lamp','palacecentral','palacewestconnector','palaceeastconnector','palacewestwing','palaceeastwing','palacecourt','ochre','brickmerchant','temple')
+EXPECTED={'house':(59465,19572,4864),'market':(26980,9348,8460),'smithy':(25426,4170,2590),'mansion':(53988,19816,8692),'hotel':(51128,19532,8512),'house2':(46862,12918,6934),'shop':(48412,17580,4408),'fountain':(12114,7586,4678),'bench':(5804,2384,880),'lamp':(4424,2572,1032),'palacecentral':(27364,8684,3616),'palacewestconnector':(40548,13440,3420),'palaceeastconnector':(40548,13440,3420),'palacewestwing':(42632,14008,3732),'palaceeastwing':(42632,14008,3732),'palacecourt':(12,12,12),'ochre':(12340,5568,3868),'brickmerchant':(32742,14646,8962),'temple':(57328,24652,12524)}
 DOC={}
 def sha(b):return hashlib.sha256(b).hexdigest()
 def canonical(s):
