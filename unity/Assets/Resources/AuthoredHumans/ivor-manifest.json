@@ -1,0 +1,1349 @@
+{
+  "version": 1,
+  "models": [
+    {
+      "gender": "ivor",
+      "lod": 0,
+      "runtime_vertices": 16685,
+      "source_vertices": 15619,
+      "triangles": 29403,
+      "material_slots": 14,
+      "dimensions": [
+        0.644683301448822,
+        1.83062257245183,
+        0.34904786944389343
+      ],
+      "joints": [
+        [
+          0.0,
+          0.990135908126831,
+          0.008696514181792736
+        ],
+        [
+          -2.3283064365386963e-10,
+          1.2004255056381226,
+          -0.03299129754304886
+        ],
+        [
+          0.0,
+          1.5654304027557373,
+          0.013561483472585678
+        ],
+        [
+          0.0,
+          1.6609148979187012,
+          0.044937342405319214
+        ],
+        [
+          -0.19167156517505646,
+          1.4569647312164307,
+          0.017537103965878487
+        ],
+        [
+          -0.2534155249595642,
+          1.207416296005249,
+          0.023968765512108803
+        ],
+        [
+          -0.2767711281776428,
+          0.9505045413970947,
+          0.046026840806007385
+        ],
+        [
+          0.19167156517505646,
+          1.4569647312164307,
+          0.017537103965878487
+        ],
+        [
+          0.2534155249595642,
+          1.207416296005249,
+          0.023968765512108803
+        ],
+        [
+          0.2767711281776428,
+          0.9505045413970947,
+          0.046026840806007385
+        ],
+        [
+          -0.11532701551914215,
+          0.9711429476737976,
+          -0.0023334953002631664
+        ],
+        [
+          -0.13037428259849548,
+          0.5420807600021362,
+          0.01615315116941929
+        ],
+        [
+          -0.1322154551744461,
+          0.08224895596504211,
+          4.292838275432587e-05
+        ],
+        [
+          0.11532701551914215,
+          0.9711429476737976,
+          -0.0023334953002631664
+        ],
+        [
+          0.13037428259849548,
+          0.5420807600021362,
+          0.01615315116941929
+        ],
+        [
+          0.1322154551744461,
+          0.08224895596504211,
+          4.292838275432587e-05
+        ],
+        [
+          -0.10000000149011612,
+          0.9501358866691589,
+          -0.03130348399281502
+        ],
+        [
+          0.10000000149011612,
+          0.9501358866691589,
+          -0.03130348399281502
+        ]
+      ],
+      "soles": [
+        {
+          "points": 144,
+          "heel": -0.044101499021053314,
+          "toe": 0.20230092108249664,
+          "floor": -0.08294980227947235
+        },
+        {
+          "points": 138,
+          "heel": -0.044101499021053314,
+          "toe": 0.20230092108249664,
+          "floor": -0.08294980227947235
+        }
+      ],
+      "materials": [
+        {
+          "name": "Warm complexion • actual anatomy UV",
+          "color_linear": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "texture": "h_9b2091660f566e9137c4",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.48000001907348633,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "image",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Ivor olive woven shirt",
+          "color_linear": [
+            0.13286831974983215,
+            0.1259673833847046,
+            0.05290079116821289
+          ],
+          "texture": "h_62dc691d1ce55a83969d",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.17000001668930054,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 6.0,
+          "source_material_kind": "woven",
+          "mix_strength": 0.47999998927116394
+        },
+        {
+          "name": "Ivor brown wool breeches",
+          "color_linear": [
+            0.07323895394802094,
+            0.05497173219919205,
+            0.02451501414179802
+          ],
+          "texture": "h_62dc691d1ce55a83969d",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.1499999761581421,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 6.0,
+          "source_material_kind": "woven",
+          "mix_strength": 0.47999998927116394
+        },
+        {
+          "name": "Ivor rolled oat linen textile",
+          "color_linear": [
+            0.2846466898918152,
+            0.24286681413650513,
+            0.1259673833847046
+          ],
+          "texture": "h_62dc691d1ce55a83969d",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.1600000262260437,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 6.0,
+          "source_material_kind": "woven",
+          "mix_strength": 0.47999998927116394
+        },
+        {
+          "name": "Supple dark riding boot",
+          "color_linear": [
+            0.007322973571717739,
+            0.005753953941166401,
+            0.004694424569606781
+          ],
+          "texture": "",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.42000001668930054,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "solid",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Welt and outsole",
+          "color_linear": [
+            0.0027089782524853945,
+            0.0021671827416867018,
+            0.001934984466060996
+          ],
+          "texture": "",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.2799999713897705,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "solid",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Natural worn leather seams",
+          "color_linear": [
+            0.05087608844041824,
+            0.01960664801299572,
+            0.007194409146904945
+          ],
+          "texture": "",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.2799999713897705,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "solid",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Original Ivor leather apron with wood shavings",
+          "color_linear": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "texture": "h_c4e694707afbf54b49cd",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.32999998331069946,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "image",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Antique gilded brass",
+          "color_linear": [
+            0.5382355451583862,
+            0.2632734179496765,
+            0.05087608844041824
+          ],
+          "texture": "",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.6500000059604645,
+          "metallic": 0.7200000286102295,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "solid",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Ivor dark beard with grey streaks",
+          "color_linear": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "texture": "h_af6f8a17730b8046cc9c",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.13999998569488525,
+          "metallic": 0.0,
+          "cutout": 2,
+          "uv_repeat": 1.0,
+          "source_material_kind": "image",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Ivor chestnut wavy hair",
+          "color_linear": [
+            0.6200000047683716,
+            0.49000000953674316,
+            0.38999998569488525
+          ],
+          "texture": "h_47fe33831a3929567c73",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.25999999046325684,
+          "metallic": 0.0,
+          "cutout": 1,
+          "uv_repeat": 1.0,
+          "source_material_kind": "tint",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Restrained individual brow hairs",
+          "color_linear": [
+            0.6700000166893005,
+            0.6200000047683716,
+            0.5600000023841858
+          ],
+          "texture": "h_9940f7d0b1b223709a19",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.3500000238418579,
+          "metallic": 0.0,
+          "cutout": 2,
+          "uv_repeat": 1.0,
+          "source_material_kind": "tint",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Natural lashes",
+          "color_linear": [
+            0.5199999809265137,
+            0.4000000059604645,
+            0.30000001192092896
+          ],
+          "texture": "h_4b69c0fff2648874460e",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.3799999952316284,
+          "metallic": 0.0,
+          "cutout": 2,
+          "uv_repeat": 1.0,
+          "source_material_kind": "tint",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Deep hazel-green iris and wet sclera",
+          "color_linear": [
+            0.7200000286102295,
+            0.5699999928474426,
+            0.4099999964237213
+          ],
+          "texture": "h_a5ad3cbd6489c9584855",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.7999999970197678,
+          "metallic": 0.0,
+          "cutout": 1,
+          "uv_repeat": 1.0,
+          "source_material_kind": "tint",
+          "mix_strength": 1.0
+        }
+      ],
+      "alignment": {
+        "Warm complexion • actual anatomy UV": [
+          14616,
+          14616
+        ],
+        "Ivor olive woven shirt": [
+          1933,
+          1933
+        ],
+        "Ivor brown wool breeches": [
+          1101,
+          1105
+        ],
+        "Ivor rolled oat linen textile": [
+          740,
+          740
+        ],
+        "Supple dark riding boot": [
+          1032,
+          1032
+        ],
+        "Welt and outsole": [
+          472,
+          472
+        ],
+        "Natural worn leather seams": [
+          127,
+          127
+        ],
+        "Original Ivor leather apron with wood shavings": [
+          1976,
+          1976
+        ],
+        "Antique gilded brass": [
+          36,
+          36
+        ],
+        "Ivor dark beard with grey streaks": [
+          2724,
+          2750
+        ],
+        "Ivor chestnut wavy hair": [
+          2674,
+          2674
+        ],
+        "Restrained individual brow hairs": [
+          162,
+          162
+        ],
+        "Natural lashes": [
+          312,
+          312
+        ],
+        "Deep hazel-green iris and wet sclera": [
+          1468,
+          1468
+        ]
+      },
+      "sha256": "106638fbe9fe7fab638d840182e371f191c237417b70fd605acd526a35d3110f",
+      "fbx_sha256": "a3f7b7cba5e7b5c3013ee203e42b7999bfe046319031068cd3a0291fdad4b189",
+      "packed_source_sha256": "e755a9d5bee63f42ab66e7d7191179083ccdc92d77ba50609a63814301316d07",
+      "fbx_reimport_max_position_error_m": 3.192575945831777e-07,
+      "fbx_reimport_max_joint_error_m": 4.137295061613753e-07,
+      "coincident_vertex_nearest_weight_diagnostic": 2.949099475735295e-08
+    },
+    {
+      "gender": "ivor",
+      "lod": 1,
+      "runtime_vertices": 9636,
+      "source_vertices": 8884,
+      "triangles": 16205,
+      "material_slots": 14,
+      "dimensions": [
+        0.6458650231361389,
+        1.8307785614742897,
+        0.3487473875284195
+      ],
+      "joints": [
+        [
+          0.0,
+          0.990135908126831,
+          0.008696514181792736
+        ],
+        [
+          -2.3283064365386963e-10,
+          1.2004255056381226,
+          -0.03299129754304886
+        ],
+        [
+          0.0,
+          1.5654304027557373,
+          0.013561483472585678
+        ],
+        [
+          0.0,
+          1.6609148979187012,
+          0.044937342405319214
+        ],
+        [
+          -0.19167156517505646,
+          1.4569647312164307,
+          0.017537103965878487
+        ],
+        [
+          -0.2534155249595642,
+          1.207416296005249,
+          0.023968765512108803
+        ],
+        [
+          -0.2767711281776428,
+          0.9505045413970947,
+          0.046026840806007385
+        ],
+        [
+          0.19167156517505646,
+          1.4569647312164307,
+          0.017537103965878487
+        ],
+        [
+          0.2534155249595642,
+          1.207416296005249,
+          0.023968765512108803
+        ],
+        [
+          0.2767711281776428,
+          0.9505045413970947,
+          0.046026840806007385
+        ],
+        [
+          -0.11532701551914215,
+          0.9711429476737976,
+          -0.0023334953002631664
+        ],
+        [
+          -0.13037428259849548,
+          0.5420807600021362,
+          0.01615315116941929
+        ],
+        [
+          -0.1322154551744461,
+          0.08224895596504211,
+          4.292838275432587e-05
+        ],
+        [
+          0.11532701551914215,
+          0.9711429476737976,
+          -0.0023334953002631664
+        ],
+        [
+          0.13037428259849548,
+          0.5420807600021362,
+          0.01615315116941929
+        ],
+        [
+          0.1322154551744461,
+          0.08224895596504211,
+          4.292838275432587e-05
+        ],
+        [
+          -0.10000000149011612,
+          0.9501358866691589,
+          -0.03130348399281502
+        ],
+        [
+          0.10000000149011612,
+          0.9501358866691589,
+          -0.03130348399281502
+        ]
+      ],
+      "soles": [
+        {
+          "points": 83,
+          "heel": -0.044101499021053314,
+          "toe": 0.2004794180393219,
+          "floor": -0.0829395204782486
+        },
+        {
+          "points": 83,
+          "heel": -0.044101499021053314,
+          "toe": 0.20048558712005615,
+          "floor": -0.08310579508543015
+        }
+      ],
+      "materials": [
+        {
+          "name": "Warm complexion • actual anatomy UV",
+          "color_linear": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "texture": "h_9b2091660f566e9137c4",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.48000001907348633,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "image",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Ivor olive woven shirt",
+          "color_linear": [
+            0.13286831974983215,
+            0.1259673833847046,
+            0.05290079116821289
+          ],
+          "texture": "h_62dc691d1ce55a83969d",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.17000001668930054,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 6.0,
+          "source_material_kind": "woven",
+          "mix_strength": 0.47999998927116394
+        },
+        {
+          "name": "Ivor brown wool breeches",
+          "color_linear": [
+            0.07323895394802094,
+            0.05497173219919205,
+            0.02451501414179802
+          ],
+          "texture": "h_62dc691d1ce55a83969d",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.1499999761581421,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 6.0,
+          "source_material_kind": "woven",
+          "mix_strength": 0.47999998927116394
+        },
+        {
+          "name": "Ivor rolled oat linen textile",
+          "color_linear": [
+            0.2846466898918152,
+            0.24286681413650513,
+            0.1259673833847046
+          ],
+          "texture": "h_62dc691d1ce55a83969d",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.1600000262260437,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 6.0,
+          "source_material_kind": "woven",
+          "mix_strength": 0.47999998927116394
+        },
+        {
+          "name": "Supple dark riding boot",
+          "color_linear": [
+            0.007322973571717739,
+            0.005753953941166401,
+            0.004694424569606781
+          ],
+          "texture": "",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.42000001668930054,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "solid",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Welt and outsole",
+          "color_linear": [
+            0.0027089782524853945,
+            0.0021671827416867018,
+            0.001934984466060996
+          ],
+          "texture": "",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.2799999713897705,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "solid",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Natural worn leather seams",
+          "color_linear": [
+            0.05087608844041824,
+            0.01960664801299572,
+            0.007194409146904945
+          ],
+          "texture": "",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.2799999713897705,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "solid",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Original Ivor leather apron with wood shavings",
+          "color_linear": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "texture": "h_c4e694707afbf54b49cd",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.32999998331069946,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "image",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Antique gilded brass",
+          "color_linear": [
+            0.5382355451583862,
+            0.2632734179496765,
+            0.05087608844041824
+          ],
+          "texture": "",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.6500000059604645,
+          "metallic": 0.7200000286102295,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "solid",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Ivor dark beard with grey streaks",
+          "color_linear": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "texture": "h_af6f8a17730b8046cc9c",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.13999998569488525,
+          "metallic": 0.0,
+          "cutout": 2,
+          "uv_repeat": 1.0,
+          "source_material_kind": "image",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Ivor chestnut wavy hair",
+          "color_linear": [
+            0.6200000047683716,
+            0.49000000953674316,
+            0.38999998569488525
+          ],
+          "texture": "h_47fe33831a3929567c73",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.25999999046325684,
+          "metallic": 0.0,
+          "cutout": 1,
+          "uv_repeat": 1.0,
+          "source_material_kind": "tint",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Restrained individual brow hairs",
+          "color_linear": [
+            0.6700000166893005,
+            0.6200000047683716,
+            0.5600000023841858
+          ],
+          "texture": "h_9940f7d0b1b223709a19",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.3500000238418579,
+          "metallic": 0.0,
+          "cutout": 2,
+          "uv_repeat": 1.0,
+          "source_material_kind": "tint",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Natural lashes",
+          "color_linear": [
+            0.5199999809265137,
+            0.4000000059604645,
+            0.30000001192092896
+          ],
+          "texture": "h_4b69c0fff2648874460e",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.3799999952316284,
+          "metallic": 0.0,
+          "cutout": 2,
+          "uv_repeat": 1.0,
+          "source_material_kind": "tint",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Deep hazel-green iris and wet sclera",
+          "color_linear": [
+            0.7200000286102295,
+            0.5699999928474426,
+            0.4099999964237213
+          ],
+          "texture": "h_a5ad3cbd6489c9584855",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.7999999970197678,
+          "metallic": 0.0,
+          "cutout": 1,
+          "uv_repeat": 1.0,
+          "source_material_kind": "tint",
+          "mix_strength": 1.0
+        }
+      ],
+      "alignment": {
+        "Warm complexion • actual anatomy UV": [
+          7783,
+          7784
+        ],
+        "Ivor olive woven shirt": [
+          1200,
+          1200
+        ],
+        "Ivor brown wool breeches": [
+          709,
+          710
+        ],
+        "Ivor rolled oat linen textile": [
+          467,
+          467
+        ],
+        "Supple dark riding boot": [
+          685,
+          685
+        ],
+        "Welt and outsole": [
+          288,
+          288
+        ],
+        "Natural worn leather seams": [
+          62,
+          62
+        ],
+        "Original Ivor leather apron with wood shavings": [
+          984,
+          984
+        ],
+        "Antique gilded brass": [
+          36,
+          36
+        ],
+        "Ivor dark beard with grey streaks": [
+          1331,
+          1342
+        ],
+        "Ivor chestnut wavy hair": [
+          1503,
+          1503
+        ],
+        "Restrained individual brow hairs": [
+          98,
+          98
+        ],
+        "Natural lashes": [
+          190,
+          190
+        ],
+        "Deep hazel-green iris and wet sclera": [
+          856,
+          856
+        ]
+      },
+      "sha256": "496605793dd528c8c470d81dd28e56f16a937f60d87dbeb921bc8f5f172f8816",
+      "fbx_sha256": "bbe53376f46cf10b8db6e02afafb2612b474f6ce485d62facc9d06f7ec3f798b",
+      "packed_source_sha256": "e755a9d5bee63f42ab66e7d7191179083ccdc92d77ba50609a63814301316d07",
+      "fbx_reimport_max_position_error_m": 3.192575945831777e-07,
+      "fbx_reimport_max_joint_error_m": 4.137295061613753e-07,
+      "coincident_vertex_nearest_weight_diagnostic": 2.9798737477548798e-08
+    },
+    {
+      "gender": "ivor",
+      "lod": 2,
+      "runtime_vertices": 5557,
+      "source_vertices": 4991,
+      "triangles": 8745,
+      "material_slots": 14,
+      "dimensions": [
+        0.6458650231361389,
+        1.831057743402198,
+        0.3487473875284195
+      ],
+      "joints": [
+        [
+          0.0,
+          0.990135908126831,
+          0.008696514181792736
+        ],
+        [
+          -2.3283064365386963e-10,
+          1.2004255056381226,
+          -0.03299129754304886
+        ],
+        [
+          0.0,
+          1.5654304027557373,
+          0.013561483472585678
+        ],
+        [
+          0.0,
+          1.6609148979187012,
+          0.044937342405319214
+        ],
+        [
+          -0.19167156517505646,
+          1.4569647312164307,
+          0.017537103965878487
+        ],
+        [
+          -0.2534155249595642,
+          1.207416296005249,
+          0.023968765512108803
+        ],
+        [
+          -0.2767711281776428,
+          0.9505045413970947,
+          0.046026840806007385
+        ],
+        [
+          0.19167156517505646,
+          1.4569647312164307,
+          0.017537103965878487
+        ],
+        [
+          0.2534155249595642,
+          1.207416296005249,
+          0.023968765512108803
+        ],
+        [
+          0.2767711281776428,
+          0.9505045413970947,
+          0.046026840806007385
+        ],
+        [
+          -0.11532701551914215,
+          0.9711429476737976,
+          -0.0023334953002631664
+        ],
+        [
+          -0.13037428259849548,
+          0.5420807600021362,
+          0.01615315116941929
+        ],
+        [
+          -0.1322154551744461,
+          0.08224895596504211,
+          4.292838275432587e-05
+        ],
+        [
+          0.11532701551914215,
+          0.9711429476737976,
+          -0.0023334953002631664
+        ],
+        [
+          0.13037428259849548,
+          0.5420807600021362,
+          0.01615315116941929
+        ],
+        [
+          0.1322154551744461,
+          0.08224895596504211,
+          4.292838275432587e-05
+        ],
+        [
+          -0.10000000149011612,
+          0.9501358866691589,
+          -0.03130348399281502
+        ],
+        [
+          0.10000000149011612,
+          0.9501358866691589,
+          -0.03130348399281502
+        ]
+      ],
+      "soles": [
+        {
+          "points": 50,
+          "heel": -0.04733925312757492,
+          "toe": 0.2004794180393219,
+          "floor": -0.08338497579097748
+        },
+        {
+          "points": 48,
+          "heel": -0.04713715612888336,
+          "toe": 0.20048558712005615,
+          "floor": -0.08310579508543015
+        }
+      ],
+      "materials": [
+        {
+          "name": "Warm complexion • actual anatomy UV",
+          "color_linear": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "texture": "h_9b2091660f566e9137c4",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.48000001907348633,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "image",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Ivor olive woven shirt",
+          "color_linear": [
+            0.13286831974983215,
+            0.1259673833847046,
+            0.05290079116821289
+          ],
+          "texture": "h_62dc691d1ce55a83969d",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.17000001668930054,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 6.0,
+          "source_material_kind": "woven",
+          "mix_strength": 0.47999998927116394
+        },
+        {
+          "name": "Ivor brown wool breeches",
+          "color_linear": [
+            0.07323895394802094,
+            0.05497173219919205,
+            0.02451501414179802
+          ],
+          "texture": "h_62dc691d1ce55a83969d",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.1499999761581421,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 6.0,
+          "source_material_kind": "woven",
+          "mix_strength": 0.47999998927116394
+        },
+        {
+          "name": "Ivor rolled oat linen textile",
+          "color_linear": [
+            0.2846466898918152,
+            0.24286681413650513,
+            0.1259673833847046
+          ],
+          "texture": "h_62dc691d1ce55a83969d",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.1600000262260437,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 6.0,
+          "source_material_kind": "woven",
+          "mix_strength": 0.47999998927116394
+        },
+        {
+          "name": "Supple dark riding boot",
+          "color_linear": [
+            0.007322973571717739,
+            0.005753953941166401,
+            0.004694424569606781
+          ],
+          "texture": "",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.42000001668930054,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "solid",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Welt and outsole",
+          "color_linear": [
+            0.0027089782524853945,
+            0.0021671827416867018,
+            0.001934984466060996
+          ],
+          "texture": "",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.2799999713897705,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "solid",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Natural worn leather seams",
+          "color_linear": [
+            0.05087608844041824,
+            0.01960664801299572,
+            0.007194409146904945
+          ],
+          "texture": "",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.2799999713897705,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "solid",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Original Ivor leather apron with wood shavings",
+          "color_linear": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "texture": "h_c4e694707afbf54b49cd",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.32999998331069946,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "image",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Antique gilded brass",
+          "color_linear": [
+            0.5382355451583862,
+            0.2632734179496765,
+            0.05087608844041824
+          ],
+          "texture": "",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.6500000059604645,
+          "metallic": 0.7200000286102295,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "solid",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Ivor dark beard with grey streaks",
+          "color_linear": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "texture": "h_af6f8a17730b8046cc9c",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.13999998569488525,
+          "metallic": 0.0,
+          "cutout": 2,
+          "uv_repeat": 1.0,
+          "source_material_kind": "image",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Ivor chestnut wavy hair",
+          "color_linear": [
+            0.6200000047683716,
+            0.49000000953674316,
+            0.38999998569488525
+          ],
+          "texture": "h_47fe33831a3929567c73",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.25999999046325684,
+          "metallic": 0.0,
+          "cutout": 1,
+          "uv_repeat": 1.0,
+          "source_material_kind": "tint",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Restrained individual brow hairs",
+          "color_linear": [
+            0.6700000166893005,
+            0.6200000047683716,
+            0.5600000023841858
+          ],
+          "texture": "h_9940f7d0b1b223709a19",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.3500000238418579,
+          "metallic": 0.0,
+          "cutout": 2,
+          "uv_repeat": 1.0,
+          "source_material_kind": "tint",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Natural lashes",
+          "color_linear": [
+            0.5199999809265137,
+            0.4000000059604645,
+            0.30000001192092896
+          ],
+          "texture": "h_4b69c0fff2648874460e",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.3799999952316284,
+          "metallic": 0.0,
+          "cutout": 2,
+          "uv_repeat": 1.0,
+          "source_material_kind": "tint",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Deep hazel-green iris and wet sclera",
+          "color_linear": [
+            0.7200000286102295,
+            0.5699999928474426,
+            0.4099999964237213
+          ],
+          "texture": "h_a5ad3cbd6489c9584855",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.7999999970197678,
+          "metallic": 0.0,
+          "cutout": 1,
+          "uv_repeat": 1.0,
+          "source_material_kind": "tint",
+          "mix_strength": 1.0
+        }
+      ],
+      "alignment": {
+        "Warm complexion • actual anatomy UV": [
+          3969,
+          3971
+        ],
+        "Ivor olive woven shirt": [
+          773,
+          773
+        ],
+        "Ivor brown wool breeches": [
+          474,
+          475
+        ],
+        "Ivor rolled oat linen textile": [
+          301,
+          301
+        ],
+        "Supple dark riding boot": [
+          446,
+          446
+        ],
+        "Welt and outsole": [
+          171,
+          171
+        ],
+        "Natural worn leather seams": [
+          34,
+          34
+        ],
+        "Original Ivor leather apron with wood shavings": [
+          542,
+          542
+        ],
+        "Antique gilded brass": [
+          36,
+          36
+        ],
+        "Ivor dark beard with grey streaks": [
+          663,
+          671
+        ],
+        "Ivor chestnut wavy hair": [
+          735,
+          735
+        ],
+        "Restrained individual brow hairs": [
+          62,
+          62
+        ],
+        "Natural lashes": [
+          121,
+          121
+        ],
+        "Deep hazel-green iris and wet sclera": [
+          407,
+          407
+        ]
+      },
+      "sha256": "61f1dfcbea716a9f7c2c2c12c7fcee202fb6a0a71983cbb664c89df010b1f287",
+      "fbx_sha256": "6d6adbfdc0ed7b0b867bc410fd21c91b13e14d4d1503c721b902520e6f70f9e9",
+      "packed_source_sha256": "e755a9d5bee63f42ab66e7d7191179083ccdc92d77ba50609a63814301316d07",
+      "fbx_reimport_max_position_error_m": 3.2011888606575667e-07,
+      "fbx_reimport_max_joint_error_m": 4.137295061613753e-07,
+      "coincident_vertex_nearest_weight_diagnostic": 2.9798737477548798e-08
+    }
+  ],
+  "images": {
+    "h_9b2091660f566e9137c4": {
+      "sha256": "9b2091660f566e9137c44dbc5fc10224bb0342dad8b31e9ebed1af670713589a",
+      "size": [
+        1536,
+        1536
+      ],
+      "source": "ivor-skin.png",
+      "normal": false
+    },
+    "h_62dc691d1ce55a83969d": {
+      "sha256": "62dc691d1ce55a83969d04828920b76cfb99847ef20b77ae119e9ce64ea47791",
+      "size": [
+        512,
+        512
+      ],
+      "source": "fabric_albedo.png",
+      "normal": false
+    },
+    "h_c4e694707afbf54b49cd": {
+      "sha256": "c4e694707afbf54b49cd2884c75e92acd185765d826bafc4db583a96bdb49fe0",
+      "size": [
+        1024,
+        1024
+      ],
+      "source": "ivor-leather-shavings.png",
+      "normal": false
+    },
+    "h_af6f8a17730b8046cc9c": {
+      "sha256": "af6f8a17730b8046cc9cb15e1bd93d837a0316ff6c995f667ad3f2d0410f82f2",
+      "size": [
+        1024,
+        1024
+      ],
+      "source": "ivor-beard.png.001",
+      "normal": false
+    },
+    "h_47fe33831a3929567c73": {
+      "sha256": "47fe33831a3929567c733356dd66243116e05df2ace1f884ddca0080b728229f",
+      "size": [
+        2048,
+        2048
+      ],
+      "source": "short02_diffuse.png",
+      "normal": false
+    },
+    "h_9940f7d0b1b223709a19": {
+      "sha256": "9940f7d0b1b223709a19b05156ba6f6e9e4dbdbced02d7574f4d51d72c58967b",
+      "size": [
+        512,
+        512
+      ],
+      "source": "eyebrow001.png",
+      "normal": false
+    },
+    "h_4b69c0fff2648874460e": {
+      "sha256": "4b69c0fff2648874460e9caf80c31413c444218a5c50afebc425aeaa65484a35",
+      "size": [
+        512,
+        512
+      ],
+      "source": "eyelashes01.png",
+      "normal": false
+    },
+    "h_a5ad3cbd6489c9584855": {
+      "sha256": "a5ad3cbd6489c95848555f3461ef8fee9d41dadaecf8e447039c989f4c22af44",
+      "size": [
+        1024,
+        1024
+      ],
+      "source": "iris-muted-green.png",
+      "normal": false
+    }
+  },
+  "notes": "Private approved Ivor source; three FBX round trips verify geometry and rig. Canonical winding agrees with outward source normals. Runtime URP approximates Blender procedural weave/skin/SSS; not native render."
+}

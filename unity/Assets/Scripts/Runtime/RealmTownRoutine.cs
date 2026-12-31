@@ -32,5 +32,27 @@ namespace SealUnity
             if(phase==4)return new TownRoutineStep(TownActivity.Social,side*.60f,-.5f);
             return new TownRoutineStep(TownActivity.Work,0,artisan?0:.28f);
         }
+        // Existing baker Marta tends morning batches before the market crowd,
+        // makes local deliveries and pauses earlier in the evening. No new
+        // economy clock, state, random effects or global role changes.
+        public static TownRoutineStep AtBaker(long minutes,uint identity)
+        {
+            minutes=Math.Max(0,minutes);
+            int hour=(int)((minutes%1440)/60),phase=(int)(((minutes/8)%6+identity%6)%6);
+            if(hour<4||hour>=21)return phase==1?new TownRoutineStep(TownActivity.Inspect,0,.30f):new TownRoutineStep(TownActivity.Rest,0,-.8f);
+            if(hour<10){
+                if(phase==2)return new TownRoutineStep(TownActivity.Deliver,0,.80f);
+                if(phase==4)return new TownRoutineStep(TownActivity.Inspect,0,.20f);
+                return new TownRoutineStep(TownActivity.Work,0,0);
+            }
+            if(hour<18){
+                if(phase==0)return new TownRoutineStep(TownActivity.Inspect,0,.36f);
+                if(phase==2)return new TownRoutineStep(TownActivity.Deliver,0,.80f);
+                if(phase==4)return new TownRoutineStep(TownActivity.Social,0,-.50f);
+                return new TownRoutineStep(TownActivity.Work,0,0);
+            }
+            return phase%2==0?new TownRoutineStep(TownActivity.Social,0,.72f):new TownRoutineStep(TownActivity.Rest,0,0);
+        }
+
     }
 }

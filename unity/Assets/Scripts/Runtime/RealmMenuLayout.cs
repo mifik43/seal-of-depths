@@ -1,7 +1,7 @@
 using System;
 namespace SealUnity
 {
-    public enum RealmMenuShortcut { Hero, Inventory, Atlas, Journal, Characters, Controls, Graphics, Update, Exit, Coop }
+    public enum RealmMenuShortcut { Hero, Inventory, Atlas, Journal, Characters, Controls, Graphics, Update, Exit, Coop, Feedback }
     public readonly struct MenuRect
     {
         public readonly float X,Y,W,H;
@@ -17,9 +17,9 @@ namespace SealUnity
     public readonly struct RealmMenuLayout
     {
         public const int ShortcutCount=9;
-        public readonly MenuRect Screen,Drawer,DrawerHeading,DrawerClose,DrawerGrid,DrawerNote,Header,Subtitle,FullNote,FullRows,SlotGrid,SlotBack,SlotNote,ConfirmPrompt,ConfirmActions;
+        public readonly MenuRect Screen,Drawer,DrawerHeading,DrawerClose,DrawerGrid,DrawerNote,Header,Subtitle,FullNote,FullRows,SlotGrid,SlotBack,SlotNote,ConfirmPrompt,ConfirmActions,SettingsGrid;
         public readonly float Scale,Touch,Gap;
-        public readonly int DrawerColumns,DrawerRows,TitleFont,BodyFont,SmallFont,ButtonFont;
+        public readonly int DrawerColumns,DrawerRows,TitleFont,BodyFont,SmallFont,ButtonFont,SettingsColumns,SettingsRows;
         public readonly bool Tall;
         public RealmMenuLayout(float w,float h,float scale)
         {
@@ -54,6 +54,13 @@ namespace SealUnity
             float fullTop=Subtitle.Bottom+Gap;
             float rowH=Math.Min(Touch*1.30f,(FullNote.Y-Gap-fullTop-3*Gap)/4);
             FullRows=new MenuRect(x,fullTop,width,4*rowH+3*Gap);
+            // Seven controls + connection + back. On short landscape screens
+            // three columns keep full physical touch height; tall views prefer
+            // two columns with the familiar wider labels.
+            SettingsGrid=FullRows;
+            SettingsColumns=(SettingsGrid.H-4*Gap)/5>=Touch?2:3;
+            SettingsRows=(9+SettingsColumns-1)/SettingsColumns;
+
             SlotBack=new MenuRect(margin,h-margin-Touch,Math.Max(Touch*1.9f,130),Touch);
             SlotNote=new MenuRect(margin,SlotBack.Y-Gap-footerH,w-2*margin,footerH);
             float slotTop=Header.Bottom+Gap;
@@ -66,10 +73,11 @@ namespace SealUnity
             float w=(box.W-(columns-1)*gap)/columns,h=(box.H-(rows-1)*gap)/rows;
             return new MenuRect(box.X+index%columns*(w+gap),box.Y+index/columns*(h+gap),w,h);
         }
+        public MenuRect DrawerFeedback=>DrawerNote;
         public MenuRect Shortcut(int i)=>Cell(DrawerGrid,i,DrawerColumns,DrawerRows,Gap);
         public MenuRect Row(int i)=>Cell(FullRows,i,1,4,Gap);
         public MenuRect HalfRow(int row,int column)=>Cell(Row(row),column,2,1,Gap);
-        public MenuRect Setting(int i)=>HalfRow(i/2,i%2);
+        public MenuRect Setting(int i)=>Cell(SettingsGrid,i,SettingsColumns,SettingsRows,Gap);
         public MenuRect Slot(int i)=>Cell(SlotGrid,i,2,2,Gap);
         public MenuRect SlotSelect(int i,bool occupied){var r=Slot(i);return new MenuRect(r.X,r.Y,occupied?r.W-Touch-Gap:r.W,r.H);}
         public MenuRect SlotActions(int i){var r=Slot(i);return new MenuRect(r.Right-Touch,r.Y,Touch,Touch);}

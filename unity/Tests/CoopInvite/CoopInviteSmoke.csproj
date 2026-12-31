@@ -2,4 +2,6 @@
 <Compile Include="../../Assets/Scripts/Runtime/RealmCoopInvite.cs" Link="RealmCoopInvite.cs"/>
 <Compile Include="../../Assets/Scripts/Runtime/RealmCoopPresence.cs" Link="RealmCoopPresence.cs"/>
 <Compile Include="../../Assets/Scripts/Runtime/RealmCoopTransport.cs" Link="RealmCoopTransport.cs"/>
+<Compile Include="../../Assets/Scripts/Runtime/RealmFeedbackDraft.cs" Link="RealmFeedbackDraft.cs"/>
+<Compile Include="../../Assets/Scripts/Runtime/RealmChatModel.cs" Link="RealmChatModel.cs"/>
 </ItemGroup></Project>

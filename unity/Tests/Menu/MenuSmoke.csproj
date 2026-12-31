@@ -3,4 +3,7 @@
 <Compile Include="../../Assets/Scripts/Runtime/RealmQuickMenuView.cs" Link="RealmQuickMenuView.cs"/>
 <Compile Include="../../Assets/Scripts/Runtime/RealmMainMenu.cs" Link="RealmMainMenu.cs"/>
 <Compile Include="../../Assets/Scripts/Runtime/RealmInventoryLayout.cs" Link="RealmInventoryLayout.cs"/>
+<Compile Include="../../Assets/Scripts/Runtime/RealmImperialUiArt.cs" Link="RealmImperialUiArt.cs"/>
+<Compile Include="../../Assets/Scripts/Runtime/RealmMobileHudLayout.cs" Link="RealmMobileHudLayout.cs"/>
+<Compile Include="../../Assets/Editor/RealmMobileHudSmoke.cs" Link="RealmMobileHudSmoke.cs"/>
 </ItemGroup></Project>

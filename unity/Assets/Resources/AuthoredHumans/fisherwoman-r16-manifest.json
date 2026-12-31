@@ -1,0 +1,1412 @@
+{
+  "version": 1,
+  "models": [
+    {
+      "gender": "fisherwoman",
+      "lod": 0,
+      "runtime_vertices": 19410,
+      "source_vertices": 17590,
+      "triangles": 31584,
+      "material_slots": 15,
+      "dimensions": [
+        0.8413305282592773,
+        1.6672880086116493,
+        0.9335302412509918
+      ],
+      "joints": [
+        [
+          0.0,
+          0.8676663637161255,
+          0.028083370998501778
+        ],
+        [
+          5.820766091346741e-11,
+          1.1010748147964478,
+          0.014295052736997604
+        ],
+        [
+          5.820766091346741e-11,
+          1.3989334106445312,
+          0.021782448515295982
+        ],
+        [
+          0.0,
+          1.5025556087493896,
+          0.060185305774211884
+        ],
+        [
+          -0.159479558467865,
+          1.3115633726119995,
+          0.041300199925899506
+        ],
+        [
+          -0.21702086925506592,
+          1.0846728086471558,
+          0.05229386314749718
+        ],
+        [
+          -0.249245285987854,
+          0.8675468564033508,
+          0.0785178691148758
+        ],
+        [
+          0.159479558467865,
+          1.3115633726119995,
+          0.041300199925899506
+        ],
+        [
+          0.21702086925506592,
+          1.0846728086471558,
+          0.05229386314749718
+        ],
+        [
+          0.249245285987854,
+          0.8675468564033508,
+          0.0785178691148758
+        ],
+        [
+          -0.09781065583229065,
+          0.8540241122245789,
+          0.019689735025167465
+        ],
+        [
+          -0.1111743152141571,
+          0.47296881675720215,
+          0.036107949912548065
+        ],
+        [
+          -0.11273234337568283,
+          0.08385196328163147,
+          0.0224752277135849
+        ],
+        [
+          0.09781065583229065,
+          0.8540241122245789,
+          0.019689735025167465
+        ],
+        [
+          0.1111743152141571,
+          0.47296881675720215,
+          0.036107949912548065
+        ],
+        [
+          0.11273234337568283,
+          0.08385196328163147,
+          0.0224752277135849
+        ],
+        [
+          -0.10000000149011612,
+          0.8276663422584534,
+          -0.01191662810742855
+        ],
+        [
+          0.10000000149011612,
+          0.8276663422584534,
+          -0.01191662810742855
+        ]
+      ],
+      "soles": [
+        {
+          "points": 137,
+          "heel": -0.03470585495233536,
+          "toe": 0.17197160422801971,
+          "floor": -0.08507296442985535
+        },
+        {
+          "points": 144,
+          "heel": -0.03470585495233536,
+          "toe": 0.1740187704563141,
+          "floor": -0.08507296442985535
+        }
+      ],
+      "materials": [
+        {
+          "name": "Weathered individual fisherwoman complexion",
+          "color_linear": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "texture": "h_ad5282413065da7d43c7",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.4300000071525574,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "image",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Indigo dyed working wool",
+          "color_linear": [
+            0.0300741046667099,
+            0.06372379511594772,
+            0.11280478537082672
+          ],
+          "texture": "h_62dc691d1ce55a83969d",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.1600000262260437,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 6.0,
+          "source_material_kind": "woven",
+          "mix_strength": 0.47999998927116394
+        },
+        {
+          "name": "Plain dark wool underlayers",
+          "color_linear": [
+            0.043233636766672134,
+            0.03968190774321556,
+            0.03310476616024971
+          ],
+          "texture": "h_62dc691d1ce55a83969d",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.1600000262260437,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 6.0,
+          "source_material_kind": "woven",
+          "mix_strength": 0.47999998927116394
+        },
+        {
+          "name": "Ivory flax blouse",
+          "color_linear": [
+            0.5382355451583862,
+            0.4064483046531677,
+            0.24286681413650513
+          ],
+          "texture": "h_62dc691d1ce55a83969d",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.19999998807907104,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 6.0,
+          "source_material_kind": "woven",
+          "mix_strength": 0.47999998927116394
+        },
+        {
+          "name": "Original rust red sleeve embroidery",
+          "color_linear": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "texture": "h_80740efedb566675c8c7",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.2200000286102295,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "image",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Well-worn practical umber boots",
+          "color_linear": [
+            0.027211781591176987,
+            0.012510408647358418,
+            0.005866865627467632
+          ],
+          "texture": "",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.3399999737739563,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "solid",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Welt and outsole",
+          "color_linear": [
+            0.0035010159481316805,
+            0.002554179634898901,
+            0.0018575851572677493
+          ],
+          "texture": "",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.2799999713897705,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "solid",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Dark indigo layered underskirt",
+          "color_linear": [
+            0.01960664801299572,
+            0.03968190774321556,
+            0.07323895394802094
+          ],
+          "texture": "h_62dc691d1ce55a83969d",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.13999998569488525,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 6.0,
+          "source_material_kind": "woven",
+          "mix_strength": 0.47999998927116394
+        },
+        {
+          "name": "Undyed natural flax apron",
+          "color_linear": [
+            0.4064483046531677,
+            0.295699805021286,
+            0.1873166710138321
+          ],
+          "texture": "h_62dc691d1ce55a83969d",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.12000000476837158,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 6.0,
+          "source_material_kind": "woven",
+          "mix_strength": 0.47999998927116394
+        },
+        {
+          "name": "Aged brass vest closures",
+          "color_linear": [
+            0.24286681413650513,
+            0.11280478537082672,
+            0.0300741046667099
+          ],
+          "texture": "",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.4599999785423279,
+          "metallic": 0.47999998927116394,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "solid",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Chestnut wind-swept working hair",
+          "color_linear": [
+            0.7400000095367432,
+            0.5600000023841858,
+            0.38999998569488525
+          ],
+          "texture": "h_dcb364300cac06ce8bef",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.25999999046325684,
+          "metallic": 0.0,
+          "cutout": 1,
+          "uv_repeat": 1.0,
+          "source_material_kind": "tint",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Original indigo and ochre folk printed kerchief",
+          "color_linear": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "texture": "h_268b632271d0a473d47a",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.12000000476837158,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "image",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Restrained individual brow hairs",
+          "color_linear": [
+            0.4399999976158142,
+            0.3199999928474426,
+            0.25
+          ],
+          "texture": "h_7258dd3cf12413289ac8",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.3500000238418579,
+          "metallic": 0.0,
+          "cutout": 2,
+          "uv_repeat": 1.0,
+          "source_material_kind": "tint",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Natural lashes",
+          "color_linear": [
+            0.5199999809265137,
+            0.4000000059604645,
+            0.30000001192092896
+          ],
+          "texture": "h_4b69c0fff2648874460e",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.3799999952316284,
+          "metallic": 0.0,
+          "cutout": 2,
+          "uv_repeat": 1.0,
+          "source_material_kind": "tint",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Muted green irises and wet sclera",
+          "color_linear": [
+            0.8899999856948853,
+            0.8600000143051147,
+            0.7799999713897705
+          ],
+          "texture": "h_a5ad3cbd6489c9584855",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.7999999970197678,
+          "metallic": 0.0,
+          "cutout": 1,
+          "uv_repeat": 1.0,
+          "source_material_kind": "tint",
+          "mix_strength": 1.0
+        }
+      ],
+      "alignment": {
+        "Weathered individual fisherwoman complexion": [
+          13679,
+          13680
+        ],
+        "Indigo dyed working wool": [
+          3610,
+          3610
+        ],
+        "Plain dark wool underlayers": [
+          1146,
+          1146
+        ],
+        "Ivory flax blouse": [
+          1838,
+          1842
+        ],
+        "Original rust red sleeve embroidery": [
+          724,
+          724
+        ],
+        "Well-worn practical umber boots": [
+          425,
+          425
+        ],
+        "Welt and outsole": [
+          503,
+          503
+        ],
+        "Dark indigo layered underskirt": [
+          1010,
+          1010
+        ],
+        "Undyed natural flax apron": [
+          615,
+          615
+        ],
+        "Aged brass vest closures": [
+          60,
+          60
+        ],
+        "Chestnut wind-swept working hair": [
+          3450,
+          3478
+        ],
+        "Original indigo and ochre folk printed kerchief": [
+          2549,
+          2549
+        ],
+        "Restrained individual brow hairs": [
+          162,
+          162
+        ],
+        "Natural lashes": [
+          312,
+          312
+        ],
+        "Muted green irises and wet sclera": [
+          1468,
+          1468
+        ]
+      },
+      "sha256": "eeb7d6f7eca30dfe490fe5cb7ab32e0cd9fb6a5e51f92f74139ec5a1c8a5f8ae",
+      "fbx_sha256": "250033fd56c43a03623580ab6cbd2e966d77cefa61bcede3ed008b7ac7a3bcea",
+      "packed_source_sha256": "304a268abe006299d6ca8dc44abff65c9671c715f7e7024bc8dd76f0801e2077",
+      "fbx_reimport_max_position_error_m": 2.7567156735130993e-07,
+      "fbx_reimport_max_joint_error_m": 3.5762786865234375e-07,
+      "coincident_vertex_nearest_weight_diagnostic": 2.955732458786997e-08
+    },
+    {
+      "gender": "fisherwoman",
+      "lod": 1,
+      "runtime_vertices": 11658,
+      "source_vertices": 10342,
+      "triangles": 17626,
+      "material_slots": 15,
+      "dimensions": [
+        0.8413305282592773,
+        1.6674328895751387,
+        0.9335302412509918
+      ],
+      "joints": [
+        [
+          0.0,
+          0.8676663637161255,
+          0.028083370998501778
+        ],
+        [
+          5.820766091346741e-11,
+          1.1010748147964478,
+          0.014295052736997604
+        ],
+        [
+          5.820766091346741e-11,
+          1.3989334106445312,
+          0.021782448515295982
+        ],
+        [
+          0.0,
+          1.5025556087493896,
+          0.060185305774211884
+        ],
+        [
+          -0.159479558467865,
+          1.3115633726119995,
+          0.041300199925899506
+        ],
+        [
+          -0.21702086925506592,
+          1.0846728086471558,
+          0.05229386314749718
+        ],
+        [
+          -0.249245285987854,
+          0.8675468564033508,
+          0.0785178691148758
+        ],
+        [
+          0.159479558467865,
+          1.3115633726119995,
+          0.041300199925899506
+        ],
+        [
+          0.21702086925506592,
+          1.0846728086471558,
+          0.05229386314749718
+        ],
+        [
+          0.249245285987854,
+          0.8675468564033508,
+          0.0785178691148758
+        ],
+        [
+          -0.09781065583229065,
+          0.8540241122245789,
+          0.019689735025167465
+        ],
+        [
+          -0.1111743152141571,
+          0.47296881675720215,
+          0.036107949912548065
+        ],
+        [
+          -0.11273234337568283,
+          0.08385196328163147,
+          0.0224752277135849
+        ],
+        [
+          0.09781065583229065,
+          0.8540241122245789,
+          0.019689735025167465
+        ],
+        [
+          0.1111743152141571,
+          0.47296881675720215,
+          0.036107949912548065
+        ],
+        [
+          0.11273234337568283,
+          0.08385196328163147,
+          0.0224752277135849
+        ],
+        [
+          -0.10000000149011612,
+          0.8276663422584534,
+          -0.01191662810742855
+        ],
+        [
+          0.10000000149011612,
+          0.8276663422584534,
+          -0.01191662810742855
+        ]
+      ],
+      "soles": [
+        {
+          "points": 77,
+          "heel": -0.03184524178504944,
+          "toe": 0.17197160422801971,
+          "floor": -0.08511368930339813
+        },
+        {
+          "points": 74,
+          "heel": -0.03268370032310486,
+          "toe": 0.17159916460514069,
+          "floor": -0.08517982065677643
+        }
+      ],
+      "materials": [
+        {
+          "name": "Weathered individual fisherwoman complexion",
+          "color_linear": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "texture": "h_ad5282413065da7d43c7",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.4300000071525574,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "image",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Indigo dyed working wool",
+          "color_linear": [
+            0.0300741046667099,
+            0.06372379511594772,
+            0.11280478537082672
+          ],
+          "texture": "h_62dc691d1ce55a83969d",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.1600000262260437,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 6.0,
+          "source_material_kind": "woven",
+          "mix_strength": 0.47999998927116394
+        },
+        {
+          "name": "Plain dark wool underlayers",
+          "color_linear": [
+            0.043233636766672134,
+            0.03968190774321556,
+            0.03310476616024971
+          ],
+          "texture": "h_62dc691d1ce55a83969d",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.1600000262260437,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 6.0,
+          "source_material_kind": "woven",
+          "mix_strength": 0.47999998927116394
+        },
+        {
+          "name": "Ivory flax blouse",
+          "color_linear": [
+            0.5382355451583862,
+            0.4064483046531677,
+            0.24286681413650513
+          ],
+          "texture": "h_62dc691d1ce55a83969d",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.19999998807907104,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 6.0,
+          "source_material_kind": "woven",
+          "mix_strength": 0.47999998927116394
+        },
+        {
+          "name": "Original rust red sleeve embroidery",
+          "color_linear": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "texture": "h_80740efedb566675c8c7",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.2200000286102295,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "image",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Well-worn practical umber boots",
+          "color_linear": [
+            0.027211781591176987,
+            0.012510408647358418,
+            0.005866865627467632
+          ],
+          "texture": "",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.3399999737739563,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "solid",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Welt and outsole",
+          "color_linear": [
+            0.0035010159481316805,
+            0.002554179634898901,
+            0.0018575851572677493
+          ],
+          "texture": "",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.2799999713897705,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "solid",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Dark indigo layered underskirt",
+          "color_linear": [
+            0.01960664801299572,
+            0.03968190774321556,
+            0.07323895394802094
+          ],
+          "texture": "h_62dc691d1ce55a83969d",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.13999998569488525,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 6.0,
+          "source_material_kind": "woven",
+          "mix_strength": 0.47999998927116394
+        },
+        {
+          "name": "Undyed natural flax apron",
+          "color_linear": [
+            0.4064483046531677,
+            0.295699805021286,
+            0.1873166710138321
+          ],
+          "texture": "h_62dc691d1ce55a83969d",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.12000000476837158,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 6.0,
+          "source_material_kind": "woven",
+          "mix_strength": 0.47999998927116394
+        },
+        {
+          "name": "Aged brass vest closures",
+          "color_linear": [
+            0.24286681413650513,
+            0.11280478537082672,
+            0.0300741046667099
+          ],
+          "texture": "",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.4599999785423279,
+          "metallic": 0.47999998927116394,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "solid",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Chestnut wind-swept working hair",
+          "color_linear": [
+            0.7400000095367432,
+            0.5600000023841858,
+            0.38999998569488525
+          ],
+          "texture": "h_dcb364300cac06ce8bef",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.25999999046325684,
+          "metallic": 0.0,
+          "cutout": 1,
+          "uv_repeat": 1.0,
+          "source_material_kind": "tint",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Original indigo and ochre folk printed kerchief",
+          "color_linear": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "texture": "h_268b632271d0a473d47a",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.12000000476837158,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "image",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Restrained individual brow hairs",
+          "color_linear": [
+            0.4399999976158142,
+            0.3199999928474426,
+            0.25
+          ],
+          "texture": "h_7258dd3cf12413289ac8",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.3500000238418579,
+          "metallic": 0.0,
+          "cutout": 2,
+          "uv_repeat": 1.0,
+          "source_material_kind": "tint",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Natural lashes",
+          "color_linear": [
+            0.5199999809265137,
+            0.4000000059604645,
+            0.30000001192092896
+          ],
+          "texture": "h_4b69c0fff2648874460e",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.3799999952316284,
+          "metallic": 0.0,
+          "cutout": 2,
+          "uv_repeat": 1.0,
+          "source_material_kind": "tint",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Muted green irises and wet sclera",
+          "color_linear": [
+            0.8899999856948853,
+            0.8600000143051147,
+            0.7799999713897705
+          ],
+          "texture": "h_a5ad3cbd6489c9584855",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.7999999970197678,
+          "metallic": 0.0,
+          "cutout": 1,
+          "uv_repeat": 1.0,
+          "source_material_kind": "tint",
+          "mix_strength": 1.0
+        }
+      ],
+      "alignment": {
+        "Weathered individual fisherwoman complexion": [
+          7492,
+          7492
+        ],
+        "Indigo dyed working wool": [
+          1666,
+          1667
+        ],
+        "Plain dark wool underlayers": [
+          695,
+          695
+        ],
+        "Ivory flax blouse": [
+          1149,
+          1155
+        ],
+        "Original rust red sleeve embroidery": [
+          449,
+          449
+        ],
+        "Well-worn practical umber boots": [
+          234,
+          234
+        ],
+        "Welt and outsole": [
+          265,
+          265
+        ],
+        "Dark indigo layered underskirt": [
+          650,
+          650
+        ],
+        "Undyed natural flax apron": [
+          356,
+          356
+        ],
+        "Aged brass vest closures": [
+          60,
+          60
+        ],
+        "Chestnut wind-swept working hair": [
+          2123,
+          2139
+        ],
+        "Original indigo and ochre folk printed kerchief": [
+          1319,
+          1319
+        ],
+        "Restrained individual brow hairs": [
+          99,
+          99
+        ],
+        "Natural lashes": [
+          190,
+          190
+        ],
+        "Muted green irises and wet sclera": [
+          856,
+          856
+        ]
+      },
+      "sha256": "9585b4dd53d33e2b2e4f992d51b17a20cf63446df4b272daf84e2489682e5cd2",
+      "fbx_sha256": "c2299d5b44d0bffa95daaa0d3f718661bdf89fa313d3233350ce723928341cd6",
+      "packed_source_sha256": "304a268abe006299d6ca8dc44abff65c9671c715f7e7024bc8dd76f0801e2077",
+      "fbx_reimport_max_position_error_m": 2.7567156735130993e-07,
+      "fbx_reimport_max_joint_error_m": 3.5762786865234375e-07,
+      "coincident_vertex_nearest_weight_diagnostic": 2.9706331394763197e-08
+    },
+    {
+      "gender": "fisherwoman",
+      "lod": 2,
+      "runtime_vertices": 6552,
+      "source_vertices": 5789,
+      "triangles": 9178,
+      "material_slots": 15,
+      "dimensions": [
+        0.8411645591259003,
+        1.667067355941981,
+        0.9319629371166229
+      ],
+      "joints": [
+        [
+          0.0,
+          0.8676663637161255,
+          0.028083370998501778
+        ],
+        [
+          5.820766091346741e-11,
+          1.1010748147964478,
+          0.014295052736997604
+        ],
+        [
+          5.820766091346741e-11,
+          1.3989334106445312,
+          0.021782448515295982
+        ],
+        [
+          0.0,
+          1.5025556087493896,
+          0.060185305774211884
+        ],
+        [
+          -0.159479558467865,
+          1.3115633726119995,
+          0.041300199925899506
+        ],
+        [
+          -0.21702086925506592,
+          1.0846728086471558,
+          0.05229386314749718
+        ],
+        [
+          -0.249245285987854,
+          0.8675468564033508,
+          0.0785178691148758
+        ],
+        [
+          0.159479558467865,
+          1.3115633726119995,
+          0.041300199925899506
+        ],
+        [
+          0.21702086925506592,
+          1.0846728086471558,
+          0.05229386314749718
+        ],
+        [
+          0.249245285987854,
+          0.8675468564033508,
+          0.0785178691148758
+        ],
+        [
+          -0.09781065583229065,
+          0.8540241122245789,
+          0.019689735025167465
+        ],
+        [
+          -0.1111743152141571,
+          0.47296881675720215,
+          0.036107949912548065
+        ],
+        [
+          -0.11273234337568283,
+          0.08385196328163147,
+          0.0224752277135849
+        ],
+        [
+          0.09781065583229065,
+          0.8540241122245789,
+          0.019689735025167465
+        ],
+        [
+          0.1111743152141571,
+          0.47296881675720215,
+          0.036107949912548065
+        ],
+        [
+          0.11273234337568283,
+          0.08385196328163147,
+          0.0224752277135849
+        ],
+        [
+          -0.10000000149011612,
+          0.8276663422584534,
+          -0.01191662810742855
+        ],
+        [
+          0.10000000149011612,
+          0.8276663422584534,
+          -0.01191662810742855
+        ]
+      ],
+      "soles": [
+        {
+          "points": 38,
+          "heel": -0.03184524178504944,
+          "toe": 0.17211906611919403,
+          "floor": -0.08425374329090118
+        },
+        {
+          "points": 37,
+          "heel": -0.03268370032310486,
+          "toe": 0.15955446660518646,
+          "floor": -0.08482859283685684
+        }
+      ],
+      "materials": [
+        {
+          "name": "Weathered individual fisherwoman complexion",
+          "color_linear": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "texture": "h_ad5282413065da7d43c7",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.4300000071525574,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "image",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Indigo dyed working wool",
+          "color_linear": [
+            0.0300741046667099,
+            0.06372379511594772,
+            0.11280478537082672
+          ],
+          "texture": "h_62dc691d1ce55a83969d",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.1600000262260437,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 6.0,
+          "source_material_kind": "woven",
+          "mix_strength": 0.47999998927116394
+        },
+        {
+          "name": "Plain dark wool underlayers",
+          "color_linear": [
+            0.043233636766672134,
+            0.03968190774321556,
+            0.03310476616024971
+          ],
+          "texture": "h_62dc691d1ce55a83969d",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.1600000262260437,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 6.0,
+          "source_material_kind": "woven",
+          "mix_strength": 0.47999998927116394
+        },
+        {
+          "name": "Ivory flax blouse",
+          "color_linear": [
+            0.5382355451583862,
+            0.4064483046531677,
+            0.24286681413650513
+          ],
+          "texture": "h_62dc691d1ce55a83969d",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.19999998807907104,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 6.0,
+          "source_material_kind": "woven",
+          "mix_strength": 0.47999998927116394
+        },
+        {
+          "name": "Original rust red sleeve embroidery",
+          "color_linear": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "texture": "h_80740efedb566675c8c7",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.2200000286102295,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "image",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Well-worn practical umber boots",
+          "color_linear": [
+            0.027211781591176987,
+            0.012510408647358418,
+            0.005866865627467632
+          ],
+          "texture": "",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.3399999737739563,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "solid",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Welt and outsole",
+          "color_linear": [
+            0.0035010159481316805,
+            0.002554179634898901,
+            0.0018575851572677493
+          ],
+          "texture": "",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.2799999713897705,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "solid",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Dark indigo layered underskirt",
+          "color_linear": [
+            0.01960664801299572,
+            0.03968190774321556,
+            0.07323895394802094
+          ],
+          "texture": "h_62dc691d1ce55a83969d",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.13999998569488525,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 6.0,
+          "source_material_kind": "woven",
+          "mix_strength": 0.47999998927116394
+        },
+        {
+          "name": "Undyed natural flax apron",
+          "color_linear": [
+            0.4064483046531677,
+            0.295699805021286,
+            0.1873166710138321
+          ],
+          "texture": "h_62dc691d1ce55a83969d",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.12000000476837158,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 6.0,
+          "source_material_kind": "woven",
+          "mix_strength": 0.47999998927116394
+        },
+        {
+          "name": "Aged brass vest closures",
+          "color_linear": [
+            0.24286681413650513,
+            0.11280478537082672,
+            0.0300741046667099
+          ],
+          "texture": "",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.4599999785423279,
+          "metallic": 0.47999998927116394,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "solid",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Chestnut wind-swept working hair",
+          "color_linear": [
+            0.7400000095367432,
+            0.5600000023841858,
+            0.38999998569488525
+          ],
+          "texture": "h_dcb364300cac06ce8bef",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.25999999046325684,
+          "metallic": 0.0,
+          "cutout": 1,
+          "uv_repeat": 1.0,
+          "source_material_kind": "tint",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Original indigo and ochre folk printed kerchief",
+          "color_linear": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "texture": "h_268b632271d0a473d47a",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.12000000476837158,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "image",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Restrained individual brow hairs",
+          "color_linear": [
+            0.4399999976158142,
+            0.3199999928474426,
+            0.25
+          ],
+          "texture": "h_7258dd3cf12413289ac8",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.3500000238418579,
+          "metallic": 0.0,
+          "cutout": 2,
+          "uv_repeat": 1.0,
+          "source_material_kind": "tint",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Natural lashes",
+          "color_linear": [
+            0.5199999809265137,
+            0.4000000059604645,
+            0.30000001192092896
+          ],
+          "texture": "h_4b69c0fff2648874460e",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.3799999952316284,
+          "metallic": 0.0,
+          "cutout": 2,
+          "uv_repeat": 1.0,
+          "source_material_kind": "tint",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Muted green irises and wet sclera",
+          "color_linear": [
+            0.8899999856948853,
+            0.8600000143051147,
+            0.7799999713897705
+          ],
+          "texture": "h_a5ad3cbd6489c9584855",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.7999999970197678,
+          "metallic": 0.0,
+          "cutout": 1,
+          "uv_repeat": 1.0,
+          "source_material_kind": "tint",
+          "mix_strength": 1.0
+        }
+      ],
+      "alignment": {
+        "Weathered individual fisherwoman complexion": [
+          3908,
+          3908
+        ],
+        "Indigo dyed working wool": [
+          906,
+          906
+        ],
+        "Plain dark wool underlayers": [
+          352,
+          353
+        ],
+        "Ivory flax blouse": [
+          642,
+          645
+        ],
+        "Original rust red sleeve embroidery": [
+          266,
+          266
+        ],
+        "Well-worn practical umber boots": [
+          122,
+          122
+        ],
+        "Welt and outsole": [
+          128,
+          128
+        ],
+        "Dark indigo layered underskirt": [
+          277,
+          277
+        ],
+        "Undyed natural flax apron": [
+          246,
+          246
+        ],
+        "Aged brass vest closures": [
+          60,
+          60
+        ],
+        "Chestnut wind-swept working hair": [
+          1000,
+          1016
+        ],
+        "Original indigo and ochre folk printed kerchief": [
+          659,
+          659
+        ],
+        "Restrained individual brow hairs": [
+          62,
+          63
+        ],
+        "Natural lashes": [
+          121,
+          121
+        ],
+        "Muted green irises and wet sclera": [
+          408,
+          408
+        ]
+      },
+      "sha256": "be524778a06e6b7899608f161c160c169657f02dfd59ffd34c8f90f780d36c15",
+      "fbx_sha256": "7f24f193fde86fd51136df7cde3936a4456b199a60fcdd1d23ab25d399acd1cc",
+      "packed_source_sha256": "304a268abe006299d6ca8dc44abff65c9671c715f7e7024bc8dd76f0801e2077",
+      "fbx_reimport_max_position_error_m": 2.7567156735130993e-07,
+      "fbx_reimport_max_joint_error_m": 3.5762786865234375e-07,
+      "coincident_vertex_nearest_weight_diagnostic": 2.9706331394763197e-08
+    }
+  ],
+  "images": {
+    "h_ad5282413065da7d43c7": {
+      "sha256": "ad5282413065da7d43c7557625e64f478b4eb674d9f8ff4d8b29b2d51898325e",
+      "size": [
+        1536,
+        1536
+      ],
+      "source": "fisherwoman-individual-complexion.png",
+      "normal": false
+    },
+    "h_62dc691d1ce55a83969d": {
+      "sha256": "62dc691d1ce55a83969d04828920b76cfb99847ef20b77ae119e9ce64ea47791",
+      "size": [
+        512,
+        512
+      ],
+      "source": "fabric_albedo.png",
+      "normal": false
+    },
+    "h_80740efedb566675c8c7": {
+      "sha256": "80740efedb566675c8c705fe0924bd49f8e833468ea160382cee80b73c5e26c3",
+      "size": [
+        512,
+        512
+      ],
+      "source": "fisherwoman-original-sleeve-embroidery.png",
+      "normal": false
+    },
+    "h_dcb364300cac06ce8bef": {
+      "sha256": "dcb364300cac06ce8bef91b2f7c0970baf310898bbdd06b0c6b884ee9306eb97",
+      "size": [
+        2048,
+        2048
+      ],
+      "source": "ponytail01_diffuse.png",
+      "normal": false
+    },
+    "h_268b632271d0a473d47a": {
+      "sha256": "268b632271d0a473d47a3294e342206aec654f917817b07c81b960c2e75adee3",
+      "size": [
+        768,
+        768
+      ],
+      "source": "fisherwoman-original-folk-scarf.png",
+      "normal": false
+    },
+    "h_7258dd3cf12413289ac8": {
+      "sha256": "7258dd3cf12413289ac814f81ab6b6afa00827f7cbd5deda80743308dd8c0389",
+      "size": [
+        512,
+        512
+      ],
+      "source": "eyebrow005.png",
+      "normal": false
+    },
+    "h_4b69c0fff2648874460e": {
+      "sha256": "4b69c0fff2648874460e9caf80c31413c444218a5c50afebc425aeaa65484a35",
+      "size": [
+        512,
+        512
+      ],
+      "source": "eyelashes01.png",
+      "normal": false
+    },
+    "h_a5ad3cbd6489c9584855": {
+      "sha256": "a5ad3cbd6489c95848555f3461ef8fee9d41dadaecf8e447039c989f4c22af44",
+      "size": [
+        1024,
+        1024
+      ],
+      "source": "iris-muted-green.png",
+      "normal": false
+    }
+  },
+  "notes": "Private approved fisherwoman R14 source; three FBX round trips verify geometry and rig. Canonical winding agrees with outward source normals. Runtime URP approximates Blender procedural weave/skin/SSS; not native render."
+}

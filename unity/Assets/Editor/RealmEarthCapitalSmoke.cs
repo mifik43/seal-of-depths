@@ -19,27 +19,29 @@ namespace SealUnity.Editor
                 earth.SetActive(true);Physics.SyncTransforms();var root=earth.transform;
                 Vector3 W(float x,float y,float z)=>root.TransformPoint(new Vector3(x,y,z));
                 void Ground(float x,float z,float y,string what){
-                    Check(Physics.Raycast(W(x,5,z),Vector3.down,out var hit,12,~0,QueryTriggerInteraction.Ignore)&&hit.collider.transform.IsChildOf(root),"actual physical ground "+what);
+                    Check(Physics.Raycast(W(x,Mathf.Max(5,y+1.5f),z),Vector3.down,out var hit,18,~0,QueryTriggerInteraction.Ignore)&&hit.collider.transform.IsChildOf(root),"actual physical ground "+what);
                     Check(Mathf.Abs(root.InverseTransformPoint(hit.point).y-y)<.035f,"native collider matches floor "+what);
                 }
                 bool Blocked(float x,float z)=>Physics.CheckCapsule(W(x,.36f,z),W(x,1.43f,z),.29f,~0,QueryTriggerInteraction.Ignore);
                 Check(RealmEarthCapitalArt.IsExpanded(root),"new actual entry uses expanded art");
-                foreach(var b in RealmEarthCapitalLayout.Bridges)foreach(float z in new[]{-21f,-12f,0f,12f,21f})Ground(b.X,z,RealmEarthCapitalLayout.BridgeTop,"bridge "+b.X+"/"+z);
+                foreach(var b in RealmEarthCapitalLayout.Bridges)foreach(float z in new[]{-21f,-12f,0f,12f,21f})Ground(b.X,z,RealmEarthCapitalLayout.DeckHeight(z),"bridge "+b.X+"/"+z);
                 Ground(0,0,RealmEarthCapitalLayout.RiverBed,"no hidden terrain plane across river");
                 Ground(0,10,RealmEarthCapitalLayout.BedHeight(10),"continuous sloped river bank");
                 Ground(0,30,0,"north bank");Ground(0,-30,0,"south bank");
                 foreach(float x in new[]{125f,204f})Ground(x,-12,RealmEarthCapitalLayout.BridgeTop,"walkable wharf");
                 foreach(var g in RealmEarthCapitalLayout.LandGates)Check(!Blocked(g.X,g.Z),"clear gated corridor "+g.X+"/"+g.Z);
                 Check(Blocked(0,190)&&Blocked(230,130)&&Blocked(-230,-130)&&Blocked(0,-190),"solid wall segments");
-                Check(Blocked(-230,0)&&Blocked(230,0),"protected river boundary");
+                Check(!Blocked(-230,0)&&!Blocked(230,0)&&Blocked(-230,9.5f)&&Blocked(230,-9.5f),"open river gates and solid visible side piers");
                 Check(!Blocked(RealmEarthCapitalLayout.Spawn.X,RealmEarthCapitalLayout.Spawn.Z),"dry clear arrival");
                 Check(!Blocked(RealmEarthCapitalLayout.Revive.X,RealmEarthCapitalLayout.Revive.Z),"dry clear revival");
                 var map=RealmAtlasData.LocalDomain(DemoArea.EarthCapital);
                 Check(map.xMin==-260&&map.xMax==260&&map.yMin==-280&&map.yMax==280,"outer map exact playable dimensions");
                 var waterPixel=RealmAtlasRaster.EarthCapitalPixel(0,0);var bridgePixel=RealmAtlasRaster.EarthCapitalPixel(-20,0);
-                Check(!waterPixel.Equals(bridgePixel),"river and walkable crossing distinct in actual map texture");
+                Check(!waterPixel.Equals(bridgePixel)&&waterPixel.Equals(RealmAtlasRaster.EarthCapitalPixel(210,14)),"river, actual wet basin and crossing distinct in actual map texture");
                 Ground(200,-28,0,"planned actual river-port apron on dry bank");
-                Ground(210,10,RealmEarthCapitalLayout.BedHeight(10),"reserved wet dock has water access, not imaginary deck");
+                Ground(210,10,RealmEarthCapitalLayout.BedHeight(210,10),"connected actual wet dock water access");
+                Ground(210,14,RealmEarthCapitalLayout.BedHeight(210,14),"excavated wet basin");
+                Ground(210,22,0,"dry adjacent dock road");
                 Ground(248,-200,0,"new outer east bypass remains dry and walkable");
                 Check(RealmEarthCapitalLayout.OnRoad(248,-200)&&!Blocked(248,-200)&&!Blocked(220,-173)&&!Blocked(-167,208),"clear east, warehouse and airport road approach");
                 Check(!Blocked(222,-30)&&!Blocked(-28,-204)&&!Blocked(-20,-220)&&!Blocked(220,-68),"relocated visual watch points and dry service/underground approach remain physically open");
@@ -64,14 +66,23 @@ namespace SealUnity.Editor
                 Check(p.trail.GetTexture("_BaseMap").name=="trail_albedo"&&p.cobble.GetTexture("_BaseMap").name=="cobble_albedo","old palettes untouched");
                 Check(transforms.Single(t=>t.name=="Two plazas and open trade rows").GetComponent<Renderer>().sharedMaterial==paving,"one material shared with existing plazas");
                 foreach(var deck in transforms.Where(t=>t.name=="Walkable bridge deck")){
-                    var deckMesh=deck.GetComponent<MeshFilter>().sharedMesh;var collider=deck.GetComponent<BoxCollider>();
-                    Check(deckMesh&&deckMesh.vertexCount==24&&deckMesh.GetIndexCount(0)==36&&collider&&collider.size==Vector3.one&&deck.GetComponent<Renderer>().sharedMaterial==paving,"same physical cube and actual shared original paving");
-                    var dv=deckMesh.vertices;var dn=deckMesh.normals;var du=deckMesh.uv;
+                    var deckMesh=deck.GetComponent<MeshFilter>().sharedMesh;var vault=deck.parent.Find("High arch load-bearing vault masonry");
+                    Check(deckMesh&&deckMesh.vertexCount==352&&deckMesh.GetIndexCount(0)==528&&vault&&vault.GetComponent<MeshCollider>()&&deck.GetComponent<Renderer>().sharedMaterial==paving,"actual shaped top and closed native mesh collider share metre profile");
+                    var dv=deckMesh.vertices;var du=deckMesh.uv;
                     for(int i=0;i<dv.Length;i++){
-                        var local=deck.localPosition+Vector3.Scale(dv[i],deck.localScale);var expected=RealmEarthPaving.BridgeUv(local,dn[i]);
-                        Check(Mathf.Abs(du[i].x-expected.x)<.001f&&Mathf.Abs(du[i].y-expected.y)<.001f,"real metre-deck UV");
+                        var local=root.InverseTransformPoint(deck.TransformPoint(dv[i]));
+                        Check(Mathf.Abs(du[i].x-local.x*.45f)<.001f&&Mathf.Abs(du[i].y-local.z*.45f)<.001f&&Mathf.Abs(local.y-RealmEarthCapitalLayout.DeckHeight(local.z))<.001f,"real vaulted deck datum and metre UV");
                     }
                 }
+                foreach(var b in RealmEarthCapitalLayout.Bridges)for(int z=-22;z<=22;z++){
+                    float h=RealmEarthCapitalLayout.DeckHeight(z);
+                    Check(!Physics.CheckCapsule(W(b.X,h+.36f,z),W(b.X,h+1.43f,z),.29f,~0,QueryTriggerInteraction.Ignore),"walkable arch crown and approaches");
+                }
+                // Physically sweep the specified vessel envelope through four
+                // spans, both river gates and from the river into the basin.
+                float water=RealmEarthCapitalLayout.WaterSurface;var hullHalf=new Vector3(5,1.85f,1.7f);
+                for(float x=-254;x<=254;x+=.5f)Check(!Physics.CheckBox(W(x,water+1.15f,0),hullHalf,Quaternion.identity,~0,QueryTriggerInteraction.Ignore),"actual cleared navigation envelope");
+                for(float z=0;z<=10.5f;z+=.5f)Check(!Physics.CheckBox(W(210,water+1.15f,z),hullHalf,Quaternion.Euler(0,90,0),~0,QueryTriggerInteraction.Ignore),"actual wet dock approach");
                 var vertices=mesh.vertices;var uv=mesh.uv;var normals=mesh.normals;
                 for(int v=0;v<vertices.Length;v++)Check(normals[v].y>.99f&&Mathf.Abs(uv[v].x-vertices[v].x*.45f)<.001f&&Mathf.Abs(uv[v].y-vertices[v].z*.45f)<.001f,"consistent road front winding and world-repeat UV");
                 Check(transforms.Count(t=>t.name=="Walkable bridge deck")==4&&transforms.Count(t=>t.name=="Walkable river wharf")==2,"four bridge decks and two docks");
@@ -136,6 +147,25 @@ namespace SealUnity.Editor
                 Check(gardenFerns.Length==4&&gardenFerns.All(f=>f.GetComponentsInChildren<Collider>(true).Length==0),"four real original ferns, no invisible plant collisions");
                 Check(gardenFerns.Sum(f=>f.GetComponentsInChildren<MeshFilter>(true).Sum(m=>(long)m.sharedMesh.GetIndexCount(0)/3))==3136,"exact native fern budget");
                 Check(upperGarden.GetComponentsInChildren<Light>(true).Length==0&&!upperGarden.GetComponentInChildren<DemoInteractable>(),"no dynamic lamp or new service");
+                var northNook=root.Find(RealmEarthUrbanArt.NorthPlaza);Check(northNook&&northNook.localPosition==RealmEarthUrbanArt.NorthPlazaPosition,"one western PL1 nook at the existing northern fountain");
+                var northGroups=northNook.GetComponentsInChildren<LODGroup>(true);
+                Check(northGroups.Length==4&&northGroups.Count(g=>g.name=="Russian bench")==2&&northGroups.Count(g=>g.name=="Russian lamp")==2,"north nook two original benches and two lamps only");
+                Check(Enumerable.Range(0,3).Select(i=>northGroups.Sum(g=>g.GetLODs()[i].renderers.Sum(rr=>(long)rr.GetComponent<MeshFilter>().sharedMesh.GetIndexCount(0)/3))).SequenceEqual(new long[]{20456,9912,3824}),"north nook exact shared LOD budgets");
+                foreach(var pair in new[]{"Russian bench","Russian lamp"}){
+                    var oldGroup=park.GetComponentsInChildren<LODGroup>(true).First(g=>g.name==pair);
+                    Check(northGroups.Where(g=>g.name==pair).All(g=>g.GetLODs()[0].renderers[0].GetComponent<MeshFilter>().sharedMesh==oldGroup.GetLODs()[0].renderers[0].GetComponent<MeshFilter>().sharedMesh&&g.GetLODs()[0].renderers[0].sharedMaterial==oldGroup.GetLODs()[0].renderers[0].sharedMaterial),"north nook reuses actual southern furniture mesh/material");
+                }
+                Check(northNook.GetComponentsInChildren<Light>(true).Length==0&&!northNook.GetComponentInChildren<DemoInteractable>(),"north nook static emission only, no new action");
+                var northPlot=RealmEarthCapitalLayout.Get("ПЛ-1");
+                foreach(var site in new[]{RealmEarthUrbanArt.NorthBenchA,RealmEarthUrbanArt.NorthBenchB,RealmEarthUrbanArt.NorthLampA,RealmEarthUrbanArt.NorthLampB}){
+                    var v=RealmEarthUrbanArt.NorthPlazaPosition+site;
+                    Check(Blocked(v.x,v.z),"north nook actual visible furniture collision");
+                    foreach(float dx in new[]{-1.3f,1.3f})foreach(float dz in new[]{-1.3f,1.3f})
+                        Check(northPlot.Contains(v.x+dx,v.z+dz)&&!RealmEarthCapitalLayout.OnRoad(v.x+dx,v.z+dz),"north nook physical margins in plaza and outside road");
+                    foreach(var envoy in RealmEarthCapitalLayout.Envoys)
+                        Check(Vector2.Distance(new Vector2(v.x,v.z),new Vector2(envoy.X,envoy.Z))>4.0f,"north nook clear of original envoy routine envelope");
+                }
+                for(int x=-34;x<=-28;x++)for(int z=57;z<=73;z++)Check(!Blocked(x,z),"north nook clear open pedestrian/bench anterior corridor");
                 foreach(var site in new[]{RealmEarthUrbanArt.GardenBenchA,RealmEarthUrbanArt.GardenBenchB,RealmEarthUrbanArt.GardenLampA,RealmEarthUrbanArt.GardenLampB})Check(Blocked(187+site.x,132+site.z),"actual physical furniture collision");
                 for(float z=128;z<=141;z+=1)for(float x=201;x<=208;x+=1)Check(!Blocked(x,z),"actual open garden approaches");
                 for(float x=190;x<=208;x+=1)Check(!Blocked(x,129),"actual central garden crossover");
@@ -223,6 +253,57 @@ namespace SealUnity.Editor
                 Check(!TempleBlocked(-120,52.28f,.1725f)&&!TempleBlocked(-120,58.5f,.94f),"open central approach and sheltered porch");
                 Check(TempleBlocked(-120,64,.14f)&&TempleBlocked(-120,60.55f,.94f),"actual closed temple body and carved door");
                 Check(!templeArt.GetComponentInChildren<DemoInteractable>(),"temple exterior does not duplicate original action");
+                var atelierArt=root.Find(RealmEarthAtelierArt.Name);Check(atelierArt&&atelierArt.localPosition==new Vector3(57,0,-71),"exact original B12 artisan home");
+                var atelierLod=atelierArt.GetComponentInChildren<LODGroup>(true);Check(atelierLod&&atelierLod.GetLODs().Length==3,"actual three atelier LODs");
+                Check(atelierLod.GetLODs().Select(tier=>tier.renderers.Sum(rr=>(long)rr.GetComponent<MeshFilter>().sharedMesh.GetIndexCount(0)/3)).SequenceEqual(new long[]{29176,11440,5548}),"exact original atelier triangle budget");
+                Check(atelierLod.GetLODs().Select(tier=>tier.renderers.Length).SequenceEqual(new[]{15,15,15}),"exact atelier PBR groups");
+                var atelierNative=atelierLod.transform.Find("Native atelier LOD 0");Check(atelierNative,"atelier native metre marker root");
+                Vector3 AMarker(string marker)=>atelierNative.GetComponentsInChildren<Transform>(true).Single(t=>t.name==marker).position;
+                var ao=AMarker("ru_axis_origin");var ax=AMarker("ru_axis_x")-ao;var ab=ao-AMarker("ru_axis_front");var au=AMarker("ru_axis_up")-ao;
+                Vector3 APoint(float x,float y,float z)=>ao+ax*x+ab*y+au*z;
+                bool ABlocked(float x,float y,float foot){var point=APoint(x,y,foot);return Physics.CheckCapsule(point+Vector3.up*.36f,point+Vector3.up*1.43f,.29f,~0,QueryTriggerInteraction.Ignore);}
+                Check(Vector3.Distance(ao,W(57,0,-71))<.002f&&Vector3.Dot((-ab).normalized,root.TransformDirection(Vector3.back))>.99f,"native metre origin and front preserved");
+                for(int i=0;i<=40;i++)Check(!ABlocked(-2.73f,-5f+4.9f*i/40,.08f),"physical clear arched approach");
+                for(int i=0;i<=30;i++)Check(!ABlocked(-2.73f+2.73f*i/30,-.10f,.08f),"physical clear courtyard turn");
+                for(int i=0;i<=30;i++)Check(!ABlocked(0,-1.35f+2.7f*i/30,.08f),"existing artisan routine unobstructed");
+                Check(ABlocked(4.5f,0,.49f)&&ABlocked(7,-3.25f,.46f)&&ABlocked(-4.97f,-2.93f,.08f),"native solid closed showroom, entry, arch pier");
+                Check(!atelierArt.GetComponentInChildren<DemoInteractable>(),"atelier exterior has no duplicate actor or new action");
+                var izbaArt=root.Find(RealmEarthIzbaArt.Name);Check(izbaArt&&izbaArt.localPosition==new Vector3(54,0,-149),"actual original R3 log residence");
+                var izbaLod=izbaArt.GetComponentInChildren<LODGroup>(true);Check(izbaLod&&izbaLod.GetLODs().Length==3,"actual three distinct izba LODs");
+                Check(izbaLod.GetLODs().Select(tier=>tier.renderers.Sum(rr=>(long)rr.GetComponent<MeshFilter>().sharedMesh.GetIndexCount(0)/3)).SequenceEqual(new long[]{20852,6336,2344}),"exact original izba triangle budget");
+                Check(izbaLod.GetLODs().Select(tier=>tier.renderers.Length).SequenceEqual(new[]{14,14,14}),"exact original izba PBR groups");
+                var izbaNative=izbaLod.transform.Find("Native izba LOD 0");Check(izbaNative,"izba native metre marker root");
+                Vector3 IMarker(string marker)=>izbaNative.GetComponentsInChildren<Transform>(true).Single(t=>t.name==marker).position;
+                var io=IMarker("ru_axis_origin");var ix=IMarker("ru_axis_x")-io;var ib=io-IMarker("ru_axis_front");var iu=IMarker("ru_axis_up")-io;
+                Vector3 IPoint(float x,float y,float z)=>io+ix*x+ib*y+iu*z;
+                bool IBlocked(float x,float y,float foot){var point=IPoint(x,y,foot);return Physics.CheckCapsule(point+Vector3.up*.36f,point+Vector3.up*1.43f,.29f,~0,QueryTriggerInteraction.Ignore);}
+                Check(Vector3.Distance(io,W(54,0,-149))<.002f&&Vector3.Dot((-ib).normalized,root.TransformDirection(Vector3.right))>.99f,"native source pivot and front east");
+                for(int n=0;n<=30;n++)Check(!IBlocked(2.3f,-4.9f+3.45f*n/30,.08f),"physical clear garden gate approach");
+                Check(IBlocked(-2.2f,0,.36f)&&IBlocked(3.2f,1.15f,.36f)&&IBlocked(-3.35f,2.9f,.36f),"actual closed izba, closed woodshed and rear carved door");
+                var izbaGate=root.InverseTransformPoint(IPoint(2.3f,-3.60f,0));
+                for(int n=0;n<=25;n++)Check(!Blocked(izbaGate.x+(67-izbaGate.x)*n/25,izbaGate.z),"yard entrance leads to original adjacent road");
+                var izbaPath=transforms.Single(t=>t.name==RealmEarthIzbaArt.FootpathName);
+                Check(izbaPath.GetComponent<MeshFilter>().sharedMesh.vertexCount==4&&!izbaPath.GetComponent<Collider>()&&izbaPath.GetComponent<Renderer>().sharedMaterial==paving,"actual small nonblocking paved path only");
+                Check(!izbaArt.GetComponentInChildren<DemoInteractable>(),"private residence has no fabricated resident or interior action");
+                var tavernArt=root.Find(RealmEarthTavernArt.Name);Check(tavernArt&&tavernArt.localPosition==new Vector3(-60,0,-36),"actual original B13 red brick courtyard inn");
+                var tavernLod=tavernArt.GetComponentInChildren<LODGroup>(true);Check(tavernLod&&tavernLod.GetLODs().Length==3,"actual three distinct tavern LODs");
+                Check(tavernLod.GetLODs().Select(tier=>tier.renderers.Sum(rr=>(long)rr.GetComponent<MeshFilter>().sharedMesh.GetIndexCount(0)/3)).SequenceEqual(new long[]{21250,8918,4970}),"exact original tavern triangle budget");
+                Check(tavernLod.GetLODs().Select(tier=>tier.renderers.Length).SequenceEqual(new[]{12,12,12}),"exact original tavern PBR groups");
+                var tavernNative=tavernLod.transform.Find("Native tavern LOD 0");Check(tavernNative,"tavern native metre marker root");
+                Vector3 TMarker(string marker)=>tavernNative.GetComponentsInChildren<Transform>(true).Single(t=>t.name==marker).position;
+                var taO=TMarker("ru_axis_origin");var taX=TMarker("ru_axis_x")-taO;var taB=taO-TMarker("ru_axis_front");var taU=TMarker("ru_axis_up")-taO;
+                Vector3 TPoint(float x,float y,float z)=>taO+taX*x+taB*y+taU*z;
+                bool TBlocked(float x,float y,float foot){var point=TPoint(x,y,foot);return Physics.CheckCapsule(point+Vector3.up*.36f,point+Vector3.up*1.43f,.29f,~0,QueryTriggerInteraction.Ignore);}
+                Check(Vector3.Distance(taO,W(-60,0,-36))<.002f&&Vector3.Dot((-taB).normalized,root.TransformDirection(Vector3.forward))>.99f,"native source pivot and front north");
+                for(int n=0;n<=35;n++)Check(!TBlocked(-6.02f,-9.9f+4.95f*n/35,.08f),"physical clear public entry from road");
+                for(int n=0;n<=50;n++)Check(!TBlocked(-6.02f+9.32f*n/50,-5.80f,.08f),"physical clear public patio");
+                Check(!TBlocked(-6.02f,-4.49f,.16f)&&!TBlocked(-6.02f,-4.10f,.32f)&&!TBlocked(-6.02f,-3.45f,.48f),"actual three walkable shallow steps");
+                Check(TBlocked(-6.02f,-2.88f,.48f)&&TBlocked(0,0,.36f)&&TBlocked(6.48f,-2.84f,.08f)&&TBlocked(-3.52f,-4.51f,.08f),"closed exterior, real gate and table, no invented interior");
+                var tavernEntry=root.InverseTransformPoint(TPoint(-6.02f,-5.35f,0));
+                for(int n=0;n<=25;n++)Check(!Blocked(tavernEntry.x,tavernEntry.z+(-26-tavernEntry.z)*n/25),"public inn door linked to original avenue");
+                var tavernPath=transforms.Single(t=>t.name==RealmEarthTavernArt.FootpathName);
+                Check(tavernPath.GetComponent<MeshFilter>().sharedMesh.vertexCount==4&&!tavernPath.GetComponent<Collider>()&&tavernPath.GetComponent<Renderer>().sharedMaterial==paving,"actual small nonblocking paved path only");
+                Check(!tavernArt.GetComponentInChildren<DemoInteractable>(),"private tavern exterior has no fabricated resident or interior action");
                 var actions=root.GetComponentsInChildren<DemoInteractable>(true);
                 Check(actions.Count(a=>a.action==DemoInteraction.SenateChoice)==3&&actions.Where(a=>a.action==DemoInteraction.SenateChoice).Select(a=>a.senateParty).Distinct().Count()==3,"all three existing Senate factions");
                 Check(actions.Count(a=>a.action==DemoInteraction.Recruit)==1&&actions.Count(a=>a.action==DemoInteraction.Temple)==1&&actions.Count(a=>a.action==DemoInteraction.HuntingBoard)==1,"original recruiter, temple, hunt board");
@@ -248,6 +329,7 @@ namespace SealUnity.Editor
                     typeof(DemoBootstrap).GetMethod("SpawnMarkets",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(game,new object[]{Kingdom.Earth});Physics.SyncTransforms();
                     var actualIds=root.GetComponentsInChildren<RealmMarketActor>(true).Select(a=>a.name.Substring("Market actor ".Length)).OrderBy(n=>n).ToArray();
                     Check(actualIds.SequenceEqual(originalIds),"all existing economic identities exactly once");
+                    var marfa=root.Find("Market actor marfa");Check(marfa&&marfa.localPosition==new Vector3(57,0,-71),"exact original Marfa identity and economic position remain");
                     var seller=root.Find("Market actor earth_market");Check(seller&&Vector3.Distance(seller.localPosition,sellerLocal)<.002f,"real relocated Savely entry point");
                     Check(root.GetComponentsInChildren<DemoInteractable>(true).Count(a=>a.action==DemoInteraction.AuctionHouse)==1,"one original auction, at approved square");
                     Check(root.Find("Auction house").localPosition==new Vector3(RealmEarthCapitalLayout.Auction.X,0,RealmEarthCapitalLayout.Auction.Z),"auction exact relocated anchor");

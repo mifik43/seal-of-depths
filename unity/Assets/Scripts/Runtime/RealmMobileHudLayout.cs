@@ -36,8 +36,9 @@ namespace SealUnity
                 topEnd=Mathf.Max(topEnd,margin+qHeight);
             }
             float chatY=topEnd+gap,chatW=Mathf.Min(width*.28f,shortSide*.45f);
-            ChatButton=R(margin,chatY,d,d);
-            Chat=R(margin+d+gap,chatY,Mathf.Max(44,chatW),Mathf.Max(d,line*2+2));
+            float chatD=Mathf.Max(d,Mathf.Min(d*1.25f,shortSide*.102f));
+            ChatButton=R(margin,chatY,chatD,chatD);
+            Chat=R(margin+chatD+gap,chatY,Mathf.Max(44,chatW),Mathf.Max(chatD,line*2+2));
             // Make the left thumb easy to acquire while keeping the idle
             // anchor translucent and preserving room for bottom status bars.
             float ax=width-margin-attack,ay=height-margin-attack;

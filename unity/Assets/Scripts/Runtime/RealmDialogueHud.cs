@@ -59,7 +59,7 @@ namespace SealUnity
         Texture2D fade;
         GUIStyle nameStyle,textStyle,buttonStyle,smallStyle;
         public bool Open=>target!=null;
-        public static bool Handles(DemoInteraction type)=>type==DemoInteraction.Guide||type==DemoInteraction.Recruit||type==DemoInteraction.TownErrand||type==DemoInteraction.SenateChoice;
+        public static bool Handles(DemoInteraction type)=>type==DemoInteraction.Guide||type==DemoInteraction.Recruit||type==DemoInteraction.TownErrand||type==DemoInteraction.SenateChoice||type==DemoInteraction.CitizenTalk;
         public static bool Safe(bool combat,bool defeated,bool flying,bool swimming,bool grounded,bool submerged,float air)
             =>!combat&&!defeated&&!flying&&!swimming&&grounded&&(!submerged||air>5);
         static bool Legal(DemoBootstrap g,DemoInteractable item)
@@ -72,6 +72,7 @@ namespace SealUnity
                 !g.ClearSight(hero.AimOrigin,item.transform.position+Vector3.up*.8f,hero.transform,item.transform))return false;
             switch(item.action){
                 case DemoInteraction.Guide:return g.Area==DemoArea.Town;
+                case DemoInteraction.CitizenTalk:return g.Area==DemoArea.EarthCapital&&item.npcId==RealmEarthFishmonger.Id;
                 case DemoInteraction.Recruit:return (int)item.targetRealm>=0&&(int)item.targetRealm<=3&&(g.Area==DemoArea.Crossroads||g.IsCapital&&g.LocalRealm==item.targetRealm);
                 case DemoInteraction.TownErrand:return g.IsMinorTown&&g.CurrentTown==item.townIndex&&item.npcIndex>=0&&item.npcIndex<RealmTowns.Population(item.townIndex);
                 case DemoInteraction.SenateChoice:return g.Area==DemoArea.EarthCapital&&(int)item.senateParty>=(int)SenateParty.PeaceWithKron&&(int)item.senateParty<=(int)SenateParty.ReturnEmperor;
@@ -108,6 +109,9 @@ namespace SealUnity
                         if(status==0)reply="Принять поручение";
                         else if(p.Inventory.TryGetValue(resident.Material,out int amount)&&amount>=resident.Amount){reply="Передать материалы";text+=" Награда "+resident.Reward+" марок.";}
                     }
+                    break;
+                case DemoInteraction.CitizenTalk:
+                    if(area==DemoArea.EarthCapital&&item.npcId==RealmEarthFishmonger.Id){speaker=RealmEarthFishmonger.Name;text=RealmEarthFishmonger.Greeting;}
                     break;
                 case DemoInteraction.SenateChoice:
                     speaker="Посланец Сената";

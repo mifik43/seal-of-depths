@@ -1,0 +1,64 @@
+{
+  "model": "Yaromir, independent CC0 sculpt, Earth capital carpenter; approved concept panel 3",
+  "authoring_master_sha256": "8a9bdda70bbbff661da85507508c63ee33c17251171b456f581b1c4b11cf1d85",
+  "official_system_assets": {
+    "source": "https://github.com/makehumancommunity/makehuman/tree/a8bc2d54ff0ac92e78ff71431b1023eda42bf482",
+    "asset_pack": "https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip",
+    "license": "CC0 1.0",
+    "inputs": {
+      "base.obj": "8e761e6624b8f54536409135d1636da63b32486a90d4897f84e121d144f6fb4c",
+      "default.mhskel": "99f179bce0aa850b45d4191a1d0d234c5851f881c057439470ded3bddf729a24",
+      "default_weights.mhw": "0f3641d651ae3d00ad6b4ccee43142edb109d3bd909d27d9e4139ef1beed8625",
+      "caucasian-male-young.target": "70e228ba7164737dae664454394536fc5935fa48d333c1a97d77e2dc6eacc5f5",
+      "caucasian-male-old.target": "b0d2b1d58cba0358af59833740e70229265f7da1c20a11240f4123b7192cfd6d",
+      "male-young-averagemuscle-averageweight-idealproportions.target": "7bbd790604c908417ff8ca11e566e3577508d92a4f397a2ace0f89f4cc3aa373",
+      "universal-male-young-averagemuscle-averageweight.target": "4ba5396ddabda448ece15650a566fbebfbb10239256ccb201e8f883429e12249",
+      "head-oval.target": "a17cd3a600588a344babe520fbd4d4edcb096db3328051fe692dfb997a1a678d",
+      "head-rectangular.target": "bbfcbd4d6334df18515e73abb707b8a948adb74e0aba88a728c8e146dd5f4e4b",
+      "nose-scale-horiz-decr.target": "1227e6f513d202585e40045fe4234778597bb591ac492e7f9313347cd9a9f2ec",
+      "chin-width-incr.target": "deef506bfe1883d9d4c38667332c9970785226566efbae4724fd3d60c02efcf4",
+      "mouth-angles-up.target": "8ddc2f53f4264742f4e10ddafd128e059e09c6a4268a2722e9495bad0f274898",
+      "system/hair/short02/short02.obj": "48f979114adfa712165a69cc55c45a70831af1fb3cba8e2a89120f0c87407b64",
+      "system/hair/short02/short02.mhclo": "625736cdb73e6d094df6e5a2df18f371781f1d2cd37b0ae15795c5d7051c3ec2",
+      "system/hair/short02/short02_diffuse.png": "47fe33831a3929567c733356dd66243116e05df2ace1f884ddca0080b728229f",
+      "system/skins/young_caucasian_male/young_lightskinned_male_diffuse.png": "862a26e335e958b70534cb5f0d7c47ef30ab148a56c42b3e9da969cf76f12963",
+      "system/eyebrows/eyebrow001/eyebrow001.obj": "88b13146395133f3901715e11706cdfd293e5d6087ad7c5e01efe1485a26b513",
+      "system/eyebrows/eyebrow001/eyebrow001.mhclo": "54c8892c2ba577f4152d779ce1f20f7cd323beb8cbd9cb701796165c221b4f5b",
+      "system/eyebrows/eyebrow001/eyebrow001.png": "9940f7d0b1b223709a19b05156ba6f6e9e4dbdbced02d7574f4d51d72c58967b",
+      "system/eyelashes/eyelashes01/eyelashes01.obj": "f78f5b93fea1946fcae103d32c4f082dd9612a1ec2e7e2f90b03ebe59b0baf20",
+      "system/eyelashes/eyelashes01/eyelashes01.mhclo": "5a86b29c15649273d723084954b7fa7bf199112571d4f58539b46734d397ee6b",
+      "system/eyelashes/eyelashes01/eyelashes01.png": "4b69c0fff2648874460e9caf80c31413c444218a5c50afebc425aeaa65484a35",
+      "system/eyes/high-poly/high-poly.obj": "da2493215b708a344c33dc72f2a9a5b8fa985dcc5a70ad3b208995cf871da8e1",
+      "system/eyes/high-poly/high-poly.mhclo": "b183cfe37120ab726f9b3f2ea6cd3a64c44ce7b4bd91a77c841cf70c04f83a0d"
+    }
+  },
+  "original_textures": {
+    "yaromir-skin.png": "c0264e17c38368d3415a0c94baafba46852a60bd2b4e78719e58ade9f8bb041b",
+    "yaromir-canvas.png": "b459fe47135302cd443e857cf9fdee05ed5d9d20148822dd3dafccff26d99521",
+    "yaromir-beard.png": "fbca4b22e8f60a10df8a9f2938dc477859cabcbd78fb6c7986109df8d9865a89",
+    "yaromir-vest-uv.png": "23f0d23303dad1dbe1080bdcd84ef20e749e732dc01ab7970dbb775a84939d27"
+  },
+  "captured_motion_trace_sha256": "3bedd7c98d57501bb3873bfec48cb22ded192b2b7cc6e5bcb747dea501178967",
+  "motion_attribution": "Open Motion Project, ACCAD / The Ohio State University, CC BY 3.0 Unported; previously approved existing male runtime gait, no new audio.",
+  "motion_source": "https://accad.osu.edu/research/motion-lab/mocap-system-and-data",
+  "license_url": "https://creativecommons.org/licenses/by/3.0/",
+  "source_concept_sha256": "dc424477eacadc684275b3858fbf2ef13a97dfc569168ae0cf895a91f044abcf",
+  "mesh_runtime_checksums": {
+    "yaromir_lod0.bytes": "3342570b994331e29a23f932b131717735861b6f9a4b024f02d5edcba8535be5",
+    "yaromir_lod1.bytes": "2b6d184fe45634c3413970f4a55598b8469ab06cbe89018daf9ed93c3c1988de",
+    "yaromir_lod2.bytes": "f17f22b6e8fcb5726983b1a5cce9aec90cbee3a51364f4558b24377e766f6082",
+    "yaromir_blink.bytes": "2bf49019b73a99d1fa03fed9ac68317c1fdf88c44fb66dfcd43bc6a0e7e5d38b"
+  },
+  "city_identity": "yaromir (existing id and profession Carpenter / wood; no save changes), L4 (36,-64)",
+  "alpha_gate": "Actual final source/runtime beard material explicitly alpha-blended, hair and iris cutout, brow/lash blended; opaque backface culling.",
+  "costume_refinement": "Independent projected front/back UV atlas for seamless rust waistcoat/linen V neckline, removing first draft jagged shirt boundary. Original folded cuffs, real apron, buttons, neck seam, facial details.",
+  "hair_fit_revision": {
+    "revision": "R3",
+    "only_hair_changed": true,
+    "previous_r2_master_sha256": "6b55c3e29eb724eadd0857bdb047d9ed7c65733c6759bf34dbeb9bb2b56fc869",
+    "source_hair_proof_sha256": "f7a2e2127ec1b8e2f34cdff9534058feb177d1bc12a752dcc2367c4052df77bc",
+    "runtime_nonhair_exact_proof_sha256": "9015dcb7ae30005ab8cd9a9e8c9663c771292762b27d5bea3ae8e8414d75fdc2",
+    "pose_proof_sha256": "d697143e55cb0d227bac173120f58b7427e171ab6dec35ab5f9d8a0f507b99c0",
+    "description": "Centered crown against existing skull. No face, clothing, rig, UV, materials, texture, pose, blink, position or economy changes."
+  }
+}

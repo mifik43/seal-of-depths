@@ -68,6 +68,10 @@ namespace SealUnity
                 // fictional completed buildings. Real colliders overlay.
                 else if(Mathf.Min(Mathf.Abs(Mathf.Abs(x-p.X)-p.Width*.5f),Mathf.Abs(Mathf.Abs(z-p.Z)-p.Depth*.5f))<1.8f)c=Ink(.66f,.50f,.32f);
             }
+            // Actual river/wet-dock surface wins over reservation outlines;
+            // the four bridge decks and existing timber wharves stay road.
+            if(RealmEarthCapitalLayout.WaterAt(x,z))c=Ink(.28f,.58f,.72f);
+            else if(RealmEarthCapitalLayout.BridgeAt(x,z)||RealmEarthCapitalLayout.DockAt(x,z))c=Ink(.82f,.72f,.52f);
             if(Mathf.Abs(Mathf.Abs(x)-RealmEarthCapitalLayout.HalfX)<2.2f&&Mathf.Abs(z)<=RealmEarthCapitalLayout.HalfZ&&Mathf.Abs(z)>RealmEarthCapitalLayout.RiverHalf&&Mathf.Abs(z-RealmEarthCapitalLayout.LandGates[x<0?2:3].Z)>9||
                 Mathf.Abs(Mathf.Abs(z)-RealmEarthCapitalLayout.HalfZ)<2.2f&&Mathf.Abs(x)<=RealmEarthCapitalLayout.HalfX&&Mathf.Abs(x-RealmEarthCapitalLayout.LandGates[0].X)>10)c=Ink(.29f,.30f,.26f);
             // Actual fountain locations, separate from the darker rift;

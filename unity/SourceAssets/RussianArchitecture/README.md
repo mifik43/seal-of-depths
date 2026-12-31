@@ -89,3 +89,30 @@ The sole existing Temple waystone moves to the approved exterior forecourt
 (-280,93.1), at the actual .14m paving top. Existing safe revival spawn,
 other kingdoms, actor IDs and saved coordinates stay unchanged. Optional
 asset fallback retains the old waystone at the plot centre.
+
+## Original indigo tailor's atelier #6, approved compact B12 plot
+Three original GLBs remain byte-identical (29,176 / 11,440 / 5,548 tris,
+15 material groups each across three tiers), six original 384px maps.
+One closed decorative showroom and real open stone arch courtyard
+at (57,-71), front south, source pivot and 1m scale retained. Marfa's
+existing economy actor, trading identity, workshop and +/-1.35m route
+remain independent and unchanged. Actual closed body, shallow steps,
+solid stone piers and sectional overhead arch, open gate leaves and
+visible planters only; no invisible plot collision or playable interior.
+Missing native tiers fallback leaves the original reserved B12 plot,
+not a hidden partial structure or duplicate service.
+
+## Original carved commoner log residence #9, R3
+Original user-approved architecture board #7-12 and authored editable
+model retained at 1m scale. Three approved GLBs are byte-identical
+(20,852 / 6,336 / 2,344 triangles, 14 PBR groups each, 13 original
+256/512px maps including 8 reused source textures). One exterior
+residence at (54,-149), front facing east, preserving source pivot.
+Measured closed log body and woodshed, rear stone step, 1.04m open gate,
+short clear yard and actual marker-derived footpath to existing x=70
+road; other R3 plot reserves remain. No interior, new NPC, interaction,
+new road graph or save/quest changes. Missing native tier retains the
+former R3 reserve without partial colliders.
+
+### B13 original red brick inn (#7 approved board)
+Source 3 GLBs, native FBX 3 LOD, 21,250 / 8,918 / 4,970 triangles, 12 material groups/tier, nine procedural textures <=512. 1 metre source scale, courtyard and house closed; public patio and real external treads. Placement B13 (-60,0,-36), yaw 180; no new resident. Packed editable original master: private source package SHA256 8e2142cbb3dca4626f77807dfd5f347beeb87c6c0edd7952cdfbe9ff6bb5b19c.

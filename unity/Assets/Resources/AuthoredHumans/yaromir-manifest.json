@@ -1,0 +1,1358 @@
+{
+  "version": 1,
+  "models": [
+    {
+      "gender": "yaromir",
+      "lod": 0,
+      "runtime_vertices": 15499,
+      "source_vertices": 14386,
+      "triangles": 27189,
+      "material_slots": 14,
+      "dimensions": [
+        0.6886817514896393,
+        1.8675910993479192,
+        0.3307216167449951
+      ],
+      "joints": [
+        [
+          -5.820766091346741e-11,
+          0.9970000386238098,
+          0.007020814344286919
+        ],
+        [
+          1.1641532182693481e-10,
+          1.2181333303451538,
+          -0.027190836146473885
+        ],
+        [
+          0.0,
+          1.5769281387329102,
+          0.015156637877225876
+        ],
+        [
+          0.0,
+          1.676163911819458,
+          0.0479932464659214
+        ],
+        [
+          -0.2101476490497589,
+          1.4680933952331543,
+          0.021553900092840195
+        ],
+        [
+          -0.2725990116596222,
+          1.2156858444213867,
+          0.028059249743819237
+        ],
+        [
+          -0.2969464361667633,
+          0.9478641152381897,
+          0.05105404928326607
+        ],
+        [
+          0.2101476490497589,
+          1.4680933952331543,
+          0.021553900092840195
+        ],
+        [
+          0.2725990116596222,
+          1.2156858444213867,
+          0.028059249743819237
+        ],
+        [
+          0.2969464361667633,
+          0.9478641152381897,
+          0.05105404928326607
+        ],
+        [
+          -0.11489380896091461,
+          0.9888894557952881,
+          -0.003988862503319979
+        ],
+        [
+          -0.1304631233215332,
+          0.5449413657188416,
+          0.015139160677790642
+        ],
+        [
+          -0.1323097199201584,
+          0.08375398814678192,
+          -0.0010185539722442627
+        ],
+        [
+          0.11489380896091461,
+          0.9888894557952881,
+          -0.003988862503319979
+        ],
+        [
+          0.1304631233215332,
+          0.5449413657188416,
+          0.015139160677790642
+        ],
+        [
+          0.1323097199201584,
+          0.08375398814678192,
+          -0.0010185539722442627
+        ],
+        [
+          -0.10000000149011612,
+          0.9570000171661377,
+          -0.03297918289899826
+        ],
+        [
+          0.10000000149011612,
+          0.9570000171661377,
+          -0.03297918289899826
+        ]
+      ],
+      "soles": [
+        {
+          "points": 148,
+          "heel": -0.04903947561979294,
+          "toe": 0.2081228792667389,
+          "floor": -0.08602380752563477
+        },
+        {
+          "points": 141,
+          "heel": -0.04903947561979294,
+          "toe": 0.2081228792667389,
+          "floor": -0.08602380752563477
+        }
+      ],
+      "materials": [
+        {
+          "name": "Warm complexion • actual anatomy UV",
+          "color_linear": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "texture": "h_c0264e17c38368d3415a",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.48000001907348633,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "image",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Yaromir russet waistcoat and linen shirt pattern",
+          "color_linear": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "texture": "h_23f0d23303dad1dbe108",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.17000001668930054,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "image",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Yaromir slate-brown wool trousers",
+          "color_linear": [
+            0.06838485598564148,
+            0.05497173219919205,
+            0.043233636766672134
+          ],
+          "texture": "h_62dc691d1ce55a83969d",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.12000000476837158,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 6.0,
+          "source_material_kind": "woven",
+          "mix_strength": 0.47999998927116394
+        },
+        {
+          "name": "Yaromir rolled oat linen textile",
+          "color_linear": [
+            0.5704815983772278,
+            0.4479884207248688,
+            0.2846466898918152
+          ],
+          "texture": "h_62dc691d1ce55a83969d",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.12000000476837158,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 6.0,
+          "source_material_kind": "woven",
+          "mix_strength": 0.47999998927116394
+        },
+        {
+          "name": "Supple dark riding boot",
+          "color_linear": [
+            0.007322973571717739,
+            0.005753953941166401,
+            0.004694424569606781
+          ],
+          "texture": "",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.42000001668930054,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "solid",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Welt and outsole",
+          "color_linear": [
+            0.0027089782524853945,
+            0.0021671827416867018,
+            0.001934984466060996
+          ],
+          "texture": "",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.2799999713897705,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "solid",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Yaromir weathered canvas edging",
+          "color_linear": [
+            0.21404114365577698,
+            0.13286831974983215,
+            0.06372379511594772
+          ],
+          "texture": "",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.18000000715255737,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "solid",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Original Yaromir dusted oat canvas apron",
+          "color_linear": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "texture": "h_b459fe47135302cd443e",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.12000000476837158,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "image",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Antique gilded brass",
+          "color_linear": [
+            0.5382355451583862,
+            0.2632734179496765,
+            0.05087608844041824
+          ],
+          "texture": "",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.6500000059604645,
+          "metallic": 0.7200000286102295,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "solid",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Yaromir golden-brown beard, pointed goatee and moustache",
+          "color_linear": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "texture": "h_fbca4b22e8f60a10df8a",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.13999998569488525,
+          "metallic": 0.0,
+          "cutout": 2,
+          "uv_repeat": 1.0,
+          "source_material_kind": "image",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Yaromir warm swept wavy hair",
+          "color_linear": [
+            0.9399999976158142,
+            0.7599999904632568,
+            0.5299999713897705
+          ],
+          "texture": "h_47fe33831a3929567c73",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.20999997854232788,
+          "metallic": 0.0,
+          "cutout": 1,
+          "uv_repeat": 1.0,
+          "source_material_kind": "tint",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Restrained individual brow hairs",
+          "color_linear": [
+            0.6700000166893005,
+            0.6200000047683716,
+            0.5600000023841858
+          ],
+          "texture": "h_9940f7d0b1b223709a19",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.3500000238418579,
+          "metallic": 0.0,
+          "cutout": 2,
+          "uv_repeat": 1.0,
+          "source_material_kind": "tint",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Natural lashes",
+          "color_linear": [
+            0.5199999809265137,
+            0.4000000059604645,
+            0.30000001192092896
+          ],
+          "texture": "h_4b69c0fff2648874460e",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.3799999952316284,
+          "metallic": 0.0,
+          "cutout": 2,
+          "uv_repeat": 1.0,
+          "source_material_kind": "tint",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Yaromir grey-blue iris and wet sclera",
+          "color_linear": [
+            0.7599999904632568,
+            0.8500000238418579,
+            0.9800000190734863
+          ],
+          "texture": "h_3280d7d48399386c4f67",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.7999999970197678,
+          "metallic": 0.0,
+          "cutout": 1,
+          "uv_repeat": 1.0,
+          "source_material_kind": "tint",
+          "mix_strength": 1.0
+        }
+      ],
+      "alignment": {
+        "Warm complexion • actual anatomy UV": [
+          14572,
+          14572
+        ],
+        "Yaromir russet waistcoat and linen shirt pattern": [
+          1891,
+          1893
+        ],
+        "Yaromir slate-brown wool trousers": [
+          1119,
+          1119
+        ],
+        "Yaromir rolled oat linen textile": [
+          756,
+          756
+        ],
+        "Supple dark riding boot": [
+          1040,
+          1040
+        ],
+        "Welt and outsole": [
+          484,
+          488
+        ],
+        "Yaromir weathered canvas edging": [
+          127,
+          127
+        ],
+        "Original Yaromir dusted oat canvas apron": [
+          998,
+          998
+        ],
+        "Antique gilded brass": [
+          60,
+          60
+        ],
+        "Yaromir golden-brown beard, pointed goatee and moustache": [
+          1516,
+          1520
+        ],
+        "Yaromir warm swept wavy hair": [
+          2674,
+          2674
+        ],
+        "Restrained individual brow hairs": [
+          162,
+          162
+        ],
+        "Natural lashes": [
+          312,
+          312
+        ],
+        "Yaromir grey-blue iris and wet sclera": [
+          1468,
+          1468
+        ]
+      },
+      "sha256": "3342570b994331e29a23f932b131717735861b6f9a4b024f02d5edcba8535be5",
+      "fbx_sha256": "c6c865e978ec1cb31877289a277f0d3f938de04ae90d183a8783122f26c8171b",
+      "packed_source_sha256": "e660b1f997e2bb93351154888b27c37918d793d30a0587424c85e320b5614fbb",
+      "fbx_reimport_max_position_error_m": 3.05678184986391e-07,
+      "fbx_reimport_max_joint_error_m": 7.502358296071291e-07,
+      "coincident_vertex_nearest_weight_diagnostic": 2.9516590949185684e-08
+    },
+    {
+      "gender": "yaromir",
+      "lod": 1,
+      "runtime_vertices": 9075,
+      "source_vertices": 8269,
+      "triangles": 15126,
+      "material_slots": 14,
+      "dimensions": [
+        0.6898453533649445,
+        1.8675441876985133,
+        0.33078017085790634
+      ],
+      "joints": [
+        [
+          -5.820766091346741e-11,
+          0.9970000386238098,
+          0.007020814344286919
+        ],
+        [
+          1.1641532182693481e-10,
+          1.2181333303451538,
+          -0.027190836146473885
+        ],
+        [
+          0.0,
+          1.5769281387329102,
+          0.015156637877225876
+        ],
+        [
+          0.0,
+          1.676163911819458,
+          0.0479932464659214
+        ],
+        [
+          -0.2101476490497589,
+          1.4680933952331543,
+          0.021553900092840195
+        ],
+        [
+          -0.2725990116596222,
+          1.2156858444213867,
+          0.028059249743819237
+        ],
+        [
+          -0.2969464361667633,
+          0.9478641152381897,
+          0.05105404928326607
+        ],
+        [
+          0.2101476490497589,
+          1.4680933952331543,
+          0.021553900092840195
+        ],
+        [
+          0.2725990116596222,
+          1.2156858444213867,
+          0.028059249743819237
+        ],
+        [
+          0.2969464361667633,
+          0.9478641152381897,
+          0.05105404928326607
+        ],
+        [
+          -0.11489380896091461,
+          0.9888894557952881,
+          -0.003988862503319979
+        ],
+        [
+          -0.1304631233215332,
+          0.5449413657188416,
+          0.015139160677790642
+        ],
+        [
+          -0.1323097199201584,
+          0.08375398814678192,
+          -0.0010185539722442627
+        ],
+        [
+          0.11489380896091461,
+          0.9888894557952881,
+          -0.003988862503319979
+        ],
+        [
+          0.1304631233215332,
+          0.5449413657188416,
+          0.015139160677790642
+        ],
+        [
+          0.1323097199201584,
+          0.08375398814678192,
+          -0.0010185539722442627
+        ],
+        [
+          -0.10000000149011612,
+          0.9570000171661377,
+          -0.03297918289899826
+        ],
+        [
+          0.10000000149011612,
+          0.9570000171661377,
+          -0.03297918289899826
+        ]
+      ],
+      "soles": [
+        {
+          "points": 86,
+          "heel": -0.04903947561979294,
+          "toe": 0.2081228792667389,
+          "floor": -0.08580513298511505
+        },
+        {
+          "points": 85,
+          "heel": -0.04903947561979294,
+          "toe": 0.2081228792667389,
+          "floor": -0.08597689867019653
+        }
+      ],
+      "materials": [
+        {
+          "name": "Warm complexion • actual anatomy UV",
+          "color_linear": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "texture": "h_c0264e17c38368d3415a",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.48000001907348633,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "image",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Yaromir russet waistcoat and linen shirt pattern",
+          "color_linear": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "texture": "h_23f0d23303dad1dbe108",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.17000001668930054,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "image",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Yaromir slate-brown wool trousers",
+          "color_linear": [
+            0.06838485598564148,
+            0.05497173219919205,
+            0.043233636766672134
+          ],
+          "texture": "h_62dc691d1ce55a83969d",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.12000000476837158,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 6.0,
+          "source_material_kind": "woven",
+          "mix_strength": 0.47999998927116394
+        },
+        {
+          "name": "Yaromir rolled oat linen textile",
+          "color_linear": [
+            0.5704815983772278,
+            0.4479884207248688,
+            0.2846466898918152
+          ],
+          "texture": "h_62dc691d1ce55a83969d",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.12000000476837158,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 6.0,
+          "source_material_kind": "woven",
+          "mix_strength": 0.47999998927116394
+        },
+        {
+          "name": "Supple dark riding boot",
+          "color_linear": [
+            0.007322973571717739,
+            0.005753953941166401,
+            0.004694424569606781
+          ],
+          "texture": "",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.42000001668930054,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "solid",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Welt and outsole",
+          "color_linear": [
+            0.0027089782524853945,
+            0.0021671827416867018,
+            0.001934984466060996
+          ],
+          "texture": "",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.2799999713897705,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "solid",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Yaromir weathered canvas edging",
+          "color_linear": [
+            0.21404114365577698,
+            0.13286831974983215,
+            0.06372379511594772
+          ],
+          "texture": "",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.18000000715255737,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "solid",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Original Yaromir dusted oat canvas apron",
+          "color_linear": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "texture": "h_b459fe47135302cd443e",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.12000000476837158,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "image",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Antique gilded brass",
+          "color_linear": [
+            0.5382355451583862,
+            0.2632734179496765,
+            0.05087608844041824
+          ],
+          "texture": "",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.6500000059604645,
+          "metallic": 0.7200000286102295,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "solid",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Yaromir golden-brown beard, pointed goatee and moustache",
+          "color_linear": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "texture": "h_fbca4b22e8f60a10df8a",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.13999998569488525,
+          "metallic": 0.0,
+          "cutout": 2,
+          "uv_repeat": 1.0,
+          "source_material_kind": "image",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Yaromir warm swept wavy hair",
+          "color_linear": [
+            0.9399999976158142,
+            0.7599999904632568,
+            0.5299999713897705
+          ],
+          "texture": "h_47fe33831a3929567c73",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.20999997854232788,
+          "metallic": 0.0,
+          "cutout": 1,
+          "uv_repeat": 1.0,
+          "source_material_kind": "tint",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Restrained individual brow hairs",
+          "color_linear": [
+            0.6700000166893005,
+            0.6200000047683716,
+            0.5600000023841858
+          ],
+          "texture": "h_9940f7d0b1b223709a19",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.3500000238418579,
+          "metallic": 0.0,
+          "cutout": 2,
+          "uv_repeat": 1.0,
+          "source_material_kind": "tint",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Natural lashes",
+          "color_linear": [
+            0.5199999809265137,
+            0.4000000059604645,
+            0.30000001192092896
+          ],
+          "texture": "h_4b69c0fff2648874460e",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.3799999952316284,
+          "metallic": 0.0,
+          "cutout": 2,
+          "uv_repeat": 1.0,
+          "source_material_kind": "tint",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Yaromir grey-blue iris and wet sclera",
+          "color_linear": [
+            0.7599999904632568,
+            0.8500000238418579,
+            0.9800000190734863
+          ],
+          "texture": "h_3280d7d48399386c4f67",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.7999999970197678,
+          "metallic": 0.0,
+          "cutout": 1,
+          "uv_repeat": 1.0,
+          "source_material_kind": "tint",
+          "mix_strength": 1.0
+        }
+      ],
+      "alignment": {
+        "Warm complexion • actual anatomy UV": [
+          7759,
+          7760
+        ],
+        "Yaromir russet waistcoat and linen shirt pattern": [
+          1144,
+          1146
+        ],
+        "Yaromir slate-brown wool trousers": [
+          752,
+          752
+        ],
+        "Yaromir rolled oat linen textile": [
+          494,
+          494
+        ],
+        "Supple dark riding boot": [
+          673,
+          673
+        ],
+        "Welt and outsole": [
+          293,
+          293
+        ],
+        "Yaromir weathered canvas edging": [
+          62,
+          62
+        ],
+        "Original Yaromir dusted oat canvas apron": [
+          496,
+          496
+        ],
+        "Antique gilded brass": [
+          60,
+          60
+        ],
+        "Yaromir golden-brown beard, pointed goatee and moustache": [
+          733,
+          741
+        ],
+        "Yaromir warm swept wavy hair": [
+          1503,
+          1503
+        ],
+        "Restrained individual brow hairs": [
+          99,
+          99
+        ],
+        "Natural lashes": [
+          191,
+          191
+        ],
+        "Yaromir grey-blue iris and wet sclera": [
+          856,
+          856
+        ]
+      },
+      "sha256": "2b6d184fe45634c3413970f4a55598b8469ab06cbe89018daf9ed93c3c1988de",
+      "fbx_sha256": "cbe67f5cf75f4e803aec0a251008d65c9ea484c738b07081ade99b268f33cee3",
+      "packed_source_sha256": "e660b1f997e2bb93351154888b27c37918d793d30a0587424c85e320b5614fbb",
+      "fbx_reimport_max_position_error_m": 3.05678184986391e-07,
+      "fbx_reimport_max_joint_error_m": 7.502358296071291e-07,
+      "coincident_vertex_nearest_weight_diagnostic": 2.9789586797335232e-08
+    },
+    {
+      "gender": "yaromir",
+      "lod": 2,
+      "runtime_vertices": 5276,
+      "source_vertices": 4663,
+      "triangles": 8197,
+      "material_slots": 14,
+      "dimensions": [
+        0.6898453533649445,
+        1.8681198945268989,
+        0.331980399787426
+      ],
+      "joints": [
+        [
+          -5.820766091346741e-11,
+          0.9970000386238098,
+          0.007020814344286919
+        ],
+        [
+          1.1641532182693481e-10,
+          1.2181333303451538,
+          -0.027190836146473885
+        ],
+        [
+          0.0,
+          1.5769281387329102,
+          0.015156637877225876
+        ],
+        [
+          0.0,
+          1.676163911819458,
+          0.0479932464659214
+        ],
+        [
+          -0.2101476490497589,
+          1.4680933952331543,
+          0.021553900092840195
+        ],
+        [
+          -0.2725990116596222,
+          1.2156858444213867,
+          0.028059249743819237
+        ],
+        [
+          -0.2969464361667633,
+          0.9478641152381897,
+          0.05105404928326607
+        ],
+        [
+          0.2101476490497589,
+          1.4680933952331543,
+          0.021553900092840195
+        ],
+        [
+          0.2725990116596222,
+          1.2156858444213867,
+          0.028059249743819237
+        ],
+        [
+          0.2969464361667633,
+          0.9478641152381897,
+          0.05105404928326607
+        ],
+        [
+          -0.11489380896091461,
+          0.9888894557952881,
+          -0.003988862503319979
+        ],
+        [
+          -0.1304631233215332,
+          0.5449413657188416,
+          0.015139160677790642
+        ],
+        [
+          -0.1323097199201584,
+          0.08375398814678192,
+          -0.0010185539722442627
+        ],
+        [
+          0.11489380896091461,
+          0.9888894557952881,
+          -0.003988862503319979
+        ],
+        [
+          0.1304631233215332,
+          0.5449413657188416,
+          0.015139160677790642
+        ],
+        [
+          0.1323097199201584,
+          0.08375398814678192,
+          -0.0010185539722442627
+        ],
+        [
+          -0.10000000149011612,
+          0.9570000171661377,
+          -0.03297918289899826
+        ],
+        [
+          0.10000000149011612,
+          0.9570000171661377,
+          -0.03297918289899826
+        ]
+      ],
+      "soles": [
+        {
+          "points": 52,
+          "heel": -0.022487640380859375,
+          "toe": 0.20751577615737915,
+          "floor": -0.08678875863552094
+        },
+        {
+          "points": 52,
+          "heel": -0.02392125315964222,
+          "toe": 0.1798403114080429,
+          "floor": -0.08597689867019653
+        }
+      ],
+      "materials": [
+        {
+          "name": "Warm complexion • actual anatomy UV",
+          "color_linear": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "texture": "h_c0264e17c38368d3415a",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.48000001907348633,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "image",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Yaromir russet waistcoat and linen shirt pattern",
+          "color_linear": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "texture": "h_23f0d23303dad1dbe108",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.17000001668930054,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "image",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Yaromir slate-brown wool trousers",
+          "color_linear": [
+            0.06838485598564148,
+            0.05497173219919205,
+            0.043233636766672134
+          ],
+          "texture": "h_62dc691d1ce55a83969d",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.12000000476837158,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 6.0,
+          "source_material_kind": "woven",
+          "mix_strength": 0.47999998927116394
+        },
+        {
+          "name": "Yaromir rolled oat linen textile",
+          "color_linear": [
+            0.5704815983772278,
+            0.4479884207248688,
+            0.2846466898918152
+          ],
+          "texture": "h_62dc691d1ce55a83969d",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.12000000476837158,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 6.0,
+          "source_material_kind": "woven",
+          "mix_strength": 0.47999998927116394
+        },
+        {
+          "name": "Supple dark riding boot",
+          "color_linear": [
+            0.007322973571717739,
+            0.005753953941166401,
+            0.004694424569606781
+          ],
+          "texture": "",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.42000001668930054,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "solid",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Welt and outsole",
+          "color_linear": [
+            0.0027089782524853945,
+            0.0021671827416867018,
+            0.001934984466060996
+          ],
+          "texture": "",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.2799999713897705,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "solid",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Yaromir weathered canvas edging",
+          "color_linear": [
+            0.21404114365577698,
+            0.13286831974983215,
+            0.06372379511594772
+          ],
+          "texture": "",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.18000000715255737,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "solid",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Original Yaromir dusted oat canvas apron",
+          "color_linear": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "texture": "h_b459fe47135302cd443e",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.12000000476837158,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "image",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Antique gilded brass",
+          "color_linear": [
+            0.5382355451583862,
+            0.2632734179496765,
+            0.05087608844041824
+          ],
+          "texture": "",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.6500000059604645,
+          "metallic": 0.7200000286102295,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "solid",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Yaromir golden-brown beard, pointed goatee and moustache",
+          "color_linear": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "texture": "h_fbca4b22e8f60a10df8a",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.13999998569488525,
+          "metallic": 0.0,
+          "cutout": 2,
+          "uv_repeat": 1.0,
+          "source_material_kind": "image",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Yaromir warm swept wavy hair",
+          "color_linear": [
+            0.9399999976158142,
+            0.7599999904632568,
+            0.5299999713897705
+          ],
+          "texture": "h_47fe33831a3929567c73",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.20999997854232788,
+          "metallic": 0.0,
+          "cutout": 1,
+          "uv_repeat": 1.0,
+          "source_material_kind": "tint",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Restrained individual brow hairs",
+          "color_linear": [
+            0.6700000166893005,
+            0.6200000047683716,
+            0.5600000023841858
+          ],
+          "texture": "h_9940f7d0b1b223709a19",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.3500000238418579,
+          "metallic": 0.0,
+          "cutout": 2,
+          "uv_repeat": 1.0,
+          "source_material_kind": "tint",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Natural lashes",
+          "color_linear": [
+            0.5199999809265137,
+            0.4000000059604645,
+            0.30000001192092896
+          ],
+          "texture": "h_4b69c0fff2648874460e",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.3799999952316284,
+          "metallic": 0.0,
+          "cutout": 2,
+          "uv_repeat": 1.0,
+          "source_material_kind": "tint",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Yaromir grey-blue iris and wet sclera",
+          "color_linear": [
+            0.7599999904632568,
+            0.8500000238418579,
+            0.9800000190734863
+          ],
+          "texture": "h_3280d7d48399386c4f67",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.7999999970197678,
+          "metallic": 0.0,
+          "cutout": 1,
+          "uv_repeat": 1.0,
+          "source_material_kind": "tint",
+          "mix_strength": 1.0
+        }
+      ],
+      "alignment": {
+        "Warm complexion • actual anatomy UV": [
+          3959,
+          3960
+        ],
+        "Yaromir russet waistcoat and linen shirt pattern": [
+          729,
+          729
+        ],
+        "Yaromir slate-brown wool trousers": [
+          493,
+          495
+        ],
+        "Yaromir rolled oat linen textile": [
+          326,
+          326
+        ],
+        "Supple dark riding boot": [
+          446,
+          446
+        ],
+        "Welt and outsole": [
+          176,
+          176
+        ],
+        "Yaromir weathered canvas edging": [
+          34,
+          34
+        ],
+        "Original Yaromir dusted oat canvas apron": [
+          274,
+          274
+        ],
+        "Antique gilded brass": [
+          60,
+          60
+        ],
+        "Yaromir golden-brown beard, pointed goatee and moustache": [
+          365,
+          371
+        ],
+        "Yaromir warm swept wavy hair": [
+          734,
+          734
+        ],
+        "Restrained individual brow hairs": [
+          63,
+          63
+        ],
+        "Natural lashes": [
+          121,
+          121
+        ],
+        "Yaromir grey-blue iris and wet sclera": [
+          408,
+          408
+        ]
+      },
+      "sha256": "f17f22b6e8fcb5726983b1a5cce9aec90cbee3a51364f4558b24377e766f6082",
+      "fbx_sha256": "4951cad6c7a6518f3810ad786105164a59464c4736894672a212d2ab715000dc",
+      "packed_source_sha256": "e660b1f997e2bb93351154888b27c37918d793d30a0587424c85e320b5614fbb",
+      "fbx_reimport_max_position_error_m": 3.05678184986391e-07,
+      "fbx_reimport_max_joint_error_m": 7.502358296071291e-07,
+      "coincident_vertex_nearest_weight_diagnostic": 2.9789586797335232e-08
+    }
+  ],
+  "images": {
+    "h_c0264e17c38368d3415a": {
+      "sha256": "c0264e17c38368d3415a0c94baafba46852a60bd2b4e78719e58ade9f8bb041b",
+      "size": [
+        1536,
+        1536
+      ],
+      "source": "yaromir-skin.png",
+      "normal": false
+    },
+    "h_23f0d23303dad1dbe108": {
+      "sha256": "23f0d23303dad1dbe1080bdcd84ef20e749e732dc01ab7970dbb775a84939d27",
+      "size": [
+        1024,
+        1024
+      ],
+      "source": "yaromir-vest-uv.png",
+      "normal": false
+    },
+    "h_62dc691d1ce55a83969d": {
+      "sha256": "62dc691d1ce55a83969d04828920b76cfb99847ef20b77ae119e9ce64ea47791",
+      "size": [
+        512,
+        512
+      ],
+      "source": "fabric_albedo.png",
+      "normal": false
+    },
+    "h_b459fe47135302cd443e": {
+      "sha256": "b459fe47135302cd443e857cf9fdee05ed5d9d20148822dd3dafccff26d99521",
+      "size": [
+        1024,
+        1024
+      ],
+      "source": "yaromir-canvas.png",
+      "normal": false
+    },
+    "h_fbca4b22e8f60a10df8a": {
+      "sha256": "fbca4b22e8f60a10df8a9f2938dc477859cabcbd78fb6c7986109df8d9865a89",
+      "size": [
+        1024,
+        1024
+      ],
+      "source": "yaromir-beard.png",
+      "normal": false
+    },
+    "h_47fe33831a3929567c73": {
+      "sha256": "47fe33831a3929567c733356dd66243116e05df2ace1f884ddca0080b728229f",
+      "size": [
+        2048,
+        2048
+      ],
+      "source": "short02_diffuse.png",
+      "normal": false
+    },
+    "h_9940f7d0b1b223709a19": {
+      "sha256": "9940f7d0b1b223709a19b05156ba6f6e9e4dbdbced02d7574f4d51d72c58967b",
+      "size": [
+        512,
+        512
+      ],
+      "source": "eyebrow001.png",
+      "normal": false
+    },
+    "h_4b69c0fff2648874460e": {
+      "sha256": "4b69c0fff2648874460e9caf80c31413c444218a5c50afebc425aeaa65484a35",
+      "size": [
+        512,
+        512
+      ],
+      "source": "eyelashes01.png",
+      "normal": false
+    },
+    "h_3280d7d48399386c4f67": {
+      "sha256": "3280d7d48399386c4f67a88b5eb67eee9f6ec63260f5e0ce389e27f65756b894",
+      "size": [
+        1024,
+        1024
+      ],
+      "source": "iris-muted-grey.png",
+      "normal": false
+    }
+  },
+  "notes": "R3 hair-only corrective fit on exact R2 sculpt and already-decimated LODs; canonical nonhair vertices/normals, all indices/UV/skin weights/materials and all image bytes are identical. Same blink. Three actual FBX reimports; not native Unity rendering."
+}

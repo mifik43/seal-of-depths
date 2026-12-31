@@ -20,12 +20,13 @@ namespace SealUnity.Editor
         }
         public static void Verify()
         {
+            Check(RealmImperialUiArt.AssetsReady(),"actual imported original UI textures and serif font");
             foreach(var dims in new[]{new Vector2(640,360),new Vector2(844,390),new Vector2(568,320),new Vector2(2048,942),new Vector2(390,844),new Vector2(360,640),new Vector2(320,568),new Vector2(344,786),new Vector2(400,400)}){
                 float scale=DemoHud.LayoutScale(dims.x,dims.y,true);var l=new RealmMenuLayout(dims.x/scale,dims.y/scale,scale);
                 Check(l.Screen.Contains(l.Drawer)&&l.Drawer.X>=l.Screen.W*.25f,"right panel preserves visible world");
                 for(int i=0;i<RealmMenuLayout.ShortcutCount;i++){var r=l.Shortcut(i);Check(l.DrawerGrid.Contains(r)&&r.W*scale>=43.99f&&r.H*scale>=43.99f,"all visible actions meet 44px");for(int j=0;j<i;j++)Check(!r.Overlaps(l.Shortcut(j)),"no overlap");}
                 foreach(var r in new[]{l.DrawerClose,l.SlotBack,l.Confirm(0),l.Confirm(1)})Check(l.Screen.Contains(r)&&r.W*scale>=43.99f&&r.H*scale>=43.99f,"close/confirm targets");
-                for(int i=0;i<8;i++){var r=l.Setting(i);Check(l.FullRows.Contains(r)&&r.W*scale>=43.99f&&r.H*scale>=43.99f,"settings targets");}
+                for(int i=0;i<9;i++){var r=l.Setting(i);Check(l.FullRows.Contains(r)&&r.W*scale>=43.99f&&r.H*scale>=43.99f,"settings targets");}
             }
             var host=new GameObject("Native menu synthetic host");host.SetActive(false);
             var player=new GameObject("Native menu synthetic hero");player.SetActive(false);

@@ -218,11 +218,22 @@ class Program
   Console.WriteLine($"Earth road junction union: {street.Count} nonoverlapping rectangles / {streetCells} 0.5m cells; physical river unpainted");
   Check(RealmEarthCapitalLayout.Bridges.Count==4&&RealmEarthCapitalLayout.LandGates.Length==4&&RealmEarthCapitalLayout.RiverGates.Length==2&&RealmEarthCapitalLayout.Towers.Length==12,"four crossings and six wall gates");
   foreach(var b in RealmEarthCapitalLayout.Bridges){
-   for(float z=-21;z<=21;z+=.5f)Check(RealmEarthCapitalLayout.BridgeAt(b.X,z)&&RealmEarthCapitalLayout.Floor(b.X,z)==RealmEarthCapitalLayout.BridgeTop&&RealmEarthCapitalLayout.OnRoad(b.X,z),"continuous four bridge spans");
+   for(float z=-21;z<=21;z+=.5f)Check(RealmEarthCapitalLayout.BridgeAt(b.X,z)&&Math.Abs(RealmEarthCapitalLayout.Floor(b.X,z)-RealmEarthCapitalLayout.DeckHeight(z))<.001f&&RealmEarthCapitalLayout.OnRoad(b.X,z),"continuous four bridge spans");
    Check(!RealmEarthCapitalLayout.BridgeAt(b.X+b.Width*.5f+.01f,0),"bridge exact physical width");
   }
-  for(float z=-12;z<=12;z+=.25f)Check(Math.Abs(RealmEarthCapitalLayout.Floor(0,z)-RealmEarthCapitalLayout.BedHeight(z))<.001f&&RealmEarthCapitalLayout.Floor(0,z)>=RealmEarthCapitalLayout.RiverBed,"actual wading river bed");
+  for(float z=-12;z<=12;z+=.25f)Check(Math.Abs(RealmEarthCapitalLayout.Floor(0,z)-RealmEarthCapitalLayout.BedHeight(z))<.001f&&RealmEarthCapitalLayout.Floor(0,z)>=RealmEarthCapitalLayout.RiverBed,"actual navigable river bed");
   Check(RealmEarthCapitalLayout.Floor(0,0)==RealmEarthCapitalLayout.RiverBed&&RealmEarthCapitalLayout.Floor(0,12)==0&&RealmEarthCapitalLayout.Floor(125,-12)==RealmEarthCapitalLayout.BridgeTop,"no hidden land plane and actual dock top");
+  foreach(var b in RealmEarthCapitalLayout.Bridges){
+   Check(Math.Abs(RealmEarthCapitalLayout.Floor(b.X,0)-5)<.001f&&Math.Abs(RealmEarthCapitalLayout.Floor(b.X,22)-.045f)<.001f,"original bridge entry and high crown");
+   for(float z=-22;z<22;z+=.25f){float top=RealmEarthCapitalLayout.DeckHeight(z),next=RealmEarthCapitalLayout.DeckHeight(z+.25f);Check(Math.Abs(top-next)/.25f<.32f,"continuous accessible shallow ramp slope");Check(top-RealmEarthCapitalLayout.SoffitHeight(z)>.14f,"positive actual stone body thickness");}
+   for(float z=-3.3f;z<=3.3f;z+=.1f)Check(RealmEarthCapitalLayout.FitsChannel(z,RealmEarthCapitalLayout.BoatBeam,RealmEarthCapitalLayout.BoatDraft,RealmEarthCapitalLayout.BoatAirDraft),"measured under-arch boat envelope and margin");
+   Check(RealmEarthCapitalLayout.FloorBelow(b.X,0,0)==RealmEarthCapitalLayout.RiverBed&&RealmEarthCapitalLayout.FloorBelow(b.X,0,5.1f)==5,"under-vault flight not lifted to deck; top save floor retained");
+  }
+  Check(!RealmEarthCapitalLayout.FitsChannel(4,3.4f,.7f,3)&&!RealmEarthCapitalLayout.FitsChannel(0,3.4f,2,3)&&!RealmEarthCapitalLayout.FitsChannel(0,3.4f,.7f,5)&&!RealmEarthCapitalLayout.FitsChannel(float.NaN,3.4f,.7f,3),"oversize or nonfinite envelope rejected");
+  for(float z=0;z<=15.5f;z+=.5f)Check(RealmEarthCapitalLayout.WaterSurface-RealmEarthCapitalLayout.BedHeight(210,z)>.85f,"real wet basin route depth");
+  Check(RealmEarthCapitalLayout.BedHeight(210,18)==0&&RealmEarthCapitalLayout.Floor(210,22)==0&&RealmEarthCapitalLayout.OnRoad(210,22),"dry road edge retained");
+  Check(RealmEarthCapitalLayout.WaterAt(210,14)&&RealmEarthCapitalLayout.WaterAt(0,0)&&!RealmEarthCapitalLayout.WaterAt(210,22)&&!RealmEarthCapitalLayout.WaterAt(-20,0)&&!RealmEarthCapitalLayout.WaterAt(125,-12),"actual wet basin and bridge/dock map distinction");
+  Check(RealmEarthCapitalLayout.DockAt(125,-12)&&!RealmEarthCapitalLayout.DockAt(125,-5)&&RealmEarthCapitalLayout.DockAt(204,-12),"two wharves stay attached; no intrusion into navigation lane");
   foreach(var q in new[]{RealmEarthCapitalLayout.Spawn,RealmEarthCapitalLayout.Revive,RealmEarthCapitalLayout.Temple,RealmEarthCapitalLayout.Auction,RealmEarthCapitalLayout.Hunt,RealmEarthCapitalLayout.ProvinceExit}.Concat(RealmEarthCapitalLayout.RegionPortals).Concat(RealmEarthCapitalLayout.CapitalPortals).Concat(RealmEarthCapitalLayout.Envoys).Concat(RealmEarthCapitalLayout.SmallTownReserves)){
    Check(RealmEarthCapitalLayout.SavePosition(q.X,q.Z)&&RealmEarthCapitalLayout.Floor(q.X,q.Z)==0,"dry valid assigned site "+q.X+"/"+q.Z);
   }

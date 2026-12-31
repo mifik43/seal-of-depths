@@ -11,7 +11,10 @@ namespace SealUnity
         public const int Version=2;
         public const float WorldOriginX=4000f, Width=460f, Depth=380f;
         public const float HalfX=230f, HalfZ=190f, OuterHalfX=260f, OuterNorth=280f, OuterSouth=-280f;
-        public const float RiverHalf=12f,BridgeHalf=22f,RiverBed=-.72f,WaterSurface=-.12f,BridgeTop=.045f,WallHeight=12f;
+        public const float RiverHalf=12f,BridgeHalf=22f,RiverBed=-1.65f,WaterSurface=-.12f,BridgeTop=.045f,WallHeight=12f;
+        public const float BridgeCrown=5f,BridgeFlatHalf=6f,ChannelHalf=5f,GateOpenHalf=7f;
+        public const float DockXMin=200f,DockXMax=220f,DockZMax=18f,WharfZMin=-23f,WharfZMax=-6f;
+        public const float BoatLength=10f,BoatBeam=3.4f,BoatDraft=.7f,BoatAirDraft=3f;
         public readonly struct Point {public readonly float X,Z; public Point(float x,float z){X=x;Z=z;}}
         public readonly struct Plot
         {
@@ -408,13 +411,40 @@ namespace SealUnity
         }
         public static bool BridgeAt(float x,float z)
         {if(Math.Abs(z)>BridgeHalf)return false;foreach(var b in Bridges)if(Math.Abs(x-b.X)<=b.Width*.5f)return true;return false;}
-        // Wading canal. Shallow solid river bed and continuous gentle banks:
-        // no global "water realm" toggling or changing swimming/speed.
+        // Original road entries stay at the 4.5cm deck threshold. The
+        // stone arch has a real open span, no mid-channel pier or solid wall.
+        public static float DeckHeight(float z)=>BridgeTop+(BridgeCrown-BridgeTop)*Math.Max(0,Math.Min(1,(BridgeHalf-Math.Abs(z))/(BridgeHalf-BridgeFlatHalf)));
+        public static float SoffitHeight(float z){
+            float a=Math.Abs(z);if(a>=RiverHalf)return -.10f;
+            // Linear interpolation on the exact half-metre masonry sections.
+            float n=(float)Math.Floor(a*2)*.5f;
+            float Raw(float q)=>4.45f-4.55f*(q/RiverHalf)*(q/RiverHalf);
+            return Raw(n)+(Raw(n+.5f)-Raw(n))*(a-n)*2;
+        }
         public static float BedHeight(float z)=>Math.Abs(z)>=RiverHalf?0f:RiverBed*Math.Min(1f,(RiverHalf-Math.Abs(z))/4f);
-        public static bool DockAt(float x,float z)=>Math.Abs(z+RiverHalf)<=11&&(Math.Abs(x-Wharves[0].X)<=9||Math.Abs(x-Wharves[1].X)<=9);
-        public static float Floor(float x,float z)=>BridgeAt(x,z)||DockAt(x,z)?BridgeTop:BedHeight(z);
+        // Wet basin cuts the north bank inside existing MD-V; dry road at
+        // z=22 and its edge at z=18 are left unchanged.
+        public static float BedHeight(float x,float z){
+            float old=BedHeight(z);
+            if(x<=DockXMin||x>=DockXMax||z<=7||z>=DockZMax)return old;
+            float across=Math.Min(1,Math.Min(x-DockXMin,DockXMax-x)/2f);
+            float along=Math.Min(1,Math.Min((z-7)/1f,(DockZMax-z)/2f));
+            return old+across*Math.Max(0,along)*(RiverBed-old);
+        }
+        public static bool DockAt(float x,float z)=>z>=WharfZMin&&z<=WharfZMax&&(Math.Abs(x-Wharves[0].X)<=9||Math.Abs(x-Wharves[1].X)<=9);
+        public static float Floor(float x,float z)=>BridgeAt(x,z)?DeckHeight(z):DockAt(x,z)?BridgeTop:BedHeight(x,z);
+        // Save/restore retains former X/Z-only upper-deck choice. Active
+        // flight below the bridge must not snap through the stone vault.
+        public static float FloorBelow(float x,float z,float footY)=>BridgeAt(x,z)&&footY<DeckHeight(z)-.35f?BedHeight(x,z):Floor(x,z);
+        public static bool WaterAt(float x,float z)=>!BridgeAt(x,z)&&!DockAt(x,z)&&BedHeight(x,z)<WaterSurface&&(Math.Abs(z)<=11.5f||x>DockXMin&&x<DockXMax&&z>11.5f&&z<DockZMax);
+        public static bool NavigableChannel(float z)=>Math.Abs(z)<=ChannelHalf;
+        public static bool FitsChannel(float z,float beam,float draft,float airDraft){
+            if(!Finite(z)||!Finite(beam)||!Finite(draft)||!Finite(airDraft)||beam<=0||draft<=0||airDraft<=0)return false;
+            float edge=Math.Abs(z)+beam*.5f;
+            return edge<=ChannelHalf&&draft+.15f<=WaterSurface-BedHeight(edge)&&airDraft+.15f<=SoffitHeight(edge)-WaterSurface;
+        }
         public static bool OnRoad(float x,float z)
-        {if(BridgeAt(x,z)||DockAt(x,z))return true;if(Math.Abs(z)<RiverHalf)return false;foreach(var r in Roads)if(r.Contains(x,z))return true;return false;}
+        {if(BridgeAt(x,z)||DockAt(x,z))return true;if(Math.Abs(z)<RiverHalf||BedHeight(x,z)<0)return false;foreach(var r in Roads)if(r.Contains(x,z))return true;return false;}
         public static bool Finite(float v)=>!float.IsNaN(v)&&!float.IsInfinity(v);
         public static bool Inside(float x,float z)=>Finite(x)&&Finite(z)&&Math.Abs(x)<=HalfX-1&&Math.Abs(z)<=HalfZ-1;
         public static bool CaravanApron(float x,float z)=>Finite(x)&&Finite(z)&&x>=-99&&x<=47&&z>=-241&&z<=-190;

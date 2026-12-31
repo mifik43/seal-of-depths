@@ -7,7 +7,7 @@ namespace SealUnity
     public sealed class RealmTownActor: MonoBehaviour
     {
         DemoBootstrap game;RealmVisualAvatar avatar;Transform rig;Vector3 home;Quaternion homeRotation;
-        DemoInteractable interaction;string caption;uint identity;float radius;bool artisan,townTerrain;
+        DemoInteractable interaction;string caption;uint identity;float radius;bool artisan,townTerrain,woodSpecialist,bakerSchedule;
         readonly RaycastHit[] hits=new RaycastHit[20];readonly Collider[] overlaps=new Collider[20];
         float phase,gait,walkBlend,gestureBlend;int lastClock=-1;TownRoutineStep plan;
         RealmProfession? profession;RealmMotion.Activity gestureMode;RealmAuthoredNpcMotion authoredMotion;Vector3 rigHome;Quaternion rigHomeRotation;
@@ -36,7 +36,7 @@ namespace SealUnity
         public static RealmTownActor Bind(GameObject n,DemoBootstrap game,RealmVisualAvatar avatar,Transform rig,string id,bool artisan,bool terrain=false,float radius=1.35f,RealmProfession? profession=null)
         {
             var actor=n.AddComponent<RealmTownActor>();actor.game=game;actor.avatar=avatar;actor.rig=rig;actor.home=n.transform.localPosition;actor.homeRotation=n.transform.localRotation;
-            actor.identity=RealmTownRoutine.StableId(id);actor.radius=radius;actor.artisan=artisan;actor.townTerrain=terrain;actor.profession=profession;actor.phase=RealmMotion.Offset(actor.identity)*2;
+            actor.identity=RealmTownRoutine.StableId(id);actor.radius=radius;actor.artisan=artisan;actor.townTerrain=terrain;actor.profession=profession;actor.woodSpecialist=id=="ivor";actor.bakerSchedule=id=="marta";actor.phase=RealmMotion.Offset(actor.identity)*2;
             actor.rigHome=rig.localPosition;actor.rigHomeRotation=rig.localRotation;if(avatar.UsesAuthoredHuman)actor.authoredMotion.Reset(rig.position,rig.rotation);
             actor.interaction=n.GetComponent<DemoInteractable>();actor.caption=actor.interaction?actor.interaction.caption:null;
             return actor;
@@ -59,6 +59,9 @@ namespace SealUnity
         RealmMotion.Activity WorkGesture()
         {
             if(!artisan||!profession.HasValue)return RealmMotion.Activity.Inspect;
+            // Ivor retains the existing Smith economy profession, but is a
+            // wood specialist without the blacksmith's held hammer.
+            if(woodSpecialist)return RealmMotion.Activity.Inspect;
             switch(profession.Value){
                 case RealmProfession.Smith:case RealmProfession.Weaponsmith:return RealmMotion.Activity.Forge;
                 case RealmProfession.Alchemist:case RealmProfession.Healer:return RealmMotion.Activity.Brew;
@@ -71,7 +74,7 @@ namespace SealUnity
             if(!game||game.Economy==null||!avatar)return;
             if(game.Area==DemoArea.EarthCapital&&game.Hero&&(game.Hero.transform.position-transform.position).sqrMagnitude>14400f)return;
             long clock=RealmLivingAtmosphere.ClockMinute(game.Economy.GameMinutes);int cycle=(int)clock;
-            if(cycle!=lastClock){lastClock=cycle;plan=RealmTownRoutine.At(clock,identity,artisan);if(interaction)interaction.caption=caption+" · "+plan.Caption;}
+            if(cycle!=lastClock){lastClock=cycle;plan=bakerSchedule?RealmTownRoutine.AtBaker(clock,identity):RealmTownRoutine.At(clock,identity,artisan);if(interaction)interaction.caption=caption+" · "+plan.Caption;}
             float dt=Mathf.Min(Time.deltaTime,.06f);if(dt<=0)return;phase+=dt;
             Vector3 target=home+new Vector3(artisan?0:plan.Side*radius,0,plan.Forward*radius);
             Vector3 delta=target-transform.localPosition;delta.y=0;bool talking=false;

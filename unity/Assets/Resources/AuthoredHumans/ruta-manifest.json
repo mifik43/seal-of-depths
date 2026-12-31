@@ -1,0 +1,1430 @@
+{
+  "version": 1,
+  "models": [
+    {
+      "gender": "ruta",
+      "lod": 0,
+      "runtime_vertices": 19904,
+      "source_vertices": 18741,
+      "triangles": 33707,
+      "material_slots": 15,
+      "dimensions": [
+        0.5952011346817017,
+        1.7113031540066004,
+        0.714857280254364
+      ],
+      "joints": [
+        [
+          0.0,
+          0.8942456841468811,
+          0.028429072350263596
+        ],
+        [
+          5.820766091346741e-11,
+          1.1277438402175903,
+          0.01392062846571207
+        ],
+        [
+          0.0,
+          1.431080937385559,
+          0.02739614248275757
+        ],
+        [
+          0.0,
+          1.5359294414520264,
+          0.06568769365549088
+        ],
+        [
+          -0.16402088105678558,
+          1.339911699295044,
+          0.0466848760843277
+        ],
+        [
+          -0.21894972026348114,
+          1.1075388193130493,
+          0.05576007440686226
+        ],
+        [
+          -0.23952145874500275,
+          0.8812497854232788,
+          0.07976043224334717
+        ],
+        [
+          0.16402088105678558,
+          1.339911699295044,
+          0.0466848760843277
+        ],
+        [
+          0.21894972026348114,
+          1.1075388193130493,
+          0.05576007440686226
+        ],
+        [
+          0.23952145874500275,
+          0.8812497854232788,
+          0.07976043224334717
+        ],
+        [
+          -0.09883932769298553,
+          0.8792152404785156,
+          0.020134326070547104
+        ],
+        [
+          -0.1123858168721199,
+          0.4929468035697937,
+          0.036777153611183167
+        ],
+        [
+          -0.11401630938053131,
+          0.085730642080307,
+          0.02251032181084156
+        ],
+        [
+          0.09883932769298553,
+          0.8792152404785156,
+          0.020134326070547104
+        ],
+        [
+          0.1123858168721199,
+          0.4929468035697937,
+          0.036777153611183167
+        ],
+        [
+          0.11401630938053131,
+          0.085730642080307,
+          0.02251032181084156
+        ],
+        [
+          -0.10000000149011612,
+          0.854245662689209,
+          -0.011570926755666733
+        ],
+        [
+          0.10000000149011612,
+          0.854245662689209,
+          -0.011570926755666733
+        ]
+      ],
+      "soles": [
+        {
+          "points": 153,
+          "heel": -0.034898269921541214,
+          "toe": 0.17551638185977936,
+          "floor": -0.08735347539186478
+        },
+        {
+          "points": 155,
+          "heel": -0.03489827364683151,
+          "toe": 0.17551638185977936,
+          "floor": -0.08735347539186478
+        }
+      ],
+      "materials": [
+        {
+          "name": "Ruta mature warm freckled complexion • actual anatomy UV",
+          "color_linear": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "texture": "h_2d7772b8a831ee166fb9",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.44999998807907104,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "image",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Ruta blue-grey linen blouse",
+          "color_linear": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "texture": "h_73f54ed5b2982101032e",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.1499999761581421,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "image",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Ruta modest charcoal wool undertrousers",
+          "color_linear": [
+            0.04696420207619667,
+            0.043233636766672134,
+            0.05497173219919205
+          ],
+          "texture": "h_62dc691d1ce55a83969d",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.12000000476837158,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 6.0,
+          "source_material_kind": "woven",
+          "mix_strength": 0.47999998927116394
+        },
+        {
+          "name": "Ruta rolled oat linen textile",
+          "color_linear": [
+            0.4200332760810852,
+            0.3931231200695038,
+            0.3069993257522583
+          ],
+          "texture": "h_62dc691d1ce55a83969d",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.12999999523162842,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 6.0,
+          "source_material_kind": "woven",
+          "mix_strength": 0.47999998927116394
+        },
+        {
+          "name": "Supple dark riding boot",
+          "color_linear": [
+            0.007322973571717739,
+            0.005753953941166401,
+            0.004694424569606781
+          ],
+          "texture": "",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.42000001668930054,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "solid",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Welt and outsole",
+          "color_linear": [
+            0.0027089782524853945,
+            0.0021671827416867018,
+            0.001934984466060996
+          ],
+          "texture": "",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.2799999713897705,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "solid",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Ruta natural dark leather seams",
+          "color_linear": [
+            0.05087608844041824,
+            0.01960664801299572,
+            0.007194409146904945
+          ],
+          "texture": "",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.25,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "solid",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Original Ruta tan leather apron with rubbed seams",
+          "color_linear": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "texture": "h_7410be489c6ef52eac95",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.30000001192092896,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "image",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Ruta midnight slate wool patterned skirt",
+          "color_linear": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "texture": "h_2647f58dbbb9fdb8baea",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.12000000476837158,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "image",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Antique gilded brass",
+          "color_linear": [
+            0.5382355451583862,
+            0.2632734179496765,
+            0.05087608844041824
+          ],
+          "texture": "",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.6500000059604645,
+          "metallic": 0.7200000286102295,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "solid",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Ruta swept auburn temple hair",
+          "color_linear": [
+            0.9399999976158142,
+            0.550000011920929,
+            0.3400000035762787
+          ],
+          "texture": "h_dcb364300cac06ce8bef",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.2200000286102295,
+          "metallic": 0.0,
+          "cutout": 1,
+          "uv_repeat": 1.0,
+          "source_material_kind": "tint",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Ruta crimson floral kerchief",
+          "color_linear": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "texture": "h_3fa803a487a383b41391",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.1600000262260437,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "image",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Restrained individual brow hairs",
+          "color_linear": [
+            0.7599999904632568,
+            0.5,
+            0.3199999928474426
+          ],
+          "texture": "h_7258dd3cf12413289ac8",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.3500000238418579,
+          "metallic": 0.0,
+          "cutout": 2,
+          "uv_repeat": 1.0,
+          "source_material_kind": "tint",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Natural lashes",
+          "color_linear": [
+            0.5199999809265137,
+            0.4000000059604645,
+            0.30000001192092896
+          ],
+          "texture": "h_4b69c0fff2648874460e",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.3799999952316284,
+          "metallic": 0.0,
+          "cutout": 2,
+          "uv_repeat": 1.0,
+          "source_material_kind": "tint",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Ruta warm green-brown iris and wet sclera",
+          "color_linear": [
+            0.7699999809265137,
+            0.6800000071525574,
+            0.4300000071525574
+          ],
+          "texture": "h_a5ad3cbd6489c9584855",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.7999999970197678,
+          "metallic": 0.0,
+          "cutout": 1,
+          "uv_repeat": 1.0,
+          "source_material_kind": "tint",
+          "mix_strength": 1.0
+        }
+      ],
+      "alignment": {
+        "Ruta mature warm freckled complexion • actual anatomy UV": [
+          14774,
+          14774
+        ],
+        "Ruta blue-grey linen blouse": [
+          2069,
+          2071
+        ],
+        "Ruta modest charcoal wool undertrousers": [
+          1153,
+          1153
+        ],
+        "Ruta rolled oat linen textile": [
+          652,
+          652
+        ],
+        "Supple dark riding boot": [
+          873,
+          873
+        ],
+        "Welt and outsole": [
+          529,
+          529
+        ],
+        "Ruta natural dark leather seams": [
+          114,
+          114
+        ],
+        "Original Ruta tan leather apron with rubbed seams": [
+          1601,
+          1601
+        ],
+        "Ruta midnight slate wool patterned skirt": [
+          2620,
+          2620
+        ],
+        "Antique gilded brass": [
+          360,
+          360
+        ],
+        "Ruta swept auburn temple hair": [
+          3983,
+          4013
+        ],
+        "Ruta crimson floral kerchief": [
+          3005,
+          3005
+        ],
+        "Restrained individual brow hairs": [
+          162,
+          162
+        ],
+        "Natural lashes": [
+          312,
+          312
+        ],
+        "Ruta warm green-brown iris and wet sclera": [
+          1468,
+          1468
+        ]
+      },
+      "sha256": "ae4b3d9f793234f23c2d280bd48c974d92de1a79d844431ebc503dd859476c70",
+      "fbx_sha256": "d08cadffdfcba45ee9300162e2bee71765367b06bbdb7265dadc97073469e0c1",
+      "packed_source_sha256": "fc42ac4e5dfcdb8a834a3046e4a891b5b2da4b93b1a7121e8c1159eeb26fde94",
+      "fbx_reimport_max_position_error_m": 2.7567156735130993e-07,
+      "fbx_reimport_max_joint_error_m": 5.250545255516176e-07,
+      "coincident_vertex_nearest_weight_diagnostic": 2.956673372800367e-08
+    },
+    {
+      "gender": "ruta",
+      "lod": 1,
+      "runtime_vertices": 11824,
+      "source_vertices": 11035,
+      "triangles": 18983,
+      "material_slots": 15,
+      "dimensions": [
+        0.5951846241950989,
+        1.71196542493999,
+        0.7150489687919617
+      ],
+      "joints": [
+        [
+          0.0,
+          0.8942456841468811,
+          0.028429072350263596
+        ],
+        [
+          5.820766091346741e-11,
+          1.1277438402175903,
+          0.01392062846571207
+        ],
+        [
+          0.0,
+          1.431080937385559,
+          0.02739614248275757
+        ],
+        [
+          0.0,
+          1.5359294414520264,
+          0.06568769365549088
+        ],
+        [
+          -0.16402088105678558,
+          1.339911699295044,
+          0.0466848760843277
+        ],
+        [
+          -0.21894972026348114,
+          1.1075388193130493,
+          0.05576007440686226
+        ],
+        [
+          -0.23952145874500275,
+          0.8812497854232788,
+          0.07976043224334717
+        ],
+        [
+          0.16402088105678558,
+          1.339911699295044,
+          0.0466848760843277
+        ],
+        [
+          0.21894972026348114,
+          1.1075388193130493,
+          0.05576007440686226
+        ],
+        [
+          0.23952145874500275,
+          0.8812497854232788,
+          0.07976043224334717
+        ],
+        [
+          -0.09883932769298553,
+          0.8792152404785156,
+          0.020134326070547104
+        ],
+        [
+          -0.1123858168721199,
+          0.4929468035697937,
+          0.036777153611183167
+        ],
+        [
+          -0.11401630938053131,
+          0.085730642080307,
+          0.02251032181084156
+        ],
+        [
+          0.09883932769298553,
+          0.8792152404785156,
+          0.020134326070547104
+        ],
+        [
+          0.1123858168721199,
+          0.4929468035697937,
+          0.036777153611183167
+        ],
+        [
+          0.11401630938053131,
+          0.085730642080307,
+          0.02251032181084156
+        ],
+        [
+          -0.10000000149011612,
+          0.854245662689209,
+          -0.011570926755666733
+        ],
+        [
+          0.10000000149011612,
+          0.854245662689209,
+          -0.011570926755666733
+        ]
+      ],
+      "soles": [
+        {
+          "points": 84,
+          "heel": -0.034898269921541214,
+          "toe": 0.17340350151062012,
+          "floor": -0.08738341927528381
+        },
+        {
+          "points": 84,
+          "heel": -0.03313196450471878,
+          "toe": 0.16277474164962769,
+          "floor": -0.08800764381885529
+        }
+      ],
+      "materials": [
+        {
+          "name": "Ruta mature warm freckled complexion • actual anatomy UV",
+          "color_linear": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "texture": "h_2d7772b8a831ee166fb9",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.44999998807907104,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "image",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Ruta blue-grey linen blouse",
+          "color_linear": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "texture": "h_73f54ed5b2982101032e",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.1499999761581421,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "image",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Ruta modest charcoal wool undertrousers",
+          "color_linear": [
+            0.04696420207619667,
+            0.043233636766672134,
+            0.05497173219919205
+          ],
+          "texture": "h_62dc691d1ce55a83969d",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.12000000476837158,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 6.0,
+          "source_material_kind": "woven",
+          "mix_strength": 0.47999998927116394
+        },
+        {
+          "name": "Ruta rolled oat linen textile",
+          "color_linear": [
+            0.4200332760810852,
+            0.3931231200695038,
+            0.3069993257522583
+          ],
+          "texture": "h_62dc691d1ce55a83969d",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.12999999523162842,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 6.0,
+          "source_material_kind": "woven",
+          "mix_strength": 0.47999998927116394
+        },
+        {
+          "name": "Supple dark riding boot",
+          "color_linear": [
+            0.007322973571717739,
+            0.005753953941166401,
+            0.004694424569606781
+          ],
+          "texture": "",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.42000001668930054,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "solid",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Welt and outsole",
+          "color_linear": [
+            0.0027089782524853945,
+            0.0021671827416867018,
+            0.001934984466060996
+          ],
+          "texture": "",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.2799999713897705,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "solid",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Ruta natural dark leather seams",
+          "color_linear": [
+            0.05087608844041824,
+            0.01960664801299572,
+            0.007194409146904945
+          ],
+          "texture": "",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.25,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "solid",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Original Ruta tan leather apron with rubbed seams",
+          "color_linear": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "texture": "h_7410be489c6ef52eac95",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.30000001192092896,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "image",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Ruta midnight slate wool patterned skirt",
+          "color_linear": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "texture": "h_2647f58dbbb9fdb8baea",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.12000000476837158,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "image",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Antique gilded brass",
+          "color_linear": [
+            0.5382355451583862,
+            0.2632734179496765,
+            0.05087608844041824
+          ],
+          "texture": "",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.6500000059604645,
+          "metallic": 0.7200000286102295,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "solid",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Ruta swept auburn temple hair",
+          "color_linear": [
+            0.9399999976158142,
+            0.550000011920929,
+            0.3400000035762787
+          ],
+          "texture": "h_dcb364300cac06ce8bef",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.2200000286102295,
+          "metallic": 0.0,
+          "cutout": 1,
+          "uv_repeat": 1.0,
+          "source_material_kind": "tint",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Ruta crimson floral kerchief",
+          "color_linear": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "texture": "h_3fa803a487a383b41391",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.1600000262260437,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "image",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Restrained individual brow hairs",
+          "color_linear": [
+            0.7599999904632568,
+            0.5,
+            0.3199999928474426
+          ],
+          "texture": "h_7258dd3cf12413289ac8",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.3500000238418579,
+          "metallic": 0.0,
+          "cutout": 2,
+          "uv_repeat": 1.0,
+          "source_material_kind": "tint",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Natural lashes",
+          "color_linear": [
+            0.5199999809265137,
+            0.4000000059604645,
+            0.30000001192092896
+          ],
+          "texture": "h_4b69c0fff2648874460e",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.3799999952316284,
+          "metallic": 0.0,
+          "cutout": 2,
+          "uv_repeat": 1.0,
+          "source_material_kind": "tint",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Ruta warm green-brown iris and wet sclera",
+          "color_linear": [
+            0.7699999809265137,
+            0.6800000071525574,
+            0.4300000071525574
+          ],
+          "texture": "h_a5ad3cbd6489c9584855",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.7999999970197678,
+          "metallic": 0.0,
+          "cutout": 1,
+          "uv_repeat": 1.0,
+          "source_material_kind": "tint",
+          "mix_strength": 1.0
+        }
+      ],
+      "alignment": {
+        "Ruta mature warm freckled complexion • actual anatomy UV": [
+          7867,
+          7868
+        ],
+        "Ruta blue-grey linen blouse": [
+          1300,
+          1302
+        ],
+        "Ruta modest charcoal wool undertrousers": [
+          759,
+          760
+        ],
+        "Ruta rolled oat linen textile": [
+          396,
+          396
+        ],
+        "Supple dark riding boot": [
+          605,
+          605
+        ],
+        "Welt and outsole": [
+          285,
+          285
+        ],
+        "Ruta natural dark leather seams": [
+          56,
+          56
+        ],
+        "Original Ruta tan leather apron with rubbed seams": [
+          836,
+          836
+        ],
+        "Ruta midnight slate wool patterned skirt": [
+          1597,
+          1597
+        ],
+        "Antique gilded brass": [
+          232,
+          232
+        ],
+        "Ruta swept auburn temple hair": [
+          2133,
+          2140
+        ],
+        "Ruta crimson floral kerchief": [
+          1760,
+          1760
+        ],
+        "Restrained individual brow hairs": [
+          99,
+          99
+        ],
+        "Natural lashes": [
+          191,
+          191
+        ],
+        "Ruta warm green-brown iris and wet sclera": [
+          856,
+          856
+        ]
+      },
+      "sha256": "3b35c962efd5db79cd8fa758a74f8dd88b53cb6cec190aeea39990da8bcac6de",
+      "fbx_sha256": "bc13884e8782480a53734e89be79b75f2c2ef2247e5c5c24abf0714e7c114e39",
+      "packed_source_sha256": "fc42ac4e5dfcdb8a834a3046e4a891b5b2da4b93b1a7121e8c1159eeb26fde94",
+      "fbx_reimport_max_position_error_m": 2.7567156735130993e-07,
+      "fbx_reimport_max_joint_error_m": 5.250545255516176e-07,
+      "coincident_vertex_nearest_weight_diagnostic": 2.973673007833355e-08
+    },
+    {
+      "gender": "ruta",
+      "lod": 2,
+      "runtime_vertices": 6896,
+      "source_vertices": 6372,
+      "triangles": 10372,
+      "material_slots": 15,
+      "dimensions": [
+        0.5956940352916718,
+        1.7120941709727049,
+        0.7150489687919617
+      ],
+      "joints": [
+        [
+          0.0,
+          0.8942456841468811,
+          0.028429072350263596
+        ],
+        [
+          5.820766091346741e-11,
+          1.1277438402175903,
+          0.01392062846571207
+        ],
+        [
+          0.0,
+          1.431080937385559,
+          0.02739614248275757
+        ],
+        [
+          0.0,
+          1.5359294414520264,
+          0.06568769365549088
+        ],
+        [
+          -0.16402088105678558,
+          1.339911699295044,
+          0.0466848760843277
+        ],
+        [
+          -0.21894972026348114,
+          1.1075388193130493,
+          0.05576007440686226
+        ],
+        [
+          -0.23952145874500275,
+          0.8812497854232788,
+          0.07976043224334717
+        ],
+        [
+          0.16402088105678558,
+          1.339911699295044,
+          0.0466848760843277
+        ],
+        [
+          0.21894972026348114,
+          1.1075388193130493,
+          0.05576007440686226
+        ],
+        [
+          0.23952145874500275,
+          0.8812497854232788,
+          0.07976043224334717
+        ],
+        [
+          -0.09883932769298553,
+          0.8792152404785156,
+          0.020134326070547104
+        ],
+        [
+          -0.1123858168721199,
+          0.4929468035697937,
+          0.036777153611183167
+        ],
+        [
+          -0.11401630938053131,
+          0.085730642080307,
+          0.02251032181084156
+        ],
+        [
+          0.09883932769298553,
+          0.8792152404785156,
+          0.020134326070547104
+        ],
+        [
+          0.1123858168721199,
+          0.4929468035697937,
+          0.036777153611183167
+        ],
+        [
+          0.11401630938053131,
+          0.085730642080307,
+          0.02251032181084156
+        ],
+        [
+          -0.10000000149011612,
+          0.854245662689209,
+          -0.011570926755666733
+        ],
+        [
+          0.10000000149011612,
+          0.854245662689209,
+          -0.011570926755666733
+        ]
+      ],
+      "soles": [
+        {
+          "points": 55,
+          "heel": -0.03239414468407631,
+          "toe": 0.17265565693378448,
+          "floor": -0.08711487054824829
+        },
+        {
+          "points": 56,
+          "heel": -0.03313196450471878,
+          "toe": 0.16277474164962769,
+          "floor": -0.08800764381885529
+        }
+      ],
+      "materials": [
+        {
+          "name": "Ruta mature warm freckled complexion • actual anatomy UV",
+          "color_linear": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "texture": "h_2d7772b8a831ee166fb9",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.44999998807907104,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "image",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Ruta blue-grey linen blouse",
+          "color_linear": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "texture": "h_73f54ed5b2982101032e",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.1499999761581421,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "image",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Ruta modest charcoal wool undertrousers",
+          "color_linear": [
+            0.04696420207619667,
+            0.043233636766672134,
+            0.05497173219919205
+          ],
+          "texture": "h_62dc691d1ce55a83969d",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.12000000476837158,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 6.0,
+          "source_material_kind": "woven",
+          "mix_strength": 0.47999998927116394
+        },
+        {
+          "name": "Ruta rolled oat linen textile",
+          "color_linear": [
+            0.4200332760810852,
+            0.3931231200695038,
+            0.3069993257522583
+          ],
+          "texture": "h_62dc691d1ce55a83969d",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.12999999523162842,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 6.0,
+          "source_material_kind": "woven",
+          "mix_strength": 0.47999998927116394
+        },
+        {
+          "name": "Supple dark riding boot",
+          "color_linear": [
+            0.007322973571717739,
+            0.005753953941166401,
+            0.004694424569606781
+          ],
+          "texture": "",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.42000001668930054,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "solid",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Welt and outsole",
+          "color_linear": [
+            0.0027089782524853945,
+            0.0021671827416867018,
+            0.001934984466060996
+          ],
+          "texture": "",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.2799999713897705,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "solid",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Ruta natural dark leather seams",
+          "color_linear": [
+            0.05087608844041824,
+            0.01960664801299572,
+            0.007194409146904945
+          ],
+          "texture": "",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.25,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "solid",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Original Ruta tan leather apron with rubbed seams",
+          "color_linear": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "texture": "h_7410be489c6ef52eac95",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.30000001192092896,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "image",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Ruta midnight slate wool patterned skirt",
+          "color_linear": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "texture": "h_2647f58dbbb9fdb8baea",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.12000000476837158,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "image",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Antique gilded brass",
+          "color_linear": [
+            0.5382355451583862,
+            0.2632734179496765,
+            0.05087608844041824
+          ],
+          "texture": "",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.6500000059604645,
+          "metallic": 0.7200000286102295,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "solid",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Ruta swept auburn temple hair",
+          "color_linear": [
+            0.9399999976158142,
+            0.550000011920929,
+            0.3400000035762787
+          ],
+          "texture": "h_dcb364300cac06ce8bef",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.2200000286102295,
+          "metallic": 0.0,
+          "cutout": 1,
+          "uv_repeat": 1.0,
+          "source_material_kind": "tint",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Ruta crimson floral kerchief",
+          "color_linear": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "texture": "h_3fa803a487a383b41391",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.1600000262260437,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "image",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Restrained individual brow hairs",
+          "color_linear": [
+            0.7599999904632568,
+            0.5,
+            0.3199999928474426
+          ],
+          "texture": "h_7258dd3cf12413289ac8",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.3500000238418579,
+          "metallic": 0.0,
+          "cutout": 2,
+          "uv_repeat": 1.0,
+          "source_material_kind": "tint",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Natural lashes",
+          "color_linear": [
+            0.5199999809265137,
+            0.4000000059604645,
+            0.30000001192092896
+          ],
+          "texture": "h_4b69c0fff2648874460e",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.3799999952316284,
+          "metallic": 0.0,
+          "cutout": 2,
+          "uv_repeat": 1.0,
+          "source_material_kind": "tint",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Ruta warm green-brown iris and wet sclera",
+          "color_linear": [
+            0.7699999809265137,
+            0.6800000071525574,
+            0.4300000071525574
+          ],
+          "texture": "h_a5ad3cbd6489c9584855",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.7999999970197678,
+          "metallic": 0.0,
+          "cutout": 1,
+          "uv_repeat": 1.0,
+          "source_material_kind": "tint",
+          "mix_strength": 1.0
+        }
+      ],
+      "alignment": {
+        "Ruta mature warm freckled complexion • actual anatomy UV": [
+          4015,
+          4015
+        ],
+        "Ruta blue-grey linen blouse": [
+          848,
+          848
+        ],
+        "Ruta modest charcoal wool undertrousers": [
+          475,
+          475
+        ],
+        "Ruta rolled oat linen textile": [
+          252,
+          252
+        ],
+        "Supple dark riding boot": [
+          404,
+          404
+        ],
+        "Welt and outsole": [
+          186,
+          186
+        ],
+        "Ruta natural dark leather seams": [
+          31,
+          31
+        ],
+        "Original Ruta tan leather apron with rubbed seams": [
+          466,
+          466
+        ],
+        "Ruta midnight slate wool patterned skirt": [
+          818,
+          818
+        ],
+        "Antique gilded brass": [
+          160,
+          160
+        ],
+        "Ruta swept auburn temple hair": [
+          1060,
+          1070
+        ],
+        "Ruta crimson floral kerchief": [
+          1056,
+          1056
+        ],
+        "Restrained individual brow hairs": [
+          62,
+          63
+        ],
+        "Natural lashes": [
+          120,
+          120
+        ],
+        "Ruta warm green-brown iris and wet sclera": [
+          408,
+          408
+        ]
+      },
+      "sha256": "1dcf44750789303d727344d00d337c88bb5114469cc79ae2f0841707389335b0",
+      "fbx_sha256": "1a602d86db4ba02cc8f8f5ea648205dbad5fd326db6ea97ddf6ae7d27e9cc05d",
+      "packed_source_sha256": "fc42ac4e5dfcdb8a834a3046e4a891b5b2da4b93b1a7121e8c1159eeb26fde94",
+      "fbx_reimport_max_position_error_m": 2.7567156735130993e-07,
+      "fbx_reimport_max_joint_error_m": 5.250545255516176e-07,
+      "coincident_vertex_nearest_weight_diagnostic": 2.9718937089029396e-08
+    }
+  ],
+  "images": {
+    "h_2d7772b8a831ee166fb9": {
+      "sha256": "2d7772b8a831ee166fb92eeb506fcd9afdda00cff29e2e61550ba4ed2f8667cf",
+      "size": [
+        1536,
+        1536
+      ],
+      "source": "ruta-skin.png",
+      "normal": false
+    },
+    "h_73f54ed5b2982101032e": {
+      "sha256": "73f54ed5b2982101032e428840a108b9c26283c893487434f1c2aca7680d628c",
+      "size": [
+        1024,
+        1024
+      ],
+      "source": "ruta-blouse.png",
+      "normal": false
+    },
+    "h_62dc691d1ce55a83969d": {
+      "sha256": "62dc691d1ce55a83969d04828920b76cfb99847ef20b77ae119e9ce64ea47791",
+      "size": [
+        512,
+        512
+      ],
+      "source": "fabric_albedo.png",
+      "normal": false
+    },
+    "h_7410be489c6ef52eac95": {
+      "sha256": "7410be489c6ef52eac9568660dc5ac2826039c44345a1369af081e458792551b",
+      "size": [
+        1024,
+        1024
+      ],
+      "source": "ruta-leather.png",
+      "normal": false
+    },
+    "h_2647f58dbbb9fdb8baea": {
+      "sha256": "2647f58dbbb9fdb8baea0d0612693b6be198dd7e391e59f1dde8110752b29c08",
+      "size": [
+        1024,
+        1024
+      ],
+      "source": "ruta-skirt.png",
+      "normal": false
+    },
+    "h_dcb364300cac06ce8bef": {
+      "sha256": "dcb364300cac06ce8bef91b2f7c0970baf310898bbdd06b0c6b884ee9306eb97",
+      "size": [
+        2048,
+        2048
+      ],
+      "source": "ponytail01_diffuse.png",
+      "normal": false
+    },
+    "h_3fa803a487a383b41391": {
+      "sha256": "3fa803a487a383b413917fe86d78a8209c3b5245a1f59612871d3b9888fa61b6",
+      "size": [
+        1024,
+        1024
+      ],
+      "source": "ruta-kerchief.png",
+      "normal": false
+    },
+    "h_7258dd3cf12413289ac8": {
+      "sha256": "7258dd3cf12413289ac814f81ab6b6afa00827f7cbd5deda80743308dd8c0389",
+      "size": [
+        512,
+        512
+      ],
+      "source": "eyebrow005.png",
+      "normal": false
+    },
+    "h_4b69c0fff2648874460e": {
+      "sha256": "4b69c0fff2648874460e9caf80c31413c444218a5c50afebc425aeaa65484a35",
+      "size": [
+        512,
+        512
+      ],
+      "source": "eyelashes01.png",
+      "normal": false
+    },
+    "h_a5ad3cbd6489c9584855": {
+      "sha256": "a5ad3cbd6489c95848555f3461ef8fee9d41dadaecf8e447039c989f4c22af44",
+      "size": [
+        1024,
+        1024
+      ],
+      "source": "iris-muted-green.png",
+      "normal": false
+    }
+  },
+  "notes": "Private independently sculpted Ruta, actual three FBX round trips verify geometry and rig. Female captured gait, collision-tested expanded sagittal skirt + exact apron. Opaque patterned headcloth and actual alpha hair/eyes; runtime URP approximation of Blender. Not a native Unity screenshot."
+}

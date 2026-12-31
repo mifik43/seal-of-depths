@@ -33,17 +33,21 @@ import javax.net.ssl.HttpsURLConnection;
 public final class RealmUpdater {
     static final String APP = "com.sealofdepths.unitydemo";
     static final String MANIFEST = "https://raw.githubusercontent.com/mifik43/seal-of-depths/refs/heads/engine/unity/unity/mobile-update.json";
+    static final String HOME_BASE = "https://coop.sssmall75.ru/updates/android-test/";
+    static final String HOME_MANIFEST = HOME_BASE + "mobile-update.json";
     static final long MAX_APK = 512L * 1024 * 1024;
     private static final Handler ui = new Handler(Looper.getMainLooper());
     private static final ExecutorService worker = Executors.newSingleThreadExecutor();
     private static boolean busy;
     private static boolean foreground=true;
     private static Runnable deferred;
+    private static AlertDialog channelChoice;
+    private static Activity choiceActivity;
     private static String phase="Проверка обновлений"; // UI-thread only, one operation or prompt at a time.
     private RealmUpdater() {}
     static final class Release {
-        final long code,size; final String version,sha,url;
-        Release(long c,String v,String h,long s,String u){code=c;version=v;sha=h;size=s;url=u;}
+        final long code,size; final String version,sha,url; final boolean home;
+        Release(long c,String v,String h,long s,String u,boolean test){code=c;version=v;sha=h;size=s;url=u;home=test;}
     }
     static final class Problem extends IOException {
         Problem(String message){super(message);}
@@ -84,8 +88,10 @@ public final class RealmUpdater {
             || !v.matches("[0-9]{1,6}(\\.[0-9]{1,6}){1,3}") || !sha.matches("[0-9a-f]{64}"))
             throw new Problem("Некорректная версия, размер или контрольная сумма.");
         String expected="https://github.com/mifik43/seal-of-depths/releases/download/mobile-v"+versionCode+"/SealOfDepths-Unity-"+v+".apk";
-        if(!expected.equals(url))throw new Problem("Неофициальный адрес APK.");
-        return new Release(versionCode,v,sha,size,url);
+        String homeExpected=HOME_BASE+"mobile-v"+versionCode+"/SealOfDepths-Unity-"+v+".apk";
+        boolean home=homeExpected.equals(url);
+        if(!expected.equals(url)&&!home)throw new Problem("Неофициальный адрес APK.");
+        return new Release(versionCode,v,sha,size,url,home);
     }
     static boolean allowedRedirect(URI u){
         String h=u.getHost();
@@ -112,15 +118,15 @@ public final class RealmUpdater {
                 if(status==301||status==302||status==303||status==307||status==308){
                     String location=c.getHeaderField("Location");
                     URI dest=location==null?null:new URI(location);
-                    if(dest==null||!allowedRedirect(dest))throw new UpdateTransfer.Rejected("Недопустимое перенаправление APK.");
+                    if(r.home||dest==null||!allowedRedirect(dest))throw new UpdateTransfer.Rejected("Недопустимое перенаправление APK.");
                     address=dest.toASCIIString();
                 }else throw new UpdateTransfer.Rejected("Загрузка APK: HTTP "+status+".");
             }finally{if(!retained)c.disconnect();}
         }
         throw new UpdateTransfer.Rejected("Слишком много перенаправлений APK.");
     }
-    static Release fetchOnce()throws Exception{
-        HttpsURLConnection c=connect(MANIFEST);
+    static Release fetchOnce(boolean home)throws Exception{
+        HttpsURLConnection c=connect(home?HOME_MANIFEST:MANIFEST);
         try{
             int status=c.getResponseCode();
             if(status==404)return null; // No published update channel yet.
@@ -131,12 +137,14 @@ public final class RealmUpdater {
                 byte[] buffer=new byte[4096];int n;
                 while((n=in.read(buffer))!=-1){if(out.size()+n>32768)throw new Problem("Манифест слишком велик.");out.write(buffer,0,n);}
             }
-            return parse(new String(out.toByteArray(),StandardCharsets.UTF_8));
+            Release r=parse(new String(out.toByteArray(),StandardCharsets.UTF_8));
+            if(r.home!=home)throw new Problem("Манифест другого канала обновления.");
+            return r;
         }finally{c.disconnect();}
     }
-    static Release fetch()throws Exception{
+    static Release fetch(boolean home)throws Exception{
         for(int i=0;;i++){
-            try{return fetchOnce();}
+            try{return fetchOnce(home);}
             catch(Exception e){
                 if(i>=2||e instanceof Problem||!UpdateTransfer.temporary(e))throw e;
                 Thread.sleep(1000*(i+1));
@@ -161,6 +169,25 @@ public final class RealmUpdater {
         return e instanceof Problem||e instanceof UpdateTransfer.Retry||e instanceof UpdateTransfer.Rejected?e.getMessage():stage+": "+e.getClass().getSimpleName()+".";
     }
     public static void check(Activity activity,boolean manual){
+        if(!manual){checkChannel(activity,false,false);return;}
+        ui.post(()->{
+            if(!live(activity))return;
+            if(channelChoice!=null&&choiceActivity!=activity&&!live(choiceActivity)){
+                channelChoice.dismiss();channelChoice=null;choiceActivity=null;busy=false;
+            }
+            if(busy){Toast.makeText(activity,phase,Toast.LENGTH_SHORT).show();return;}
+            busy=true;phase="Выбор канала обновления";
+            choiceActivity=activity;
+            channelChoice=new AlertDialog.Builder(activity).setTitle("Обновление игры")
+                .setMessage("Стабильный выпуск — обычное обновление. Домашний тест — только для проверки новой сборки; возврат возможен лишь через более новую версию.")
+                .setPositiveButton("Стабильный",(d,w)->{clearChoice();checkChannel(activity,true,false);})
+                .setNegativeButton("Отмена",(d,w)->clearChoice())
+                .setNeutralButton("Домашний тест",(d,w)->{clearChoice();checkChannel(activity,true,true);})
+                .setOnCancelListener(d->clearChoice()).show();
+        });
+    }
+    private static void clearChoice(){channelChoice=null;choiceActivity=null;busy=false;}
+    private static void checkChannel(Activity activity,boolean manual,boolean home){
         ui.post(()-> {
             if(!live(activity))return;
             if(Build.VERSION.SDK_INT<26 || !APP.equals(activity.getPackageName())){
@@ -172,8 +199,9 @@ public final class RealmUpdater {
             worker.execute(()->{
                 try{
                     PackageInfo installed=activity.getPackageManager().getPackageInfo(APP,signatureFlags());
-                    Release release=fetch();
-                    if(release!=null&&release.code<=code(installed))cleanOther(activity,null,null);
+                    Release release=fetch(home);
+                    // A stable startup must not discard a partially downloaded test update.
+                    // The next actual download performs bounded cache cleanup.
                     ui.post(()->{
                         if(!live(activity)){busy=false;return;}
                         if(release==null||release.code<=code(installed)){
@@ -187,7 +215,7 @@ public final class RealmUpdater {
     }
     static void offer(Activity a,Release r){
         phase="Доступно обновление "+r.version;
-        AlertDialog dialog=new AlertDialog.Builder(a).setTitle("Доступна новая версия")
+        AlertDialog dialog=new AlertDialog.Builder(a).setTitle(r.home?"Доступна тестовая версия":"Доступна новая версия")
             .setMessage("Версия "+r.version+" · "+String.format(Locale.ROOT,"%.1f",r.size/1048576.0)+" МБ.\nОбновление будет скачано в игре. Android попросит подтвердить установку. Сохранения и данные не удаляются.")
             .setNegativeButton("Позже",(d,w)->busy=false)
             .setPositiveButton("Скачать",(d,w)->download(a,r))
@@ -262,16 +290,16 @@ public final class RealmUpdater {
             }catch(Exception e){
                 ui.post(()->{if(live(a))progress.dismiss();busy=false;
                     if(!(e instanceof UpdateTransfer.Cancelled)&&!cancel.stopped)
-                        whenActive(a,()->retryOffer(a,diagnostic(e,"Загрузка")));
+                        whenActive(a,()->retryOffer(a,release,diagnostic(e,"Загрузка")));
                 });
             }
         });
     }
-    static void retryOffer(Activity a,String error){
+    static void retryOffer(Activity a,Release release,String error){
         if(!live(a))return;
         new AlertDialog.Builder(a).setTitle("Обновление не завершено")
             .setMessage(error+"\nПовторная попытка использует уже загруженные данные, если версия и SHA-256 не изменились.")
-            .setPositiveButton("Повторить",(d,w)->check(a,true))
+            .setPositiveButton("Повторить",(d,w)->checkChannel(a,true,release.home))
             .setNegativeButton("Позже",null).show();
     }
     static void verifyArchive(Activity a, File file,Release release)throws Exception{
@@ -293,7 +321,7 @@ public final class RealmUpdater {
         dialog.setOnShowListener(d->dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener(v->{
             try{
                 if(!file.isFile()||file.length()!=release.size){
-                    dialog.dismiss();busy=false;retryOffer(a,"Временный APK недоступен. Скачайте его снова.");return;
+                    dialog.dismiss();busy=false;retryOffer(a,release,"Временный APK недоступен. Скачайте его снова.");return;
                 }
                 Intent proxy=new Intent(a,UpdateInstallActivity.class);
                 proxy.putExtra("code",release.code).putExtra("size",release.size)

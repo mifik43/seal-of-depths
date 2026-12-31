@@ -9,8 +9,8 @@ from mathutils import Vector
 ROOT=Path(__file__).resolve().parents[1]
 SRC=ROOT/'SourceAssets/RussianArchitecture'
 OUT=ROOT/'Assets/Resources/Models';TEX=ROOT/'Assets/Resources/Textures'
-KINDS=('house','market','smithy','mansion','hotel','house2','shop','fountain','bench','lamp','palacecentral','palacewestconnector','palaceeastconnector','palacewestwing','palaceeastwing','palacecourt','ochre','brickmerchant','temple')
-EXPECTED={'house':(59465,19572,4864),'market':(26980,9348,8460),'smithy':(25426,4170,2590),'mansion':(53988,19816,8692),'hotel':(51128,19532,8512),'house2':(46862,12918,6934),'shop':(48412,17580,4408),'fountain':(12114,7586,4678),'bench':(5804,2384,880),'lamp':(4424,2572,1032),'palacecentral':(27364,8684,3616),'palacewestconnector':(40548,13440,3420),'palaceeastconnector':(40548,13440,3420),'palacewestwing':(42632,14008,3732),'palaceeastwing':(42632,14008,3732),'palacecourt':(12,12,12),'ochre':(12340,5568,3868),'brickmerchant':(32742,14646,8962),'temple':(57328,24652,12524)}
+KINDS=('house','market','smithy','mansion','hotel','house2','shop','fountain','bench','lamp','palacecentral','palacewestconnector','palaceeastconnector','palacewestwing','palaceeastwing','palacecourt','ochre','brickmerchant','temple','atelier','izba','tavern')
+EXPECTED={'house':(59465,19572,4864),'market':(26980,9348,8460),'smithy':(25426,4170,2590),'mansion':(53988,19816,8692),'hotel':(51128,19532,8512),'house2':(46862,12918,6934),'shop':(48412,17580,4408),'fountain':(12114,7586,4678),'bench':(5804,2384,880),'lamp':(4424,2572,1032),'palacecentral':(27364,8684,3616),'palacewestconnector':(40548,13440,3420),'palaceeastconnector':(40548,13440,3420),'palacewestwing':(42632,14008,3732),'palaceeastwing':(42632,14008,3732),'palacecourt':(12,12,12),'ochre':(12340,5568,3868),'brickmerchant':(32742,14646,8962),'temple':(57328,24652,12524),'atelier':(29176,11440,5548),'izba':(20852,6336,2344),'tavern':(21250,8918,4970)}
 DOC={}
 def sha(b):return hashlib.sha256(b).hexdigest()
 def canonical(s):
@@ -75,7 +75,11 @@ def measure(obs):
  return tris,bad
 def anchors():
  for name,pos in [('ru_axis_origin',(0,0,0)),('ru_axis_x',(1,0,0)),('ru_axis_front',(0,-1,0)),('ru_axis_up',(0,0,1))]:
-  e=bpy.data.objects.new(name,None);bpy.context.scene.collection.objects.link(e);e.location=pos;e.empty_display_size=.01;e.select_set(True)
+  e=bpy.data.objects.get(name)
+  if e is None:
+   e=bpy.data.objects.new(name,None);bpy.context.scene.collection.objects.link(e);e.location=pos;e.empty_display_size=.01
+  else:assert e.type=='EMPTY' and (e.matrix_world.translation-Vector(pos)).length<.001,(name,'original marker position')
+  e.select_set(True)
 def convert(kind,lod):
  name=f'{kind}_{lod}';src=SRC/(name+'.glb')
  mapping,digest=materials(kind,src);clear()

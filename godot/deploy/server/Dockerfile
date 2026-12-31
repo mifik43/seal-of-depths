@@ -24,7 +24,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
     && groupadd --system --gid 10001 seal \
     && useradd --system --uid 10001 --gid 10001 --home-dir /home/seal --shell /usr/sbin/nologin seal \
     && install -d -m 0750 -o seal -g seal /app /home/seal \
-    && install -d -m 0700 -o seal -g seal /data
+    && install -d -m 0700 -o seal -g seal /data /feedback
 COPY --from=engine /usr/local/bin/godot /usr/local/bin/godot
 COPY --chown=10001:10001 project.godot /app/project.godot
 COPY --chown=10001:10001 scripts/ /app/scripts/

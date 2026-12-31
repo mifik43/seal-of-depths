@@ -56,7 +56,7 @@ namespace SealUnity
         int ascendFinger=-1,descendFinger=-1;
         public bool CanAdjustHeight=>Game.Progress.Character!=null&&(Game.InWater?RealmRules.CanSwim(Game.Progress.Character.Origin):Game.CanFlyHere&&Game.Progress.Crafting.WingLift(Game.Progress.Character.Origin,Game.Progress.Character.Wings)>0);
         public string HeightCaption=>Game.InWater?"Глубина "+Mathf.Max(0,4.2f-transform.position.y).ToString("0.0")+" м":"Высота "+Mathf.Max(0,transform.position.y).ToString("0.0")+" м";
-        float FloorHeight()=>Game.Area==DemoArea.EarthCapital?RealmEarthCapitalLayout.Floor(transform.position.x-Game.ZoneOffset,transform.position.z):Game.IsEarthWildland?Game.Stream.FloorAt(transform.position.x,transform.position.z):Game.Area==DemoArea.Forest?ImperialFrontier.Height(transform.position.x-200,transform.position.z):Game.Area==DemoArea.Town?DemoWorld.Height(transform.position.x,transform.position.z):0;
+        float FloorHeight()=>Game.Area==DemoArea.EarthCapital?RealmEarthCapitalLayout.FloorBelow(transform.position.x-Game.ZoneOffset,transform.position.z,transform.position.y):Game.IsEarthWildland?Game.Stream.FloorAt(transform.position.x,transform.position.z):Game.Area==DemoArea.Forest?ImperialFrontier.Height(transform.position.x-200,transform.position.z):Game.Area==DemoArea.Town?DemoWorld.Height(transform.position.x,transform.position.z):0;
         float MaxFlightHeight=>Game.Area==DemoArea.EarthCapital&&InnateFlight?16f:Game.Area==DemoArea.Town||Game.Area==DemoArea.Forest?3f:Game.IsMinorTown?5f:12f;
         public void ClearInput(){moveFinger=lookFinger=attackFinger=ascendFinger=descendFinger=-1;moveVector=Vector2.zero;runMovement=0;Running=false;lookTravel=0;horizontalVelocity=Vector3.zero;approachTarget=null;gatherFirst=gatherSecond=null;nextGatherScan=0;}
         void VerticalCommand(int direction,float step)
@@ -496,7 +496,7 @@ namespace SealUnity
             Game.Interact(Target);
             if(Game.Message==before)return;
             switch(interaction){
-                case DemoInteraction.Guide:case DemoInteraction.Recruit:case DemoInteraction.TownErrand:
+                case DemoInteraction.Guide:case DemoInteraction.Recruit:case DemoInteraction.TownErrand:case DemoInteraction.CitizenTalk:
                 case DemoInteraction.Craftsman:case DemoInteraction.WingMerchant:case DemoInteraction.HuntingBoard:
                 case DemoInteraction.SenateChoice:case DemoInteraction.Temple:case DemoInteraction.AuctionHouse:
                     Game.Hud.RecordDialogue(Game.Message);break;

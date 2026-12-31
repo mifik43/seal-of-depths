@@ -105,6 +105,7 @@ namespace SealUnity
                     RealmMarketActor.Build(this,palette,root,k,npc,RealmEarthCapitalArt.At(home));
                 }else RealmMarketActor.Build(this,palette,root,k,npc,new Vector3(side*4.30f,0,z));
             }
+            if(k==Kingdom.Earth&&RealmEarthCapitalArt.IsExpanded(root))RealmEarthFishmonger.Build(this,palette,root);
             var n=Geometry.Group("Auction house",root,k==Kingdom.Earth&&RealmEarthCapitalArt.IsExpanded(root)?RealmEarthCapitalArt.At(RealmEarthCapitalLayout.Auction):new Vector3(0,0,-19.2f));
             Geometry.MeshObject("Heraldic auction lectern",n.transform,Vector3.zero,Geometry.Lathe("Auction podium",new[]{new Vector2(.68f,0),new Vector2(.45f,.2f),new Vector2(.30f,.9f),new Vector2(.65f,1.14f)},28),palette.imperialGold);
             ImperialFrontier.Crystal(n.transform,new Vector3(0,1.14f,0),.52f,palette);
@@ -389,6 +390,9 @@ namespace SealUnity
                     else if(state==4)Message=resident.Name+": доброе дело не забудется.";
                     else Message=resident.Name+": "+resident.Story+" Принеси "+RealmEconomy.Catalog[resident.Material].Name+" ×"+resident.Amount+".";
                     break;
+                case DemoInteraction.CitizenTalk:
+                    if(Area!=DemoArea.EarthCapital||item.npcId!=RealmEarthFishmonger.Id)return;
+                    Message=RealmEarthFishmonger.Name+": "+RealmEarthFishmonger.Greeting;break;
                 case DemoInteraction.Craftsman:
                     if(!IsCapital)return;
                     var npc=Economy.GetNpc(item.npcId);if(npc==null||npc.Travelling||npc.Location!=LocalRealm){Message="Торговец в пути.";return;}

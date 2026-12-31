@@ -30,6 +30,16 @@ namespace SealUnity
                 Rect(p.X,p.Z-p.Depth*.5f,p.Width,edge,y);Rect(p.X,p.Z+p.Depth*.5f,p.Width,edge,y);
                 Rect(p.X-p.Width*.5f,p.Z,edge,Math.Max(0,p.Depth-edge),y);Rect(p.X+p.Width*.5f,p.Z,edge,Math.Max(0,p.Depth-edge),y);
             }
+            public void OutlineWithEastGate(RealmEarthCapitalLayout.Plot p,float y,float gateZ){
+                // The rest of R3 is still a reserve, but leave a visible
+                // 1.30m opening in the plan outline along the real path.
+                const float edge=.30f,gap=.65f;
+                Rect(p.X,p.Z-p.Depth*.5f,p.Width,edge,y);Rect(p.X,p.Z+p.Depth*.5f,p.Width,edge,y);
+                Rect(p.X-p.Width*.5f,p.Z,edge,Math.Max(0,p.Depth-edge),y);
+                float lo=p.Z-p.Depth*.5f+edge*.5f,hi=p.Z+p.Depth*.5f-edge*.5f,a=gateZ-gap,b=gateZ+gap;
+                if(a>lo)Rect(p.X+p.Width*.5f,(lo+a)*.5f,edge,a-lo,y);
+                if(hi>b)Rect(p.X+p.Width*.5f,(b+hi)*.5f,edge,hi-b,y);
+            }
             public void Attach(string name,Transform root,Material mat){if(v.Count==0)return;
                 var surface=Geometry.MeshObject(name,root,Vector3.zero,Geometry.Make(name,v,uv,tri),mat);
                 surface.GetComponent<Renderer>().shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -38,31 +48,10 @@ namespace SealUnity
         public static void Build(Transform capital,DemoPalette p){
             var root=Geometry.Group(PlanRoot,capital,Vector3.zero).transform;
             RealmEarthPaving.TryGet(p,out var imperialPaving);
-            // No full-width old terrain/collision plane through the new river.
-            // Separate banks and true shallow sloped riverbed, matching the
-            // pure layout Floor() query. Water is render only.
-            float north=RealmEarthCapitalLayout.OuterNorth, south=RealmEarthCapitalLayout.OuterSouth;
-            float half=RealmEarthCapitalLayout.RiverHalf, width=RealmEarthCapitalLayout.OuterHalfX*2;
-            Geometry.MeshObject("North bank walkable terrain",root,V(0,0,(north+half)*.5f),
-                Geometry.Terrain(width,north-half,8,4,(x,z)=>0,.42f),p.forest,true);
-            Geometry.MeshObject("South bank walkable terrain",root,V(0,0,(south-half)*.5f),
-                Geometry.Terrain(width,-south-half,8,4,(x,z)=>0,.42f),p.forest,true);
-            Geometry.MeshObject("Zlatitsa actual riverbed",root,Vector3.zero,
-                Geometry.Terrain(width,half*2,8,39,(x,z)=>RealmEarthCapitalLayout.BedHeight(z),.38f),p.rockScan,true);
-            Geometry.MeshObject("Zlatitsa water surface (noncolliding)",root,V(0,RealmEarthCapitalLayout.WaterSurface,0),
-                Geometry.Terrain(width,half*2-1.0f,9,5,(x,z)=>0,.09f),p.waterSurface?p.waterSurface:p.windowBlue);
-            foreach(var bridge in RealmEarthCapitalLayout.Bridges){
-                var deck=Geometry.Box("Walkable bridge deck",root,V(bridge.X,RealmEarthCapitalLayout.BridgeTop-.10f,0),V(bridge.Width,.20f,RealmEarthCapitalLayout.BridgeHalf*2),p.cobble,true);
-                RealmEarthPaving.TryApplyBridge(deck,imperialPaving);
-                foreach(int side in new[]{-1,1}){
-                    Geometry.Box("Solid bridge parapet",root,V(bridge.X+side*(bridge.Width*.5f-.19f),.54f,0),V(.38f,1.0f,30),p.wall,true);
-                    Geometry.Box("Bridge pillar",root,V(bridge.X+side*bridge.Width*.30f,-.41f,0),V(1.0f,.65f,3.8f),p.wall);
-                }
-            }
-            foreach(var berth in RealmEarthCapitalLayout.Wharves){
-                Geometry.Box("Walkable river wharf",root,At(berth,RealmEarthCapitalLayout.BridgeTop-.10f),V(18,.20f,22),p.oak,true);
-                foreach(int side in new[]{-1,1})Geometry.Cylinder("River wharf bollard",root,V(berth.X+side*7.7f,.36f,berth.Z+10.4f),.15f,.63f,p.oak);
-            }
+            // Measured high arches and the connected wet-dock geometry.
+            float north=RealmEarthCapitalLayout.OuterNorth,south=RealmEarthCapitalLayout.OuterSouth;
+            float half=RealmEarthCapitalLayout.RiverHalf,width=RealmEarthCapitalLayout.OuterHalfX*2;
+            RealmEarthRiverArt.Build(root,p,imperialPaving);
             // Boundaries are physical perimeter (12m masonry) plus outer
             // safety border, outside the four authentic open approach gates.
             void Wall(float x,float z,float w,float d){Geometry.Box("Capital foundation masonry wall",root,V(x,6,z),V(w,12,d),p.wall,true);}
@@ -76,12 +65,7 @@ namespace SealUnity
             var west=RealmEarthCapitalLayout.LandGates[2];var east=RealmEarthCapitalLayout.LandGates[3];
             Vertical(-hz,-half,-hx);Vertical(half,west.Z-9,-hx);Vertical(west.Z+9,hz,-hx);
             Vertical(-hz,east.Z-9,hx);Vertical(east.Z+9,-half,hx);Vertical(half,hz,hx);
-            // River border chain barriers: symbolic architecture, not a new
-            // controllable gate mechanic. No cross-river land exit here.
-            foreach(int side in new[]{-1,1}){
-                Geometry.Box("River gate fixed protective rail",root,V(side*hx,.65f,0),V(.42f,.38f,half*2),p.dark,true);
-                Collision(root,"River gate collision",V(side*hx,.6f,0),V(.65f,2.4f,half*2));
-            }
+            RealmEarthRiverArt.RiverGates(root,p);
             foreach(var t in RealmEarthCapitalLayout.Towers){
                 var tower=Geometry.Cylinder("Foundation watchtower volume",root,At(t,7.5f),8.6f,15,p.wall);
                 var col=tower.AddComponent<CapsuleCollider>();col.radius=.49f;col.height=1.96f; // local cylinder scale; solid outline
@@ -106,8 +90,29 @@ namespace SealUnity
             // prior palace and B1 reservation outline intact.
             bool palaceBuilt=RealmEarthPalaceArt.TryBuild(capital,Plot("Б1"),p);
             bool templeBuilt=RealmEarthTempleArt.TryBuild(capital,p,out _);
+            bool atelierBuilt=RealmEarthAtelierArt.TryBuild(capital,p,out _);
+            bool izbaBuilt=RealmEarthIzbaArt.TryBuild(capital,p,out var izba);
+            bool tavernBuilt=RealmEarthTavernArt.TryBuild(capital,p,out var tavern);
             // Three shared flat batches, no thousands of primitive tiles.
             var streets=new FlatDraft();foreach(var patch in RealmEarthCapitalLayout.StreetSurface())streets.Rect(patch.X,patch.Z,patch.Width,patch.Depth,.022f);streets.Attach("Approved imperial street network",root,imperialPaving?imperialPaving:(p.trail?p.trail:p.cobble));
+            // One modest real footpath from the source open gate to the
+            // west edge of original x=70 road. No other road or plot moves.
+            if(izbaBuilt){
+                var gate=RealmEarthIzbaArt.GateApproach(capital,izba);
+                if(gate.x<RealmEarthIzbaArt.RoadWestEdge){
+                    var footpath=new FlatDraft();footpath.Rect((gate.x+RealmEarthIzbaArt.RoadWestEdge)*.5f,gate.z,RealmEarthIzbaArt.RoadWestEdge-gate.x,1.04f,.023f);
+                    footpath.Attach(RealmEarthIzbaArt.FootpathName,root,imperialPaving?imperialPaving:p.cobble);
+                }
+            }
+            // One narrow pedestrian link from the measured public patio
+            // entry to the existing south edge of the z=-22 avenue.
+            if(tavernBuilt){
+                var entry=RealmEarthTavernArt.EntryApproach(capital,tavern);
+                if(entry.z<RealmEarthTavernArt.RoadSouthEdge){
+                    var link=new FlatDraft();link.Rect(entry.x,(entry.z+RealmEarthTavernArt.RoadSouthEdge)*.5f,1.40f,RealmEarthTavernArt.RoadSouthEdge-entry.z,.023f);
+                    link.Attach(RealmEarthTavernArt.FootpathName,root,imperialPaving?imperialPaving:p.cobble);
+                }
+            }
             var plaza=new FlatDraft();var pads=new FlatDraft();var garden=new FlatDraft();var upperGardenBed=new FlatDraft();var outlines=new FlatDraft();
             foreach(var plot in RealmEarthCapitalLayout.Plots){
                 switch(plot.Kind){
@@ -115,7 +120,9 @@ namespace SealUnity
                     case "portal":case "landing":pads.Rect(plot.X,plot.Z,plot.Width,plot.Depth,.033f);outlines.Outline(plot,.046f);break;
                     case "garden":(plot.Id=="САД-3"?upperGardenBed:garden).Rect(plot.X,plot.Z,plot.Width,plot.Depth,.012f);break;
                     case "dock":if(plot.Id!="МД-В"&&!plot.Id.StartsWith("Причал",StringComparison.Ordinal))outlines.Outline(plot,.041f);break;
-                    case "existing":case "new":case "reserve":case "residential":case "stall":if((!palaceBuilt||plot.Id!="Б1")&&(!templeBuilt||plot.Id!="Т"))outlines.Outline(plot,.041f);break;
+                    case "existing":case "new":case "reserve":case "residential":case "stall":
+                        if(izbaBuilt&&plot.Id=="Р3")outlines.OutlineWithEastGate(plot,.041f,RealmEarthIzbaArt.GateApproach(capital,izba).z);
+                        else if((!palaceBuilt||plot.Id!="Б1")&&(!templeBuilt||plot.Id!="Т")&&(!atelierBuilt||plot.Id!="Б12")&&(!tavernBuilt||plot.Id!="Б13"))outlines.Outline(plot,.041f);break;
                 }
             }
             plaza.Attach("Two plazas and open trade rows",root,imperialPaving?imperialPaving:p.cobble);pads.Attach("Portal and landing foundations",root,p.plaster);garden.Attach("Approved garden beds",root,p.forest);upperGardenBed.Attach("Upper garden original surface",root,RealmEnvironmentArt.UpperGardenMeadow(p));outlines.Attach("Reserved plots awaiting authored structures",root,p.wall);
@@ -150,6 +157,7 @@ namespace SealUnity
             if(RealmRussianArchitecture.TryBuildHotel(capital,p,out var hotel))hotel.Root.transform.localPosition=Plot("Б6");
             foreach(string k in new[]{"К1","К2","К3"})ImperialArt.Belfry(capital,Plot(k),p);
             RealmWorldArt.Fountain(capital,At(RealmEarthCapitalLayout.NorthFountain),p,p.wall,p.roofTeal);
+            RealmEarthUrbanArt.TryBuildNorthPlaza(capital,p);
             RealmEarthUrbanArt.BuildBuildings(capital,p);
             RealmEarthOchreArt.TryBuild(capital,p,out _);
             RealmEarthBrickMerchantArt.TryBuild(capital,p,out _);

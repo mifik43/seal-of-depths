@@ -6,16 +6,16 @@ using UnityEngine.Rendering;
 
 namespace SealUnity
 {
-    /// <summary>Four named authored resident models. Source geometry, UV seams,
+    /// <summary>Named authored resident models. Source geometry, UV seams,
     /// unit skeleton and top-4 skin weights come from reviewed R2 skinned LODs.
     /// No animator controller or physics/character-state changes.</summary>
     public static class RealmAuthoredHuman
     {
-        public enum Variant { Legacy, Male, Female, Smith, Guard }
-        public static Variant MarketPilot(string id)=>id=="earth_market"?Variant.Male:id=="marfa"?Variant.Female:id=="gurt"?Variant.Smith:Variant.Legacy;
+        public enum Variant { Legacy, Male, Female, Smith, Guard, Fisherwoman, Ivor=6, Yaromir=7, Ruta=8, Marta=9 }
+        public static Variant MarketPilot(string id)=>id=="earth_market"?Variant.Male:id=="marfa"?Variant.Female:id=="gurt"?Variant.Smith:id=="ivor"?Variant.Ivor:id=="yaromir"?Variant.Yaromir:id=="ruta"?Variant.Ruta:id=="marta"?Variant.Marta:Variant.Legacy;
         public static Variant RoadPilot(Kingdom kingdom,int ordinal)=>kingdom==Kingdom.Earth&&ordinal==0?Variant.Guard:Variant.Legacy;
-        public static bool CapturedPilot(Variant variant)=>variant==Variant.Smith||variant==Variant.Guard;
-        public static bool FemaleVariant(Variant variant)=>variant==Variant.Female||variant==Variant.Guard;
+        public static bool CapturedPilot(Variant variant)=>variant==Variant.Smith||variant==Variant.Guard||variant==Variant.Fisherwoman||variant==Variant.Ivor||variant==Variant.Yaromir||variant==Variant.Ruta||variant==Variant.Marta;
+        public static bool FemaleVariant(Variant variant)=>variant==Variant.Female||variant==Variant.Guard||variant==Variant.Fisherwoman||variant==Variant.Ruta||variant==Variant.Marta;
         public const string ResourceRoot="AuthoredHumans/";
         static readonly int[] CanonicalParents={-1,0,1,2,1,4,5,1,7,8,0,10,11,0,13,14,0,0};
         static readonly Dictionary<Variant,Asset> assets=new Dictionary<Variant,Asset>();
@@ -160,7 +160,7 @@ namespace SealUnity
             if(assets.TryGetValue(variant,out asset))return true;if(variant==Variant.Legacy||failed.Contains(variant))return false;
             var loaded=new List<Level>();var materials=new Dictionary<string,Material>();
             try{
-                Vector3[] joints=null;int[] parents=null;var gender=variant==Variant.Male?"male":variant==Variant.Female?"female":variant==Variant.Smith?"smith":variant==Variant.Guard?"guard":null;Require(gender!=null,"known variant");
+                Vector3[] joints=null;int[] parents=null;var gender=variant==Variant.Male?"male":variant==Variant.Female?"female":variant==Variant.Smith?"smith":variant==Variant.Guard?"guard":variant==Variant.Fisherwoman?"fisherwoman":variant==Variant.Ivor?"ivor":variant==Variant.Yaromir?"yaromir":variant==Variant.Ruta?"ruta":variant==Variant.Marta?"marta":null;Require(gender!=null,"known variant");
                 for(int i=0;i<3;i++){var file=Resources.Load<TextAsset>(ResourceRoot+gender+"_lod"+i);Require(file!=null,"missing LOD "+i);loaded.Add(ReadLevel(file.bytes,palette,materials,ref joints,ref parents));}
                 Require(loaded[0].Triangles>loaded[1].Triangles&&loaded[1].Triangles>loaded[2].Triangles,"strictly reduced LODs");
                 // Near-only eyelid shape. Lower LODs have no facial morph

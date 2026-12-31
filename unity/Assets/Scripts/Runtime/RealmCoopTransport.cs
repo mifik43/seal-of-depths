@@ -52,11 +52,16 @@ namespace SealUnity
             return SendAsync("{\"type\":\"join_roam\",\"version\":"+Protocol+",\"room\":"+Quote(RealmCoopInvite.Room)+",\"name\":"+Quote(name)+",\"origin\":"+origin+",\"class\":"+profession+","+PositionFields(state)+"}",cancel);
         }
         public Task PresenceAsync(RealmCoopPresence.State state,CancellationToken cancel)=>SendAsync("{\"type\":\"roam_position\","+PositionFields(state)+"}",cancel);
-        async Task SendAsync(string text,CancellationToken cancel)
+        public Task FeedbackAsync(string id,string version,string text,CancellationToken cancel)=>SendAsync(RealmFeedbackDraft.Packet(id,version,text),cancel,RealmFeedbackDraft.MaximumPacket);
+        public Task ChatHelloAsync(CancellationToken cancel)=>SendAsync("{\"type\":\"chat_hello\"}",cancel);
+        public Task ChatAsync(string nonce,string channel,string target,string text,CancellationToken cancel)=>SendAsync(RealmChatModel.SendPacket(nonce,channel,target,text),cancel,RealmChatModel.MaximumPacket);
+        public Task ChatBlockAsync(string target,bool value,CancellationToken cancel)=>SendAsync(RealmChatModel.BlockPacket(target,value),cancel);
+        public Task ChatReportAsync(string id,string reason,string version,CancellationToken cancel)=>SendAsync(RealmChatModel.ReportPacket(id,reason,version),cancel);
+        async Task SendAsync(string text,CancellationToken cancel,int maximum=MaximumOutgoing)
         {
             if(disposed||socket.State!=WebSocketState.Open)throw new InvalidOperationException("Expedition is disconnected.");
             byte[] data=utf8.GetBytes(text);
-            if(data.Length>MaximumOutgoing){Array.Clear(data,0,data.Length);throw new ArgumentException("Oversized expedition input.");}
+            if(data.Length>maximum){Array.Clear(data,0,data.Length);throw new ArgumentException("Oversized expedition input.");}
             try{await sending.WaitAsync(cancel).ConfigureAwait(false);try{await socket.SendAsync(new ArraySegment<byte>(data),WebSocketMessageType.Text,true,cancel).ConfigureAwait(false);}finally{sending.Release();}}
             finally{Array.Clear(data,0,data.Length);}
         }

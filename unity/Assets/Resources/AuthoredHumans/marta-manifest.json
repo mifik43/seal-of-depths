@@ -1,0 +1,1430 @@
+{
+  "version": 1,
+  "models": [
+    {
+      "gender": "marta",
+      "lod": 0,
+      "runtime_vertices": 20052,
+      "source_vertices": 18787,
+      "triangles": 33772,
+      "material_slots": 15,
+      "dimensions": [
+        0.6330709159374237,
+        1.6674192673526704,
+        0.7421292364597321
+      ],
+      "joints": [
+        [
+          5.820766091346741e-11,
+          0.8663893342018127,
+          0.028767693787813187
+        ],
+        [
+          1.1641532182693481e-10,
+          1.0931750535964966,
+          0.014651937410235405
+        ],
+        [
+          5.820766091346741e-11,
+          1.3933995962142944,
+          0.009886201471090317
+        ],
+        [
+          -5.820766091346741e-11,
+          1.5032131671905518,
+          0.05033859610557556
+        ],
+        [
+          -0.16520027816295624,
+          1.3062044382095337,
+          0.03215162828564644
+        ],
+        [
+          -0.2326546311378479,
+          1.083837628364563,
+          0.040990475565195084
+        ],
+        [
+          -0.26226499676704407,
+          0.8677916526794434,
+          0.06402075290679932
+        ],
+        [
+          0.16520027816295624,
+          1.3062044382095337,
+          0.03215162828564644
+        ],
+        [
+          0.2326546311378479,
+          1.083837628364563,
+          0.040990475565195084
+        ],
+        [
+          0.26226499676704407,
+          0.8677916526794434,
+          0.06402075290679932
+        ],
+        [
+          -0.11586678773164749,
+          0.8534210324287415,
+          0.020903978496789932
+        ],
+        [
+          -0.12905307114124298,
+          0.47742342948913574,
+          0.037104278802871704
+        ],
+        [
+          -0.13064275681972504,
+          0.0803983211517334,
+          0.023194490000605583
+        ],
+        [
+          0.11586678773164749,
+          0.8534210324287415,
+          0.020903978496789932
+        ],
+        [
+          0.12905307114124298,
+          0.47742342948913574,
+          0.037104278802871704
+        ],
+        [
+          0.13064275681972504,
+          0.0803983211517334,
+          0.023194490000605583
+        ],
+        [
+          -0.10000000149011612,
+          0.8263893127441406,
+          -0.011232305318117142
+        ],
+        [
+          0.10000000149011612,
+          0.8263893127441406,
+          -0.011232305318117142
+        ]
+      ],
+      "soles": [
+        {
+          "points": 148,
+          "heel": -0.03448101133108139,
+          "toe": 0.17185786366462708,
+          "floor": -0.08157332241535187
+        },
+        {
+          "points": 151,
+          "heel": -0.03448101133108139,
+          "toe": 0.17185786366462708,
+          "floor": -0.08157332241535187
+        }
+      ],
+      "materials": [
+        {
+          "name": "Marta warm rosy rounded complexion • actual anatomy UV",
+          "color_linear": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "texture": "h_0d7ef88935bc0c724612",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.44999998807907104,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "image",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Marta oxblood floral bakery dress",
+          "color_linear": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "texture": "h_ce4803ca7366303caf12",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.12000000476837158,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "image",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Marta modest charcoal wool undertrousers",
+          "color_linear": [
+            0.04696420207619667,
+            0.043233636766672134,
+            0.05497173219919205
+          ],
+          "texture": "h_62dc691d1ce55a83969d",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.12000000476837158,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 6.0,
+          "source_material_kind": "woven",
+          "mix_strength": 0.47999998927116394
+        },
+        {
+          "name": "Marta rolled ivory linen textile",
+          "color_linear": [
+            0.6382831931114197,
+            0.5704815983772278,
+            0.4064483046531677
+          ],
+          "texture": "h_62dc691d1ce55a83969d",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.12999999523162842,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 6.0,
+          "source_material_kind": "woven",
+          "mix_strength": 0.47999998927116394
+        },
+        {
+          "name": "Supple dark riding boot",
+          "color_linear": [
+            0.007322973571717739,
+            0.005753953941166401,
+            0.004694424569606781
+          ],
+          "texture": "",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.42000001668930054,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "solid",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Welt and outsole",
+          "color_linear": [
+            0.0027089782524853945,
+            0.0021671827416867018,
+            0.001934984466060996
+          ],
+          "texture": "",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.2799999713897705,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "solid",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Original Marta ivory flour-dusted bakery apron",
+          "color_linear": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "texture": "h_249b2b06a5daf7ced4ed",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.12000000476837158,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "image",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Marta deep red folk-patterned bakery skirt",
+          "color_linear": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "texture": "h_eee920512de68251e037",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.12000000476837158,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "image",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Marta natural red apron embroidery",
+          "color_linear": [
+            0.1873166710138321,
+            0.0300741046667099,
+            0.021980946883559227
+          ],
+          "texture": "",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.12000000476837158,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "solid",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Antique gilded brass",
+          "color_linear": [
+            0.5382355451583862,
+            0.2632734179496765,
+            0.05087608844041824
+          ],
+          "texture": "",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.6500000059604645,
+          "metallic": 0.7200000286102295,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "solid",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Marta soft chestnut temple hair",
+          "color_linear": [
+            0.7900000214576721,
+            0.6100000143051147,
+            0.44999998807907104
+          ],
+          "texture": "h_dcb364300cac06ce8bef",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.2200000286102295,
+          "metallic": 0.0,
+          "cutout": 1,
+          "uv_repeat": 1.0,
+          "source_material_kind": "tint",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Marta ivory red-embroidered kerchief",
+          "color_linear": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "texture": "h_66445aff4c51514f27f9",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.12000000476837158,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "image",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Restrained individual brow hairs",
+          "color_linear": [
+            0.7599999904632568,
+            0.5,
+            0.3199999928474426
+          ],
+          "texture": "h_7258dd3cf12413289ac8",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.3500000238418579,
+          "metallic": 0.0,
+          "cutout": 2,
+          "uv_repeat": 1.0,
+          "source_material_kind": "tint",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Natural lashes",
+          "color_linear": [
+            0.5199999809265137,
+            0.4000000059604645,
+            0.30000001192092896
+          ],
+          "texture": "h_4b69c0fff2648874460e",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.3799999952316284,
+          "metallic": 0.0,
+          "cutout": 2,
+          "uv_repeat": 1.0,
+          "source_material_kind": "tint",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Marta soft brown-green iris and wet sclera",
+          "color_linear": [
+            0.8199999928474426,
+            0.6600000262260437,
+            0.4399999976158142
+          ],
+          "texture": "h_a5ad3cbd6489c9584855",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.7999999970197678,
+          "metallic": 0.0,
+          "cutout": 1,
+          "uv_repeat": 1.0,
+          "source_material_kind": "tint",
+          "mix_strength": 1.0
+        }
+      ],
+      "alignment": {
+        "Marta warm rosy rounded complexion • actual anatomy UV": [
+          14764,
+          14764
+        ],
+        "Marta oxblood floral bakery dress": [
+          2090,
+          2090
+        ],
+        "Marta modest charcoal wool undertrousers": [
+          1104,
+          1108
+        ],
+        "Marta rolled ivory linen textile": [
+          652,
+          652
+        ],
+        "Supple dark riding boot": [
+          887,
+          887
+        ],
+        "Welt and outsole": [
+          537,
+          537
+        ],
+        "Original Marta ivory flour-dusted bakery apron": [
+          1776,
+          1776
+        ],
+        "Marta deep red folk-patterned bakery skirt": [
+          2621,
+          2621
+        ],
+        "Marta natural red apron embroidery": [
+          28,
+          28
+        ],
+        "Antique gilded brass": [
+          348,
+          348
+        ],
+        "Marta soft chestnut temple hair": [
+          3979,
+          4013
+        ],
+        "Marta ivory red-embroidered kerchief": [
+          3006,
+          3006
+        ],
+        "Restrained individual brow hairs": [
+          162,
+          162
+        ],
+        "Natural lashes": [
+          312,
+          312
+        ],
+        "Marta soft brown-green iris and wet sclera": [
+          1468,
+          1468
+        ]
+      },
+      "sha256": "ed684f25987e35dacb39fcca5748ddcb7224ddc22199afd653a24f20e333b0a4",
+      "fbx_sha256": "e15bfe0de61f19c2e067f37bcd46a1b71466aea3f4d583927d148c375832f833",
+      "packed_source_sha256": "d3febef52dadcba7d353575a5e416903a857545f2f6f112b4a87c7f925111e1e",
+      "fbx_reimport_max_position_error_m": 2.693133183129248e-07,
+      "fbx_reimport_max_joint_error_m": 3.688037395477295e-07,
+      "coincident_vertex_nearest_weight_diagnostic": 2.9776049181862163e-08
+    },
+    {
+      "gender": "marta",
+      "lod": 1,
+      "runtime_vertices": 11982,
+      "source_vertices": 11119,
+      "triangles": 19074,
+      "material_slots": 15,
+      "dimensions": [
+        0.6330709159374237,
+        1.6674052006565034,
+        0.7421292364597321
+      ],
+      "joints": [
+        [
+          5.820766091346741e-11,
+          0.8663893342018127,
+          0.028767693787813187
+        ],
+        [
+          1.1641532182693481e-10,
+          1.0931750535964966,
+          0.014651937410235405
+        ],
+        [
+          5.820766091346741e-11,
+          1.3933995962142944,
+          0.009886201471090317
+        ],
+        [
+          -5.820766091346741e-11,
+          1.5032131671905518,
+          0.05033859610557556
+        ],
+        [
+          -0.16520027816295624,
+          1.3062044382095337,
+          0.03215162828564644
+        ],
+        [
+          -0.2326546311378479,
+          1.083837628364563,
+          0.040990475565195084
+        ],
+        [
+          -0.26226499676704407,
+          0.8677916526794434,
+          0.06402075290679932
+        ],
+        [
+          0.16520027816295624,
+          1.3062044382095337,
+          0.03215162828564644
+        ],
+        [
+          0.2326546311378479,
+          1.083837628364563,
+          0.040990475565195084
+        ],
+        [
+          0.26226499676704407,
+          0.8677916526794434,
+          0.06402075290679932
+        ],
+        [
+          -0.11586678773164749,
+          0.8534210324287415,
+          0.020903978496789932
+        ],
+        [
+          -0.12905307114124298,
+          0.47742342948913574,
+          0.037104278802871704
+        ],
+        [
+          -0.13064275681972504,
+          0.0803983211517334,
+          0.023194490000605583
+        ],
+        [
+          0.11586678773164749,
+          0.8534210324287415,
+          0.020903978496789932
+        ],
+        [
+          0.12905307114124298,
+          0.47742342948913574,
+          0.037104278802871704
+        ],
+        [
+          0.13064275681972504,
+          0.0803983211517334,
+          0.023194490000605583
+        ],
+        [
+          -0.10000000149011612,
+          0.8263893127441406,
+          -0.011232305318117142
+        ],
+        [
+          0.10000000149011612,
+          0.8263893127441406,
+          -0.011232305318117142
+        ]
+      ],
+      "soles": [
+        {
+          "points": 85,
+          "heel": -0.03448101133108139,
+          "toe": 0.16998472809791565,
+          "floor": -0.08157332241535187
+        },
+        {
+          "points": 80,
+          "heel": -0.03448101133108139,
+          "toe": 0.1696965992450714,
+          "floor": -0.08157332241535187
+        }
+      ],
+      "materials": [
+        {
+          "name": "Marta warm rosy rounded complexion • actual anatomy UV",
+          "color_linear": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "texture": "h_0d7ef88935bc0c724612",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.44999998807907104,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "image",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Marta oxblood floral bakery dress",
+          "color_linear": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "texture": "h_ce4803ca7366303caf12",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.12000000476837158,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "image",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Marta modest charcoal wool undertrousers",
+          "color_linear": [
+            0.04696420207619667,
+            0.043233636766672134,
+            0.05497173219919205
+          ],
+          "texture": "h_62dc691d1ce55a83969d",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.12000000476837158,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 6.0,
+          "source_material_kind": "woven",
+          "mix_strength": 0.47999998927116394
+        },
+        {
+          "name": "Marta rolled ivory linen textile",
+          "color_linear": [
+            0.6382831931114197,
+            0.5704815983772278,
+            0.4064483046531677
+          ],
+          "texture": "h_62dc691d1ce55a83969d",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.12999999523162842,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 6.0,
+          "source_material_kind": "woven",
+          "mix_strength": 0.47999998927116394
+        },
+        {
+          "name": "Supple dark riding boot",
+          "color_linear": [
+            0.007322973571717739,
+            0.005753953941166401,
+            0.004694424569606781
+          ],
+          "texture": "",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.42000001668930054,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "solid",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Welt and outsole",
+          "color_linear": [
+            0.0027089782524853945,
+            0.0021671827416867018,
+            0.001934984466060996
+          ],
+          "texture": "",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.2799999713897705,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "solid",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Original Marta ivory flour-dusted bakery apron",
+          "color_linear": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "texture": "h_249b2b06a5daf7ced4ed",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.12000000476837158,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "image",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Marta deep red folk-patterned bakery skirt",
+          "color_linear": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "texture": "h_eee920512de68251e037",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.12000000476837158,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "image",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Marta natural red apron embroidery",
+          "color_linear": [
+            0.1873166710138321,
+            0.0300741046667099,
+            0.021980946883559227
+          ],
+          "texture": "",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.12000000476837158,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "solid",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Antique gilded brass",
+          "color_linear": [
+            0.5382355451583862,
+            0.2632734179496765,
+            0.05087608844041824
+          ],
+          "texture": "",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.6500000059604645,
+          "metallic": 0.7200000286102295,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "solid",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Marta soft chestnut temple hair",
+          "color_linear": [
+            0.7900000214576721,
+            0.6100000143051147,
+            0.44999998807907104
+          ],
+          "texture": "h_dcb364300cac06ce8bef",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.2200000286102295,
+          "metallic": 0.0,
+          "cutout": 1,
+          "uv_repeat": 1.0,
+          "source_material_kind": "tint",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Marta ivory red-embroidered kerchief",
+          "color_linear": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "texture": "h_66445aff4c51514f27f9",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.12000000476837158,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "image",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Restrained individual brow hairs",
+          "color_linear": [
+            0.7599999904632568,
+            0.5,
+            0.3199999928474426
+          ],
+          "texture": "h_7258dd3cf12413289ac8",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.3500000238418579,
+          "metallic": 0.0,
+          "cutout": 2,
+          "uv_repeat": 1.0,
+          "source_material_kind": "tint",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Natural lashes",
+          "color_linear": [
+            0.5199999809265137,
+            0.4000000059604645,
+            0.30000001192092896
+          ],
+          "texture": "h_4b69c0fff2648874460e",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.3799999952316284,
+          "metallic": 0.0,
+          "cutout": 2,
+          "uv_repeat": 1.0,
+          "source_material_kind": "tint",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Marta soft brown-green iris and wet sclera",
+          "color_linear": [
+            0.8199999928474426,
+            0.6600000262260437,
+            0.4399999976158142
+          ],
+          "texture": "h_a5ad3cbd6489c9584855",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.7999999970197678,
+          "metallic": 0.0,
+          "cutout": 1,
+          "uv_repeat": 1.0,
+          "source_material_kind": "tint",
+          "mix_strength": 1.0
+        }
+      ],
+      "alignment": {
+        "Marta warm rosy rounded complexion • actual anatomy UV": [
+          7861,
+          7862
+        ],
+        "Marta oxblood floral bakery dress": [
+          1310,
+          1310
+        ],
+        "Marta modest charcoal wool undertrousers": [
+          715,
+          718
+        ],
+        "Marta rolled ivory linen textile": [
+          396,
+          396
+        ],
+        "Supple dark riding boot": [
+          626,
+          626
+        ],
+        "Welt and outsole": [
+          296,
+          296
+        ],
+        "Original Marta ivory flour-dusted bakery apron": [
+          989,
+          989
+        ],
+        "Marta deep red folk-patterned bakery skirt": [
+          1596,
+          1596
+        ],
+        "Marta natural red apron embroidery": [
+          14,
+          14
+        ],
+        "Antique gilded brass": [
+          220,
+          220
+        ],
+        "Marta soft chestnut temple hair": [
+          2128,
+          2140
+        ],
+        "Marta ivory red-embroidered kerchief": [
+          1762,
+          1762
+        ],
+        "Restrained individual brow hairs": [
+          99,
+          99
+        ],
+        "Natural lashes": [
+          190,
+          190
+        ],
+        "Marta soft brown-green iris and wet sclera": [
+          856,
+          856
+        ]
+      },
+      "sha256": "267f46644079f064533b94e0fa04bad92632e1dc1be1406fbebc0c0e0a995bfc",
+      "fbx_sha256": "9f302c6798f3fc777b70799ed93a64fd02935e8bcc57d1e9557ec04b9ce6ca8a",
+      "packed_source_sha256": "d3febef52dadcba7d353575a5e416903a857545f2f6f112b4a87c7f925111e1e",
+      "fbx_reimport_max_position_error_m": 2.6884791282100196e-07,
+      "fbx_reimport_max_joint_error_m": 3.688037395477295e-07,
+      "coincident_vertex_nearest_weight_diagnostic": 2.9705254256384706e-08
+    },
+    {
+      "gender": "marta",
+      "lod": 2,
+      "runtime_vertices": 7071,
+      "source_vertices": 6474,
+      "triangles": 10472,
+      "material_slots": 15,
+      "dimensions": [
+        0.6339925825595856,
+        1.667029331147205,
+        0.7422332167625427
+      ],
+      "joints": [
+        [
+          5.820766091346741e-11,
+          0.8663893342018127,
+          0.028767693787813187
+        ],
+        [
+          1.1641532182693481e-10,
+          1.0931750535964966,
+          0.014651937410235405
+        ],
+        [
+          5.820766091346741e-11,
+          1.3933995962142944,
+          0.009886201471090317
+        ],
+        [
+          -5.820766091346741e-11,
+          1.5032131671905518,
+          0.05033859610557556
+        ],
+        [
+          -0.16520027816295624,
+          1.3062044382095337,
+          0.03215162828564644
+        ],
+        [
+          -0.2326546311378479,
+          1.083837628364563,
+          0.040990475565195084
+        ],
+        [
+          -0.26226499676704407,
+          0.8677916526794434,
+          0.06402075290679932
+        ],
+        [
+          0.16520027816295624,
+          1.3062044382095337,
+          0.03215162828564644
+        ],
+        [
+          0.2326546311378479,
+          1.083837628364563,
+          0.040990475565195084
+        ],
+        [
+          0.26226499676704407,
+          0.8677916526794434,
+          0.06402075290679932
+        ],
+        [
+          -0.11586678773164749,
+          0.8534210324287415,
+          0.020903978496789932
+        ],
+        [
+          -0.12905307114124298,
+          0.47742342948913574,
+          0.037104278802871704
+        ],
+        [
+          -0.13064275681972504,
+          0.0803983211517334,
+          0.023194490000605583
+        ],
+        [
+          0.11586678773164749,
+          0.8534210324287415,
+          0.020903978496789932
+        ],
+        [
+          0.12905307114124298,
+          0.47742342948913574,
+          0.037104278802871704
+        ],
+        [
+          0.13064275681972504,
+          0.0803983211517334,
+          0.023194490000605583
+        ],
+        [
+          -0.10000000149011612,
+          0.8263893127441406,
+          -0.011232305318117142
+        ],
+        [
+          0.10000000149011612,
+          0.8263893127441406,
+          -0.011232305318117142
+        ]
+      ],
+      "soles": [
+        {
+          "points": 54,
+          "heel": -0.03088201954960823,
+          "toe": 0.16806139051914215,
+          "floor": -0.08112413436174393
+        },
+        {
+          "points": 51,
+          "heel": -0.0319470651447773,
+          "toe": 0.1738654524087906,
+          "floor": -0.08039315789937973
+        }
+      ],
+      "materials": [
+        {
+          "name": "Marta warm rosy rounded complexion • actual anatomy UV",
+          "color_linear": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "texture": "h_0d7ef88935bc0c724612",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.44999998807907104,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "image",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Marta oxblood floral bakery dress",
+          "color_linear": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "texture": "h_ce4803ca7366303caf12",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.12000000476837158,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "image",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Marta modest charcoal wool undertrousers",
+          "color_linear": [
+            0.04696420207619667,
+            0.043233636766672134,
+            0.05497173219919205
+          ],
+          "texture": "h_62dc691d1ce55a83969d",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.12000000476837158,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 6.0,
+          "source_material_kind": "woven",
+          "mix_strength": 0.47999998927116394
+        },
+        {
+          "name": "Marta rolled ivory linen textile",
+          "color_linear": [
+            0.6382831931114197,
+            0.5704815983772278,
+            0.4064483046531677
+          ],
+          "texture": "h_62dc691d1ce55a83969d",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.12999999523162842,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 6.0,
+          "source_material_kind": "woven",
+          "mix_strength": 0.47999998927116394
+        },
+        {
+          "name": "Supple dark riding boot",
+          "color_linear": [
+            0.007322973571717739,
+            0.005753953941166401,
+            0.004694424569606781
+          ],
+          "texture": "",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.42000001668930054,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "solid",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Welt and outsole",
+          "color_linear": [
+            0.0027089782524853945,
+            0.0021671827416867018,
+            0.001934984466060996
+          ],
+          "texture": "",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.2799999713897705,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "solid",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Original Marta ivory flour-dusted bakery apron",
+          "color_linear": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "texture": "h_249b2b06a5daf7ced4ed",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.12000000476837158,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "image",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Marta deep red folk-patterned bakery skirt",
+          "color_linear": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "texture": "h_eee920512de68251e037",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.12000000476837158,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "image",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Marta natural red apron embroidery",
+          "color_linear": [
+            0.1873166710138321,
+            0.0300741046667099,
+            0.021980946883559227
+          ],
+          "texture": "",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.12000000476837158,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "solid",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Antique gilded brass",
+          "color_linear": [
+            0.5382355451583862,
+            0.2632734179496765,
+            0.05087608844041824
+          ],
+          "texture": "",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.6500000059604645,
+          "metallic": 0.7200000286102295,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "solid",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Marta soft chestnut temple hair",
+          "color_linear": [
+            0.7900000214576721,
+            0.6100000143051147,
+            0.44999998807907104
+          ],
+          "texture": "h_dcb364300cac06ce8bef",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.2200000286102295,
+          "metallic": 0.0,
+          "cutout": 1,
+          "uv_repeat": 1.0,
+          "source_material_kind": "tint",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Marta ivory red-embroidered kerchief",
+          "color_linear": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "texture": "h_66445aff4c51514f27f9",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.12000000476837158,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "image",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Restrained individual brow hairs",
+          "color_linear": [
+            0.7599999904632568,
+            0.5,
+            0.3199999928474426
+          ],
+          "texture": "h_7258dd3cf12413289ac8",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.3500000238418579,
+          "metallic": 0.0,
+          "cutout": 2,
+          "uv_repeat": 1.0,
+          "source_material_kind": "tint",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Natural lashes",
+          "color_linear": [
+            0.5199999809265137,
+            0.4000000059604645,
+            0.30000001192092896
+          ],
+          "texture": "h_4b69c0fff2648874460e",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.3799999952316284,
+          "metallic": 0.0,
+          "cutout": 2,
+          "uv_repeat": 1.0,
+          "source_material_kind": "tint",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Marta soft brown-green iris and wet sclera",
+          "color_linear": [
+            0.8199999928474426,
+            0.6600000262260437,
+            0.4399999976158142
+          ],
+          "texture": "h_a5ad3cbd6489c9584855",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.7999999970197678,
+          "metallic": 0.0,
+          "cutout": 1,
+          "uv_repeat": 1.0,
+          "source_material_kind": "tint",
+          "mix_strength": 1.0
+        }
+      ],
+      "alignment": {
+        "Marta warm rosy rounded complexion • actual anatomy UV": [
+          4010,
+          4011
+        ],
+        "Marta oxblood floral bakery dress": [
+          864,
+          864
+        ],
+        "Marta modest charcoal wool undertrousers": [
+          446,
+          446
+        ],
+        "Marta rolled ivory linen textile": [
+          252,
+          252
+        ],
+        "Supple dark riding boot": [
+          419,
+          419
+        ],
+        "Welt and outsole": [
+          183,
+          183
+        ],
+        "Original Marta ivory flour-dusted bakery apron": [
+          607,
+          607
+        ],
+        "Marta deep red folk-patterned bakery skirt": [
+          818,
+          818
+        ],
+        "Marta natural red apron embroidery": [
+          7,
+          7
+        ],
+        "Antique gilded brass": [
+          148,
+          148
+        ],
+        "Marta soft chestnut temple hair": [
+          1063,
+          1070
+        ],
+        "Marta ivory red-embroidered kerchief": [
+          1056,
+          1056
+        ],
+        "Restrained individual brow hairs": [
+          62,
+          62
+        ],
+        "Natural lashes": [
+          121,
+          121
+        ],
+        "Marta soft brown-green iris and wet sclera": [
+          408,
+          408
+        ]
+      },
+      "sha256": "77593c59248d959874bcd7641bdb571966b27a1c9277eb90554e08edf5cd3a29",
+      "fbx_sha256": "6fd8625997be9cd5bbc2745acc9ccaea24a5fe95e6db6c3696380b3f5fb9d719",
+      "packed_source_sha256": "d3febef52dadcba7d353575a5e416903a857545f2f6f112b4a87c7f925111e1e",
+      "fbx_reimport_max_position_error_m": 2.68906092060206e-07,
+      "fbx_reimport_max_joint_error_m": 3.688037395477295e-07,
+      "coincident_vertex_nearest_weight_diagnostic": 2.9705254256384706e-08
+    }
+  ],
+  "images": {
+    "h_0d7ef88935bc0c724612": {
+      "sha256": "0d7ef88935bc0c724612c1b05012dfe0d05f11103a9c4cbbca66db3deb3572b3",
+      "size": [
+        1536,
+        1536
+      ],
+      "source": "marta-skin.png",
+      "normal": false
+    },
+    "h_ce4803ca7366303caf12": {
+      "sha256": "ce4803ca7366303caf12233bf31dd891fa69bc30b293822f2f6f517a63830f67",
+      "size": [
+        1024,
+        1024
+      ],
+      "source": "marta-blouse.png",
+      "normal": false
+    },
+    "h_62dc691d1ce55a83969d": {
+      "sha256": "62dc691d1ce55a83969d04828920b76cfb99847ef20b77ae119e9ce64ea47791",
+      "size": [
+        512,
+        512
+      ],
+      "source": "fabric_albedo.png",
+      "normal": false
+    },
+    "h_249b2b06a5daf7ced4ed": {
+      "sha256": "249b2b06a5daf7ced4edba5392a487a09491b3b5c00ca7ed03aa007d90512588",
+      "size": [
+        1024,
+        1024
+      ],
+      "source": "marta-apron.png",
+      "normal": false
+    },
+    "h_eee920512de68251e037": {
+      "sha256": "eee920512de68251e037e5312e4cb32d1baf7417ccc05c960847bb234c758b0b",
+      "size": [
+        1024,
+        1024
+      ],
+      "source": "marta-skirt.png",
+      "normal": false
+    },
+    "h_dcb364300cac06ce8bef": {
+      "sha256": "dcb364300cac06ce8bef91b2f7c0970baf310898bbdd06b0c6b884ee9306eb97",
+      "size": [
+        2048,
+        2048
+      ],
+      "source": "ponytail01_diffuse.png",
+      "normal": false
+    },
+    "h_66445aff4c51514f27f9": {
+      "sha256": "66445aff4c51514f27f9b6474d9468d5bc9a9f5ea6aa673d78a53016edc179fa",
+      "size": [
+        1024,
+        1024
+      ],
+      "source": "marta-kerchief.png",
+      "normal": false
+    },
+    "h_7258dd3cf12413289ac8": {
+      "sha256": "7258dd3cf12413289ac814f81ab6b6afa00827f7cbd5deda80743308dd8c0389",
+      "size": [
+        512,
+        512
+      ],
+      "source": "eyebrow005.png",
+      "normal": false
+    },
+    "h_4b69c0fff2648874460e": {
+      "sha256": "4b69c0fff2648874460e9caf80c31413c444218a5c50afebc425aeaa65484a35",
+      "size": [
+        512,
+        512
+      ],
+      "source": "eyelashes01.png",
+      "normal": false
+    },
+    "h_a5ad3cbd6489c9584855": {
+      "sha256": "a5ad3cbd6489c95848555f3461ef8fee9d41dadaecf8e447039c989f4c22af44",
+      "size": [
+        1024,
+        1024
+      ],
+      "source": "iris-muted-green.png",
+      "normal": false
+    }
+  },
+  "notes": "Private independently sculpted Marta, three actual FBX round trips verify skinned geometry and rig. Female captured gait, five tested garment groups clear. Opaque patterned cream headcloth and actual alpha hair/eyes; runtime URP approximation of Blender. Not a native Unity screenshot."
+}

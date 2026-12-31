@@ -7,7 +7,7 @@ namespace SealUnity
     public sealed class DemoHud : MonoBehaviour
     {
         public DemoBootstrap Game;
-        GUIStyle panel,title,body,small,hint,button,micro,nav,contextStyle,chatPreview,chatText,talentLabelTall,talentLabelWide,talentLabelCompact,talentTitleTall,talentTitleWide,talentTextTall,talentTextWide,talentReqTall,talentReqWide,talentActionTall,talentActionWide;
+        GUIStyle panel,title,body,small,hint,button,micro,nav,contextStyle,chatPreview,chatText,dialogueMedalStyle,chatArtButton,talentLabelTall,talentLabelWide,talentLabelCompact,talentTitleTall,talentTitleWide,talentTextTall,talentTextWide,talentReqTall,talentReqWide,talentActionTall,talentActionWide;
         Texture2D bg,ring,orb,mapDisk,mapBase,gatherPill;
         readonly RealmGatherTapMap<DemoInteractable> gatherMap=new RealmGatherTapMap<DemoInteractable>();
         GUIStyle playSmall,playMicro,playContext,playPreview;
@@ -252,6 +252,8 @@ namespace SealUnity
             hint=new GUIStyle(body){alignment=TextAnchor.MiddleCenter,fontStyle=FontStyle.Bold};
             nav=new GUIStyle(hint){fontSize=13};
             contextStyle=new GUIStyle(hint){fontSize=14,wordWrap=true};chatPreview=new GUIStyle(small){fontSize=13,clipping=TextClipping.Clip};chatText=new GUIStyle(body){fontSize=18,wordWrap=true};
+            dialogueMedalStyle=new GUIStyle(micro){alignment=TextAnchor.MiddleCenter,wordWrap=false,padding=new RectOffset(0,0,0,0)};RealmImperialUiArt.Serif(dialogueMedalStyle);
+            chatArtButton=new GUIStyle(dialogueMedalStyle);
             playSmall=new GUIStyle(small){wordWrap=false};playMicro=new GUIStyle(micro);playContext=new GUIStyle(contextStyle);playPreview=new GUIStyle(chatPreview);
             button=new GUIStyle(GUI.skin.button){fontSize=18,fontStyle=FontStyle.Bold,wordWrap=true,alignment=TextAnchor.MiddleCenter};
             talentLabelTall=new GUIStyle(micro){fontSize=19,wordWrap=true};talentLabelWide=new GUIStyle(micro){fontSize=13,wordWrap=true};talentLabelCompact=new GUIStyle(talentLabelTall){fontSize=18};
@@ -349,7 +351,7 @@ namespace SealUnity
         public static string InteractionTitle(DemoInteraction action,string caption,string resourceName){
             switch(action){
                 case DemoInteraction.Resource:return "Собрать: "+(string.IsNullOrEmpty(resourceName)?"ресурс":resourceName);
-                case DemoInteraction.Guide:case DemoInteraction.Recruit:case DemoInteraction.TownErrand:case DemoInteraction.SenateChoice:return "Диалог";
+                case DemoInteraction.Guide:case DemoInteraction.Recruit:case DemoInteraction.TownErrand:case DemoInteraction.SenateChoice:case DemoInteraction.CitizenTalk:return "Диалог";
                 case DemoInteraction.Craftsman:return "Торговля";
                 case DemoInteraction.Chest:case DemoInteraction.VaultChest:return "Открыть сундук";
                 case DemoInteraction.Corpse:return "Забрать добычу";
@@ -782,29 +784,42 @@ namespace SealUnity
             if(chatExpanded)DrawChatHistory(touch);
             GUI.matrix=old;
         }
+        void DrawDialogueNav(Rect r,HudAction action,bool touch){
+            if(!RealmImperialUiArt.Dialogue(r,dialogueMedalStyle,Scale,chatHidden)){
+                RoundNav(r,12,new Color(.25f,.72f,.81f),action,touch);return;
+            }
+            if(!touch&&GUI.Button(r,GUIContent.none,GUIStyle.none))Dispatch(action);
+        }
+        void ChatArtBtn(Rect r,string label,HudAction action,bool selected,bool touch){
+            RealmImperialUiArt.Plate(r,selected);chatArtButton.fontSize=Mathf.Max(10,(int)Mathf.Min(17,r.height*.38f));
+            var content=new GUIContent(label);
+            while(chatArtButton.fontSize>9&&chatArtButton.CalcSize(content).x>r.width-12)chatArtButton.fontSize--;
+            chatArtButton.normal.textColor=RealmImperialUiArt.Ivory;
+            GUI.Label(r,content,chatArtButton);
+            if(!touch&&GUI.Button(r,GUIContent.none,GUIStyle.none))Dispatch(action);
+        }
         void DrawChat(bool touch){
             if(touch){
-                RoundNav(ChatExpand,12,new Color(.25f,.72f,.81f),chatHidden?HudAction.ChatShow:HudAction.Chat,touch);
+                DrawDialogueNav(ChatExpand,chatHidden?HudAction.ChatShow:HudAction.Chat,touch);
                 if(ChatPreviewVisible){var box=ChatBox;Fill(box,new Color(.025f,.055f,.09f,.48f));var pad=new Rect(box.x+3,box.y+2,box.width-6,box.height-4);GUI.Label(pad,FitLabel(previewMessage,playPreview,pad),playPreview);}
                 return;
             }
-            if(chatHidden){RoundNav(ChatShow,12,new Color(.25f,.72f,.81f),HudAction.ChatShow,touch);return;}
+            if(chatHidden){DrawDialogueNav(ChatShow,HudAction.ChatShow,touch);return;}
             var r=ChatBox;Fill(r,new Color(.025f,.055f,.09f,.75f));
             Fill(new Rect(r.x,r.y,2,r.height),new Color(.36f,.78f,.84f));
             // No separate title consuming a line: the latest text occupies the full box.
             GUI.Label(new Rect(r.x+6,r.y+3,r.width-12,r.height-6),journal.Latest??"Диалоги и события",chatPreview);
-            RoundNav(ChatExpand,14,new Color(.24f,.68f,.81f),HudAction.Chat,touch);
+            DrawDialogueNav(ChatExpand,HudAction.Chat,touch);
             RoundNav(ChatHide,15,new Color(.53f,.45f,.68f),HudAction.ChatHide,touch);
             if(!touch&&GUI.Button(r,GUIContent.none,GUIStyle.none))Dispatch(HudAction.Chat);
         }
         void DrawChatHistory(bool touch){
-            var r=ChatPanel;Fill(new Rect(0,0,W,H),new Color(.015f,.025f,.045f,.55f));Box(r);
+            var r=ChatPanel;Fill(new Rect(0,0,W,H),new Color(.015f,.025f,.045f,.55f));RealmImperialUiArt.Panel(r);
             GUI.Label(new Rect(r.x+12,r.y+8,r.width-175,ChatButtonHeight),"Журнал героя",title);
-            Btn(ChatClose,"Назад",HudAction.Chat,new Color(.66f,.89f,1),touch);
-            Btn(ChatHidePanel,"Скрыть",HudAction.ChatHide,new Color(.68f,.62f,.84f),touch);
+            ChatArtBtn(ChatClose,"Назад",HudAction.Chat,false,touch);
+            ChatArtBtn(ChatHidePanel,"Скрыть",HudAction.ChatHide,false,touch);
             string[] labels={"Диалоги","События","Задание"};
-            for(int i=0;i<3;i++)Btn(ChatTabRect(i),labels[i],(HudAction)((int)HudAction.ChatDialogue+i),
-                i==chatTab?new Color(.37f,.85f,.88f):new Color(.53f,.62f,.76f),touch);
+            for(int i=0;i<3;i++)ChatArtBtn(ChatTabRect(i),labels[i],(HudAction)((int)HudAction.ChatDialogue+i),i==chatTab,touch);
             string message;
             if(chatTab==2)message=Game.QuestText??"Нет активного задания.";
             else{
@@ -821,8 +836,8 @@ namespace SealUnity
             string counter=chatTab==2?"Задание":ChatEntries.Count==0?"0 / 0":(chatIndex+1)+" / "+ChatEntries.Count;
             if(chatPages.Count>1)counter+=" · "+(chatPage+1)+"/"+chatPages.Count;
             GUI.Label(new Rect(r.center.x-72,ChatPrev.y,144,ChatButtonHeight),counter,hint);
-            Btn(ChatPrev,"Раньше",HudAction.ChatOlder,new Color(.58f,.78f,.88f),touch);
-            Btn(ChatNext,"Дальше",HudAction.ChatNewer,new Color(.58f,.78f,.88f),touch);
+            ChatArtBtn(ChatPrev,"Раньше",HudAction.ChatOlder,false,touch);
+            ChatArtBtn(ChatNext,"Дальше",HudAction.ChatNewer,false,touch);
         }
         static readonly Color[] TalentColors={new Color(.86f,.36f,.25f),new Color(.34f,.65f,.85f),new Color(.61f,.41f,.93f),new Color(.33f,.80f,.53f)};
         static readonly string[] TalentArts={"sword","plate","orb","compass"};

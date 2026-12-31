@@ -10,6 +10,10 @@ namespace SealUnity
         public const string Park="Earth PL2 original park ensemble";
         public const string Fountain="Original southern classical fountain";
         public const string UpperGarden="Earth upper garden quiet seating";
+        public const string NorthPlaza="Earth PL1 west seating nook";
+        public static readonly Vector3 NorthPlazaPosition=new Vector3(-36,0,65);
+        public static readonly Vector3 NorthBenchA=new Vector3(0,0,-6),NorthBenchB=new Vector3(0,0,6);
+        public static readonly Vector3 NorthLampA=new Vector3(-3,0,-6),NorthLampB=new Vector3(-3,0,6);
         public static readonly Vector3 UpperGardenPosition=new Vector3(187,0,132);
         public static readonly Vector3 GardenBenchA=new Vector3(5,0,1),GardenBenchB=new Vector3(10,0,1);
         public static readonly Vector3 GardenLampA=new Vector3(2.5f,0,.2f),GardenLampB=new Vector3(12.2f,0,.2f);
@@ -85,6 +89,20 @@ namespace SealUnity
                 garden.SetActive(false);if(Application.isPlaying)UnityEngine.Object.Destroy(garden);else UnityEngine.Object.DestroyImmediate(garden);return false;
             }
             gardenRoot=garden.transform;return true;
+        }
+        // Quiet western side of the northern plaza, clear of the north-south
+        // through road and the three Senate envoys' existing routes. Reuse
+        // the approved park #2 assets and their static collision/LOD cache.
+        public static bool TryBuildNorthPlaza(Transform capital,DemoPalette palette){
+            if(capital.Find(NorthPlaza))return true;
+            var nook=Geometry.Group(NorthPlaza,capital,NorthPlazaPosition);
+            if(!RealmRussianArchitecture.TryBuildUrbanAsset(nook.transform,"North plaza oak bench A","bench",NorthBenchA,-90,palette,BenchCollision,out _)||
+               !RealmRussianArchitecture.TryBuildUrbanAsset(nook.transform,"North plaza oak bench B","bench",NorthBenchB,-90,palette,BenchCollision,out _)||
+               !RealmRussianArchitecture.TryBuildUrbanAsset(nook.transform,"North plaza lamp A","lamp",NorthLampA,0,palette,LampCollision,out _)||
+               !RealmRussianArchitecture.TryBuildUrbanAsset(nook.transform,"North plaza lamp B","lamp",NorthLampB,0,palette,LampCollision,out _)){
+                nook.SetActive(false);if(Application.isPlaying)UnityEngine.Object.Destroy(nook);else UnityEngine.Object.DestroyImmediate(nook);return false;
+            }
+            return true;
         }
         public static bool TryBuildSouthPark(Transform capital,DemoPalette palette){
             var park=Geometry.Group(Park,capital,FountainPosition);
