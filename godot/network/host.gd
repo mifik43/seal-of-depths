@@ -19,8 +19,12 @@ var store:ExpeditionAccountStore
 var account_sessions:Dictionary={}
 var registration_clock:int=-60000
 var public_mode:bool=false
+var chat_enabled:bool=false
 var heartbeat_path:String=""
 var heartbeat_at:int=-60000
+var feedback:ExpeditionFeedbackOutbox
+var chat:=ExpeditionChatHub.new()
+var feedback_clock:int=-60000
 const HEARTBEAT_INTERVAL_MS:=5000
 const PUBLIC_ACTION_INTERVAL_MS:=200
 
@@ -89,6 +93,8 @@ func _ready()->void:
 		get_tree().quit(1)
 		return
 	public_mode=mode=="1"
+	chat_enabled=public_mode and OS.get_environment("SEAL_CHAT_ENABLED") in ["","1"]
+	feedback=ExpeditionFeedbackOutbox.new(OS.get_environment("SEAL_FEEDBACK_OUTBOX") if public_mode else "")
 	heartbeat_path=OS.get_environment("SEAL_HEARTBEAT_PATH")
 	if port<1024 or port>65535 or listener.listen(port,"127.0.0.1")!=OK:
 		printerr("NETWORK LAB: failed to listen on local port")
@@ -133,7 +139,18 @@ func send_packet(p:WebSocketPeer,payload:Dictionary)->void:
 	if p.get_ready_state()==WebSocketPeer.STATE_OPEN:
 		p.send_text(JSON.stringify(payload))
 
+func broadcast_chat_roster()->void:
+	if not chat_enabled:return
+	for account in chat.members:
+		var peer_id:int=chat.members[account].player
+		if peers.has(peer_id):send_packet(peers[peer_id].peer,chat.roster(account))
+
 func remove_peer(id:int)->void:
+	if roam.has(id) and peers.has(id):
+		var account:String=peers[id].account
+		if chat.members.has(account):
+			chat.leave(account)
+			broadcast_chat_roster()
 	roam.erase(id)
 	if not peers.has(id):
 		return
@@ -156,7 +173,7 @@ func remove_peer(id:int)->void:
 func packet(id:int,raw:PackedByteArray)->void:
 	var session:Dictionary=peers[id]
 	var p:WebSocketPeer=session.peer
-	if raw.size()>512:
+	if raw.size()>ExpeditionFeedbackOutbox.MAX_PACKET:
 		p.close(1009,"Packet too large")
 		return
 	var parsed:Variant=JSON.parse_string(raw.get_string_from_utf8())
@@ -164,6 +181,48 @@ func packet(id:int,raw:PackedByteArray)->void:
 		p.close(1008,"Invalid JSON")
 		return
 	var msg:Dictionary=parsed
+	if raw.size()>512 and msg.get("type")!="developer_feedback" and not (msg.get("type")=="chat_send" and raw.size()<=ExpeditionChatHub.MAX_PACKET):
+		p.close(1009,"Packet too large")
+		return
+	if msg.get("type")=="developer_feedback":
+		if session.account=="":
+			send_packet(p,feedback.receipt(msg,"auth_required"))
+		elif not feedback.valid_message(msg):
+			send_packet(p,feedback.receipt(msg,"invalid"))
+		elif Time.get_ticks_msec()-feedback_clock<500:
+			send_packet(p,feedback.receipt(msg,"busy"))
+		else:
+			feedback_clock=Time.get_ticks_msec()
+			send_packet(p,feedback.submit(session.account,msg,int(Time.get_unix_time_from_system())))
+		return
+	if msg.get("type") in ["chat_hello","chat_send","chat_block","chat_report","chat_roster_request"]:
+		if not chat_enabled or session.account=="" or not roam.has(id):
+			send_packet(p,{"type":"chat_control","status":"auth_required"})
+			return
+		var now:=Time.get_ticks_msec()
+		if msg.type=="chat_hello":
+			if msg.size()==1 and chat.control(session.account,now):
+				chat.join(session.account,id,roam[id].name)
+				broadcast_chat_roster()
+			return
+		if not chat.members.has(session.account):
+			send_packet(p,{"type":"chat_control","status":"auth_required"})
+			return
+		match msg.type:
+			"chat_send":
+				var result:Dictionary=chat.send_message(session.account,msg,now)
+				for output in result.outputs:
+					var recipient:int=chat.members[output.account].player
+					if peers.has(recipient):send_packet(peers[recipient].peer,output.payload)
+				send_packet(p,result.ack)
+			"chat_block":
+				send_packet(p,chat.change_block(session.account,msg,now))
+				send_packet(p,chat.roster(session.account))
+			"chat_report":
+				send_packet(p,chat.report(session.account,msg,now,int(Time.get_unix_time_from_system()),feedback))
+			"chat_roster_request":
+				if msg.size()==1 and chat.control(session.account,now):send_packet(p,chat.roster(session.account))
+		return
 	if roam.has(id):
 		if msg.get("type")!="roam_position" or msg.get("world")!=RoamRules.WORLD or not RoamRules.valid_state(msg):
 			p.close(1008,"Invalid presence input")
@@ -179,7 +238,7 @@ func packet(id:int,raw:PackedByteArray)->void:
 			send_packet(p,{"type":"notice","text":"Комната друзей уже заполнена."})
 			return
 		roam[id]={"name":msg.name,"origin":int(msg.origin),"class":int(msg["class"]),"state":RoamRules.state(msg),"last":Time.get_ticks_msec()}
-		send_packet(p,{"type":"roam_welcome","world":RoamRules.WORLD,"version":ExpeditionNetworkRules.VERSION,"id":id})
+		send_packet(p,{"type":"roam_welcome","world":RoamRules.WORLD,"version":ExpeditionNetworkRules.VERSION,"id":id,"chat_version":1 if chat_enabled else 0})
 		return
 	if session.room=="":
 		if account_request(id,msg):
@@ -284,6 +343,7 @@ func _process(delta:float)->void:
 		get_tree().quit(1)
 		return
 	var now:=Time.get_ticks_msec()
+	chat.prune(now)
 	_heartbeat(now)
 	while listener.is_connection_available():
 		var stream:=listener.take_connection()

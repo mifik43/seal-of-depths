@@ -1,0 +1,36 @@
+# Optional overlay. No new ports, no SMTP credentials in game container.
+name: seal-depths
+services:
+  game:
+    environment:
+      SEAL_FEEDBACK_OUTBOX: /feedback
+    volumes:
+      - feedback:/feedback
+  feedback:
+    build:
+      context: ../..
+      dockerfile: deploy/server/Dockerfile.feedback
+    image: seal-depths/feedback:local
+    user: "10001:10001"
+    env_file:
+      - ./.env.feedback.local
+    environment:
+      SEAL_FEEDBACK_OUTBOX: /feedback
+    volumes:
+      - feedback:/feedback
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    init: true
+    restart: unless-stopped
+    mem_limit: 96m
+    cpus: 0.25
+    pids_limit: 32
+    logging:
+      driver: json-file
+      options:
+        max-size: "2m"
+        max-file: "2"
+volumes:
+  feedback:
