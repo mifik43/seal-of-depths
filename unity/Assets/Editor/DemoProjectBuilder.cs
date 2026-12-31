@@ -36,6 +36,7 @@ namespace SealUnity.Editor
             // Complete the refresh before assigning any material references.
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
             PrepareHuntArtImport();
+            PrepareImperialUiImports();
             BuildPalette();
             BuildVolume();
             // Idempotent: opening an existing demo never overwrites user scene edits.
@@ -129,6 +130,48 @@ namespace SealUnity.Editor
                 }
             }
         }
+        // Preserve the artist's original UI pixels: 192px icons must not
+        // be rescaled to a power of two by the Android texture importer.
+        // Match the explicit exact-size import used for the hunt illustration.
+        internal static void PrepareImperialUiImports()
+        {
+            const string assetRoot="Assets/Resources/ImperialUI/";
+            var names=new[]{"panel","button","button_primary","backdrop","dialogue_medallion"};
+            for(int i=0;i<names.Length+RealmImperialUiArt.IconNames.Length;i++){
+                string name=i<names.Length?names[i]:"icon_"+RealmImperialUiArt.IconNames[i-names.Length];
+                int size=i>=names.Length?192:(name=="button"||name=="button_primary"?256:512);
+                string path=assetRoot+name+".png",resource="ImperialUI/"+name;
+                if(!File.Exists(path))throw new FileNotFoundException("Missing original Imperial UI texture",path);
+                var importer=AssetImporter.GetAtPath(path) as TextureImporter;
+                if(importer==null)throw new InvalidOperationException("Missing Imperial UI TextureImporter: "+path);
+                RealmImperialUiImporter.ConfigureTexture(importer);
+                var android=importer.GetPlatformTextureSettings("Android");
+                AssetDatabase.WriteImportSettingsIfDirty(path);
+                AssetDatabase.ImportAsset(path,ImportAssetOptions.ForceUpdate|ImportAssetOptions.ForceSynchronousImport|ImportAssetOptions.ForceUncompressedImport);
+                var asset=AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+                var loaded=Resources.Load<Texture2D>(resource);
+                if(!asset||!loaded||asset.width!=size||asset.height!=size||loaded.width!=size||loaded.height!=size){
+                    string Describe(Texture2D t)=>t?t.width+"×"+t.height+"/"+t.format:"null";
+                    throw new InvalidOperationException("Original Imperial UI texture failed exact-size import: "+path+" expected "+size+"×"+size+
+                        " · AssetDatabase="+Describe(asset)+" · Resources="+Describe(loaded)+" · target="+EditorUserBuildSettings.activeBuildTarget+
+                        " · NPOT="+importer.npotScale+" · Android="+android.maxTextureSize+"/"+android.format);
+                }
+            }
+            const string fontPath=assetRoot+"title-serif.ttf";
+            if(!File.Exists(fontPath))throw new FileNotFoundException("Missing original Imperial UI font",fontPath);
+            var fontImporter=AssetImporter.GetAtPath(fontPath) as TrueTypeFontImporter;
+            if(fontImporter==null)throw new InvalidOperationException("Missing Imperial UI TrueTypeFontImporter: "+fontPath);
+            fontImporter.fontTextureCase=FontTextureCase.Dynamic;
+            fontImporter.includeFontData=true;
+            AssetDatabase.WriteImportSettingsIfDirty(fontPath);
+            AssetDatabase.ImportAsset(fontPath,ImportAssetOptions.ForceUpdate|ImportAssetOptions.ForceSynchronousImport);
+            var font=AssetDatabase.LoadAssetAtPath<Font>(fontPath);
+            var resourceFont=Resources.Load<Font>("ImperialUI/title-serif");
+            if(!font||!resourceFont||!font.dynamic||!resourceFont.dynamic)
+                throw new InvalidOperationException("Original Imperial UI embedded dynamic serif failed import: "+fontPath);
+            Debug.Log("Native Imperial UI import verified: fourteen original exact-size textures and embedded dynamic serif.");
+        }
+
         // The original illustration is NPOT (640×420) and lives outside the
         // generated Resources/Textures folder. Its GUID-only meta otherwise
         // leaves type, rescaling and platform compression up to import defaults.
