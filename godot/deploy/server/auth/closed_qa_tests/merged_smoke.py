@@ -2,6 +2,7 @@
 """Synthetic Google/Yandex + email identity service and actual game TLS WSS."""
 import asyncio, hashlib, json, os, secrets, socket, ssl, subprocess, sys, tempfile, threading, time, urllib.request, urllib.error
 from pathlib import Path
+from contextlib import ExitStack
 from websockets.sync.client import connect
 from websockets.exceptions import ConnectionClosed, InvalidMessage
 sys.path.insert(0,str(Path(sys.argv[1]).resolve()/"deploy/server/auth"))
@@ -222,10 +223,10 @@ with patch("provider_auth.fixed_https_json",side_effect=AssertionError("real pro
     try:
         # Exact default off: no sky env, same identity backend, old clients work.
         start(False)
-        with connect_ws() as a,connect_ws() as b:
-            pa=legacy_login(a);check(pa['account_id']==legacy_id and pa['slots']==[None]*4,'default-off legacy invitation profile unchanged')
+        with ExitStack() as stack:
+            a=stack.enter_context(connect_ws());pa=legacy_login(a);check(pa['account_id']==legacy_id and pa['slots']==[None]*4,'default-off legacy invitation profile unchanged')
             aslots=make_hero(a,'Merged Legacy')
-            pb=token_login(b,email_token);check(pb['account_id']==ed['account_id'] and pb['slots']==[None]*4,'default-off email login_session profile')
+            b=stack.enter_context(connect_ws());pb=token_login(b,email_token);check(pb['account_id']==ed['account_id'] and pb['slots']==[None]*4,'default-off email login_session profile')
             bslots=make_hero(b,'Merged Email')
             send(a,join(OLD,old));aw=recv(a,'roam_welcome',10)
             send(b,join(OLD,old,True));bw=recv(b,'roam_welcome',10)
@@ -241,10 +242,10 @@ with patch("provider_auth.fixed_https_json",side_effect=AssertionError("real pro
         stop()
         # Explicit opt-in enabled, same accounts/SQLite and same tokens.
         start(True)
-        with connect_ws() as a,connect_ws() as b,connect_ws() as c:
-            pa=legacy_login(a);check(pa['slots']==aslots and pa['account_id']==legacy_id,'legacy slot survives exact server restart')
-            pb=token_login(b,email_token);check(pb['slots']==bslots and pb['account_id']==ed['account_id'],'email slots persist exact restart')
-            pc=token_login(c,provider_token);check(pc['account_id']==pd['account_id'] and pc['slots']==[None]*4,'provider profile survives restart')
+        with ExitStack() as stack:
+            a=stack.enter_context(connect_ws());pa=legacy_login(a);check(pa['slots']==aslots and pa['account_id']==legacy_id,'legacy slot survives exact server restart')
+            b=stack.enter_context(connect_ws());pb=token_login(b,email_token);check(pb['slots']==bslots and pb['account_id']==ed['account_id'],'email slots persist exact restart')
+            c=stack.enter_context(connect_ws());pc=token_login(c,provider_token);check(pc['account_id']==pd['account_id'] and pc['slots']==[None]*4,'provider profile survives restart')
             cslots=make_hero(c,'Merged Provider')
             send(a,join(OLD,old));aw=recv(a,'roam_welcome',10)
             send(b,join(OLD,old,True));bw=recv(b,'roam_welcome',10)

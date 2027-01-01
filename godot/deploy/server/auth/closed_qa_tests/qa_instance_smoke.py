@@ -2,6 +2,7 @@
 """Four independent synthetic e-mail registrations and actual game TLS WSS."""
 import asyncio, hashlib, json, os, secrets, socket, ssl, subprocess, sys, tempfile, threading, time, urllib.request, urllib.error
 from pathlib import Path
+from contextlib import ExitStack
 from websockets.sync.client import connect
 from websockets.exceptions import ConnectionClosed, InvalidMessage
 sys.path.insert(0,str(Path(sys.argv[1]).resolve()/"deploy/server/auth"))
@@ -195,11 +196,13 @@ with tempfile.TemporaryDirectory(prefix='qa-fence-fixture-') as name:
             check(True,'actual QA WSS denies wrong instance before any token')
             assert json.loads((root/'game/accounts.json').read_text())['accounts']=={}
             check(True,'failed QA pre-auth attempts allocate no game accounts')
-            with link() as a,link() as b:
-                for ws,token in zip((a,b),tokens):
-                    h=hello(ws,instance);assert h==dict(type='qa_hello',version=6,**meta)
-                    send(ws,{'type':'login_session','version':6,'token':token})
-                pa=recv(a,'profile',10);pb=recv(b,'profile',10);assert pa['account_id']!=pb['account_id'] and pa['slots']==pb['slots']==[None]*4
+            with ExitStack() as stack:
+                # Authenticate each socket immediately before dialing the next.
+                a=stack.enter_context(link());assert hello(a,instance)==dict(type='qa_hello',version=6,**meta)
+                send(a,{'type':'login_session','version':6,'token':tokens[0]});pa=recv(a,'profile',10)
+                b=stack.enter_context(link());assert hello(b,instance)==dict(type='qa_hello',version=6,**meta)
+                send(b,{'type':'login_session','version':6,'token':tokens[1]});pb=recv(b,'profile',10)
+                assert pa['account_id']!=pb['account_id'] and pa['slots']==pb['slots']==[None]*4
                 check(True,'same exact HTTP/WSS QA instance; two separate verified profiles after hello')
                 aw=join(a,'QA A',4000,0);bw=join(b,'QA B',4001,1);ids=[aw['id'],bw['id']]
                 for ws in (a,b):roster(ws,ids)
