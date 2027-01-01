@@ -1,0 +1,27 @@
+# Insert into the existing authorized TLS site route, before final 404.
+# Not a standalone Caddyfile. Do not add a public /internal route.
+# SEAL_AUTH_PROXY_SECRET is read from private owner-controlled file by
+# the existing relay startup wrapper and must be distinct from game internal secret.
+@seal_auth {
+    method POST
+    path /auth/v1/email/start /auth/v1/email/verify /auth/v1/logout
+}
+handle @seal_auth {
+    request_body {
+        max_size 4KB
+    }
+    uri strip_prefix /auth
+    reverse_proxy 127.0.0.1:19091 {
+        header_up -X-Seal-Internal
+        header_up X-Seal-Proxy {$SEAL_AUTH_PROXY_SECRET}
+        # Use the immediate connection identity; overwrite all incoming values.
+        # If the outer Caddy terminates public TLS, use its separately configured
+        # explicit trusted reverse proxy policy or keep relay-IP rate bucket.
+        header_up X-Seal-Source-IP {http.request.remote.host}
+        transport http {
+            dial_timeout 3s
+            response_header_timeout 15s
+        }
+    }
+}
+respond /auth/* 404

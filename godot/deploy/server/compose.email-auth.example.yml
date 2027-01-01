@@ -1,0 +1,53 @@
+# OPTIONAL review-only overlay for compose.backend.yml. Disabled without this file.
+# No exposed or published ports; both sockets are 127.0.0.1 in game namespace.
+# THIS FILE IS NOT production's exact compose: verify actual Caddy relay and bind mounts before use.
+services:
+  game:
+    environment:
+      SEAL_EMAIL_AUTH_ENABLED: "1"
+      SEAL_EMAIL_AUTH_INTERNAL_PORT: "19092"
+      SEAL_AUTH_INTERNAL_SECRET_FILE: /run/secrets/seal_auth_internal
+    volumes:
+      - ${SEAL_AUTH_INTERNAL_FILE:?Private UID10001 0600 hex file required}:/run/secrets/seal_auth_internal:ro
+  identity:
+    build:
+      context: ../..
+      dockerfile: deploy/server/Dockerfile.email-auth
+    image: seal-depths/email-auth:local
+    user: "10001:10001"
+    network_mode: service:game
+    depends_on:
+      game:
+        condition: service_healthy
+        restart: true
+    environment:
+      SEAL_EMAIL_AUTH_ENABLED: "1"
+      SEAL_AUTH_PUBLIC_PORT: "19091"
+      SEAL_EMAIL_AUTH_INTERNAL_PORT: "19092"
+      SEAL_AUTH_DB: /identity/identity.sqlite
+      SEAL_AUTH_INTERNAL_SECRET_FILE: /run/secrets/seal_auth_internal
+      SEAL_AUTH_PROXY_SECRET_FILE: /run/secrets/seal_auth_proxy
+      SEAL_AUTH_HMAC_SECRET_FILE: /run/secrets/seal_auth_hmac
+      SEAL_SMTP_HOST: ${SEAL_SMTP_HOST:?Configure approved TLS SMTP provider}
+      SEAL_SMTP_FROM: ${SEAL_SMTP_FROM:?Confirmed sender address required}
+      SEAL_SMTP_PASSWORD_FILE: /run/secrets/seal_auth_smtp
+    volumes:
+      - ${SEAL_AUTH_IDENTITY_DIR:?Private UID10001 0700 directory required}:/identity
+      - ${SEAL_AUTH_INTERNAL_FILE:?}:/run/secrets/seal_auth_internal:ro
+      - ${SEAL_AUTH_PROXY_FILE:?}:/run/secrets/seal_auth_proxy:ro
+      - ${SEAL_AUTH_HMAC_FILE:?}:/run/secrets/seal_auth_hmac:ro
+      - ${SEAL_AUTH_SMTP_PASSWORD_FILE:?}:/run/secrets/seal_auth_smtp:ro
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    init: true
+    restart: unless-stopped
+    mem_limit: 96m
+    cpus: 0.5
+    pids_limit: 48
+    logging:
+      driver: json-file
+      options:
+        max-size: "2m"
+        max-file: "2"

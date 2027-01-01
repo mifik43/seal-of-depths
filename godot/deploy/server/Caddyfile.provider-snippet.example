@@ -1,0 +1,43 @@
+# Review-only fragment inside authorized existing TLS host and route.
+# No public /internal route. Do NOT activate before provider integration review.
+# Exact Yandex browser callback must be handled before a generic Origin reject
+# which would reject the legitimate OAuth redirect Origin.
+@provider_callback {
+    method GET
+    path /auth/v1/provider/yandex/callback
+}
+handle @provider_callback {
+    # Also apply callback path log_skip at EVERY outer TLS proxy.
+    log_skip
+    # Never enable access logs including callback query/state/code.
+    uri strip_prefix /auth
+    reverse_proxy 127.0.0.1:19091 {
+        header_up -X-Seal-Internal
+        header_up X-Seal-Proxy {$SEAL_AUTH_PROXY_SECRET}
+        header_up X-Seal-Source-IP {http.request.remote.host}
+        transport http {
+            dial_timeout 3s
+            response_header_timeout 15s
+        }
+    }
+}
+@provider_exact {
+    method POST
+    path /auth/v1/provider/google/start /auth/v1/provider/google/finish /auth/v1/provider/yandex/start /auth/v1/provider/yandex/finish
+}
+handle @provider_exact {
+    request_body {
+        max_size 12KB
+    }
+    uri strip_prefix /auth
+    reverse_proxy 127.0.0.1:19091 {
+        header_up -X-Seal-Internal
+        header_up X-Seal-Proxy {$SEAL_AUTH_PROXY_SECRET}
+        header_up X-Seal-Source-IP {http.request.remote.host}
+        transport http {
+            dial_timeout 3s
+            response_header_timeout 15s
+        }
+    }
+}
+respond /auth/v1/provider/* 404

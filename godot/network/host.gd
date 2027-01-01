@@ -8,6 +8,9 @@ var rooms:Dictionary={}
 var parties:Dictionary={}
 var exchanges:Dictionary={}
 const RoamRules=preload("res://network/roam_rules.gd")
+const SkyPresence=preload("res://network/sky_presence_rules.gd")
+var sky_presence_enabled:bool=false
+var closed_presence_enabled:bool=false
 var roam:Dictionary={} # no persistent state; never joined to arena rooms
 var serial:int=0
 var accumulator:float=0
@@ -17,6 +20,12 @@ const TICK:=0.05
 var port:int=9080
 var store:ExpeditionAccountStore
 var account_sessions:Dictionary={}
+var email_auth:=ExpeditionEmailAuth.new()
+const RECHECK_MS:=30000
+const AUTH_ATTEMPT_MS:=1000
+const AUTH_GLOBAL_PER_SECOND:=8
+var auth_window:int=-60000
+var auth_hits:int=0
 var registration_clock:int=-60000
 var public_mode:bool=false
 var chat_enabled:bool=false
@@ -45,15 +54,100 @@ func persist_room(room:String)->bool:
 	return true
 
 func profile(session:Dictionary,key:String="")->void:
-	var data:Dictionary={"type":"profile","slots":store.profile(session.account)}
+	var data:Dictionary={"type":"profile","slots":store.profile(session.account),"account_id":session.account}
 	if key!="":
 		data.key=key
 	send_packet(session.peer,data)
+
+func auth_notice(p:WebSocketPeer)->void:
+	send_packet(p,{"type":"notice","text":"Вход недоступен. Проверь код или сеанс и повтори позже."})
+
+func permit_auth(session:Dictionary)->bool:
+	var now:=Time.get_ticks_msec()
+	if now-int(session.last_auth)<AUTH_ATTEMPT_MS:
+		return false
+	if now-auth_window>=1000:
+		auth_window=now
+		auth_hits=0
+	if auth_hits>=AUTH_GLOBAL_PER_SECOND:
+		return false
+	session.last_auth=now
+	auth_hits+=1
+	return true
+
+func start_email(id:int,msg:Dictionary)->bool:
+	var session:Dictionary=peers[id]
+	var p:WebSocketPeer=session.peer
+	if session.account!="" or msg.get("version")!=ExpeditionNetworkRules.VERSION or msg.size()!=3 or not ExpeditionAccountStore.valid_key(msg.get("token")):
+		p.close(1008,"Invalid account request")
+		return true
+	if not email_auth.enabled or not permit_auth(session) or not email_auth.begin(id,"login",{"token":msg.token}):
+		auth_notice(p)
+		return true
+	session.auth_token=msg.token
+	return true
+
+func link_email(id:int,msg:Dictionary)->bool:
+	var session:Dictionary=peers[id]
+	var p:WebSocketPeer=session.peer
+	# A currently authenticated invite (not an email token or an arbitrary ID) is mandatory.
+	if session.account=="" or session.auth_origin!="legacy" or msg.get("version")!=ExpeditionNetworkRules.VERSION or msg.size()!=4 or typeof(msg.get("challenge"))!=TYPE_STRING or typeof(msg.get("code"))!=TYPE_STRING or msg.challenge.length()!=32 or msg.code.length()!=8:
+		send_packet(p,{"type":"email_link","status":"unavailable"})
+		return true
+	for c in msg.challenge:
+		if not c in "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-":
+			send_packet(p,{"type":"email_link","status":"unavailable"})
+			return true
+	for c in msg.code:
+		if not c in "0123456789":
+			send_packet(p,{"type":"email_link","status":"unavailable"})
+			return true
+	if not email_auth.enabled or not permit_auth(session) or not email_auth.begin(id,"link",{"challenge":msg.challenge,"code":msg.code,"account_id":session.account}):
+		send_packet(p,{"type":"email_link","status":"unavailable"})
+	return true
+
+func email_result(id:int,operation:String,status:int,data:Dictionary)->void:
+	if not peers.has(id):return
+	var session:Dictionary=peers[id]
+	var p:WebSocketPeer=session.peer
+	if p.get_ready_state()!=WebSocketPeer.STATE_OPEN:return
+	var account:Variant=data.get("account_id")
+	var kind:Variant=data.get("account_kind")
+	var verified:bool=status==200 and data.get("status")=="verified" and ExpeditionAccountStore.valid_key(account) and kind in ["legacy","email","provider"]
+	if operation=="revalidate":
+		if not verified or account!=session.account or kind!=session.identity_kind:
+			p.close(1008,"Account session expired")
+		else:
+			session.auth_checked=Time.get_ticks_msec()
+		return
+	if operation=="link":
+		if verified and kind=="legacy" and account==session.account and session.auth_origin=="legacy" and ExpeditionAccountStore.valid_key(data.get("token")):
+			send_packet(p,{"type":"email_link","status":"verified","token":data.token})
+		else:
+			send_packet(p,{"type":"email_link","status":"unavailable"})
+		return
+	if operation!="login" or session.account!="":
+		return
+	if not verified or account_sessions.has(account) or not store.accept_identity(account,kind):
+		session.auth_token=""
+		auth_notice(p)
+		return
+	session.account=account
+	session.auth_origin="email"
+	session.identity_kind=kind
+	session.auth_checked=Time.get_ticks_msec()
+	session.joined_at=Time.get_ticks_msec()
+	account_sessions[account]=id
+	profile(session)
 
 func account_request(id:int,msg:Dictionary)->bool:
 	var session:Dictionary=peers[id]
 	var p:WebSocketPeer=session.peer
 	match msg.get("type"):
+		"login_session":
+			return start_email(id,msg)
+		"link_email":
+			return link_email(id,msg)
 		"register","login":
 			if session.account!="" or msg.get("version")!=ExpeditionNetworkRules.VERSION:
 				p.close(1008,"Invalid account request")
@@ -74,6 +168,7 @@ func account_request(id:int,msg:Dictionary)->bool:
 				send_packet(p,{"type":"notice","text":"Вход недоступен: проверь ключ, заверши другой сеанс или повтори позже."})
 				return true
 			session.account=digest
+			session.auth_origin="legacy"
 			session.joined_at=Time.get_ticks_msec()
 			account_sessions[digest]=id
 			profile(session,key if msg.type=="register" else "")
@@ -93,6 +188,14 @@ func _ready()->void:
 		get_tree().quit(1)
 		return
 	public_mode=mode=="1"
+	sky_presence_enabled=SkyPresence.enabled_from(OS.get_environment("SEAL_SKY_PRESENCE_REVISION"))
+	closed_presence_enabled=SkyPresence.closed_from(OS.get_environment("SEAL_CLOSED_PRESENCE_REVISION"))
+	add_child(email_auth)
+	if not email_auth.configure():
+		printerr("NETWORK LAB: invalid private email auth configuration")
+		get_tree().quit(1)
+		return
+	email_auth.completed.connect(email_result)
 	chat_enabled=public_mode and OS.get_environment("SEAL_CHAT_ENABLED") in ["","1"]
 	feedback=ExpeditionFeedbackOutbox.new(OS.get_environment("SEAL_FEEDBACK_OUTBOX") if public_mode else "")
 	heartbeat_path=OS.get_environment("SEAL_HEARTBEAT_PATH")
@@ -119,7 +222,7 @@ func _ready()->void:
 		get_tree().quit(1)
 		return
 	if public_mode:
-		print("NETWORK LAB: invite-only login; guest and public registration disabled")
+		print("NETWORK LAB: guest and legacy public registration disabled; verified email login ", "enabled" if email_auth.enabled else "disabled")
 	_heartbeat(Time.get_ticks_msec())
 	print("NETWORK LAB: listening on ws://127.0.0.1:",port)
 
@@ -146,6 +249,7 @@ func broadcast_chat_roster()->void:
 		if peers.has(peer_id):send_packet(peers[peer_id].peer,chat.roster(account))
 
 func remove_peer(id:int)->void:
+	email_auth.cancel(id)
 	if roam.has(id) and peers.has(id):
 		var account:String=peers[id].account
 		if chat.members.has(account):
@@ -181,6 +285,8 @@ func packet(id:int,raw:PackedByteArray)->void:
 		p.close(1008,"Invalid JSON")
 		return
 	var msg:Dictionary=parsed
+	if email_auth.pending.has(id) and session.account=="":
+		return
 	if raw.size()>512 and msg.get("type")!="developer_feedback" and not (msg.get("type")=="chat_send" and raw.size()<=ExpeditionChatHub.MAX_PACKET):
 		p.close(1009,"Packet too large")
 		return
@@ -224,21 +330,44 @@ func packet(id:int,raw:PackedByteArray)->void:
 				if msg.size()==1 and chat.control(session.account,now):send_packet(p,chat.roster(session.account))
 		return
 	if roam.has(id):
-		if msg.get("type")!="roam_position" or msg.get("world")!=RoamRules.WORLD or not RoamRules.valid_state(msg):
+		var member:Dictionary=roam[id]
+		var current_scope:String=member.get("scope",RoamRules.WORLD)
+		if msg.get("type")=="roam_switch":
+			if session.account=="" or session.room!="" or not SkyPresence.valid_switch(member,msg,sky_presence_enabled,closed_presence_enabled):
+				p.close(1008,"Invalid presence switch")
+				return
+			var target_scope:String=msg.world
+			var transition:int=int(msg.transition)
+			if SkyPresence.count_scope(roam,target_scope)>=SkyPresence.capacity(target_scope):
+				send_packet(p,SkyPresence.switch_result(member,target_scope,transition,id,false))
+				return
+			# One authenticated member, atomically moved between visual scopes.
+			# Account/chat/arena/persistent state is never changed.
+			member.scope=target_scope
+			member.state=RoamRules.state(msg)
+			member.last=Time.get_ticks_msec()
+			member.transition=transition
+			send_packet(p,SkyPresence.switch_result(member,target_scope,transition,id,true))
+			return
+		if not SkyPresence.valid_position(current_scope,msg,sky_presence_enabled,closed_presence_enabled):
 			p.close(1008,"Invalid presence input")
 			return
-		roam[id].state=RoamRules.state(msg)
-		roam[id].last=Time.get_ticks_msec()
+		member.state=RoamRules.state(msg)
+		member.last=Time.get_ticks_msec()
 		return
 	if msg.get("type")=="join_roam":
-		if session.account=="" or session.room!="" or not RoamRules.valid_join(msg):
+		var scope:String=SkyPresence.join_scope(msg,sky_presence_enabled,closed_presence_enabled)
+		if session.account=="" or session.room!="" or scope=="":
 			p.close(1008,"Invalid presence join")
 			return
-		if roam.size()>=ExpeditionNetworkRules.MAX_ROOM:
-			send_packet(p,{"type":"notice","text":"Комната друзей уже заполнена."})
+		if SkyPresence.count_scope(roam,scope)>=SkyPresence.capacity(scope):
+			var notice:Dictionary={"type":"notice","text":"Комната друзей уже заполнена."}
+			if SkyPresence.closed_scope(scope):notice.reason="room_full"
+			send_packet(p,notice)
 			return
-		roam[id]={"name":msg.name,"origin":int(msg.origin),"class":int(msg["class"]),"state":RoamRules.state(msg),"last":Time.get_ticks_msec()}
-		send_packet(p,{"type":"roam_welcome","world":RoamRules.WORLD,"version":ExpeditionNetworkRules.VERSION,"id":id,"chat_version":1 if chat_enabled else 0})
+		var capable:bool=SkyPresence.capability(msg,sky_presence_enabled,closed_presence_enabled)
+		roam[id]={"name":msg.name,"origin":int(msg.origin),"class":int(msg["class"]),"state":RoamRules.state(msg),"last":Time.get_ticks_msec(),"scope":scope,"sky_capable":capable,"transition":0}
+		send_packet(p,SkyPresence.welcome(scope,id,chat_enabled,msg.has("sky_revision"),capable,sky_presence_enabled))
 		return
 	if session.room=="":
 		if account_request(id,msg):
@@ -356,7 +485,7 @@ func _process(delta:float)->void:
 		ws.max_queued_packets=24
 		if ws.accept_stream(stream)==OK:
 			serial+=1
-			peers[serial]={"peer":ws,"room":"","name":"","slot":-1,"pos":Vector2.ZERO,"axis":Vector2.ZERO,"joined_at":now,"last_input":now,"rate_time":now,"rate":0,"last_action":-60000,"account":"","character":-1,"stamina":100.0,"run":false,"exhausted":false,"running":false}
+			peers[serial]={"peer":ws,"room":"","name":"","slot":-1,"pos":Vector2.ZERO,"axis":Vector2.ZERO,"joined_at":now,"last_input":now,"rate_time":now,"rate":0,"last_action":-60000,"last_auth":-60000,"auth_token":"","auth_origin":"","identity_kind":"","auth_checked":now,"account":"","character":-1,"stamina":100.0,"run":false,"exhausted":false,"running":false}
 	for id in peers.keys():
 		var session:Dictionary=peers[id]
 		var ws:WebSocketPeer=session.peer
@@ -366,6 +495,13 @@ func _process(delta:float)->void:
 			continue
 		if ws.get_ready_state()!=WebSocketPeer.STATE_OPEN:
 			continue
+		if session.auth_origin=="email" and now-int(session.auth_checked)>=RECHECK_MS:
+			# Revocation/logout closes an active email session on bounded recheck.
+			if now-int(session.auth_checked)>RECHECK_MS+10000:
+				ws.close(1008,"Account session expired")
+				continue
+			if not email_auth.pending.has(id):
+				email_auth.begin(id,"revalidate",{"token":session.auth_token})
 		if now-int(session.rate_time)>=1000:
 			session.rate_time=now
 			session.rate=0
@@ -399,14 +535,15 @@ func _process(delta:float)->void:
 		if snapshot_clock>=0.1:
 			snapshot_clock=0
 			if not roam.is_empty():
-				var presence_rows:Array=[]
-				for member in roam:
-					var item:Dictionary=roam[member]
-					var row:Dictionary=item.state.duplicate()
-					row.merge({"id":member,"name":item.name,"origin":item.origin,"class":item["class"]})
-					presence_rows.append(row)
-				for member in roam:
-					send_packet(peers[member].peer,{"type":"roam_snapshot","world":RoamRules.WORLD,"players":presence_rows})
+				# Separate rows and recipients per geometry revision. No Sky row
+				# can be delivered to an old connection, even if areas overlap.
+				for scope in [RoamRules.WORLD,SkyPresence.WORLD,SkyPresence.CLOSED_EARTH,SkyPresence.CLOSED_SKY]:
+					if not SkyPresence.usable(scope,sky_presence_enabled,closed_presence_enabled):continue
+					var presence_rows:Array=SkyPresence.rows_for(roam,scope,sky_presence_enabled,closed_presence_enabled)
+					var packet:Dictionary=SkyPresence.snapshot(scope,presence_rows)
+					for member in roam:
+						if roam[member].get("scope",RoamRules.WORLD)==scope and peers.has(member):
+							send_packet(peers[member].peer,packet)
 			for room in rooms:
 				var party:ExpeditionParty=parties[room]
 				var positions:Dictionary={}

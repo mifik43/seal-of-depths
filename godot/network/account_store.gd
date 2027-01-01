@@ -7,6 +7,9 @@ const MAX_ACCOUNTS:=256
 const SLOTS:=4
 var path:String
 var accounts:Dictionary={}
+# Explicit namespace marker, absent from pre-0.59.6 account files.
+var email_accounts:Dictionary={}
+var provider_accounts:Dictionary={}
 var healthy:bool=true
 
 func _init(file_path:String)->void:
@@ -37,6 +40,24 @@ func _init(file_path:String)->void:
 				healthy=false
 				return
 	accounts=data.accounts
+	var markers:Variant=data.get("email_accounts",{})
+	if typeof(markers)!=TYPE_DICTIONARY or markers.size()>accounts.size():
+		healthy=false
+		return
+	for digest in markers:
+		if not valid_key(digest) or not accounts.has(digest) or typeof(markers[digest])!=TYPE_BOOL or markers[digest]!=true:
+			healthy=false
+			return
+	email_accounts=markers
+	var provider_markers:Variant=data.get("provider_accounts",{})
+	if typeof(provider_markers)!=TYPE_DICTIONARY or provider_markers.size()>accounts.size():
+		healthy=false
+		return
+	for digest in provider_markers:
+		if not valid_key(digest) or not accounts.has(digest) or email_accounts.has(digest) or typeof(provider_markers[digest])!=TYPE_BOOL or provider_markers[digest]!=true:
+			healthy=false
+			return
+	provider_accounts=provider_markers
 	# 0.4 characters did not track the second chapter. Lazy migration.
 	for digest in accounts:
 		for slot in accounts[digest]:
@@ -66,7 +87,25 @@ func authenticate(key:Variant)->String:
 	if not healthy or not valid_key(key):
 		return ""
 	var digest:String=key.sha256_text()
-	return digest if accounts.has(digest) else ""
+	return digest if accounts.has(digest) and not email_accounts.has(digest) and not provider_accounts.has(digest) else ""
+
+## Only the trusted internal identity service can supply this account ID and kind.
+## Namespaces are mutually exclusive. Never merge accounts by any identity claim.
+func accept_identity(digest:String,kind:String)->bool:
+	if not healthy or not valid_key(digest) or not kind in ["legacy","email","provider"]:
+		return false
+	if kind=="legacy":
+		return accounts.has(digest) and not email_accounts.has(digest) and not provider_accounts.has(digest)
+	if accounts.has(digest):
+		return (email_accounts.has(digest) if kind=="email" else provider_accounts.has(digest))
+	if accounts.size()>=MAX_ACCOUNTS:
+		return false
+	accounts[digest]=[null,null,null,null]
+	if kind=="email":
+		email_accounts[digest]=true
+	else:
+		provider_accounts[digest]=true
+	return flush()
 
 func profile(digest:String)->Array:
 	var slots:Array=[]
@@ -101,7 +140,7 @@ func flush()->bool:
 		f.close()
 		healthy=false
 		return false
-	f.store_string(JSON.stringify({"schema":1,"accounts":accounts}))
+	f.store_string(JSON.stringify({"schema":1,"accounts":accounts,"email_accounts":email_accounts,"provider_accounts":provider_accounts}))
 	f.flush()
 	var error:=f.get_error()
 	f.close()

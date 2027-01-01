@@ -1,0 +1,3 @@
+# Versions used in synthetic QA; review security/compatibility before rollout.
+PyJWT[crypto]==2.13.0
+cryptography==50.0.0

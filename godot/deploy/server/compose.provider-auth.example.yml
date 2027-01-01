@@ -1,0 +1,21 @@
+# Review-only override for the email identity service, no published ports.
+# Existing game + relay setup and email overlay remain separate.
+services:
+  identity:
+    build:
+      context: ../..
+      dockerfile: deploy/server/Dockerfile.provider-auth
+    image: seal-depths/provider-auth:local
+    environment:
+      SEAL_PROVIDER_ALLOW_OUTBOUND: "${SEAL_PROVIDER_ALLOW_OUTBOUND:-0}"
+      SEAL_GOOGLE_AUTH_ENABLED: "${SEAL_GOOGLE_AUTH_ENABLED:-0}"
+      SEAL_GOOGLE_WEB_CLIENT_ID: "${SEAL_GOOGLE_WEB_CLIENT_ID:-}"
+      SEAL_GOOGLE_ANDROID_CLIENT_IDS: "${SEAL_GOOGLE_ANDROID_CLIENT_IDS:-}"
+      SEAL_YANDEX_BROWSER_CODE_ENABLED: "${SEAL_YANDEX_BROWSER_CODE_ENABLED:-0}"
+      SEAL_YANDEX_CLIENT_ID: "${SEAL_YANDEX_CLIENT_ID:-}"
+      SEAL_YANDEX_HTTPS_CALLBACK: "${SEAL_YANDEX_HTTPS_CALLBACK:-}"
+      SEAL_YANDEX_NATIVE_SDK_ENABLED: "0"
+      SEAL_PROVIDER_ALLOWED_ORIGIN: "${SEAL_PROVIDER_ALLOWED_ORIGIN:-}"
+      SEAL_PROVIDER_HMAC_SECRET_FILE: /run/secrets/seal_provider_hmac
+    volumes:
+      - ${SEAL_PROVIDER_HMAC_FILE:?Distinct private UID10001 0600 secret}:/run/secrets/seal_provider_hmac:ro
