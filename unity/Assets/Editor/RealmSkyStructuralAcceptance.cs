@@ -90,12 +90,12 @@ namespace SealUnity.Editor {
     RealmSkyStructuralProbeContact record=null;
     void Bad(string reason){if(r.reason=="unverified")r.reason=reason;}
     try{
-     var local=cities[path.CityA].Find("Sky local pedestrian routes and arrival pad");
-     var floor=local?local.Find("Walkable floor collision"):null;
-     var island=Site(cities[path.CityA],path.NodeA).Find("Island ground collision/visible deck");
-     probe.route=floor?floor.GetComponent<MeshCollider>():null;
-     probe.lowerDeck=island?island.GetComponent<MeshCollider>():null;
-     if(!probe.route||!probe.lowerDeck){Bad("missing exact native route floor or lower island deck");return probe;}
+     var local=ExactDirectChild(cities[path.CityA],"Sky local pedestrian routes and arrival pad");
+     var floor=ExactDirectChild(local,"Walkable floor collision");
+     var island=ExactDirectChild(Site(cities[path.CityA],path.NodeA),"Island ground collision/visible deck");
+     probe.route=ExactPhysicalMesh(floor,root);
+     probe.lowerDeck=ExactPhysicalMesh(island,root);
+     Require(probe.route!=probe.lowerDeck,"route floor and island deck must be distinct");
      r.routeCollider=Label(probe.route);r.lowerDeck=Label(probe.lowerDeck);
      r.routeColliderId=probe.route.GetInstanceID();r.lowerDeckId=probe.lowerDeck.GetInstanceID();
      const float before=LandingOverlap-.06f,after=LandingOverlap+.08f;
@@ -197,6 +197,25 @@ namespace SealUnity.Editor {
    }
   }
   static void Require(bool b,string s){if(!b)throw new InvalidOperationException("Structural QA: "+s);}
+  // GameObject names may literally contain '/'; Transform.Find interprets it
+  // as a hierarchy separator. Only the exact immediate child is admissible.
+  static Transform ExactDirectChild(Transform parent,string literal){
+   Require(parent,"missing literal parent "+literal);
+   Transform found=null;
+   foreach(Transform child in parent)if(string.Equals(child.name,literal,StringComparison.Ordinal)){
+    Require(!found,"duplicate literal child "+literal);found=child;
+   }
+   Require(found,"missing literal child "+literal);
+   return found;
+  }
+  static MeshCollider ExactPhysicalMesh(Transform node,Transform root){
+   Require(node&&node.IsChildOf(root)&&node.gameObject.activeInHierarchy,"inactive or foreign physical mesh node");
+   var colliders=node.GetComponents<Collider>();
+   Require(colliders.Length==1,"expected one direct collider "+node.name);
+   var mesh=colliders[0] as MeshCollider;
+   Require(mesh&&mesh.enabled&&!mesh.isTrigger&&!mesh.convex&&mesh.sharedMesh,"invalid exact physical mesh "+node.name);
+   return mesh;
+  }
   static Transform Site(Transform city,int id){
    Transform found=null;foreach(var t in city.GetComponentsInChildren<Transform>(true))
     if(t.name.StartsWith("Sky island "+id+" ",StringComparison.Ordinal)){Require(!found,"duplicate island "+id);found=t;}
