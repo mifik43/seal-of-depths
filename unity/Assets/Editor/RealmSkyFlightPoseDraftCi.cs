@@ -113,7 +113,7 @@ namespace SealUnity.Editor {
      if(flying){float l=SignedKnee(a,10,11,12),r=SignedKnee(a,13,14,15);Require(l>5&&r>5&&l<50&&r<50,"actual native signed knee "+id+" tick "+tick+": "+l+"/"+r);row.minLeft=Mathf.Min(row.minLeft,l);row.minRight=Mathf.Min(row.minRight,r);row.maxLeft=Mathf.Max(row.maxLeft,l);row.maxRight=Mathf.Max(row.maxRight,r);row.airTicks++;}
      if(!samples.Contains(tick))continue;
      string file=Path.Combine(output,id+"__trajectory__"+tick.ToString("D4")+".bin.gz");
-     using(var stream=File.Create(file))using(var gz=new GZipStream(stream,CompressionLevel.Fastest))using(var writer=new BinaryWriter(gz)){
+     using(var stream=File.Create(file))using(var gz=new GZipStream(stream,System.IO.Compression.CompressionLevel.Fastest))using(var writer=new BinaryWriter(gz)){
       writer.Write(0x31564c46);Capture(writer,rs,a.UpperBackBone);
       // Exact paired old visual baseline, same actual world motion and wing phase.
       // No new geometry policy; this changes only temporary test pose, not physics.
