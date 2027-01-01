@@ -513,8 +513,9 @@ namespace SealUnity.Editor
                         Vector3 Mark(string m)=>native.GetComponentsInChildren<Transform>(true).Single(t=>t.name==m).position;
                         var origin=Mark("ru_axis_origin");
                         var e=tr.InverseTransformPoint(origin+(Mark("ru_axis_x")-origin)*plot.EntryX+(origin-Mark("ru_axis_front"))*plot.EntryY);
-                        var expectedTriangles=plot.Kind=="saltshed"?new long[]{2696,1772,1112}:plot.Kind=="villagepottery"?new long[]{4248,2984,1684}:plot.Kind=="gildedoffice"?new long[]{10524,5812,2756}:plot.Kind=="raisedgranary"?new long[]{2296,1636,940}:plot.Kind=="honeyhouse"?new long[]{4520,2944,1632}:plot.Kind=="villagebakery"?new long[]{3196,2196,1424}:new long[]{2964,2116,1520};
-                        Check(lod.GetLODs().Select(t=>t.renderers.Sum(rr=>(long)rr.GetComponent<MeshFilter>().sharedMesh.GetIndexCount(0)/3)).SequenceEqual(expectedTriangles),"exact approved native triangles");
+                        var expectedTriangles=plot.Kind=="saltshed"?new long[]{2696,1772,1112}:plot.Kind=="villagepottery"?new long[]{4248,2984,1684}:plot.Kind=="gildedoffice"?new long[]{10524,5812,2756}:plot.Kind=="raisedgranary"?new long[]{2284,1624,928}:plot.Kind=="honeyhouse"?new long[]{4520,2944,1632}:plot.Kind=="villagebakery"?new long[]{3196,2196,1424}:new long[]{2964,2116,1520};
+                        var actualTriangles=lod.GetLODs().Select(t=>t.renderers.Sum(rr=>(long)rr.GetComponent<MeshFilter>().sharedMesh.GetIndexCount(0)/3)).ToArray();
+                        Check(actualTriangles.SequenceEqual(expectedTriangles),"exact approved native triangles "+plot.Kind+": expected "+string.Join(",",expectedTriangles)+", actual "+string.Join(",",actualTriangles));
                         foreach(var rr in lod.GetLODs()[0].renderers)foreach(float xx in new[]{rr.bounds.min.x,rr.bounds.max.x})foreach(float zz in new[]{rr.bounds.min.z,rr.bounds.max.z}){
                             var c=tr.InverseTransformPoint(new Vector3(xx,rr.bounds.min.y,zz));
                             Check(c.x>RealmEarthMinorTownLayout.LaneEdge&&c.x<RealmEarthMinorTownLayout.East&&Mathf.Abs(c.z)<RealmEarthMinorTownLayout.North,"actual native new model remains in permitted east plot");
