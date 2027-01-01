@@ -13,23 +13,23 @@ namespace SealUnity
     {
         static RealmCoopMode active;
         static readonly RealmFeedbackDraft feedbackDraft=new RealmFeedbackDraft();
-        const string AutoPref="seal_online_autoconnect";
+        const string AutoPref="seal_online_autoconnect",SignOutPref="seal_online_signed_out";
         static RealmCoopMode Bind(RealmMainMenu menu){
             if(!menu||!menu.Game||!menu.Game.Hero||menu.Game.CreationOpen)return null;
             if(active&&(active.menu!=menu||active.boundSlot!=menu.Game.ActiveSlot))active.ReturnToSolo();
             if(active)return active;
             var palette=Resources.Load<DemoPalette>("Generated/DemoPalette");if(!palette)return null;
-            var root=new GameObject("Invited online world presence");root.transform.SetParent(menu.Game.transform,false);
+            var root=new GameObject("Online world presence");root.transform.SetParent(menu.Game.transform,false);
             var mode=root.AddComponent<RealmCoopMode>();mode.menu=menu;mode.game=menu.Game;mode.palette=palette;mode.boundSlot=menu.Game.ActiveSlot;
             mode.savedInvite=HasStoredInvite();
             if(!mode.savedInvite&&PlayerPrefs.GetInt(AutoPref,0)==1){PlayerPrefs.SetInt(AutoPref,0);PlayerPrefs.Save();}
-            mode.retry.SetEnabled(mode.savedInvite&&PlayerPrefs.GetInt(AutoPref,0)==1,Time.unscaledTime);active=mode;
+            mode.retry.SetEnabled(mode.savedInvite&&PlayerPrefs.GetInt(SignOutPref,0)!=1,Time.unscaledTime);active=mode;
             return mode;
         }
         // Called when the selected existing character is ready, not from title
-        // or character creation. A stored invite alone does not grant opt-in.
+        // or character creation. An existing securely stored credential connects by default.
         public static void EnsureOnline(RealmMainMenu menu){
-            if(active||PlayerPrefs.GetInt(AutoPref,0)!=1)return;
+            if(active)return;
             Bind(menu);
         }
         public static void OpenFeedback(RealmMainMenu menu){
@@ -40,10 +40,11 @@ namespace SealUnity
         }
         public static bool ChatAvailable(RealmMainMenu menu)=>active&&active.menu==menu&&active.joined&&active.chatVersion==1&&active.chat.Ready;
         public static void OpenChat(RealmMainMenu menu){
-            if(!ChatAvailable(menu))return;
-            active.chatResumeWorld=!menu.Open;if(active.chatResumeWorld)menu.Show();
-            active.chatUnread=0;active.chatOpen=true;active.feedbackOpen=false;active.lobby=true;active.chatDetail="";active.chatBlocks=false;active.chatReport=false;
+            var mode=Bind(menu);if(!mode)return;
+            mode.chatResumeWorld=!menu.Open;if(mode.chatResumeWorld)menu.Show();
+            mode.chatUnread=0;mode.chatOpen=true;mode.feedbackOpen=false;mode.lobby=true;mode.chatDetail="";mode.chatBlocks=false;mode.chatReport=false;
         }
+        public static int ChatUnread(RealmMainMenu menu)=>active&&active.menu==menu?active.chatUnread:0;
         public static bool LobbyOpen(RealmMainMenu menu)=>active&&active.menu==menu&&active.lobby;
         public static void Open(RealmMainMenu menu){
             var mode=Bind(menu);if(!mode)return;mode.feedbackOpen=false;mode.chatOpen=false;mode.lobby=true;
@@ -85,7 +86,7 @@ namespace SealUnity
         }
         void SetAuto(bool value){
             bool enabled=value&&savedInvite;
-            PlayerPrefs.SetInt(AutoPref,enabled?1:0);PlayerPrefs.Save();
+            PlayerPrefs.SetInt(AutoPref,enabled?1:0);if(enabled)PlayerPrefs.SetInt(SignOutPref,0);PlayerPrefs.Save();
             retry.SetEnabled(enabled,Time.unscaledTime);
         }
         void Disconnect(){
@@ -94,7 +95,7 @@ namespace SealUnity
             CloseChatKeyboard();chatVersion=0;chatUnread=0;chat.Disconnect();chatDetail="";chatReport=false;joined=false;authenticated=false;busy=false;sendBusy=false;own=-1;partyCount=0;ClearActors();if(active==this)feedbackDraft.Interrupted();
         }
         void StopOnline(){
-            SetAuto(false);Disconnect();feedbackOnly=false;notice="Офлайн. Локальная игра продолжается.";
+            PlayerPrefs.SetInt(SignOutPref,1);SetAuto(false);Disconnect();feedbackOnly=false;notice="Офлайн. Локальная игра продолжается.";
         }
         void ForgetInvite(){
             StopOnline();
@@ -178,7 +179,10 @@ namespace SealUnity
                 invitation=null;key="";
                 if(transport==client){
                     Disconnect();
-                    if(!returning&&!paused&&!feedbackSession)retry.Lost(Time.unscaledTime,rejected);
+                    if(!returning&&!paused&&!feedbackSession){
+                        if(rejected&&savedInvite){PlayerPrefs.SetInt(SignOutPref,1);PlayerPrefs.Save();}
+                        retry.Lost(Time.unscaledTime,rejected);
+                    }
                 }
                 source.Dispose();
             }
@@ -259,7 +263,7 @@ namespace SealUnity
             if(feedbackKeyboard!=null&&feedbackKeyboard.status!=TouchScreenKeyboard.Status.Visible)CloseFeedbackKeyboard();
             if(feedbackDraft.Pending&&Time.unscaledTime>=feedbackDeadline)feedbackDraft.Interrupted();
             if(!game||game.CreationOpen||game.ActiveSlot!=boundSlot){ReturnToSolo();return;}
-            if(lobby&&Input.GetKeyDown(KeyCode.Escape)){if(chatOpen)CloseChat();else if(feedbackOpen)CloseFeedback();else lobby=false;return;}
+            if(lobby&&Input.GetKeyDown(KeyCode.Escape)){if(chatOpen)CloseChat();else if(feedbackOpen)CloseFeedback();else{lobby=false;if(chatResumeWorld){chatResumeWorld=false;menu.Continue();}}return;}
             if(!paused&&!feedbackOpen&&!feedbackOnly&&!busy&&transport==null&&retry.Due(Time.unscaledTime)){Login(ReadStoredInvite(),false,false,true);}
             if(!joined)return;int area=AreaId();if(area!=shownArea){ClearActors();shownArea=area;}
             float dt=Mathf.Min(Time.unscaledDeltaTime,.12f);
@@ -296,7 +300,12 @@ namespace SealUnity
             GUI.Box(new Rect(0,0,w,h),"");
             GUI.Label(new Rect(left,y,width-touch*2-gap,touch),"ЧАТ ИГРОКОВ",heading);
             if(GUI.Button(new Rect(w-left-touch*2,y,touch*2,touch),"Назад",button)){CloseChat();return;}y+=touch+gap;
-            if(!chat.Ready||!joined){GUI.Label(new Rect(left,y,width,80),"Чат офлайн. Личная игра продолжается. История не сохраняется.",body);return;}
+            if(!chat.Ready||!joined){
+                string state=joined&&chatVersion!=1?"На сервере нет поддержки чата.":joined?"Подключаем чат…":ConnectionCaption;
+                GUI.Label(new Rect(left,y,width,80),state+". Чат доступен после входа в аккаунт. История не сохраняется.",body);
+                if(!joined&&!busy&&GUI.Button(new Rect(left,y+84,width,touch),"Подключение к аккаунту",button)){chatOpen=false;feedbackOpen=false;lobby=true;}
+                return;
+            }
             if(GUI.Button(new Rect(left,y,half,touch),chat.Personal?"Общий":"Общий ✓",button)){chat.Select(false);chatDetail="";chatReport=false;chatBlocks=false;chatScroll=Vector2.zero;}
             var others=chat.Peers.Where(p=>p.id!=chat.Self).ToArray();
             if(GUI.Button(new Rect(left+half+gap,y,half,touch),chat.Personal?"Личные ✓":"Личные",button)&&others.Length>0&&!chat.Personal){chat.Select(true,others[0].id);chatDetail="";chatReport=false;chatBlocks=false;chatScroll=Vector2.zero;}y+=touch+gap;
@@ -359,7 +368,7 @@ namespace SealUnity
             if(lobby&&chatOpen){ChatPanel(w,h,Mathf.Max(44,Mathf.Ceil(44/scale)));GUI.matrix=old;return;}
             if(lobby){
                 float nav=feedbackOpen&&authenticated?Mathf.Max(44,Mathf.Ceil(44/scale)):44,navWidth=Mathf.Max(120,nav*1.35f);
-                GUI.Box(new Rect(0,0,w,h),"");if(GUI.Button(new Rect(w-navWidth-10,10,navWidth,nav),"Назад",button)){if(feedbackOpen){CloseFeedback();GUI.matrix=old;return;}lobby=false;GUI.matrix=old;return;}
+                GUI.Box(new Rect(0,0,w,h),"");if(GUI.Button(new Rect(w-navWidth-10,10,navWidth,nav),"Назад",button)){if(feedbackOpen){CloseFeedback();GUI.matrix=old;return;}lobby=false;if(chatResumeWorld){chatResumeWorld=false;menu.Continue();}GUI.matrix=old;return;}
                 GUI.Label(new Rect(10,10,w-navWidth-30,nav),feedbackOpen?"НАПИСАТЬ РАЗРАБОТЧИКУ":"ПОДКЛЮЧЕНИЕ К МИРУ",heading);
                 if(feedbackOpen&&authenticated){FeedbackForm(w,h,nav);GUI.matrix=old;return;}
                 float left=20,width=w-40,y=65;
@@ -367,13 +376,12 @@ namespace SealUnity
                 if(!feedbackOpen&&(joined||busy)){
                     GUI.Label(new Rect(left,y,width,42),joined?"Игроков в мире: "+partyCount+"/4. Бои и задания пока личные.":"Подключение к закрытому серверу…",body);y+=48;
                     if(GUI.Button(new Rect(left,y,width,48),joined?"Отключиться":"Отменить подключение",button))StopOnline();y+=54;
-                    if(joined&&savedInvite&&GUI.Button(new Rect(left,y,width,48),retry.Enabled?"Автоподключение: включено":"Автоподключение: выключено",button))SetAuto(!retry.Enabled);
+
                 }else if(!busy&&savedInvite){
-                    if(GUI.Button(new Rect(left,y,width,54),feedbackOpen?"Войти по приглашению":"Подключиться сейчас",button))Login(ReadStoredInvite(),false);y+=60;
-                    if(!feedbackOpen){if(GUI.Button(new Rect(left,y,width,48),retry.Enabled?"Автоподключение: включено":"Автоподключение: выключено",button))SetAuto(!retry.Enabled);y+=54;}
+                    if(GUI.Button(new Rect(left,y,width,54),feedbackOpen?"Войти по приглашению":"Подключиться сейчас",button)){if(!feedbackOpen)SetAuto(true);Login(ReadStoredInvite(),false);}y+=60;
                     if(GUI.Button(new Rect(left,y,width,48),"Забыть приглашение и отключиться",button))ForgetInvite();
                 }else if(!busy){
-                    GUI.Label(new Rect(left,y,width,44),"Скопируйте приглашение, которое прислал взрослый, и нажмите кнопку.",body);y+=48;
+                    GUI.Label(new Rect(left,y,width,44),"Для первого входа требуется активировать аккаунт.",body);y+=48;
                     if(GUI.Button(new Rect(left,y,width,52),feedbackOpen?"Вставить, войти и запомнить на телефоне":"Вставить, запомнить и автоматически подключаться",button))LoginFromClipboard(true,!feedbackOpen);y+=58;
                     if(GUI.Button(new Rect(left,y,width,44),"Вставить и войти без сохранения",button))LoginFromClipboard(false);y+=50;
                     if(GUI.Button(new Rect(left,y,width,38),manualInvite?"Скрыть ручной ввод":"Ввести приглашение вручную",button))manualInvite=!manualInvite;y+=42;
@@ -381,8 +389,7 @@ namespace SealUnity
                 }
                 GUI.Label(new Rect(20,h-65,w-40,56),notice,body);
             }else if(joined&&game.Hero.Eyes){
-                if(ChatAvailable(menu)&&!menu.Open){if(GUI.Button(new Rect(w*.36f,10,w*.28f,Mathf.Max(44,Mathf.Ceil(44/scale))),chatUnread>0?"Чат · "+chatUnread:"Чат · онлайн "+partyCount+"/4",button))OpenChat(menu);}
-                else GUI.Label(new Rect(w*.4f,10,w*.2f,32),"Онлайн: "+partyCount+"/4",heading);
+
                 foreach(var a in actors.Values){Vector3 head=a.root.transform.position+Vector3.up*1.95f;var cam=game.Hero.Eyes;
                     if((cam.transform.position-head).sqrMagnitude>625||Physics.Linecast(cam.transform.position,head,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))continue;
                     Vector3 pixel=cam.WorldToScreenPoint(head);if(pixel.z<=0)continue;float x=(pixel.x-safe.x)/scale,y=(safe.yMax-pixel.y)/scale;GUI.Label(new Rect(x-70,y-22,140,28),a.row.name,heading);}

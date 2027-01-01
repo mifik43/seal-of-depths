@@ -55,16 +55,16 @@ namespace SealUnity
             var close=Slide(l.DrawerClose);RealmImperialUiArt.Plate(close,true);
             Label(Inset(close,5),"Продолжить",center,Math.Max(12,(int)(l.ButtonFont*.83f)),RealmImperialUiArt.Ivory);if(reveal>=1)hit(close,resume);
             for(int i=0;i<RealmMenuLayout.ShortcutCount;i++){
-                int current=i;var r=Slide(l.Shortcut(i));RealmImperialUiArt.Plate(r);
+                var current=RealmMenuLayout.ShortcutAction(i);var r=Slide(l.Shortcut(i));RealmImperialUiArt.Plate(r);
                 // Landscape drawers use two or three columns depending on
                 // physical space. Keep the same button bounds and no overlaps.
                 float captionH=Mathf.Min(r.height*.40f,Mathf.Max(l.SmallFont*1.9f,l.Touch*.40f));
                 var icon=new Rect(r.x+8,r.y+6,r.width-16,Mathf.Max(1,r.height-captionH-12));
-                RealmImperialUiArt.Icon(icon,i);
-                string caption=i==(int)RealmMenuShortcut.Graphics?Labels[i]+" · "+quality:Labels[i];
-                if(i==(int)RealmMenuShortcut.Hero&&skillPoints>0)caption+=" · "+skillPoints;
+                RealmImperialUiArt.Icon(icon,(int)current);
+                string caption=Labels[(int)current];
+                if(current==RealmMenuShortcut.Hero&&skillPoints>0)caption+=" · "+skillPoints;
                 Label(new Rect(r.x+5,r.yMax-captionH-4,r.width-10,captionH),caption,body,Math.Max(12,(int)(l.ButtonFont*.84f)),RealmImperialUiArt.Ivory);
-                if(reveal>=1)hit(r,()=>shortcut((RealmMenuShortcut)current));
+                if(reveal>=1)hit(r,()=>shortcut(current));
             }
             // The feedback target remains available even if a save fails.
             // Full save warnings remain on the settings sheet; brief warning

@@ -26,7 +26,7 @@ namespace SealUnity.Editor
                 Check(l.Screen.Contains(l.Drawer)&&l.Drawer.X>=l.Screen.W*.25f,"right panel preserves visible world");
                 for(int i=0;i<RealmMenuLayout.ShortcutCount;i++){var r=l.Shortcut(i);Check(l.DrawerGrid.Contains(r)&&r.W*scale>=43.99f&&r.H*scale>=43.99f,"all visible actions meet 44px");for(int j=0;j<i;j++)Check(!r.Overlaps(l.Shortcut(j)),"no overlap");}
                 foreach(var r in new[]{l.DrawerClose,l.SlotBack,l.Confirm(0),l.Confirm(1)})Check(l.Screen.Contains(r)&&r.W*scale>=43.99f&&r.H*scale>=43.99f,"close/confirm targets");
-                for(int i=0;i<9;i++){var r=l.Setting(i);Check(l.FullRows.Contains(r)&&r.W*scale>=43.99f&&r.H*scale>=43.99f,"settings targets");}
+                for(int i=0;i<RealmMenuLayout.SettingCount;i++){var r=l.Setting(i);Check(l.FullRows.Contains(r)&&r.W*scale>=43.99f&&r.H*scale>=43.99f,"settings targets");}
             }
             var host=new GameObject("Native menu synthetic host");host.SetActive(false);
             var player=new GameObject("Native menu synthetic hero");player.SetActive(false);

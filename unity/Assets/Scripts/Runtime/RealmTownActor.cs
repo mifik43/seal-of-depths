@@ -37,7 +37,7 @@ namespace SealUnity
         {
             var actor=n.AddComponent<RealmTownActor>();actor.game=game;actor.avatar=avatar;actor.rig=rig;actor.home=n.transform.localPosition;actor.homeRotation=n.transform.localRotation;
             actor.identity=RealmTownRoutine.StableId(id);actor.radius=radius;actor.artisan=artisan;actor.townTerrain=terrain;actor.profession=profession;actor.woodSpecialist=id=="ivor";actor.bakerSchedule=id=="marta";actor.phase=RealmMotion.Offset(actor.identity)*2;
-            actor.rigHome=rig.localPosition;actor.rigHomeRotation=rig.localRotation;if(avatar.UsesAuthoredHuman)actor.authoredMotion.Reset(rig.position,rig.rotation);
+            actor.rigHome=rig.localPosition;actor.rigHomeRotation=rig.localRotation;if(avatar.UsesNaturalMotion)actor.authoredMotion.Reset(rig.position,rig.rotation);
             actor.interaction=n.GetComponent<DemoInteractable>();actor.caption=actor.interaction?actor.interaction.caption:null;
             return actor;
         }
@@ -101,7 +101,7 @@ namespace SealUnity
             // No movement/route change: these reflect actual successful steps.
             walkBlend=RealmMotion.Blend(walkBlend,walking?1:0,dt,7f);
             float speed=travelled/Mathf.Max(.001f,dt);float poseSpeed=speed,poseWalk=walkBlend,poseYaw=0;
-            if(avatar.UsesAuthoredHuman){
+            if(avatar.UsesNaturalMotion){
                 // Keep physical actor / interactions exactly at controller
                 // coordinates. Only its render child follows a small damped
                 // offset; measured render travel drives the visual foot phase.

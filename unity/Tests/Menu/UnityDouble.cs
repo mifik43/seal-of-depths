@@ -50,7 +50,7 @@ namespace UnityEngine
 }
 namespace SealUnity
 {
-    public enum HudAction{None,Menu,Inventory,Map,ChatQuest,MainMenu,Camera,Chat,ChatShow,Use,Ascend,Descend,Travel,RunToggle,CycleTarget,Attack,Magic,Guard,Dodge,Potion,Blocked}
+    public enum HudAction{None,Menu,Inventory,Map,ChatQuest,MainMenu,Camera,Chat,ChatShow,Use,Ascend,Descend,Travel,RunToggle,CycleTarget,Attack,Magic,Guard,Dodge,Potion,Blocked,OnlineChat}
     public sealed class DemoHud{public HudAction LastAction;public int CloseCalls,DispatchCalls;public bool Covered;
         public static float LayoutScale(float w,float h,bool touch)=>Math.Max(.2f,Math.Min(w/(touch?620f:940f),h/(touch?360f:580f)));
         public void ClosePanels(){CloseCalls++;Covered=false;}public bool TryCloseOverlay(){if(!Covered)return false;Covered=false;return true;}public void Dispatch(HudAction action){LastAction=action;DispatchCalls++;Covered=true;}}

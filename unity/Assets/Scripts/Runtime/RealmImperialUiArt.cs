@@ -74,7 +74,7 @@ namespace SealUnity
         // Dialogue medallion's blank enamel cartouche holds genuine text.
         // On smallest physical displays the bubble icon remains legible; the
         // existing large hit target is unchanged and no art protrudes outside.
-        public static bool Dialogue(Rect r,GUIStyle caption,float physicalScale,bool hidden)
+        public static bool Dialogue(Rect r,GUIStyle caption,float physicalScale,bool hidden,string overrideCaption=null)
         {
             Load();if(dialogue==null||r.width<=0||r.height<=0)return false;
             var old=GUI.color;GUI.color=Color.white;
@@ -84,7 +84,7 @@ namespace SealUnity
                 int previous=caption.fontSize;
                 caption.fontSize=Math.Max(8,(int)Mathf.Min(label.height*1.04f,r.width*.125f));
                 caption.normal.textColor=Ivory;
-                string text=hidden?"Показать":"Диалог";
+                string text=overrideCaption??(hidden?"Показать":"Диалог");
                 while(caption.fontSize>8&&caption.CalcSize(new GUIContent(text)).x>label.width)caption.fontSize--;
                 if(caption.CalcSize(new GUIContent(text)).x<=label.width)GUI.Label(label,text,caption);
                 caption.fontSize=previous;

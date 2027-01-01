@@ -49,12 +49,11 @@ static class Smoke {
  static void Tick(RealmCoopMode m,float seconds){Time.unscaledTime+=seconds;Invoke(m,"Update");}
  static void Online(){
   string pref="seal_online_autoconnect";int before=RealmCoopTransport.All.Count,reads=AndroidJavaClass.ReadCalls,clipboard=GUIUtility.Reads;
-  PlayerPrefs.SetInt(pref,0);AndroidJavaClass.Stored=Fixture;var menu=new RealmMainMenu();
-  RealmCoopMode.EnsureOnline(menu);Check(Active()==null&&RealmCoopTransport.All.Count==before,"remembered key alone does not grant auto-connect");
-  PlayerPrefs.SetInt(pref,1);menu.Game.CreationOpen=true;RealmCoopMode.EnsureOnline(menu);Check(Active()==null,"no login during character creation");
+  PlayerPrefs.SetInt(pref,0);PlayerPrefs.SetInt("seal_online_signed_out",0);AndroidJavaClass.Stored=Fixture;var menu=new RealmMainMenu();
+  menu.Game.CreationOpen=true;RealmCoopMode.EnsureOnline(menu);Check(Active()==null,"no login during character creation");
   menu.Game.CreationOpen=false;menu.Game.Hero.transform.position=new Vector3(4000,.12f,0);RealmCoopMode.EnsureOnline(menu);var mode=Active();
   Check(mode!=null&&!RealmCoopMode.LobbyOpen(menu)&&RealmCoopTransport.All.Count==before,"existing hero initializes online in background");
-  Tick(mode,1);Wait(()=>RealmCoopTransport.All.Count==before+1,"opted-in auto login");
+  Tick(mode,1);Wait(()=>RealmCoopTransport.All.Count==before+1,"stored credential automatically connects even with legacy opt-in off");
   var t=RealmCoopTransport.All.Last();Authenticate(t);Wait(()=>(bool)Field(mode,"joined"),"seamless online joined");
   Check(menu.Continues==0&&!RealmCoopMode.LobbyOpen(menu)&&AndroidJavaClass.ReadCalls==reads+1&&GUIUtility.Reads==clipboard,"no hidden clipboard or mode switch");
   Pause(mode,true);Check(t.Done&&!(bool)Field(mode,"joined"),"pause disconnect and remove remote actors");
@@ -67,18 +66,18 @@ static class Smoke {
   Tick(mode,100);Check(RealmCoopTransport.All.Count==before+3&&RealmCoopMode.Caption(menu)=="Офлайн","rejected login does not auto retry");
   RealmCoopMode.Open(menu);Paint(mode,"Подключиться сейчас");Wait(()=>RealmCoopTransport.All.Count==before+4,"manual retry after rejection");
   t=RealmCoopTransport.All.Last();Authenticate(t);Wait(()=>(bool)Field(mode,"joined"),"manual relogin succeeds");
-  Paint(mode,"Отключиться");Check(t.Done&&PlayerPrefs.GetInt(pref,1)==0,"manual disconnect disables auto reconnect");
+  Paint(mode,"Отключиться");Check(t.Done&&PlayerPrefs.GetInt(pref,1)==0&&PlayerPrefs.GetInt("seal_online_signed_out",0)==1,"manual disconnect disables auto reconnect");
   Tick(mode,100);Check(RealmCoopTransport.All.Count==before+4,"manual stop persists");
   Paint(mode,"Забыть приглашение и отключиться");Check(AndroidJavaClass.Stored==null&&PlayerPrefs.GetInt(pref,1)==0,"forget clears key and opt-in");Close(mode);
   // Server unavailable: exact bounded retries without blocking the existing hero.
-  AndroidJavaClass.Stored=Fixture;PlayerPrefs.SetInt(pref,1);menu=new RealmMainMenu();menu.Game.Hero.transform.position=new Vector3(4000,.12f,0);before=RealmCoopTransport.All.Count;
+  AndroidJavaClass.Stored=Fixture;PlayerPrefs.SetInt(pref,1);PlayerPrefs.SetInt("seal_online_signed_out",0);menu=new RealmMainMenu();menu.Game.Hero.transform.position=new Vector3(4000,.12f,0);before=RealmCoopTransport.All.Count;
   RealmCoopTransport.FailConnect=true;RealmCoopMode.EnsureOnline(menu);mode=Active();
   foreach(float delay in new[]{1f,2.1f,5.1f,15.1f}){Tick(mode,delay);Check(RealmCoopTransport.All.Last().Done,"unavailable transport disposed");}
   Check(RealmCoopTransport.All.Count==before+4,"initial plus three bounded attempts");
   Tick(mode,1000);Check(RealmCoopTransport.All.Count==before+4&&RealmCoopMode.Caption(menu)=="Офлайн"&&menu.Continues==0,"offline game after exhaustion");
   RealmCoopTransport.FailConnect=false;Close(mode);PlayerPrefs.SetInt(pref,0);AndroidJavaClass.Stored=null;
   // A feedback-only login never consumes a world place even with auto opt-in waiting.
-  AndroidJavaClass.Stored=Fixture;PlayerPrefs.SetInt(pref,1);menu=new RealmMainMenu();menu.Game.Hero.transform.position=new Vector3(4000,.12f,0);before=RealmCoopTransport.All.Count;
+  AndroidJavaClass.Stored=Fixture;PlayerPrefs.SetInt(pref,1);PlayerPrefs.SetInt("seal_online_signed_out",0);menu=new RealmMainMenu();menu.Game.Hero.transform.position=new Vector3(4000,.12f,0);before=RealmCoopTransport.All.Count;
   RealmCoopMode.EnsureOnline(menu);mode=Active();RealmCoopMode.OpenFeedback(menu);Tick(mode,1);
   Check(RealmCoopTransport.All.Count==before,"feedback form inhibits background world login");
   Paint(mode,"Войти по приглашению");t=RealmCoopTransport.All.Last();t.Push(@"{""type"":""profile"",""slots"":[]}");Wait(()=>(bool)Field(mode,"authenticated"),"feedback-only auth with auto preference");
@@ -103,7 +102,11 @@ static class Smoke {
  static object Roster(string a,string b,string c,string[] blocked=null)=>new{type="chat_roster",self=a,players=new[]{new{id=a,label=RealmChatModel.Label(a),player=1,name="Я"},new{id=b,label=RealmChatModel.Label(b),player=2,name="Герой Б"},new{id=c,label=RealmChatModel.Label(c),player=3,name="Герой В"}},blocked=blocked??Array.Empty<string>()};
  static string ChatRow(string id,string channel,string sender,string target,string text)=>System.Text.Json.JsonSerializer.Serialize(new{type="chat_message",id,channel,sender,label=RealmChatModel.Label(sender),target,text});
  static void Chat(){
-  var menu=new RealmMainMenu();var mode=New(out menu);GUIUtility.Clipboard=Fixture;Paint(mode,"Вставить и войти без сохранения");var t=RealmCoopTransport.All.Last();Authenticate(t);
+  var menu=new RealmMainMenu();AndroidJavaClass.Stored=null;int noKeyBefore=RealmCoopTransport.All.Count;RealmCoopMode.EnsureOnline(menu);var mode=Active();
+  Check(mode!=null&&!RealmCoopMode.ChatAvailable(menu),"chat initialized without pretending to be online");RealmCoopMode.OpenChat(menu);Paint(mode);
+  Check(menu.Open&&RealmCoopMode.LobbyOpen(menu)&&GUI.cmds.Any(x=>x.Text=="Подключение к аккаунту")&&!GUI.cmds.Any(x=>x.Text=="Отправить")&&RealmCoopTransport.All.Count==noKeyBefore,"chat visible before login, no send, no anonymous dial");
+  Paint(mode,"Назад");Check(menu.Continues==1,"offline chat closes to same world");Close(mode);
+  mode=New(out menu);GUIUtility.Clipboard=Fixture;Paint(mode,"Вставить и войти без сохранения");var t=RealmCoopTransport.All.Last();Authenticate(t);
   Wait(()=>(bool)Field(mode,"joined"),"old server remains online");
   Check(t.ChatHellos==0&&!RealmCoopMode.ChatAvailable(menu),"old server fallback sends no chat hello");Close(mode);
   mode=New(out menu);Paint(mode,"Вставить и войти без сохранения");t=RealmCoopTransport.All.Last();t.Push(@"{""type"":""profile"",""slots"":[]}");Wait(()=>t.Joins==1,"new chat peer joins existing world");
@@ -139,8 +142,8 @@ static class Smoke {
   Paint(mode,"Разблокировать");Wait(()=>t.ChatBlocks==2,"explicit unblock");
   Paint(mode,"Назад");Check(menu.Continues==1&&(bool)Field(mode,"joined")&&!t.Done,"chat back returns same local world");
   t.Push(ChatRow(new string('f',32),"common",c,"","Новое сообщение"));Wait(()=>(int)Field(mode,"chatUnread")==1,"one unread indicator without pop-up or preview");
-  Paint(mode);Check(GUI.cmds.Any(x=>x.Text=="Чат · 1")&&!GUI.cmds.Any(x=>x.Text.Contains("Новое сообщение")),"no chat text on game HUD");
-  Paint(mode,"Чат · 1");Check((int)Field(mode,"chatUnread")==0&&RealmCoopMode.LobbyOpen(menu),"opening chat clears unread");
+  Paint(mode);Check(RealmCoopMode.ChatUnread(menu)==1&&!GUI.cmds.Any(x=>x.Text.Contains("Новое сообщение")),"HUD badge value, no chat text leaked on game HUD");
+  RealmCoopMode.OpenChat(menu);Check((int)Field(mode,"chatUnread")==0&&RealmCoopMode.LobbyOpen(menu),"opening chat clears unread");
   Paint(mode,"Назад");
   Pause(mode,true);Check(!model.Ready&&model.Rows.Count==0&&t.Done,"disconnect clears transcript");
   Close(mode);Application.isMobilePlatform=false;

@@ -103,6 +103,7 @@ namespace SealUnity
         public static Rect LocalDomain(DemoArea area){
             if(area==DemoArea.EarthCapital)return new Rect(-RealmEarthCapitalLayout.OuterHalfX,RealmEarthCapitalLayout.OuterSouth,RealmEarthCapitalLayout.OuterHalfX*2,RealmEarthCapitalLayout.OuterNorth-RealmEarthCapitalLayout.OuterSouth);
             if((int)area>=(int)DemoArea.EarthCapital&&(int)area<=(int)DemoArea.UndergroundCapital)return new Rect(-33,-31,66,62);
+            if(RealmEarthMinorTownLayout.Applies(area))return new Rect(RealmEarthMinorTownLayout.West,RealmEarthMinorTownLayout.South,RealmEarthMinorTownLayout.Width,RealmEarthMinorTownLayout.Depth);
             if((int)area>=(int)DemoArea.SaltFord&&(int)area<=(int)DemoArea.HammerGarrison)return new Rect(-19,-21,38,42);
             if((int)area>=(int)DemoArea.Crossroads&&(int)area<=(int)DemoArea.RootMines)return new Rect(-24,-23,48,46);
             if(area==DemoArea.Forest)return new Rect(-21,-22,42,44);

@@ -105,7 +105,7 @@ namespace SealUnity
                     RealmMarketActor.Build(this,palette,root,k,npc,RealmEarthCapitalArt.At(home));
                 }else RealmMarketActor.Build(this,palette,root,k,npc,new Vector3(side*4.30f,0,z));
             }
-            if(k==Kingdom.Earth&&RealmEarthCapitalArt.IsExpanded(root))RealmEarthFishmonger.Build(this,palette,root);
+            if(k==Kingdom.Earth&&RealmEarthCapitalArt.IsExpanded(root)){RealmEarthFishmonger.Build(this,palette,root);RealmEarthNewResidents.Build(this,palette,root);}
             var n=Geometry.Group("Auction house",root,k==Kingdom.Earth&&RealmEarthCapitalArt.IsExpanded(root)?RealmEarthCapitalArt.At(RealmEarthCapitalLayout.Auction):new Vector3(0,0,-19.2f));
             Geometry.MeshObject("Heraldic auction lectern",n.transform,Vector3.zero,Geometry.Lathe("Auction podium",new[]{new Vector2(.68f,0),new Vector2(.45f,.2f),new Vector2(.30f,.9f),new Vector2(.65f,1.14f)},28),palette.imperialGold);
             ImperialFrontier.Crystal(n.transform,new Vector3(0,1.14f,0),.52f,palette);
@@ -201,7 +201,7 @@ namespace SealUnity
         {
             if((int)area>=(int)DemoArea.SaltFord&&(int)area<=(int)DemoArea.HammerGarrison){
                 int town=(int)area-(int)DemoArea.SaltFord;bool first=!SceneWorld.MinorTowns[town];
-                SceneWorld.EnsureMinorTown(town);if(first)SpawnResources(SceneWorld.MinorTowns[town].transform,(int)area,RealmTowns.Realm(town));return;
+                SceneWorld.EnsureMinorTown(town);if(first){SpawnResources(SceneWorld.MinorTowns[town].transform,(int)area,RealmTowns.Realm(town));RealmEarthNewResidents.BuildMinor(this,palette,SceneWorld.MinorTowns[town].transform,town);}return;
             }
             if((int)area>=(int)DemoArea.EarthCapital&&(int)area<=(int)DemoArea.UndergroundCapital){
                 var realm=(Kingdom)((int)area-(int)DemoArea.EarthCapital);bool first=!SceneWorld.Capitals[(int)realm];
@@ -391,8 +391,8 @@ namespace SealUnity
                     else Message=resident.Name+": "+resident.Story+" Принеси "+RealmEconomy.Catalog[resident.Material].Name+" ×"+resident.Amount+".";
                     break;
                 case DemoInteraction.CitizenTalk:
-                    if(Area!=DemoArea.EarthCapital||item.npcId!=RealmEarthFishmonger.Id)return;
-                    Message=RealmEarthFishmonger.Name+": "+RealmEarthFishmonger.Greeting;break;
+                    if(!RealmEarthNewResidents.KnownInArea(item.npcId,Area)||!RealmEarthNewResidents.Describe(item.npcId,out var citizenName,out var greeting))return;
+                    Message=citizenName+": "+greeting;break;
                 case DemoInteraction.Craftsman:
                     if(!IsCapital)return;
                     var npc=Economy.GetNpc(item.npcId);if(npc==null||npc.Travelling||npc.Location!=LocalRealm){Message="Торговец в пути.";return;}
@@ -544,7 +544,8 @@ namespace SealUnity
         }
         public void Attack(bool magic,DemoEnemy preselected=null)
         {
-            var ch=Progress.Character;bool ranged=magic||ch?.Class==RealmClass.Archer;
+            var ch=Progress.Character;if(ch==null||magic&&!RealmRules.CanCastMagic(ch.Class))return;
+            bool ranged=magic||ch.Class==RealmClass.Archer;
             if(magic&&ch?.Class==RealmClass.Healer){Progress.Heal(25+ch.Intellect*3+Progress.MagicTalentDamage);if(Application.isPlaying&&isActiveAndEnabled)RealmCombatVisuals.For(transform).Heal(Hero.transform.position);Message="Исцеляющий свет.";return;}
             if(!InCombatZone){Message="Мирная зона.";return;}
             float range=RealmCombatReach.AttackRange(ch.Class,magic);
@@ -767,6 +768,7 @@ namespace SealUnity
                 if(!RealmOpenWorldLayout.SavePosition(x,z))return;
                 Stream.SyncAt(new Vector3(ZoneOffset+x,0,z),true);
             }else if(Area==DemoArea.EarthCapital){if(!RealmEarthCapitalLayout.SavePosition(x,z))return;}
+            else if(RealmEarthMinorTownLayout.Applies(Area)){if(!RealmEarthMinorTownLayout.SavePosition(x,z))return;}
             else if(Mathf.Abs(x)>halfX||Mathf.Abs(z)>halfZ||IsRealmDungeon&&z>=RealmDungeonLayout.EndOfMaze&&!DungeonGateReady(LocalRealm))return;
             var at=new Vector3(ZoneOffset+x,Ground(x,z)+.12f,z);
             var controller=Hero.Body;controller.enabled=false;Physics.SyncTransforms();

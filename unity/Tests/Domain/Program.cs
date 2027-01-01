@@ -16,6 +16,8 @@ public static class Program
     static RealmEconomy Fresh()=>new RealmEconomy();
     public static int Main()
     {
+        foreach(RealmClass role in Enum.GetValues(typeof(RealmClass)))Check(RealmRules.CanCastMagic(role)==(role==RealmClass.Mage||role==RealmClass.Healer||role==RealmClass.Shaman),"magical classes keep their roles; physical classes cannot cast: "+role);
+        Check(!RealmRules.CanCastMagic((RealmClass)999),"unknown class fails closed");
         var e=Fresh();
         Check(e.Npcs.Count==22,"16 craftsmen four markets two caravans");
         Check(e.Npcs.Where(n=>n.Profession!=RealmProfession.Trader&&n.Profession!=RealmProfession.Caravan).Select(n=>n.Profession).Distinct().Count()==12,"12 distinct professions");

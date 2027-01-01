@@ -26,7 +26,7 @@ namespace SealUnity
                     break;
                 }
                 bool inside=site.Contains(x,z);color=inside?Color.Lerp(Ink(.54f,.43f,.27f),Ink(.71f,.58f,.39f),grain):Ink(.30f,.27f,.18f);
-                if(inside&&(Mathf.Abs(z)<RealmOpenWorldLayout.RoadHalf||Mathf.Abs(x-site.X)<3))color=Ink(.90f,.76f,.48f);
+                if(inside&&(Mathf.Abs(z)<RealmOpenWorldLayout.RoadHalf||Mathf.Abs(x-site.X)<3||RealmEarthMinorTownLayout.Applies(site.Area)&&RealmEarthMinorTownLayout.OnExtensionRoad(site.Area==DemoArea.SaltFord?0:1,x-site.X,z)))color=Ink(.90f,.76f,.48f);
                 break;
             }
             // Border tick and phase are world coordinates: tile seams cannot
@@ -96,6 +96,10 @@ namespace SealUnity
             bool region=(int)area>=(int)DemoArea.Crossroads&&(int)area<=(int)DemoArea.RootMines;
             // Existing city/field road widths; no new roads drawn in dungeons.
             bool road=capital&&(Mathf.Abs(x)<4.5f||Mathf.Abs(z)<3.5f)||town&&(Mathf.Abs(x)<3.2f||Mathf.Abs(z-1)<2)||region&&(Mathf.Abs(x)<3.5f||Mathf.Abs(z)<2.3f)||area==DemoArea.Town&&Mathf.Abs(x)<2.4f&&z>=-21&&z<=17||area==DemoArea.Forest&&Mathf.Abs(x)<1.7f&&Mathf.Abs(z)<17.5f;
+            if(RealmEarthMinorTownLayout.Applies(area)){
+                bool oldRoad=x<=RealmEarthMinorTownLayout.OldEast&&road;
+                road=oldRoad||RealmEarthMinorTownLayout.OnExtensionRoad(area==DemoArea.SaltFord?0:1,x,z);
+            }
             return Pixel(road?Ink(.82f,.72f,.52f):c);
         }
         public static Color32[] Bake(RealmAtlasMode mode,DemoArea area,Kingdom kingdom,out int width,out int height,bool wide=false)

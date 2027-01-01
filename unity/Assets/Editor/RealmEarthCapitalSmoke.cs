@@ -24,6 +24,11 @@ namespace SealUnity.Editor
                 }
                 bool Blocked(float x,float z)=>Physics.CheckCapsule(W(x,.36f,z),W(x,1.43f,z),.29f,~0,QueryTriggerInteraction.Ignore);
                 Check(RealmEarthCapitalArt.IsExpanded(root),"new actual entry uses expanded art");
+                var recruitment=root.GetComponentsInChildren<DemoInteractable>(true).Single(a=>a.action==DemoInteraction.Recruit);
+                Check(recruitment.GetComponentInChildren<RealmVisualAvatar>(true).AuthoredVariant==RealmAuthoredHuman.Variant.EarthRecruiter,"real named capital recruiter");
+                foreach(var envoy in root.GetComponentsInChildren<DemoInteractable>(true).Where(a=>a.action==DemoInteraction.SenateChoice))
+                    Check(envoy.GetComponentInChildren<RealmVisualAvatar>(true).AuthoredVariant==RealmEarthNpcRoster.Envoy((int)envoy.senateParty),"real individual Senate envoy, preserved party");
+
                 foreach(var b in RealmEarthCapitalLayout.Bridges)foreach(float z in new[]{-21f,-12f,0f,12f,21f})Ground(b.X,z,RealmEarthCapitalLayout.DeckHeight(z),"bridge "+b.X+"/"+z);
                 Ground(0,0,RealmEarthCapitalLayout.RiverBed,"no hidden terrain plane across river");
                 Ground(0,10,RealmEarthCapitalLayout.BedHeight(10),"continuous sloped river bank");
@@ -304,6 +309,123 @@ namespace SealUnity.Editor
                 var tavernPath=transforms.Single(t=>t.name==RealmEarthTavernArt.FootpathName);
                 Check(tavernPath.GetComponent<MeshFilter>().sharedMesh.vertexCount==4&&!tavernPath.GetComponent<Collider>()&&tavernPath.GetComponent<Renderer>().sharedMaterial==paving,"actual small nonblocking paved path only");
                 Check(!tavernArt.GetComponentInChildren<DemoInteractable>(),"private tavern exterior has no fabricated resident or interior action");
+                var bayArt=root.Find(RealmEarthMerchantBayArt.Name);Check(bayArt&&bayArt.localPosition==new Vector3(-205,0,-128),"new approved distinct R1 merchant bay residence");
+                var bayLod=bayArt.GetComponentInChildren<LODGroup>(true);Check(bayLod&&bayLod.GetLODs().Length==3,"merchant bay all native LODs");
+                Check(bayLod.GetLODs().Select(t=>t.renderers.Sum(rr=>(long)rr.GetComponent<MeshFilter>().sharedMesh.GetIndexCount(0)/3)).SequenceEqual(new long[]{53032,10052,7332}),"exact bay native triangle budgets");
+                Check(bayLod.GetLODs().Select(t=>t.renderers.Length).SequenceEqual(new[]{12,12,10}),"merchant bay exact material groups");
+                var bayNative=bayLod.transform.Find("Native merchantbay LOD 0");Check(bayNative,"merchant bay native marker root");
+                Vector3 BMarker(string marker)=>bayNative.GetComponentsInChildren<Transform>(true).Single(t=>t.name==marker).position;
+                var bo=BMarker("ru_axis_origin");var bx=BMarker("ru_axis_x")-bo;var bb=bo-BMarker("ru_axis_front");var bu=BMarker("ru_axis_up")-bo;
+                Vector3 BPoint(float x,float y,float z)=>bo+bx*x+bb*y+bu*z;
+                bool BBlocked(float x,float y,float foot){var point=BPoint(x,y,foot);return Physics.CheckCapsule(point+Vector3.up*.36f,point+Vector3.up*1.43f,.29f,~0,QueryTriggerInteraction.Ignore);}
+                Check(Vector3.Distance(bo,W(-205,0,-128))<.002f&&Vector3.Dot((-bb).normalized,root.TransformDirection(Vector3.right))>.99f,"bay pivot and front east");
+                Check(BBlocked(0,0,.08f)&&BBlocked(4.8f,-1.85f,.08f)&&BBlocked(3,-4.65f,.08f)&&!BBlocked(0,-5.1f,.08f),"closed building, solid bay and fence, clear gate");
+                var bayEntry=root.InverseTransformPoint(BPoint(0,-5.01f,0));
+                for(int n=0;n<=20;n++)Check(!Blocked(bayEntry.x+(RealmEarthMerchantBayArt.AlleyX-bayEntry.x)*n/20,bayEntry.z),"clear connection to R1 alley");
+                for(int n=0;n<=112;n++)Check(!Blocked(RealmEarthMerchantBayArt.AlleyX,-184+56f*n/112),"clear entire R1 pedestrian alley");
+                for(int n=0;n<=141;n++)Check(!Blocked(RealmEarthMerchantBayArt.AlleyX+(-128-RealmEarthMerchantBayArt.AlleyX)*n/141,-184),"clear connection to outer south avenue");
+                var bayPath=transforms.Single(t=>t.name==RealmEarthMerchantBayArt.FootpathName);Check(bayPath.GetComponent<MeshFilter>().sharedMesh.vertexCount==12&&!bayPath.GetComponent<Collider>()&&bayPath.GetComponent<Renderer>().sharedMaterial==paving,"three real flat pedestrian links");
+                Check(!bayArt.GetComponentInChildren<DemoInteractable>(),"private dwelling has no fabricated resident or interior action");
+                foreach(var civic in new[]{
+                    new {Name=RealmEarthNewCivicsArt.ArtisanName,Kind="artisanshop",Position=RealmEarthNewCivicsArt.ArtisanPosition,Triangles=new long[]{35892,4872,4204},Groups=new[]{11,11,11},Plot="Р2",Path=RealmEarthNewCivicsArt.ArtisanFootpath,Yaw=Vector3.back},
+                    new {Name=RealmEarthNewCivicsArt.PharmacyName,Kind="apothecary",Position=RealmEarthNewCivicsArt.PharmacyPosition,Triangles=new long[]{38416,7300,3788},Groups=new[]{12,12,11},Plot="Б11",Path=RealmEarthNewCivicsArt.PharmacyFootpath,Yaw=Vector3.right},
+                    new {Name=RealmEarthNewCivicsArt.BakeryName,Kind="bakery",Position=RealmEarthNewCivicsArt.BakeryPosition,Triangles=new long[]{25964,2700,1988},Groups=new[]{14,14,14},Plot="ПК-1",Path=RealmEarthNewCivicsArt.BakeryFootpath,Yaw=Vector3.forward},
+                    new {Name=RealmEarthNewCivicsArt.StableName,Kind="stable",Position=RealmEarthNewCivicsArt.StablePosition,Triangles=new long[]{19844,2636,1972},Groups=new[]{10,10,10},Plot="Б7",Path=RealmEarthNewCivicsArt.StableFootpath,Yaw=Vector3.back},
+                    new {Name=RealmEarthNewCivicsArt.BathName,Kind="bathhouse",Position=RealmEarthNewCivicsArt.BathPosition,Triangles=new long[]{37114,4258,2806},Groups=new[]{14,14,14},Plot="Бн",Path=RealmEarthNewCivicsArt.BathFootpath,Yaw=Vector3.left},
+                    new {Name=RealmEarthNewCivicsArt.PackhouseName,Kind="packhouse",Position=RealmEarthNewCivicsArt.PackhousePosition,Triangles=new long[]{36400,3624,2696},Groups=new[]{12,12,12},Plot="ПАК",Path=RealmEarthNewCivicsArt.PackhouseFootpath,Yaw=Vector3.forward},
+                    new {Name=RealmEarthNewCivicsArt.FishExchangeName,Kind="fishexchange",Position=RealmEarthNewCivicsArt.FishExchangePosition,Triangles=new long[]{28448,2808,2044},Groups=new[]{15,15,15},Plot="РБ",Path=RealmEarthNewCivicsArt.FishExchangeFootpath,Yaw=Vector3.left},
+                    new {Name=RealmEarthNewCivicsArt.TownhouseName,Kind="townhouse",Position=RealmEarthNewCivicsArt.TownhousePosition,Triangles=new long[]{34460,4952,4212},Groups=new[]{12,12,12},Plot="Р1",Path=RealmEarthNewCivicsArt.TownhouseFootpath,Yaw=Vector3.right},
+                    new {Name=RealmEarthNewCivicsArt.WaterTowerName,Kind="watertower",Position=RealmEarthNewCivicsArt.WaterTowerPosition,Triangles=new long[]{35856,4560,3532},Groups=new[]{12,12,11},Plot="ВБ",Path=RealmEarthNewCivicsArt.WaterTowerFootpath,Yaw=Vector3.forward},
+                    new {Name=RealmEarthNewCivicsArt.InsuranceName,Kind="insurance",Position=RealmEarthNewCivicsArt.InsurancePosition,Triangles=new long[]{21928,3016,2660},Groups=new[]{13,13,12},Plot="СТРАХ",Path=RealmEarthNewCivicsArt.InsuranceFootpath,Yaw=Vector3.back},
+                    new {Name=RealmEarthNewCivicsArt.CreamMansionName,Kind="creammansion",Position=RealmEarthNewCivicsArt.CreamMansionPosition,Triangles=new long[]{49560,5804,4996},Groups=new[]{14,14,13},Plot="ЖС",Path=RealmEarthNewCivicsArt.CreamMansionFootpath,Yaw=Vector3.right},
+                    new {Name=RealmEarthNewCivicsArt.DryTimberName,Kind="drytimber",Position=RealmEarthNewCivicsArt.DryTimberPosition,Triangles=new long[]{34464,3280,2352},Groups=new[]{12,12,12},Plot="СК-1",Path=RealmEarthNewCivicsArt.DryTimberFootpath,Yaw=Vector3.right},
+                    new {Name=RealmEarthNewCivicsArt.DryBrickName,Kind="drybrick",Position=RealmEarthNewCivicsArt.DryBrickPosition,Triangles=new long[]{38852,3612,2780},Groups=new[]{12,12,12},Plot="СК-2",Path=RealmEarthNewCivicsArt.DryBrickFootpath,Yaw=Vector3.right},
+                    new {Name=RealmEarthNewCivicsArt.YardHouseName,Kind="yardhouse",Position=RealmEarthNewCivicsArt.YardHousePosition,Triangles=new long[]{29756,3672,2920},Groups=new[]{14,14,13},Plot="Ж3",Path=RealmEarthNewCivicsArt.YardHouseFootpath,Yaw=Vector3.left},
+                    new {Name=RealmEarthNewCivicsArt.PlasterHouseName,Kind="plasterhouse",Position=RealmEarthNewCivicsArt.PlasterHousePosition,Triangles=new long[]{19316,2396,2088},Groups=new[]{13,13,12},Plot="Ж3",Path=RealmEarthNewCivicsArt.PlasterHouseFootpath,Yaw=Vector3.left},
+                    new {Name=RealmEarthNewCivicsArt.ArchiveName,Kind="archivehouse",Position=RealmEarthNewCivicsArt.ArchivePosition,Triangles=new long[]{50328,5776,4748},Groups=new[]{15,15,14},Plot="АРХ",Path=RealmEarthNewCivicsArt.ArchiveFootpath,Yaw=Vector3.left},
+                    new {Name=RealmEarthNewCivicsArt.TreasuryName,Kind="treasuryhouse",Position=RealmEarthNewCivicsArt.TreasuryPosition,Triangles=new long[]{20732,2604,2344},Groups=new[]{11,11,10},Plot="Каз",Path=RealmEarthNewCivicsArt.TreasuryFootpath,Yaw=Vector3.back},
+                    new {Name=RealmEarthNewCivicsArt.WaterEmbassyName,Kind="waterembassy",Position=RealmEarthNewCivicsArt.WaterEmbassyPosition,Triangles=new long[]{40934,6046,5290},Groups=new[]{13,13,12},Plot="ВОД-П",Path=RealmEarthNewCivicsArt.WaterEmbassyFootpath,Yaw=Vector3.left},
+                    new {Name=RealmEarthNewCivicsArt.SkyEmbassyName,Kind="skyembassy",Position=RealmEarthNewCivicsArt.SkyEmbassyPosition,Triangles=new long[]{47954,6370,6014},Groups=new[]{10,10,9},Plot="Н",Path=RealmEarthNewCivicsArt.SkyEmbassyFootpath,Yaw=Vector3.back},
+                    new {Name=RealmEarthNewCivicsArt.WestOfficeName,Kind="westoffice",Position=RealmEarthNewCivicsArt.WestOfficePosition,Triangles=new long[]{35612,3140,2448},Groups=new[]{14,14,13},Plot="РУ1",Path=RealmEarthNewCivicsArt.WestOfficeFootpath,Yaw=Vector3.forward},
+                    new {Name=RealmEarthNewCivicsArt.MarketOfficeName,Kind="marketoffice",Position=RealmEarthNewCivicsArt.MarketOfficePosition,Triangles=new long[]{25308,2524,1916},Groups=new[]{13,13,12},Plot="РУ2",Path=RealmEarthNewCivicsArt.MarketOfficeFootpath,Yaw=Vector3.left},
+                    new {Name=RealmEarthNewCivicsArt.RoadInnName,Kind="roadinn",Position=RealmEarthNewCivicsArt.RoadInnPosition,Triangles=new long[]{29244,4404,3536},Groups=new[]{13,13,12},Plot="Кр",Path=RealmEarthNewCivicsArt.RoadInnFootpath,Yaw=Vector3.forward},
+                    new {Name=RealmEarthNewCivicsArt.PotterHomeName,Kind="potterhouse",Position=RealmEarthNewCivicsArt.PotterHomePosition,Triangles=new long[]{30416,3596,2632},Groups=new[]{14,14,13},Plot="Р3",Path=RealmEarthNewCivicsArt.PotterHomeFootpath,Yaw=Vector3.left},
+                    new {Name=RealmEarthNewCivicsArt.WeaverHomeName,Kind="weaverhouse",Position=RealmEarthNewCivicsArt.WeaverHomePosition,Triangles=new long[]{23552,3508,2800},Groups=new[]{14,14,13},Plot="Р3",Path=RealmEarthNewCivicsArt.WeaverHomeFootpath,Yaw=Vector3.left},
+                    new {Name=RealmEarthNewCivicsArt.CarpenterHomeName,Kind="carpenterhouse",Position=RealmEarthNewCivicsArt.CarpenterHomePosition,Triangles=new long[]{16276,2492,2132},Groups=new[]{12,12,12},Plot="НП",Path=RealmEarthNewCivicsArt.CarpenterHomeFootpath,Yaw=Vector3.right},
+                    new {Name=RealmEarthNewCivicsArt.PlainHomeName,Kind="plainhouse",Position=RealmEarthNewCivicsArt.PlainHomePosition,Triangles=new long[]{12128,1584,1312},Groups=new[]{13,13,12},Plot="НП",Path=RealmEarthNewCivicsArt.PlainHomeFootpath,Yaw=Vector3.right},
+                    new {Name=RealmEarthNewCivicsArt.ReferenceRedName,Kind="refredmanor",Position=RealmEarthNewCivicsArt.ReferenceRedPosition,Triangles=new long[]{27576,15040,7272},Groups=new[]{13,13,12},Plot="Б5",Path=RealmEarthNewCivicsArt.ReferenceRedFootpath,Yaw=Vector3.back},
+                    new {Name=RealmEarthNewCivicsArt.ReferenceLogName,Kind="reflogmanor",Position=RealmEarthNewCivicsArt.ReferenceLogPosition,Triangles=new long[]{14268,9948,5648},Groups=new[]{14,14,13},Plot="Р1",Path=RealmEarthNewCivicsArt.ReferenceLogFootpath,Yaw=Vector3.left},
+                    new {Name=RealmEarthNewCivicsArt.ReferenceTealName,Kind="refturquoise",Position=RealmEarthNewCivicsArt.ReferenceTealPosition,Triangles=new long[]{19740,12604,6788},Groups=new[]{14,14,12},Plot="ЖС",Path=RealmEarthNewCivicsArt.ReferenceTealFootpath,Yaw=Vector3.left}}){
+                    var art=root.Find(civic.Name);Check(art&&art.localPosition==civic.Position,"new civic placement "+civic.Kind);
+                    var lod=art.GetComponentInChildren<LODGroup>(true);Check(lod&&lod.GetLODs().Length==3,"new civic native LOD triplet");
+                    Check(lod.GetLODs().Select(t=>t.renderers.Sum(rr=>(long)rr.GetComponent<MeshFilter>().sharedMesh.GetIndexCount(0)/3)).SequenceEqual(civic.Triangles),"new civic exact native triangles");
+                    Check(lod.GetLODs().Select(t=>t.renderers.Length).SequenceEqual(civic.Groups),"new civic exact material groups");
+                    var native=lod.transform.Find("Native "+civic.Kind+" LOD 0");Check(native,"native civic frame");
+                    Vector3 CMarker(string marker)=>native.GetComponentsInChildren<Transform>(true).Single(t=>t.name==marker).position;
+                    var co=CMarker("ru_axis_origin");var cx=CMarker("ru_axis_x")-co;var cb=co-CMarker("ru_axis_front");var cu=CMarker("ru_axis_up")-co;
+                    Vector3 CPoint(float x,float y,float z)=>co+cx*x+cb*y+cu*z;
+                    Check(Vector3.Distance(co,root.TransformPoint(civic.Position))<.002f&&Vector3.Dot((-cb).normalized,root.TransformDirection(civic.Yaw))>.99f,"exact source metres and street facing");
+                    var plot=RealmEarthCapitalLayout.Get(civic.Plot);
+                    foreach(var rr in lod.GetLODs()[0].renderers){
+                        var bounds=rr.bounds;
+                        foreach(float x in new[]{bounds.min.x,bounds.max.x})foreach(float z in new[]{bounds.min.z,bounds.max.z}){
+                            var c=root.InverseTransformPoint(new Vector3(x,bounds.min.y,z));
+                            Check(plot.Contains(c.x,c.z),"actual new civic visible model stays within assigned plot");
+                        }
+                    }
+                    var entry=root.InverseTransformPoint(civic.Kind=="artisanshop"?CPoint(.93f,-4.25f,0):civic.Kind=="bakery"?CPoint(2.9f,-4.70f,0):civic.Kind=="stable"?CPoint(-3,-5.50f,0):civic.Kind=="bathhouse"?CPoint(0,-5.65f,0):civic.Kind=="packhouse"?CPoint(1.3f,-5.65f,0):civic.Kind=="fishexchange"?CPoint(3.9f,-5.65f,0):civic.Kind=="townhouse"?CPoint(-2.52f,-5.1f,0):civic.Kind=="watertower"?CPoint(0,-3.7f,0):civic.Kind=="insurance"?CPoint(0,-5.0f,0):civic.Kind=="creammansion"?CPoint(-3.55f,-5.15f,0):civic.Kind=="drytimber"?CPoint(-3.4f,-6.5f,0):civic.Kind=="drybrick"?CPoint(-3.55f,-5.85f,0):civic.Kind=="yardhouse"?CPoint(-1.95f,-5.0f,0):civic.Kind=="plasterhouse"?CPoint(2.6f,-5.76f,0):civic.Kind=="archivehouse"?CPoint(0,-7.05f,0):civic.Kind=="treasuryhouse"?CPoint(0,-5.95f,0):civic.Kind=="waterembassy"?CPoint(0,-7.80f,0):civic.Kind=="skyembassy"?CPoint(0,-8.12f,0):civic.Kind=="westoffice"?CPoint(0,-5.30f,0):civic.Kind=="marketoffice"?CPoint(0,-5.25f,0):civic.Kind=="roadinn"?CPoint(0,-5.50f,0):civic.Kind=="potterhouse"?CPoint(-2.32f,-4.35f,0):civic.Kind=="weaverhouse"?CPoint(-2.45f,-4.35f,0):civic.Kind=="carpenterhouse"?CPoint(-1.73f,-4.15f,0):civic.Kind=="plainhouse"?CPoint(0,-5.30f,0):civic.Kind=="refredmanor"?CPoint(0,-8.35f,0):civic.Kind=="reflogmanor"?CPoint(3.1f,-7.30f,0):civic.Kind=="refturquoise"?CPoint(0,-6.67f,0):CPoint(0,-5.15f,0));
+                    bool across=civic.Kind=="apothecary"||civic.Kind=="bathhouse"||civic.Kind=="fishexchange"||civic.Kind=="townhouse"||civic.Kind=="creammansion"||civic.Kind=="drytimber"||civic.Kind=="drybrick"||civic.Kind=="yardhouse"||civic.Kind=="plasterhouse"||civic.Kind=="archivehouse"||civic.Kind=="waterembassy"||civic.Kind=="marketoffice"||civic.Kind=="potterhouse"||civic.Kind=="weaverhouse"||civic.Kind=="carpenterhouse"||civic.Kind=="plainhouse"||civic.Kind=="reflogmanor"||civic.Kind=="refturquoise";
+                    float edge=civic.Kind=="artisanshop"?RealmEarthNewCivicsArt.ArtisanRoadEdge:civic.Kind=="bakery"?RealmEarthNewCivicsArt.BakeryRoadEdge:civic.Kind=="stable"?RealmEarthNewCivicsArt.StableRoadEdge:civic.Kind=="bathhouse"?RealmEarthNewCivicsArt.BathRoadEdge:civic.Kind=="packhouse"?RealmEarthNewCivicsArt.PackhouseRoadEdge:civic.Kind=="fishexchange"?RealmEarthNewCivicsArt.FishExchangeRoadEdge:civic.Kind=="townhouse"?RealmEarthNewCivicsArt.TownhouseRoadEdge:civic.Kind=="watertower"?RealmEarthNewCivicsArt.WaterTowerRoadEdge:civic.Kind=="insurance"?RealmEarthNewCivicsArt.InsuranceRoadEdge:civic.Kind=="creammansion"?RealmEarthNewCivicsArt.CreamMansionRoadEdge:civic.Kind=="drytimber"||civic.Kind=="drybrick"?RealmEarthNewCivicsArt.WarehouseRoadEdge:civic.Kind=="yardhouse"||civic.Kind=="plasterhouse"?RealmEarthNewCivicsArt.WestHomesRoadEdge:civic.Kind=="archivehouse"?RealmEarthNewCivicsArt.ArchiveRoadEdge:civic.Kind=="treasuryhouse"?RealmEarthNewCivicsArt.TreasuryRoadEdge:civic.Kind=="waterembassy"?RealmEarthNewCivicsArt.WaterEmbassyRoadEdge:civic.Kind=="skyembassy"?RealmEarthNewCivicsArt.SkyEmbassyRoadEdge:civic.Kind=="westoffice"?RealmEarthNewCivicsArt.WestOfficeRoadEdge:civic.Kind=="marketoffice"?RealmEarthNewCivicsArt.MarketOfficeRoadEdge:civic.Kind=="roadinn"?RealmEarthNewCivicsArt.RoadInnRoadEdge:civic.Kind=="potterhouse"?RealmEarthNewCivicsArt.R3WestRoadEdge:civic.Kind=="weaverhouse"?RealmEarthNewCivicsArt.R3WestRoadEdge:civic.Kind=="carpenterhouse"?RealmEarthNewCivicsArt.LowerPosadEastRoadEdge:civic.Kind=="plainhouse"?RealmEarthNewCivicsArt.LowerPosadEastRoadEdge:civic.Kind=="refredmanor"?RealmEarthNewCivicsArt.ReferenceRedRoadEdge:civic.Kind=="reflogmanor"?RealmEarthNewCivicsArt.ReferenceLogRoadEdge:civic.Kind=="refturquoise"?RealmEarthNewCivicsArt.ReferenceTealRoadEdge:RealmEarthNewCivicsArt.PharmacyRoadEdge;
+                    for(int n=0;n<=30;n++)
+                        Check(!Blocked(across?entry.x+(edge-entry.x)*n/30:entry.x,across?entry.z:entry.z+(edge-entry.z)*n/30),"civic foot route to existing street clear");
+                    Check(Blocked(civic.Position.x,civic.Position.z),"solid closed body");
+                    var path=transforms.Single(t=>t.name==civic.Path);Check(path.GetComponent<MeshFilter>().sharedMesh.vertexCount==4&&!path.GetComponent<Collider>()&&path.GetComponent<Renderer>().sharedMaterial==paving,"one simple flat street link");
+                    Check(!art.GetComponentInChildren<DemoInteractable>(), "no invented NPC or service interaction");
+                }
+                foreach(var heritage in new[]{
+                    new {Name=RealmEarthNewCivicsArt.RoundCarvedName,Kind="roundcarvedhome",Position=RealmEarthNewCivicsArt.RoundCarvedPosition,Plot="Р3",Path=RealmEarthNewCivicsArt.RoundCarvedFootpath,Triangles=new long[]{6968,4504,2504},Groups=new[]{13,13,11},EntryX=5.35f,EntryY=-.9f,Edge=67f},
+                    new {Name=RealmEarthNewCivicsArt.JoinedLogName,Kind="joinedloghouse",Position=RealmEarthNewCivicsArt.JoinedLogPosition,Plot="Б8",Path=RealmEarthNewCivicsArt.JoinedLogFootpath,Triangles=new long[]{12844,6492,3380},Groups=new[]{11,11,10},EntryX=0f,EntryY=-3.2f,Edge=-159f},
+                    new {Name=RealmEarthNewCivicsArt.DarkChapelName,Kind="darkwoodchapel",Position=RealmEarthNewCivicsArt.DarkChapelPosition,Plot="Ус",Path=RealmEarthNewCivicsArt.DarkChapelFootpath,Triangles=new long[]{18000,9568,4452},Groups=new[]{13,13,11},EntryX=0f,EntryY=-6f,Edge=-74f},
+                    new {Name=RealmEarthNewCivicsArt.CarvedCourtName,Kind="carvedcourt",Position=RealmEarthNewCivicsArt.CarvedCourtPosition,Plot="Остр",Path=RealmEarthNewCivicsArt.CarvedCourtFootpath,Triangles=new long[]{25092,14900,7664},Groups=new[]{14,14,12},EntryX=2.24f,EntryY=-8.25f,Edge=-159f},
+                    new {Name=RealmEarthNewCivicsArt.StoneGuestHallName,Kind="stoneguesthall",Position=RealmEarthNewCivicsArt.StoneGuestHallPosition,Plot="ПЗ-1",Path=RealmEarthNewCivicsArt.StoneGuestHallFootpath,Triangles=new long[]{8834,5642,2918},Groups=new[]{14,14,13},EntryX=0f,EntryY=-7.95f,Edge=2f}}){
+                    var art=root.Find(heritage.Name);Check(art&&art.localPosition==heritage.Position,"heritage placement");
+                    var lod=art.GetComponentInChildren<LODGroup>(true);Check(lod&&lod.GetLODs().Length==3,"heritage LODs");
+                    Check(lod.GetLODs().Select(t=>t.renderers.Sum(rr=>(long)rr.GetComponent<MeshFilter>().sharedMesh.GetIndexCount(0)/3)).SequenceEqual(heritage.Triangles),"heritage native triangle budgets");
+                    Check(lod.GetLODs().Select(t=>t.renderers.Length).SequenceEqual(heritage.Groups),"heritage native material groups");
+                    var native=lod.transform.Find("Native "+heritage.Kind+" LOD 0");Check(native,"heritage source frame");
+                    Vector3 Marker(string marker)=>native.GetComponentsInChildren<Transform>(true).Single(t=>t.name==marker).position;
+                    var origin=Marker("ru_axis_origin");
+                    var entry=root.InverseTransformPoint(origin+(Marker("ru_axis_x")-origin)*heritage.EntryX+(origin-Marker("ru_axis_front"))*heritage.EntryY);
+                    var plot=RealmEarthCapitalLayout.Get(heritage.Plot);
+                    foreach(var rr in lod.GetLODs()[0].renderers)foreach(float x in new[]{rr.bounds.min.x,rr.bounds.max.x})foreach(float z in new[]{rr.bounds.min.z,rr.bounds.max.z}){
+                        var loc=root.InverseTransformPoint(new Vector3(x,rr.bounds.min.y,z));Check(plot.Contains(loc.x,loc.z),"heritage model inside lot");
+                    }
+                    Check(Blocked(heritage.Position.x,heritage.Position.z),"heritage closed volume");
+                    for(int n=0;n<=30;n++)Check(!Blocked(entry.x+(heritage.Edge-entry.x)*n/30,entry.z),"heritage actual entry route clear");
+                    Check(transforms.Single(t=>t.name==heritage.Path).GetComponent<MeshFilter>().sharedMesh.vertexCount==4,"heritage simple path");
+                    Check(!art.GetComponentInChildren<DemoInteractable>(),"heritage no invented service");
+                }
+                Check(root.Find(RealmEarthUrbanArt.Shop)!=null&&!Blocked(126,-109),"earlier timber shop and reserved well access retained");
+                var millArt=root.Find(RealmEarthWindmillArt.Name);Check(millArt&&millArt.localPosition==RealmEarthWindmillArt.Position,"postmill in existing farmland beyond the walls");
+                var stationary=millArt.Find(RealmEarthWindmillArt.BodyName);var rotating=millArt.Find(RealmEarthWindmillArt.RotorName);
+                Check(stationary&&rotating,"separate stationary building and actual rotating sails");
+                var bodyLod=stationary.GetComponentInChildren<LODGroup>(true);var rotorLod=rotating.GetComponentInChildren<LODGroup>(true);
+                Check(bodyLod&&rotorLod&&bodyLod.GetLODs().Length==3&&rotorLod.GetLODs().Length==3,"both native mill triplets");
+                Check(bodyLod.GetLODs().Select(t=>t.renderers.Sum(rr=>(long)rr.GetComponent<MeshFilter>().sharedMesh.GetIndexCount(0)/3)).SequenceEqual(new long[]{11188,1748,1188}),"exact mill body geometry");
+                Check(rotorLod.GetLODs().Select(t=>t.renderers.Sum(rr=>(long)rr.GetComponent<MeshFilter>().sharedMesh.GetIndexCount(0)/3)).SequenceEqual(new long[]{1060,412,268})&&rotating.GetComponentsInChildren<Collider>(true).Length==0,"exact independent sail geometry without rotating colliders");
+                var rotorMotion=rotating.GetComponentInChildren<RealmWindmillRotorMotion>();Check(rotorMotion,"rotor driver attached");
+                var millHub=rotorMotion.transform.position;var millFixed=stationary.position;var oldRotorPoint=rotorMotion.transform.TransformPoint(Vector3.right);
+                for(int n=0;n<60;n++)rotorMotion.Advance(1f/60f);
+                Check(Mathf.Abs(rotorMotion.Phase-7)<.002f&&Vector3.Distance(rotorMotion.transform.position,millHub)<.001f&&Vector3.Distance(stationary.position,millFixed)<.001f&&Vector3.Distance(rotorMotion.transform.TransformPoint(Vector3.right),oldRotorPoint)>.1f,"actual rotor rotates steadily about anchored hub; body unchanged");
+                Ground(-170,-251,0,"dry mill rear viewing point");Check(Blocked(-171,-245)&&Blocked(-171,-241.9f),"real mill foundation and farm fence block");
+                var nativeBody=bodyLod.transform.Find("Native millbody LOD 0");Check(nativeBody,"actual source marker frame for mill");
+                Vector3 MMarker(string marker)=>nativeBody.GetComponentsInChildren<Transform>(true).Single(t=>t.name==marker).position;
+                var mo=MMarker("ru_axis_origin");var mx=MMarker("ru_axis_x")-mo;var mb=mo-MMarker("ru_axis_front");var mu=MMarker("ru_axis_up")-mo;
+                Check(Vector3.Distance(millHub,mo-mb*2+mu*4.13f)<.002f,"detached rotor exact physical hub alignment");
+                var millEntry=root.InverseTransformPoint(mo+mx*1.1f+mb*4.45f);
+                for(int n=0;n<=40;n++)Check(!Blocked(millEntry.x,millEntry.z+(RealmEarthWindmillArt.RoadEdge-millEntry.z)*n/40),"native clear rear footpath to outer bypass");
+                var millPath=transforms.Single(t=>t.name==RealmEarthWindmillArt.FootpathName);Check(millPath.GetComponent<MeshFilter>().sharedMesh.vertexCount==4&&!millPath.GetComponent<Collider>()&&millPath.GetComponent<Renderer>().sharedMaterial==paving,"one flat mill approach, no blocking collider");
+                Check(!millArt.GetComponentInChildren<DemoInteractable>(), "decorative mill not invented gameplay");
                 var actions=root.GetComponentsInChildren<DemoInteractable>(true);
                 Check(actions.Count(a=>a.action==DemoInteraction.SenateChoice)==3&&actions.Where(a=>a.action==DemoInteraction.SenateChoice).Select(a=>a.senateParty).Distinct().Count()==3,"all three existing Senate factions");
                 Check(actions.Count(a=>a.action==DemoInteraction.Recruit)==1&&actions.Count(a=>a.action==DemoInteraction.Temple)==1&&actions.Count(a=>a.action==DemoInteraction.HuntingBoard)==1,"original recruiter, temple, hunt board");
@@ -335,7 +457,97 @@ namespace SealUnity.Editor
                     Check(root.Find("Auction house").localPosition==new Vector3(RealmEarthCapitalLayout.Auction.X,0,RealmEarthCapitalLayout.Auction.Z),"auction exact relocated anchor");
                     RealmTownActor.BindGuides(root,game,false);
                     Check(actions.Where(a=>a.action==DemoInteraction.SenateChoice).All(a=>a.GetComponent<RealmTownActor>()),"three existing Senate envoys have walk routines");
+                    RealmEarthNewResidents.Build(game,p,root);RealmEarthNewResidents.Build(game,p,root);
+                    foreach(var id in new[]{"earth_tikhon","earth_miroslava"}){
+                        var person=root.Find(id);Check(person,"two additional roster citizens at existing facilities");
+                        Check(RealmEarthNpcRoster.Find(id,out var entry),"exact roster identity");
+                        var avatar=person.GetComponentInChildren<RealmVisualAvatar>(true);
+                        Check(avatar&&avatar.UsesAuthoredHuman&&avatar.AuthoredVariant==entry.Variant,"actual native individual citizen at capital facility");
+                    }
+
+                    RealmSkyNpcRosterSmoke.VerifyWorld(world,game);
                 }finally{UnityEngine.Object.DestroyImmediate(marketFixture);}
+                // Native in-place minor town smoke (new art does not alter travel or NPC anchors).
+                foreach(int townIndex in new[]{0,1}){
+                    world.EnsureMinorTown(townIndex);var minor=world.MinorTowns[townIndex];
+                    Check(!minor.activeSelf,"minor town lazy activation");
+                    minor.SetActive(true);Physics.SyncTransforms();var tr=minor.transform;
+                    var homes=townIndex==0?new[]{
+                        (RealmEarthNewCivicsArt.GoldIzbaName,"goldizba",RealmEarthNewCivicsArt.GoldIzbaPosition,4f,.85f,3.2f,new long[]{6572,3460,2020}),
+                        (RealmEarthNewCivicsArt.SteepGableName,"steepgabledwelling",RealmEarthNewCivicsArt.SteepGablePosition,3.55f,.62f,-3.2f,new long[]{6508,3268,1856}),
+                        (RealmEarthNewCivicsArt.PorchCottageName,"porchcottage",RealmEarthNewCivicsArt.PorchCottagePosition,0f,-4.22f,3.2f,new long[]{5412,3484,1864})}:
+                        new[]{(RealmEarthNewCivicsArt.GlazedVerandaName,"glazedveranda",RealmEarthNewCivicsArt.GlazedVerandaPosition,1.52f,-4.95f,-3.2f,new long[]{5864,3604,2200})};
+                    foreach(var (name,kind,pos,x,y,edge,tri) in homes){
+                        var section=tr.Find(name);Check(section&&section.localPosition==pos,"new historic dwelling at measured vacant minor town lot");
+                        var lod=section.GetComponentInChildren<LODGroup>(true);Check(lod&&lod.GetLODs().Length==3,"minor town native LODs");
+                        Check(lod.GetLODs().Select(t=>t.renderers.Sum(rr=>(long)rr.GetComponent<MeshFilter>().sharedMesh.GetIndexCount(0)/3)).SequenceEqual(tri),"minor town native exact triangles");
+                        var native=lod.transform.Find("Native "+kind+" LOD 0");Check(native,"minor town native preserved axes");
+                        Vector3 Mark(string m)=>native.GetComponentsInChildren<Transform>(true).Single(t=>t.name==m).position;
+                        var origin=Mark("ru_axis_origin");
+                        var e=tr.InverseTransformPoint(origin+(Mark("ru_axis_x")-origin)*x+(origin-Mark("ru_axis_front"))*y);
+                        foreach(var rr in lod.GetLODs()[0].renderers)foreach(float xx in new[]{rr.bounds.min.x,rr.bounds.max.x})foreach(float zz in new[]{rr.bounds.min.z,rr.bounds.max.z}){
+                            var c=tr.InverseTransformPoint(new Vector3(xx,rr.bounds.min.y,zz));
+                            Check(Mathf.Abs(c.x)<MinorTownArt.Width*.5f&&Mathf.Abs(c.z)<MinorTownArt.Depth*.5f&&Mathf.Abs(c.x)>3.2f,"minor town geometry stays off street and on parcel");
+                        }
+                        for(int n=0;n<=20;n++){float xx=e.x+(edge-e.x)*n/20;
+                            var low=tr.TransformPoint(new Vector3(xx,.38f,e.z));var high=tr.TransformPoint(new Vector3(xx,1.42f,e.z));
+                            Check(!Physics.CheckCapsule(low,high,.28f,~0,QueryTriggerInteraction.Ignore),"minor town actual entrance clear");
+                        }
+                        Check(!section.GetComponentInChildren<DemoInteractable>(),"no new false services");
+                    }
+                    var extension=tr.Find("Approved eastern settlement terrain");
+                    Check(extension&&extension.GetComponent<MeshCollider>()&&tr.Find("Approved eastern service street"),"approved east-only walkable ground and service road");
+                    foreach(var plot in RealmEarthMinorTownAssets.Plots.Where(p=>p.Town==townIndex)){
+                        var section=tr.Find(plot.Name);Check(section&&section.localPosition==plot.Position,"approved seven native model placements");
+                        var lod=section.GetComponentInChildren<LODGroup>(true);Check(lod&&lod.GetLODs().Length==3,"approved native model LODs");
+                        var native=lod.transform.Find("Native "+plot.Kind+" LOD 0");Check(native,"preserved source orientation markers");
+                        Vector3 Mark(string m)=>native.GetComponentsInChildren<Transform>(true).Single(t=>t.name==m).position;
+                        var origin=Mark("ru_axis_origin");
+                        var e=tr.InverseTransformPoint(origin+(Mark("ru_axis_x")-origin)*plot.EntryX+(origin-Mark("ru_axis_front"))*plot.EntryY);
+                        var expectedTriangles=plot.Kind=="saltshed"?new long[]{2696,1772,1112}:plot.Kind=="villagepottery"?new long[]{4248,2984,1684}:plot.Kind=="gildedoffice"?new long[]{10524,5812,2756}:plot.Kind=="raisedgranary"?new long[]{2296,1636,940}:plot.Kind=="honeyhouse"?new long[]{4520,2944,1632}:plot.Kind=="villagebakery"?new long[]{3196,2196,1424}:new long[]{2964,2116,1520};
+                        Check(lod.GetLODs().Select(t=>t.renderers.Sum(rr=>(long)rr.GetComponent<MeshFilter>().sharedMesh.GetIndexCount(0)/3)).SequenceEqual(expectedTriangles),"exact approved native triangles");
+                        foreach(var rr in lod.GetLODs()[0].renderers)foreach(float xx in new[]{rr.bounds.min.x,rr.bounds.max.x})foreach(float zz in new[]{rr.bounds.min.z,rr.bounds.max.z}){
+                            var c=tr.InverseTransformPoint(new Vector3(xx,rr.bounds.min.y,zz));
+                            Check(c.x>RealmEarthMinorTownLayout.LaneEdge&&c.x<RealmEarthMinorTownLayout.East&&Mathf.Abs(c.z)<RealmEarthMinorTownLayout.North,"actual native new model remains in permitted east plot");
+                        }
+                        for(int n=0;n<=32;n++){float xx=e.x+(RealmEarthMinorTownLayout.LaneEdge-e.x)*n/32;
+                            Check(!Physics.CheckCapsule(tr.TransformPoint(new Vector3(xx,.38f,e.z)),tr.TransformPoint(new Vector3(xx,1.42f,e.z)),.28f,~0,QueryTriggerInteraction.Ignore),"clear actual service street-to-entrance route");
+                        }
+                        if(plot.Kind=="postmill"){
+                            var rotor=lod.transform.Find("Honey mill independent sail pivot");
+                            Check(rotor&&rotor.GetComponentsInChildren<MeshRenderer>(true).Length==12&&rotor.GetComponentsInChildren<Collider>(true).Length==0,"native all three LOD rotor geometry independent");
+                            var motion=rotor.GetComponent<RealmWindmillRotorMotion>();var hub=rotor.position;motion.Advance(.1f);
+                            Check(motion.Phase>0&&Vector3.Distance(hub,rotor.position)<.001f,"real native rotating hub stays fixed");
+                        }
+                        Check(!section.GetComponentInChildren<DemoInteractable>(),"no unapproved new vendor or quest");
+                    }
+                    for(float zz=-18;zz<=18;zz+=.75f){
+                        var point=tr.TransformPoint(new Vector3(RealmEarthMinorTownLayout.LaneCenter,0,zz));
+                        Check(Physics.Raycast(point+Vector3.up*2,Vector3.down,out var groundHit,3,~0,QueryTriggerInteraction.Ignore)&&Mathf.Abs(groundHit.point.y-point.y)<.10f,"new service road has actual ground");
+                        Check(!Physics.CheckCapsule(point+Vector3.up*.38f,point+Vector3.up*1.42f,.28f,~0,QueryTriggerInteraction.Ignore),"clear actual service road");
+                    }
+                    var atlas=RealmAtlasData.LocalDomain(townIndex==0?DemoArea.SaltFord:DemoArea.HoneyOutpost);
+                    Check(atlas.xMin==-19&&atlas.xMax==35&&atlas.yMin==-21&&atlas.yMax==21,"correct expanded atlas extent");
+                    Check(tr.GetComponentsInChildren<DemoInteractable>(true).Count(q=>q.action==DemoInteraction.TownErrand)==RealmTowns.Population(townIndex),"existing town population unchanged");
+                    foreach(var resident in tr.GetComponentsInChildren<DemoInteractable>(true).Where(a=>a.action==DemoInteraction.TownErrand)){
+                        var a=resident.GetComponentInChildren<RealmVisualAvatar>(true);
+                        Check(a&&a.UsesAuthoredHuman&&a.AuthoredVariant==RealmEarthNpcRoster.TownVariant(townIndex,resident.npcIndex),"individual native town resident, preserved errand identity");
+                    }
+                    var actorProbe=Geometry.Group("Private resident native fixture game",fixture.transform,Vector3.zero);
+                    try {
+                        var probe=actorProbe.AddComponent<DemoBootstrap>();
+                        RealmEarthNewResidents.BuildMinor(probe,p,tr,townIndex);RealmEarthNewResidents.BuildMinor(probe,p,tr,townIndex);
+                        var citizens=tr.GetComponentsInChildren<DemoInteractable>(true).Where(a=>a.action==DemoInteraction.CitizenTalk).ToArray();
+                        Check(citizens.Length==(townIndex==0?4:3)&&citizens.Select(a=>a.npcId).Distinct().Count()==citizens.Length,"unique local facility citizens, idempotent");
+                        foreach(var resident in citizens){
+                            var a=resident.GetComponentInChildren<RealmVisualAvatar>(true);
+                            Check(RealmEarthNpcRoster.Find(resident.npcId,out var entry)&&entry.Town==townIndex&&a&&a.UsesAuthoredHuman&&a.AuthoredVariant==entry.Variant,"exact individual workhouse citizen");
+                            Check(RealmEarthNewResidents.KnownInArea(resident.npcId,townIndex==0?DemoArea.SaltFord:DemoArea.HoneyOutpost)&&!RealmEarthNewResidents.KnownInArea(resident.npcId,DemoArea.EarthCapital),"no cross-city dialogue");
+                        }
+                    }finally{UnityEngine.Object.DestroyImmediate(actorProbe);}
+
+                    minor.SetActive(false);Physics.SyncTransforms();
+                }
                 var stream=Geometry.Group("Separate province gateway fixture",fixture.transform,new Vector3(RealmOpenWorldLayout.OriginX,0,0));
                 var gate=world.BuildEarthProvinceGate(stream.transform);var marker=gate.GetComponent<DemoInteractable>();
                 Check(marker&&marker.action==DemoInteraction.ToCapital&&marker.targetRealm==Kingdom.Earth,"old world gateway destination preserved");

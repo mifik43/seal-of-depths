@@ -21,6 +21,9 @@ namespace SealUnity
             Material road=realm==1?p.ivory:realm==2?p.windowBlue:p.cobble;
             Geometry.MeshObject("Walkable settlement terrain",root,Vector3.zero,
                 Geometry.Terrain(Width,Depth,23,25,(x,z)=>0,.48f),ground,true);
+            if(RealmEarthMinorTownLayout.AppliesToTown(town))
+                Geometry.MeshObject("Approved eastern settlement terrain",root,V(RealmEarthMinorTownLayout.ExtensionCenter,0,0),
+                    Geometry.Terrain(RealmEarthMinorTownLayout.ExtensionWidth,Depth,12,25,(x,z)=>0,.48f),ground,true);
             Geometry.MeshObject("Clear north-south avenue",root,V(0,.022f,0),
                 Geometry.Terrain(6.4f,Depth-1,8,27,(x,z)=>0,.62f),road);
             Geometry.MeshObject("Cross promenade",root,V(0,.026f,1),
@@ -59,7 +62,48 @@ namespace SealUnity
                 case 6: OreBorough(root,p);break;
                 case 7: HammerGarrison(root,p);break;
             }
-            RealmEnvironmentArt.Decorate(root,p,realm,Width,Depth,1200+town,false,realm==0);
+            // Authored houses on the previously vacant earth town lots; main avenue and NPCs unchanged.
+            if(town==0&&RealmEarthNewCivicsArt.TryBuildSaltBalcony(root,p,out var saltHome)){
+                var e=RealmEarthNewCivicsArt.SaltBalconyApproach(root,saltHome);const float edge=-3.2f;
+                if(e.x<edge)Geometry.MeshObject("Salt Ford home pedestrian path",root,V((e.x+edge)*.5f,.027f,e.z),Geometry.Terrain(edge-e.x,1.0f,2,2,(x,z)=>0,.62f),road);
+            }
+            if(town==1&&RealmEarthNewCivicsArt.TryBuildHoneyBlue(root,p,out var honeyHome)){
+                var e=RealmEarthNewCivicsArt.HoneyBlueApproach(root,honeyHome);const float edge=3.2f;
+                if(e.x>edge)Geometry.MeshObject("Honey Outpost home pedestrian path",root,V((e.x+edge)*.5f,.027f,e.z),Geometry.Terrain(e.x-edge,1.0f,2,2,(x,z)=>0,.62f),road);
+            }
+            void Link(bool built,RealmRussianArchitecture.Building home,Func<Transform,RealmRussianArchitecture.Building,Vector3> approach,float edge,string route){
+                if(!built)return;var e=approach(root,home);var length=Mathf.Abs(e.x-edge);
+                if(length>.05f)Geometry.MeshObject(route,root,V((e.x+edge)*.5f,.027f,e.z),Geometry.Terrain(length,1.0f,2,2,(x,z)=>0,.62f),road);
+            }
+            if(town==0){
+                Link(RealmEarthNewCivicsArt.TryBuildGoldIzba(root,p,out var golden),golden,RealmEarthNewCivicsArt.GoldIzbaApproach,3.2f,"Golden izba side entry");
+                Link(RealmEarthNewCivicsArt.TryBuildSteepGable(root,p,out var gabled),gabled,RealmEarthNewCivicsArt.SteepGableApproach,-3.2f,"Gabled dwelling side entry");
+                Link(RealmEarthNewCivicsArt.TryBuildPorchCottage(root,p,out var cottage),cottage,RealmEarthNewCivicsArt.PorchCottageApproach,3.2f,"Porch cottage entry");
+            }
+            if(town==1)Link(RealmEarthNewCivicsArt.TryBuildGlazedVeranda(root,p,out var glazed),glazed,RealmEarthNewCivicsArt.GlazedVerandaApproach,-3.2f,"Glazed veranda entry");
+            if(RealmEarthMinorTownLayout.AppliesToTown(town)){
+                float lane=RealmEarthMinorTownLayout.LaneCenter,z=RealmEarthMinorTownLayout.LinkZ(town);
+                Geometry.MeshObject("Approved eastern service street",root,V(lane,.022f,0),
+                    Geometry.Terrain(RealmEarthMinorTownLayout.LaneWidth,RealmEarthMinorTownLayout.LaneHalfLength*2,4,24,(x,y)=>0,.62f),road);
+                // Salt uses its existing cross promenade. Honey has a separate
+                // connector above the occupied east house. No old road is moved.
+                float start=town==0?18.5f:3.2f;
+                Geometry.MeshObject("Approved eastern cross link",root,V((lane+start)*.5f,.027f,z),
+                    Geometry.Terrain(lane-start,RealmEarthMinorTownLayout.LinkWidth,15,3,(x,y)=>0,.62f),road);
+                foreach(var plot in RealmEarthMinorTownAssets.Plots)
+                    if(plot.Town==town&&RealmEarthMinorTownAssets.TryBuild(root,plot,p,out var b)){
+                        var e=RealmEarthMinorTownAssets.Approach(root,plot,b);float edge=RealmEarthMinorTownLayout.LaneEdge;
+                        if(e.x>edge)Geometry.MeshObject("Eastern pedestrian approach "+plot.Kind,root,V((e.x+edge)*.5f,.027f,e.z),
+                            Geometry.Terrain(e.x-edge,1.3f,5,3,(x,y)=>0,.62f),road);
+                    }
+                if(town==1){
+                    Geometry.MeshObject("Honey rest courtyard",root,V(29,.021f,5.3f),Geometry.Terrain(8,6.4f,8,7,(x,y)=>0,.58f),p.trail);
+                    RealmEarthMinorTownAssets.BuildCourtyard(root,p);
+                    RealmEnvironmentArt.GardenTree(root,p,V(32,0,5.3f),1721,2.8f);
+                }
+            }
+            RealmEnvironmentArt.Decorate(root,p,realm,Width,Depth,1200+town,false,realm==0,
+                RealmEarthMinorTownLayout.AppliesToTown(town)?(Func<float,float,bool>)((x,z)=>RealmEarthMinorTownLayout.ReserveGround(town,x,z)):null);
         }
 
         static void Boundary(Transform r,Vector3 at,Vector3 size)

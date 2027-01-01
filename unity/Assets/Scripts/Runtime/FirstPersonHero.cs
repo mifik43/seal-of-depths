@@ -505,7 +505,8 @@ namespace SealUnity
         public void Attack(bool magic)
         {
             if(attackCooldown>0||Game.Progress.Defeated||Game.Hud.MenuOpen)return;
-            var cls=Game.Progress.Character.Class;bool healing=magic&&cls==RealmClass.Healer;
+            var cls=Game.Progress.Character.Class;if(magic&&!RealmRules.CanCastMagic(cls))return;
+            bool healing=magic&&cls==RealmClass.Healer;
             float range=RealmCombatReach.AttackRange(cls,magic);
             var enemy=healing?null:Game.FindEnemy(range,true);
             if(TouchMode&&!healing&&Game.InCombatZone&&!enemy){

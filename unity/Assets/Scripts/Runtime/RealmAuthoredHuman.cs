@@ -11,11 +11,11 @@ namespace SealUnity
     /// No animator controller or physics/character-state changes.</summary>
     public static class RealmAuthoredHuman
     {
-        public enum Variant { Legacy, Male, Female, Smith, Guard, Fisherwoman, Ivor=6, Yaromir=7, Ruta=8, Marta=9 }
+        public enum Variant { Legacy, Male, Female, Smith, Guard, Fisherwoman, Ivor=6, Yaromir=7, Ruta=8, Marta=9, PortWorker=10, Stablekeeper=11, Pharmacist=12, Bathkeeper=13, EarthRecruiter=14, EarthEnvoyPeace=15, EarthEnvoyWar=16, EarthEnvoyEmperor=17, Salt0=18, Salt1=19, Salt2=20, Salt3=21, Salt4=22, Honey0=23, Honey1=24, Honey2=25, Honey3=26, Honey4=27, Honey5=28, Honey6=29, Honey7=30, EarthTikhon=31, EarthMiroslava=32, SaltStorekeeper=33, SaltPotter=34, SaltClerk=35, SaltGranary=36, HoneyBeekeeper=37, HoneyBaker=38, HoneyMiller=39, SkySirin=40, SkyZarya=41, SkyLyra=42, SkyFeofan=43, SkySelena=44, Wind0=45, Wind1=46, Wind2=47, Wind3=48, Wind4=49, Cloud0=50, Cloud1=51, Cloud2=52, Cloud3=53, Cloud4=54, Cloud5=55, Cloud6=56, Cloud7=57, SkyAurel=58, SkyNadezhda=59, SkyVelimir=60, SkyMaryan=61 }
         public static Variant MarketPilot(string id)=>id=="earth_market"?Variant.Male:id=="marfa"?Variant.Female:id=="gurt"?Variant.Smith:id=="ivor"?Variant.Ivor:id=="yaromir"?Variant.Yaromir:id=="ruta"?Variant.Ruta:id=="marta"?Variant.Marta:Variant.Legacy;
         public static Variant RoadPilot(Kingdom kingdom,int ordinal)=>kingdom==Kingdom.Earth&&ordinal==0?Variant.Guard:Variant.Legacy;
-        public static bool CapturedPilot(Variant variant)=>variant==Variant.Smith||variant==Variant.Guard||variant==Variant.Fisherwoman||variant==Variant.Ivor||variant==Variant.Yaromir||variant==Variant.Ruta||variant==Variant.Marta;
-        public static bool FemaleVariant(Variant variant)=>variant==Variant.Female||variant==Variant.Guard||variant==Variant.Fisherwoman||variant==Variant.Ruta||variant==Variant.Marta;
+        public static bool CapturedPilot(Variant variant)=>variant==Variant.Smith||variant==Variant.Guard||variant==Variant.Fisherwoman||variant==Variant.Ivor||variant==Variant.Yaromir||variant==Variant.Ruta||variant==Variant.Marta||variant==Variant.PortWorker||variant==Variant.Stablekeeper||variant==Variant.Pharmacist||variant==Variant.Bathkeeper||RealmEarthNpcRoster.IsNew(variant)||RealmSkyNpcRoster.IsNew(variant);
+        public static bool FemaleVariant(Variant variant)=>variant==Variant.Female||variant==Variant.Guard||variant==Variant.Fisherwoman||variant==Variant.Ruta||variant==Variant.Marta||variant==Variant.Pharmacist||variant==Variant.Bathkeeper||RealmEarthNpcRoster.IsFemale(variant)||RealmSkyNpcRoster.IsFemale(variant);
         public const string ResourceRoot="AuthoredHumans/";
         static readonly int[] CanonicalParents={-1,0,1,2,1,4,5,1,7,8,0,10,11,0,13,14,0,0};
         static readonly Dictionary<Variant,Asset> assets=new Dictionary<Variant,Asset>();
@@ -160,7 +160,7 @@ namespace SealUnity
             if(assets.TryGetValue(variant,out asset))return true;if(variant==Variant.Legacy||failed.Contains(variant))return false;
             var loaded=new List<Level>();var materials=new Dictionary<string,Material>();
             try{
-                Vector3[] joints=null;int[] parents=null;var gender=variant==Variant.Male?"male":variant==Variant.Female?"female":variant==Variant.Smith?"smith":variant==Variant.Guard?"guard":variant==Variant.Fisherwoman?"fisherwoman":variant==Variant.Ivor?"ivor":variant==Variant.Yaromir?"yaromir":variant==Variant.Ruta?"ruta":variant==Variant.Marta?"marta":null;Require(gender!=null,"known variant");
+                Vector3[] joints=null;int[] parents=null;var gender=variant==Variant.Male?"male":variant==Variant.Female?"female":variant==Variant.Smith?"smith":variant==Variant.Guard?"guard":variant==Variant.Fisherwoman?"fisherwoman":variant==Variant.Ivor?"ivor":variant==Variant.Yaromir?"yaromir":variant==Variant.Ruta?"ruta":variant==Variant.Marta?"marta":variant==Variant.PortWorker?"port":variant==Variant.Stablekeeper?"stable":variant==Variant.Pharmacist?"aglaya":variant==Variant.Bathkeeper?"evdokia":null;if(gender==null)gender=RealmEarthNpcRoster.Stem(variant)??RealmSkyNpcRoster.Stem(variant);Require(gender!=null,"known variant");
                 for(int i=0;i<3;i++){var file=Resources.Load<TextAsset>(ResourceRoot+gender+"_lod"+i);Require(file!=null,"missing LOD "+i);loaded.Add(ReadLevel(file.bytes,palette,materials,ref joints,ref parents));}
                 Require(loaded[0].Triangles>loaded[1].Triangles&&loaded[1].Triangles>loaded[2].Triangles,"strictly reduced LODs");
                 // Near-only eyelid shape. Lower LODs have no facial morph

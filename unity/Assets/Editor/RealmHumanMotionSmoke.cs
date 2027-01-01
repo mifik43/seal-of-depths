@@ -10,11 +10,13 @@ namespace SealUnity.Editor
     {
         static void Check(bool yes,string label){if(!yes)throw new InvalidOperationException("Human stance: "+label);}
         static float UnitCycle(float phase){float u=phase/(2*Mathf.PI);return u-(float)Math.Floor(u);}
-        public static void Verify(RealmVisualAvatar actor)
+        public static void Verify(RealmVisualAvatar actor,bool campaign=true)
         {
-            Check(actor.UsesNaturalMotion&&Mathf.Abs(actor.PortraitHeight-.270f)<.0001f,"one adult civilian portrait");
+            Check(actor.UsesNaturalMotion,"every tested humanoid uses supported natural gait");
+            if(campaign)Check(Mathf.Abs(actor.PortraitHeight-.270f)<.0001f,"one adult civilian portrait");
             var skin=actor.BodyRenderer;var mesh=skin.sharedMesh;var vertices=mesh.vertices;var weights=mesh.boneWeights;var bones=skin.bones;
-            Check(actor.BodyTriangleCount==4394&&vertices.Length==2731&&bones.Length==18&&mesh.subMeshCount==9,"compact authored anatomy budget");
+            Check(bones.Length==18&&mesh.subMeshCount==9,"same supported skeleton and material slots");
+            if(campaign)Check(actor.BodyTriangleCount==4394&&vertices.Length==2731,"compact authored anatomy budget");
             var soles=new List<int>[2]{new List<int>(),new List<int>()};
             for(int i=0;i<vertices.Length;i++)if(vertices[i].y<.05f&&weights[i].weight0>.95f){
                 if(weights[i].boneIndex0==12)soles[0].Add(i);else if(weights[i].boneIndex0==15)soles[1].Add(i);

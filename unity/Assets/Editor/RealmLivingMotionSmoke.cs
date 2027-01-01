@@ -7,7 +7,7 @@ namespace SealUnity.Editor
     {
         static void Check(bool yes,string message){if(!yes)throw new InvalidOperationException("Living motion: "+message);}
         static bool BoundTo(BoneWeight w,int bone)=>(w.boneIndex0==bone&&w.weight0>.001f)||(w.boneIndex1==bone&&w.weight1>.001f)||(w.boneIndex2==bone&&w.weight2>.001f)||(w.boneIndex3==bone&&w.weight3>.001f);
-        static void VerifyAnatomy(RealmVisualAvatar a)
+        static void VerifyAnatomy(RealmVisualAvatar a,bool campaign)
         {
             var mesh=a.BodyRenderer.sharedMesh;var vertices=mesh.vertices;var weights=mesh.boneWeights;
             Check(a.BodyTriangleCount<4900,"mobile avatar anatomy budget");
@@ -27,7 +27,7 @@ namespace SealUnity.Editor
             }
             Check(rightHandFaces>=500,"sculpted palm/digits are present on existing wrist bone");
             RealmClothSmoke.Verify(a);
-            if(a.UsesNaturalMotion)RealmHumanMotionSmoke.Verify(a);
+            Check(a.UsesNaturalMotion,"every body has a measured sole cache");RealmHumanMotionSmoke.Verify(a,campaign);
         }
         static void VerifyResidentTransitions(RealmVisualAvatar avatar)
         {
@@ -131,8 +131,8 @@ namespace SealUnity.Editor
                 float previous=0;
                 foreach(var style in new[]{RealmVisualAvatar.Style.Scholar,RealmVisualAvatar.Style.Adventurer,RealmVisualAvatar.Style.Veteran,RealmVisualAvatar.Style.Artisan}){
                     var a=RealmVisualAvatar.Build(root.transform,p,false,style);
-                    Check(a.BodyRenderer.bones.Length==18,"18 bone skeleton");VerifyAnatomy(a);VerifyResidentTransitions(a);
-                    var armored=RealmVisualAvatar.Build(root.transform,p,true,style);VerifyAnatomy(armored);
+                    Check(a.BodyRenderer.bones.Length==18,"18 bone skeleton");VerifyAnatomy(a,style==RealmVisualAvatar.Style.Adventurer);VerifyResidentTransitions(a);
+                    var armored=RealmVisualAvatar.Build(root.transform,p,true,style);VerifyAnatomy(armored,false);
                     float width=Vector3.Distance(a.LeftArm.position,a.RightArm.position);Check(width>previous,"style-specific shoulder width");previous=width;
                     a.PoseResident(0,123,0,0,RealmMotion.Activity.Idle,0);a.BodyRenderer.BakeMesh(before);var wrist=a.RightHand.position;
                     a.PoseResident(1.37f,123,0,0,RealmMotion.Activity.Forge,1);a.BodyRenderer.BakeMesh(after);

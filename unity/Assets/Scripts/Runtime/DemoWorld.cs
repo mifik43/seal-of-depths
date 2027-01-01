@@ -60,7 +60,7 @@ namespace SealUnity
                 int i=(int)k;var capital=Geometry.Group(RealmRules.Capital(k),parent,V(k==Kingdom.Earth?RealmEarthCapitalLayout.WorldOriginX:400+i*100,0,0));Capitals[i]=capital;
                 if(k==Kingdom.Earth){BuildExpandedEarth(capital.transform);capital.SetActive(false);return;}
                 RealmWorldArt.Build(capital.transform,p,i);
-                Recruiter(capital.transform,V(2.4f,0,2.0f),k);
+                Recruiter(capital.transform,V(2.4f,0,2.0f),k,skyCapital:k==Kingdom.Sky);
                 BuildTemple(capital.transform,V(1.8f,0,-23),k);
                 var dungeon=CapitalGate(capital.transform,V(-2.3f,0,8),k,DemoInteraction.ToRealmDungeon,RealmLore.Dungeon(k));
                 var region=CapitalGate(capital.transform,V(2.3f,0,8),k,DemoInteraction.ToRegion,RealmLore.Region(i+1));
@@ -92,7 +92,7 @@ namespace SealUnity
         void BuildExpandedEarth(Transform root){
             RealmEarthCapitalArt.Build(root,p);
             Vector3 At(RealmEarthCapitalLayout.Point q)=>RealmEarthCapitalArt.At(q);
-            Recruiter(root,At(RealmEarthCapitalLayout.Recruiter),Kingdom.Earth);
+            Recruiter(root,At(RealmEarthCapitalLayout.Recruiter),Kingdom.Earth,true);
             // The same interaction and existing safe respawn point stay intact.
             // Fall back to the original waystone if the optional native
             // temple art did not load, avoiding a displaced floating object.
@@ -104,11 +104,11 @@ namespace SealUnity
             for(int faction=1;faction<=3;faction++){
                 var n=Geometry.Group("Senate emissary",root,At(RealmEarthCapitalLayout.Envoys[faction-1]));
                 var rig=Geometry.Group("Emissary rig",n.transform,Vector3.zero).transform;
-                var avatar=RealmVisualAvatar.Build(rig,p,false,RealmVisualAvatar.Style.Scholar);
+                var avatar=RealmVisualAvatar.Build(rig,p,false,RealmVisualAvatar.Style.Scholar,RealmEarthNpcRoster.Envoy(faction));
                 var idle=n.AddComponent<GuideIdle>();idle.rig=rig;idle.avatar=avatar;
                 var capsule=n.AddComponent<CapsuleCollider>();capsule.radius=.30f;capsule.center=V(0,.9f,0);capsule.height=1.8f;
                 var name=faction==1?"Мир с Кроном":faction==2?"Война до конца":"Вернуть Императора";
-                var marker=DemoInteractable.Bind(n,DemoInteraction.SenateChoice,name,V(0,1,0),V(1.4f,2,1.4f));marker.senateParty=(SenateParty)faction;
+                var marker=DemoInteractable.Bind(n,DemoInteraction.SenateChoice,RealmEarthNpcRoster.EnvoyName(faction)+" · "+name,V(0,1,0),V(1.4f,2,1.4f));marker.senateParty=(SenateParty)faction;
             }
             var sites=RealmEarthCapitalLayout.RegionPortals;
             CapitalGate(root,At(sites[0]),Kingdom.Earth,DemoInteraction.ToRealmDungeon,RealmLore.Dungeon(Kingdom.Earth));
@@ -189,7 +189,7 @@ namespace SealUnity
                 var resident=RealmTowns.Resident(index,i);int side=i%2==0?-1:1;
                 var n=Geometry.Group(resident.Name,root.transform,V(side*2.25f,0,-10+(i/2)*6));
                 var rig=Geometry.Group("Resident rig",n.transform,Vector3.zero).transform;
-                var avatar=RealmVisualAvatar.Build(rig,p,kingdom==Kingdom.Underground||i%3==0,RealmVisualAvatar.ResidentStyle(index,i));
+                var avatar=RealmVisualAvatar.Build(rig,p,kingdom==Kingdom.Underground||i%3==0,RealmVisualAvatar.ResidentStyle(index,i),(kingdom==Kingdom.Sky?RealmSkyNpcRoster.TownVariant(index,i):RealmEarthNpcRoster.TownVariant(index,i)));
                 if(kingdom==Kingdom.Sky)RealmWings.Create(rig,p,i==0);
                 var idle=n.AddComponent<GuideIdle>();idle.rig=rig;idle.avatar=avatar;
                 var item=DemoInteractable.Bind(n,DemoInteraction.TownErrand,resident.Name+" · "+resident.Role,V(0,1,0),V(.95f,2.1f,1.05f));
@@ -220,10 +220,10 @@ namespace SealUnity
             RealmWaterStationArt.Air(n.transform,V(0,1.21f,0),.50f,p);
             DemoInteractable.Bind(n,DemoInteraction.AirPocket,"Источник воздуха",V(0,1,0),V(1.6f,2,1.6f));
         }
-        void Recruiter(Transform root,Vector3 at,Kingdom kingdom)
+        void Recruiter(Transform root,Vector3 at,Kingdom kingdom,bool earthCapital=false,bool skyCapital=false)
         {
             var n=Geometry.Group("Realm recruiter",root,at);var rig=Geometry.Group("Recruiter's body",n.transform,Vector3.zero).transform;
-            var avatar=RealmVisualAvatar.Build(rig,p,kingdom==Kingdom.Underground,kingdom==Kingdom.Water||kingdom==Kingdom.Sky?RealmVisualAvatar.Style.Scholar:RealmVisualAvatar.Style.Veteran);
+            var avatar=RealmVisualAvatar.Build(rig,p,kingdom==Kingdom.Underground,kingdom==Kingdom.Water||kingdom==Kingdom.Sky?RealmVisualAvatar.Style.Scholar:RealmVisualAvatar.Style.Veteran,earthCapital?RealmAuthoredHuman.Variant.EarthRecruiter:skyCapital?RealmAuthoredHuman.Variant.SkySirin:RealmAuthoredHuman.Variant.Legacy);
             var idle=n.AddComponent<GuideIdle>();idle.rig=rig;idle.avatar=avatar;
             if(kingdom==Kingdom.Sky)RealmWings.Create(rig,p,false);
             var item=DemoInteractable.Bind(n,DemoInteraction.Recruit,RealmLore.Recruiter(kingdom)+" · "+RealmLore.RecruiterRank(kingdom),V(0,1,0),V(.9f,2.1f,.8f));item.targetRealm=kingdom;

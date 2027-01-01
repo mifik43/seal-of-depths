@@ -1,0 +1,1216 @@
+{
+  "identity": "aglaya",
+  "source": "MakeHuman CC0 official anatomy, skin, rig and fitting proxies; original designed clothing and hand-authored garment drape for Seal of Depths. Packed editable Blender assets archived privately.",
+  "approvedAppearance": "2026-12-31 22:30 MSK; final small localized apron fit refined after approval, face/hair unchanged.",
+  "drapeRevision": "r4",
+  "checkedLods": [
+    {
+      "gender": "aglaya",
+      "lod": 0,
+      "runtime_vertices": 19998,
+      "source_vertices": 18682,
+      "triangles": 33436,
+      "material_slots": 13,
+      "dimensions": [
+        0.5391524136066437,
+        1.6728059374727309,
+        0.4905692934989929
+      ],
+      "joints": [
+        [
+          0.0,
+          0.8737884163856506,
+          0.02536671794950962
+        ],
+        [
+          0.0,
+          1.1054071187973022,
+          0.012795992195606232
+        ],
+        [
+          0.0,
+          1.4088913202285767,
+          0.008835818618535995
+        ],
+        [
+          0.0,
+          1.5197081565856934,
+          0.04997020587325096
+        ],
+        [
+          -0.16039270162582397,
+          1.3215370178222656,
+          0.030182188376784325
+        ],
+        [
+          -0.205779567360878,
+          1.087436318397522,
+          0.04140946641564369
+        ],
+        [
+          -0.22462594509124756,
+          0.868818461894989,
+          0.06757266819477081
+        ],
+        [
+          0.16039270162582397,
+          1.3215370178222656,
+          0.030182188376784325
+        ],
+        [
+          0.205779567360878,
+          1.087436318397522,
+          0.04140946641564369
+        ],
+        [
+          0.22462594509124756,
+          0.868818461894989,
+          0.06757266819477081
+        ],
+        [
+          -0.09764504432678223,
+          0.861059844493866,
+          0.018452869728207588
+        ],
+        [
+          -0.11108042299747467,
+          0.47795960307121277,
+          0.03495919331908226
+        ],
+        [
+          -0.11266856640577316,
+          0.08131998777389526,
+          0.021062910556793213
+        ],
+        [
+          0.09764504432678223,
+          0.861059844493866,
+          0.018452869728207588
+        ],
+        [
+          0.11108042299747467,
+          0.47795960307121277,
+          0.03495919331908226
+        ],
+        [
+          0.11266856640577316,
+          0.08131998777389526,
+          0.021062910556793213
+        ],
+        [
+          -0.10000000149011612,
+          0.8337883949279785,
+          -0.014633281156420708
+        ],
+        [
+          0.10000000149011612,
+          0.8337883949279785,
+          -0.014633281156420708
+        ]
+      ],
+      "soles": [
+        {
+          "points": 166,
+          "heel": -0.0350264236330986,
+          "toe": 0.1746552735567093,
+          "floor": -0.08273205161094666
+        },
+        {
+          "points": 166,
+          "heel": -0.0350264236330986,
+          "toe": 0.1746552735567093,
+          "floor": -0.08273205161094666
+        }
+      ],
+      "materials": [
+        {
+          "name": "Warm complexion • actual anatomy UV",
+          "color_linear": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "texture": "h_8d1fb3ceedf142fad32a",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.48000001907348633,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "image",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Original pharmacist plum wool",
+          "color_linear": [
+            0.09462962299585342,
+            0.0300741046667099,
+            0.07323895394802094
+          ],
+          "texture": "",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.18000000715255737,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "solid",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Dark modest underskirt leggings",
+          "color_linear": [
+            0.03310476616024971,
+            0.03310476616024971,
+            0.027211781591176987
+          ],
+          "texture": "",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.1899999976158142,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "solid",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Original light linen work bodice",
+          "color_linear": [
+            0.6920710802078247,
+            0.5870163440704346,
+            0.36724647879600525
+          ],
+          "texture": "",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.2200000286102295,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "solid",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Soft dark brown practical boots",
+          "color_linear": [
+            0.010022825561463833,
+            0.005422868765890598,
+            0.0034175789915025234
+          ],
+          "texture": "",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.42000001668930054,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "solid",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Welt and outsole",
+          "color_linear": [
+            0.0027089782524853945,
+            0.0021671827416867018,
+            0.001934984466060996
+          ],
+          "texture": "",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.2799999713897705,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "solid",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Restrained aged woven hem and trim",
+          "color_linear": [
+            0.2529500722885132,
+            0.19599418342113495,
+            0.0889815241098404
+          ],
+          "texture": "",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.24000000953674316,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "solid",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Original work apron and skirt",
+          "color_linear": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "texture": "h_bf78680eb0b87c89563d",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.1600000262260437,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "image",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Dark leather • actual hand anatomy",
+          "color_linear": [
+            0.0045953369699418545,
+            0.003758403705433011,
+            0.0035010159481316805
+          ],
+          "texture": "",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.48000001907348633,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "solid",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Chestnut tied-back hair",
+          "color_linear": [
+            0.5799999833106995,
+            0.3700000047683716,
+            0.27000001072883606
+          ],
+          "texture": "h_dcb364300cac06ce8bef",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.2799999713897705,
+          "metallic": 0.0,
+          "cutout": 1,
+          "uv_repeat": 1.0,
+          "source_material_kind": "tint",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Restrained individual brow hairs",
+          "color_linear": [
+            0.4399999976158142,
+            0.3199999928474426,
+            0.25
+          ],
+          "texture": "h_7258dd3cf12413289ac8",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.3500000238418579,
+          "metallic": 0.0,
+          "cutout": 2,
+          "uv_repeat": 1.0,
+          "source_material_kind": "tint",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Natural lashes",
+          "color_linear": [
+            0.5199999809265137,
+            0.4000000059604645,
+            0.30000001192092896
+          ],
+          "texture": "h_4b69c0fff2648874460e",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.3799999952316284,
+          "metallic": 0.0,
+          "cutout": 2,
+          "uv_repeat": 1.0,
+          "source_material_kind": "tint",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Distinct grey irises and wet sclera",
+          "color_linear": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "texture": "h_3280d7d48399386c4f67",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.7999999970197678,
+          "metallic": 0.0,
+          "cutout": 1,
+          "uv_repeat": 1.0,
+          "source_material_kind": "image",
+          "mix_strength": 1.0
+        }
+      ],
+      "alignment": {
+        "Warm complexion • actual anatomy UV": [
+          14884,
+          14884
+        ],
+        "Original pharmacist plum wool": [
+          2862,
+          2864
+        ],
+        "Dark modest underskirt leggings": [
+          1286,
+          1296
+        ],
+        "Original light linen work bodice": [
+          816,
+          816
+        ],
+        "Soft dark brown practical boots": [
+          868,
+          868
+        ],
+        "Welt and outsole": [
+          572,
+          572
+        ],
+        "Restrained aged woven hem and trim": [
+          572,
+          572
+        ],
+        "Original work apron and skirt": [
+          3600,
+          3600
+        ],
+        "Dark leather • actual hand anatomy": [
+          12,
+          12
+        ],
+        "Chestnut tied-back hair": [
+          5350,
+          5352
+        ],
+        "Restrained individual brow hairs": [
+          192,
+          192
+        ],
+        "Natural lashes": [
+          368,
+          368
+        ],
+        "Distinct grey irises and wet sclera": [
+          2040,
+          2040
+        ]
+      },
+      "sha256": "035e7dfbd20f0894489add3173738a1086100c8fe75776a6ffc88cd8ea6b4d3f",
+      "fbx_sha256": "6de19e43399a9ba7f4edbc1d21a31c2cfbd921302f08f089f322e09dda9c026a",
+      "packed_source_sha256": "ef45767a2914a0e9730babdfd26f04072dcb9bb5644366f8272d6e23ff6151b2",
+      "fbx_reimport_max_position_error_m": 3.00494178873123e-07,
+      "fbx_reimport_max_joint_error_m": 3.501772880554199e-07,
+      "coincident_vertex_nearest_weight_diagnostic": 2.9764640530061115e-08
+    },
+    {
+      "gender": "aglaya",
+      "lod": 1,
+      "runtime_vertices": 12890,
+      "source_vertices": 11875,
+      "triangles": 20035,
+      "material_slots": 13,
+      "dimensions": [
+        0.5391524136066437,
+        1.6727983080781996,
+        0.4905692934989929
+      ],
+      "joints": [
+        [
+          0.0,
+          0.8737884163856506,
+          0.02536671794950962
+        ],
+        [
+          0.0,
+          1.1054071187973022,
+          0.012795992195606232
+        ],
+        [
+          0.0,
+          1.4088913202285767,
+          0.008835818618535995
+        ],
+        [
+          0.0,
+          1.5197081565856934,
+          0.04997020587325096
+        ],
+        [
+          -0.16039270162582397,
+          1.3215370178222656,
+          0.030182188376784325
+        ],
+        [
+          -0.205779567360878,
+          1.087436318397522,
+          0.04140946641564369
+        ],
+        [
+          -0.22462594509124756,
+          0.868818461894989,
+          0.06757266819477081
+        ],
+        [
+          0.16039270162582397,
+          1.3215370178222656,
+          0.030182188376784325
+        ],
+        [
+          0.205779567360878,
+          1.087436318397522,
+          0.04140946641564369
+        ],
+        [
+          0.22462594509124756,
+          0.868818461894989,
+          0.06757266819477081
+        ],
+        [
+          -0.09764504432678223,
+          0.861059844493866,
+          0.018452869728207588
+        ],
+        [
+          -0.11108042299747467,
+          0.47795960307121277,
+          0.03495919331908226
+        ],
+        [
+          -0.11266856640577316,
+          0.08131998777389526,
+          0.021062910556793213
+        ],
+        [
+          0.09764504432678223,
+          0.861059844493866,
+          0.018452869728207588
+        ],
+        [
+          0.11108042299747467,
+          0.47795960307121277,
+          0.03495919331908226
+        ],
+        [
+          0.11266856640577316,
+          0.08131998777389526,
+          0.021062910556793213
+        ],
+        [
+          -0.10000000149011612,
+          0.8337883949279785,
+          -0.014633281156420708
+        ],
+        [
+          0.10000000149011612,
+          0.8337883949279785,
+          -0.014633281156420708
+        ]
+      ],
+      "soles": [
+        {
+          "points": 104,
+          "heel": -0.0350264236330986,
+          "toe": 0.17285427451133728,
+          "floor": -0.08273205161094666
+        },
+        {
+          "points": 96,
+          "heel": -0.0350264236330986,
+          "toe": 0.1746552735567093,
+          "floor": -0.08273205161094666
+        }
+      ],
+      "materials": [
+        {
+          "name": "Warm complexion • actual anatomy UV",
+          "color_linear": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "texture": "h_8d1fb3ceedf142fad32a",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.48000001907348633,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "image",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Original pharmacist plum wool",
+          "color_linear": [
+            0.09462962299585342,
+            0.0300741046667099,
+            0.07323895394802094
+          ],
+          "texture": "",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.18000000715255737,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "solid",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Dark modest underskirt leggings",
+          "color_linear": [
+            0.03310476616024971,
+            0.03310476616024971,
+            0.027211781591176987
+          ],
+          "texture": "",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.1899999976158142,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "solid",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Original light linen work bodice",
+          "color_linear": [
+            0.6920710802078247,
+            0.5870163440704346,
+            0.36724647879600525
+          ],
+          "texture": "",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.2200000286102295,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "solid",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Soft dark brown practical boots",
+          "color_linear": [
+            0.010022825561463833,
+            0.005422868765890598,
+            0.0034175789915025234
+          ],
+          "texture": "",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.42000001668930054,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "solid",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Welt and outsole",
+          "color_linear": [
+            0.0027089782524853945,
+            0.0021671827416867018,
+            0.001934984466060996
+          ],
+          "texture": "",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.2799999713897705,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "solid",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Restrained aged woven hem and trim",
+          "color_linear": [
+            0.2529500722885132,
+            0.19599418342113495,
+            0.0889815241098404
+          ],
+          "texture": "",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.24000000953674316,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "solid",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Original work apron and skirt",
+          "color_linear": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "texture": "h_bf78680eb0b87c89563d",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.1600000262260437,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "image",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Dark leather • actual hand anatomy",
+          "color_linear": [
+            0.0045953369699418545,
+            0.003758403705433011,
+            0.0035010159481316805
+          ],
+          "texture": "",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.48000001907348633,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "solid",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Chestnut tied-back hair",
+          "color_linear": [
+            0.5799999833106995,
+            0.3700000047683716,
+            0.27000001072883606
+          ],
+          "texture": "h_dcb364300cac06ce8bef",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.2799999713897705,
+          "metallic": 0.0,
+          "cutout": 1,
+          "uv_repeat": 1.0,
+          "source_material_kind": "tint",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Restrained individual brow hairs",
+          "color_linear": [
+            0.4399999976158142,
+            0.3199999928474426,
+            0.25
+          ],
+          "texture": "h_7258dd3cf12413289ac8",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.3500000238418579,
+          "metallic": 0.0,
+          "cutout": 2,
+          "uv_repeat": 1.0,
+          "source_material_kind": "tint",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Natural lashes",
+          "color_linear": [
+            0.5199999809265137,
+            0.4000000059604645,
+            0.30000001192092896
+          ],
+          "texture": "h_4b69c0fff2648874460e",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.3799999952316284,
+          "metallic": 0.0,
+          "cutout": 2,
+          "uv_repeat": 1.0,
+          "source_material_kind": "tint",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Distinct grey irises and wet sclera",
+          "color_linear": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "texture": "h_3280d7d48399386c4f67",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.7999999970197678,
+          "metallic": 0.0,
+          "cutout": 1,
+          "uv_repeat": 1.0,
+          "source_material_kind": "image",
+          "mix_strength": 1.0
+        }
+      ],
+      "alignment": {
+        "Warm complexion • actual anatomy UV": [
+          7693,
+          7694
+        ],
+        "Original pharmacist plum wool": [
+          1611,
+          1612
+        ],
+        "Dark modest underskirt leggings": [
+          888,
+          890
+        ],
+        "Original light linen work bodice": [
+          668,
+          668
+        ],
+        "Soft dark brown practical boots": [
+          517,
+          517
+        ],
+        "Welt and outsole": [
+          331,
+          331
+        ],
+        "Restrained aged woven hem and trim": [
+          541,
+          541
+        ],
+        "Original work apron and skirt": [
+          2087,
+          2087
+        ],
+        "Dark leather • actual hand anatomy": [
+          12,
+          12
+        ],
+        "Chestnut tied-back hair": [
+          4280,
+          4281
+        ],
+        "Restrained individual brow hairs": [
+          88,
+          88
+        ],
+        "Natural lashes": [
+          294,
+          294
+        ],
+        "Distinct grey irises and wet sclera": [
+          1020,
+          1020
+        ]
+      },
+      "sha256": "f7b85e93f598567590c10966d9eb003eafcaccbb7e375d5ac9d0e6fa0213ad3c",
+      "fbx_sha256": "812aa93cc8a6052ca9a5de2b9345aca931c21e9fd7bb4277fe4ec664c0dfa86b",
+      "packed_source_sha256": "ef45767a2914a0e9730babdfd26f04072dcb9bb5644366f8272d6e23ff6151b2",
+      "fbx_reimport_max_position_error_m": 3.00494178873123e-07,
+      "fbx_reimport_max_joint_error_m": 3.501772880554199e-07,
+      "coincident_vertex_nearest_weight_diagnostic": 2.961351430741388e-08
+    },
+    {
+      "gender": "aglaya",
+      "lod": 2,
+      "runtime_vertices": 7661,
+      "source_vertices": 6928,
+      "triangles": 10802,
+      "material_slots": 13,
+      "dimensions": [
+        0.539355456829071,
+        1.6723447323893197,
+        0.4905692934989929
+      ],
+      "joints": [
+        [
+          0.0,
+          0.8737884163856506,
+          0.02536671794950962
+        ],
+        [
+          0.0,
+          1.1054071187973022,
+          0.012795992195606232
+        ],
+        [
+          0.0,
+          1.4088913202285767,
+          0.008835818618535995
+        ],
+        [
+          0.0,
+          1.5197081565856934,
+          0.04997020587325096
+        ],
+        [
+          -0.16039270162582397,
+          1.3215370178222656,
+          0.030182188376784325
+        ],
+        [
+          -0.205779567360878,
+          1.087436318397522,
+          0.04140946641564369
+        ],
+        [
+          -0.22462594509124756,
+          0.868818461894989,
+          0.06757266819477081
+        ],
+        [
+          0.16039270162582397,
+          1.3215370178222656,
+          0.030182188376784325
+        ],
+        [
+          0.205779567360878,
+          1.087436318397522,
+          0.04140946641564369
+        ],
+        [
+          0.22462594509124756,
+          0.868818461894989,
+          0.06757266819477081
+        ],
+        [
+          -0.09764504432678223,
+          0.861059844493866,
+          0.018452869728207588
+        ],
+        [
+          -0.11108042299747467,
+          0.47795960307121277,
+          0.03495919331908226
+        ],
+        [
+          -0.11266856640577316,
+          0.08131998777389526,
+          0.021062910556793213
+        ],
+        [
+          0.09764504432678223,
+          0.861059844493866,
+          0.018452869728207588
+        ],
+        [
+          0.11108042299747467,
+          0.47795960307121277,
+          0.03495919331908226
+        ],
+        [
+          0.11266856640577316,
+          0.08131998777389526,
+          0.021062910556793213
+        ],
+        [
+          -0.10000000149011612,
+          0.8337883949279785,
+          -0.014633281156420708
+        ],
+        [
+          0.10000000149011612,
+          0.8337883949279785,
+          -0.014633281156420708
+        ]
+      ],
+      "soles": [
+        {
+          "points": 52,
+          "heel": -0.031290121376514435,
+          "toe": 0.17057953774929047,
+          "floor": -0.08227847516536713
+        },
+        {
+          "points": 47,
+          "heel": -0.03244134411215782,
+          "toe": 0.1602938026189804,
+          "floor": -0.08152296394109726
+        }
+      ],
+      "materials": [
+        {
+          "name": "Warm complexion • actual anatomy UV",
+          "color_linear": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "texture": "h_8d1fb3ceedf142fad32a",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.48000001907348633,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "image",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Original pharmacist plum wool",
+          "color_linear": [
+            0.09462962299585342,
+            0.0300741046667099,
+            0.07323895394802094
+          ],
+          "texture": "",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.18000000715255737,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "solid",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Dark modest underskirt leggings",
+          "color_linear": [
+            0.03310476616024971,
+            0.03310476616024971,
+            0.027211781591176987
+          ],
+          "texture": "",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.1899999976158142,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "solid",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Original light linen work bodice",
+          "color_linear": [
+            0.6920710802078247,
+            0.5870163440704346,
+            0.36724647879600525
+          ],
+          "texture": "",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.2200000286102295,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "solid",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Soft dark brown practical boots",
+          "color_linear": [
+            0.010022825561463833,
+            0.005422868765890598,
+            0.0034175789915025234
+          ],
+          "texture": "",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.42000001668930054,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "solid",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Welt and outsole",
+          "color_linear": [
+            0.0027089782524853945,
+            0.0021671827416867018,
+            0.001934984466060996
+          ],
+          "texture": "",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.2799999713897705,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "solid",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Restrained aged woven hem and trim",
+          "color_linear": [
+            0.2529500722885132,
+            0.19599418342113495,
+            0.0889815241098404
+          ],
+          "texture": "",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.24000000953674316,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "solid",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Original work apron and skirt",
+          "color_linear": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "texture": "h_bf78680eb0b87c89563d",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.1600000262260437,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "image",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Dark leather • actual hand anatomy",
+          "color_linear": [
+            0.0045953369699418545,
+            0.003758403705433011,
+            0.0035010159481316805
+          ],
+          "texture": "",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.48000001907348633,
+          "metallic": 0.0,
+          "cutout": false,
+          "uv_repeat": 1.0,
+          "source_material_kind": "solid",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Chestnut tied-back hair",
+          "color_linear": [
+            0.5799999833106995,
+            0.3700000047683716,
+            0.27000001072883606
+          ],
+          "texture": "h_dcb364300cac06ce8bef",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.2799999713897705,
+          "metallic": 0.0,
+          "cutout": 1,
+          "uv_repeat": 1.0,
+          "source_material_kind": "tint",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Restrained individual brow hairs",
+          "color_linear": [
+            0.4399999976158142,
+            0.3199999928474426,
+            0.25
+          ],
+          "texture": "h_7258dd3cf12413289ac8",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.3500000238418579,
+          "metallic": 0.0,
+          "cutout": 2,
+          "uv_repeat": 1.0,
+          "source_material_kind": "tint",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Natural lashes",
+          "color_linear": [
+            0.5199999809265137,
+            0.4000000059604645,
+            0.30000001192092896
+          ],
+          "texture": "h_4b69c0fff2648874460e",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.3799999952316284,
+          "metallic": 0.0,
+          "cutout": 2,
+          "uv_repeat": 1.0,
+          "source_material_kind": "tint",
+          "mix_strength": 1.0
+        },
+        {
+          "name": "Distinct grey irises and wet sclera",
+          "color_linear": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "texture": "h_3280d7d48399386c4f67",
+          "normal": "",
+          "normal_strength": 0.0,
+          "smoothness": 0.7999999970197678,
+          "metallic": 0.0,
+          "cutout": 1,
+          "uv_repeat": 1.0,
+          "source_material_kind": "image",
+          "mix_strength": 1.0
+        }
+      ],
+      "alignment": {
+        "Warm complexion • actual anatomy UV": [
+          3678,
+          3679
+        ],
+        "Original pharmacist plum wool": [
+          873,
+          873
+        ],
+        "Dark modest underskirt leggings": [
+          462,
+          464
+        ],
+        "Original light linen work bodice": [
+          448,
+          448
+        ],
+        "Soft dark brown practical boots": [
+          291,
+          291
+        ],
+        "Welt and outsole": [
+          161,
+          161
+        ],
+        "Restrained aged woven hem and trim": [
+          375,
+          375
+        ],
+        "Original work apron and skirt": [
+          1079,
+          1079
+        ],
+        "Dark leather • actual hand anatomy": [
+          12,
+          12
+        ],
+        "Chestnut tied-back hair": [
+          2783,
+          2783
+        ],
+        "Restrained individual brow hairs": [
+          38,
+          38
+        ],
+        "Natural lashes": [
+          191,
+          191
+        ],
+        "Distinct grey irises and wet sclera": [
+          408,
+          408
+        ]
+      },
+      "sha256": "0c7b48b423e428e876b96819c9ceaa645c10a9c07a120818432e169fad6517bf",
+      "fbx_sha256": "5b11b648588f09bf0588f917e3cb89ac10c7cfbbe63e7ac2871d9afd150470fb",
+      "packed_source_sha256": "ef45767a2914a0e9730babdfd26f04072dcb9bb5644366f8272d6e23ff6151b2",
+      "fbx_reimport_max_position_error_m": 3.00494178873123e-07,
+      "fbx_reimport_max_joint_error_m": 3.501772880554199e-07,
+      "coincident_vertex_nearest_weight_diagnostic": 2.979849322848338e-08
+    }
+  ],
+  "blinkSha256": "e78330837c7ae526b16fc67cb506e189d1699dd30d0689ae1a15556eb2f7ee9d",
+  "qa": "All three source/FBX LODs reimported, 18-bone rig, <=4 influences. 151 captured pose source BVH zero intersections in apron-thigh, hands-torso, hands-apron. CPU host only; native Unity/Android still pending."
+}

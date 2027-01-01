@@ -102,6 +102,14 @@ class Program
   Check((int)DemoArea.HammerGarrison==24&&(int)DemoArea.EarthWildlands==25,"existing area IDs are stable");
   Check(RealmOpenWorldLayout.MaxResidentCells==25&&RealmOpenWorldLayout.Within(450,0)&&!RealmOpenWorldLayout.Within(1920,0),"bounded province and chunk budget");
   Check(RealmOpenWorldLayout.SavePosition(725,-148)&&!RealmOpenWorldLayout.SavePosition(725,999)&&!RealmOpenWorldLayout.SavePosition(float.NaN,0),"world save coordinate validation");
+  foreach(var pair in new[]{(1700f,DemoArea.SaltFord),(1800f,DemoArea.HoneyOutpost)}){
+   for(int x=-19;x<=35;x++)for(int z=-21;z<=21;z+=3){
+    Check(RealmOpenWorldLayout.AreaAt(pair.Item1+x,z,DemoArea.EarthWildlands)==pair.Item2,"approved east-only town membership");
+    Check(Math.Abs(RealmOpenWorldLayout.Height(pair.Item1+x,z)+.09f)<.001f,"flat town expansion terrain");
+   }
+   Check(RealmOpenWorldLayout.AreaAt(pair.Item1-20,0,DemoArea.EarthWildlands)==DemoArea.EarthWildlands&&RealmOpenWorldLayout.AreaAt(pair.Item1+36,0,DemoArea.EarthWildlands)==DemoArea.EarthWildlands,"no unintended west or east expansion");
+  }
+  Check(RealmEarthMinorTownLayout.SavePosition(34,20)&&!RealmEarthMinorTownLayout.SavePosition(35,0)&&!RealmEarthMinorTownLayout.SavePosition(-19,0)&&!RealmEarthMinorTownLayout.SavePosition(float.NaN,0),"asymmetric town save bounds");
   int sites=0;DemoArea prior=DemoArea.EarthWildlands;
   for(int x=370;x<=1820;x++){
    var area=RealmOpenWorldLayout.AreaAt(x,0,prior);

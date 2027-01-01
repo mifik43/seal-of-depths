@@ -72,7 +72,7 @@ namespace SealUnity
                 !g.ClearSight(hero.AimOrigin,item.transform.position+Vector3.up*.8f,hero.transform,item.transform))return false;
             switch(item.action){
                 case DemoInteraction.Guide:return g.Area==DemoArea.Town;
-                case DemoInteraction.CitizenTalk:return g.Area==DemoArea.EarthCapital&&item.npcId==RealmEarthFishmonger.Id;
+                case DemoInteraction.CitizenTalk:return RealmEarthNewResidents.KnownInArea(item.npcId,g.Area);
                 case DemoInteraction.Recruit:return (int)item.targetRealm>=0&&(int)item.targetRealm<=3&&(g.Area==DemoArea.Crossroads||g.IsCapital&&g.LocalRealm==item.targetRealm);
                 case DemoInteraction.TownErrand:return g.IsMinorTown&&g.CurrentTown==item.townIndex&&item.npcIndex>=0&&item.npcIndex<RealmTowns.Population(item.townIndex);
                 case DemoInteraction.SenateChoice:return g.Area==DemoArea.EarthCapital&&(int)item.senateParty>=(int)SenateParty.PeaceWithKron&&(int)item.senateParty<=(int)SenateParty.ReturnEmperor;
@@ -111,10 +111,10 @@ namespace SealUnity
                     }
                     break;
                 case DemoInteraction.CitizenTalk:
-                    if(area==DemoArea.EarthCapital&&item.npcId==RealmEarthFishmonger.Id){speaker=RealmEarthFishmonger.Name;text=RealmEarthFishmonger.Greeting;}
+                    if(RealmEarthNewResidents.KnownInArea(item.npcId,area))RealmEarthNewResidents.Describe(item.npcId,out speaker,out text);
                     break;
                 case DemoInteraction.SenateChoice:
-                    speaker="Посланец Сената";
+                    speaker=RealmEarthNpcRoster.EnvoyName((int)item.senateParty);
                     string party=item.senateParty==SenateParty.PeaceWithKron?"Мир с Кроном":item.senateParty==SenateParty.Victory?"Война до конца":"Вернуть Императора";
                     if(!campaign.SealComplete)text="Сначала собери четыре законных фрагмента Печати.";
                     else if(campaign.Party!=SenateParty.None)text="Сторона уже выбрана.";

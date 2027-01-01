@@ -317,7 +317,7 @@ namespace SealUnity.Editor
             foreach(var dim in new[]{new Vector2(344,786),new Vector2(760,352),new Vector2(620,730),new Vector2(390,640),new Vector2(400,400),new Vector2(1920,1080)}){
                 float scale=DemoHud.LayoutScale(dim.x,dim.y,true);VerifyTalentCards(dim.x/scale,dim.y/scale,scale);
             }
-            if(DemoHud.ShowAction(4,false)||DemoHud.ShowAction(3,false)||!DemoHud.ShowAction(4,true)||!DemoHud.ShowAction(1,false)||DemoHud.ShowAction(0,true))
+            if(DemoHud.ShowAction(4,false,true)||DemoHud.ShowAction(3,false,true)||!DemoHud.ShowAction(4,true,true)||!DemoHud.ShowAction(1,false,false)||DemoHud.ShowAction(0,true,true)||DemoHud.ShowAction(2,true,false)||!DemoHud.ShowAction(2,false,true))
                 throw new InvalidOperationException("Combat-only action visibility failed.");
             if(DemoHud.InteractionTitle(DemoInteraction.Resource,"","Серая руда")!="Собрать: Серая руда"||
                 DemoHud.InteractionTitle(DemoInteraction.Guide,"Арина",null)!="Диалог"||DemoHud.InteractionTitle(DemoInteraction.Chest,"",null)!="Открыть сундук")
@@ -568,6 +568,8 @@ namespace SealUnity.Editor
             RealmAuthoredHumanImporter.Configure();
             RealmAuthoredHumanSmoke.Verify();
             RealmCapturedResidentSmoke.Verify();
+            RealmEarthNpcRosterSmoke.Verify();
+            RealmSkyNpcRosterSmoke.Verify();
             VerifySaveAndCreation();
             VerifyMobileWorldAndTalents();
             RealmInventorySmoke.Verify();
