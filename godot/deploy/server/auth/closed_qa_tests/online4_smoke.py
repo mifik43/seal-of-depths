@@ -174,7 +174,9 @@ with tempfile.TemporaryDirectory(prefix='online4-fixture-') as name:
         for token in tokens:
             with link() as pre:
                 profile=token_login(pre,token);ids.append(profile['account_id']);assert profile['slots']==[None]*4
-        time.sleep(.5)
+        # Five preflights plus four reconnects must not exceed the unchanged 8 auth starts/sec.
+        # Real players choose a hero between these phases; pace fixture accordingly.
+        time.sleep(1.15)
         check(len(set(ids))==5,'five distinct backend account IDs after WSS preflight')
         conns=[];peer_ids=[];states={};profiles=[]
         with ExitStack() as stack:

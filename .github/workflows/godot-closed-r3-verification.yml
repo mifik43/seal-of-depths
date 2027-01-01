@@ -20,7 +20,7 @@ jobs:
       - name: Verify exact reviewed source-only tree
         shell: bash
         env:
-          EXPECTED_SOURCE_TREE: ce39774d8905e8290ae78eb8536806471f7e4995
+          EXPECTED_SOURCE_TREE: 2ed1f49fbd73253db31df29da05e9ed13b5280d5
           EVENT_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
