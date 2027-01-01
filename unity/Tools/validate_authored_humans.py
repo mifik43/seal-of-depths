@@ -5,6 +5,30 @@ import hashlib,json,math,re,struct,sys
 from pathlib import Path
 from PIL import Image
 
+def verify_runtime_resource_selection(root,chk):
+ """Keep the old signed selector exact and verify root-isolated R2 lookup.
+ The native asset and import checks in verify() remain unchanged.
+ """
+ rt=root/'Assets/Scripts/Runtime'
+ runtime=(rt/'RealmAuthoredHuman.cs').read_text();r2=(rt/'RealmSkyNpcR2.cs').read_text();avatar=(rt/'RealmVisualAvatar.cs').read_text();wings=(rt/'RealmWings.cs').read_text()
+ compact=lambda text:re.sub(r'\s+','',text)
+ c=compact(runtime);s=compact(r2);a=compact(avatar);w=compact(wings)
+ loader=[('Male','male'),('Female','female'),('Smith','smith'),('Guard','guard'),('Fisherwoman','fisherwoman'),('Ivor','ivor'),('Yaromir','yaromir'),('Ruta','ruta'),('Marta','marta'),('PortWorker','port'),('Stablekeeper','stable'),('Pharmacist','aglaya'),('Bathkeeper','evdokia')]
+ chk('vargender='+''.join(f'variant==Variant.{variant}?"{stem}":' for variant,stem in loader)+'null;' in c and 'if(gender==null)gender=RealmEarthNpcRoster.Stem(variant)??RealmSkyNpcRoster.Stem(variant);' in c,'exact legacy and additive Earth/Sky stem selection')
+ chk('publicconststringResourceRoot="AuthoredHumans/";' in c and 'publicconststringResourceRoot="Sky0596/AuthoredHumans/";' in s,'signed and R2 resource namespaces stay distinct')
+ chk('publicstaticboolTryGet(Variantvariant,DemoPalettepalette,outAssetasset)=>TryGetAtRoot(variant,palette,RealmSkyNpcR2.RootForVariant((int)variant,ResourceRoot),outasset);' in c and 'publicstaticstringRootForVariant(intvariant,stringlegacyRoot)=>Active&&ByVariant(variant,out_)?ResourceRoot:legacyRoot;' in s,'ordinary runtime loader defaults to signed root and only active R2 variants select isolated root')
+ chk('internalstaticboolTryGetR2ForQa(Variantvariant,DemoPalettepalette,outAssetasset){if(!RealmSkyNpcR2.ByVariant((int)variant,out_)){asset=null;returnfalse;}returnTryGetAtRoot(variant,palette,RealmSkyNpcR2.ResourceRoot,outasset);}' in c,'explicit QA-only R2 lookup rejects all non-R2 variants')
+ chk('staticboolTryGetAtRoot(Variantvariant,DemoPalettepalette,stringroot,outAssetasset)' in c and 'stringkey=root+variant.ToString();' in c and 'assets.TryGetValue(key,outasset)' in c and 'variant==Variant.Legacy||failed.Contains(key)' in c and 'assets.Add(key,asset)' in c and 'failed.Add(key)' in c,'loader caches successful and failed selections per root and variant, with Legacy fallback')
+ chk('for(inti=0;i<3;i++){varfile=Resources.Load<TextAsset>(root+gender+"_lod"+i);' in c and 'loaded.Add(ReadLevel(file.bytes,palette,materials,refjoints,refparents,root));' in c and 'varblink=Resources.Load<TextAsset>(root+gender+"_blink");' in c and 'ReadBlink(loaded[0].Mesh,blink.bytes)' in c,'all three LODs and near blink use the selected root, not an unconditional staged or legacy path')
+ chk('Resources.Load<Texture2D>(root+name)' in c and 'ReadMaterial(r,palette,materials,root)' in c and 'Texture(albedo,root)' in c and 'Texture(normal,root)' in c and 'Resources.Load<TextAsset>(ResourceRoot+"smith_grip"+i)' in c,'same-root material textures and signed-only smith grip')
+ chk('asset=newAsset(joints,parents,loaded.ToArray(),root);' in c and 'SourceRoot=sourceRoot;' in c and 'publicstringAuthoredResourceRoot{get;privateset;}=RealmAuthoredHuman.ResourceRoot;' in a and 'AuthoredResourceRoot=asset.SourceRoot;' in a,'authored avatar carries the actual loaded resource root')
+ chk('stringroot=avatar.UsesAuthoredHuman?avatar.AuthoredResourceRoot:RealmAuthoredHuman.ResourceRoot;' in w and 'stringcacheKey=root+key;' in w and 'wraps.TryGetValue(cacheKey,outvarknown)' in w and 'Resources.Load<TextAsset>(root+key+"_wingwrap")' in w and 'wraps.Add(cacheKey,data)' in w,'wing wrap uses matching authored root/cache and leaves generic wings signed')
+ ids=['sky_sirin','sky_zarya','sky_lyra','sky_feofan','sky_selena','wind_0','wind_1','wind_2','wind_3','wind_4','cloud_0','cloud_1','cloud_2','cloud_3','cloud_4','cloud_5','cloud_6','cloud_7','sky_aurel','sky_nadezhda','sky_velimir','sky_maryan']
+ rows=re.findall(r'new\s+Row\(\s*"([^"\n]+)"\s*,\s*"[^"\n]+"\s*,\s*"[^"\n]+"\s*,\s*"[^"\n]+"\s*,\s*(\d+)\s*,\s*-?\d+\s*,\s*\d+\s*,\s*(?:true|false)\s*,\s*(?:true|false)\s*,\s*\d+\s*,\s*\d+\s*\)',r2)
+ chk([(key,int(variant))for key,variant in rows]==list(zip(ids,range(40,62))) and len(re.findall(r'new\s+Row\s*\(',r2))==22 and 'publicstaticboolByVariant(intvariant,outRowrow){foreach(varrinrows)if(r.Variant==variant){row=r;returntrue;}row=default;returnfalse;}' in s,'exact 22 stable Sky R2 identifiers and variants 40–61, no Earth/Legacy membership')
+ chk('for(inti=0;i<3;i++)yieldreturnResourceRoot+row.Id+"_lod"+i;' in s and 'yieldreturnResourceRoot+row.Id+"_blink";' in s and 'yieldreturnResourceRoot+row.Id+"_wingwrap";' in s and 'foreach(stringfileinRequiredFiles(r))if(!nativeResource(file))returnfalse;' in s and 'if(nativeResource==null||node==null)returnfalse;' in s and 'if(!ids.Add(r.Id)||!names.Add(r.Japanese)||!variants.Add(r.Variant)||!slots.Add(r.Town+":"+r.Slot)||!islands.Add(r.City+":"+r.Node)||!node(r.City,r.Node))returnfalse;' in s and 'returnids.Count==22;' in s,'R2 activation validation requires every three LODs, blink and wingwrap for the 22 rows')
+ chk('publicstaticboolActive{get;privateset;}internalstaticboolTryActivate(' in s and len(re.findall(r'\bActive\s*=',r2))==3 and 'internalstaticboolTryActivate(boolstageAuthorized,boolnativeQaPassed,Func<string,bool>resource,Func<int,int,bool>node){#ifSEAL_SKY_0596_NPC_STAGEActive=stageAuthorized&&nativeQaPassed&&Validate(resource,node);returnActive;#elseActive=false;returnfalse;#endif}' in s and 'internalstaticvoidDeactivate(){Active=false;}' in s,'R2 remains default-off; compile symbol AND authorization AND native QA AND full validation required')
+
 def verify(root):
  p=root/'Assets/Resources/AuthoredHumans';m=json.loads((p/'runtime-manifest.json').read_text());count=0
  def chk(v,msg):
@@ -102,8 +126,7 @@ def verify(root):
  mapping=[('earth_market','Male'),('marfa','Female'),('gurt','Smith'),('ivor','Ivor'),('yaromir','Yaromir'),('ruta','Ruta'),('marta','Marta')]
  chk(expr is not None,'market selector exists')
  chk(re.sub(r'\s+','',expr.group(1))==''.join(f'id=="{identifier}"?Variant.{value}:' for identifier,value in mapping)+'Variant.Legacy' and 'RealmAuthoredHuman.MarketPilot(npc.Id)' in market,'exact seven named market NPC mappings and Legacy fallback')
- loader=[('Male','male'),('Female','female'),('Smith','smith'),('Guard','guard'),('Fisherwoman','fisherwoman'),('Ivor','ivor'),('Yaromir','yaromir'),('Ruta','ruta'),('Marta','marta'),('PortWorker','port'),('Stablekeeper','stable'),('Pharmacist','aglaya'),('Bathkeeper','evdokia')]
- chk('var gender='+''.join(f'variant==Variant.{variant}?"{stem}":' for variant,stem in loader)+'null;' in runtime and 'RealmEarthNpcRoster.Stem(variant)' in runtime and 'ResourceRoot+gender+"_lod"+i' in runtime and 'ResourceRoot+gender+"_blink"' in runtime,'exact legacy and additive Earth runtime resource selection')
+ verify_runtime_resource_selection(root,chk)
  if (p/'sky-roster-manifest.json').is_file():chk('RealmSkyNpcRoster.Stem(variant)' in runtime and 'RealmSkyNpcRoster.MarketVariant(npc.Id)' in market,'exact additive sky registry selection')
  fish=(root/'Assets/Scripts/Runtime/RealmEarthFishmonger.cs').read_text();world=(root/'Assets/Scripts/Runtime/DemoBootstrap.cs').read_text()
  chk('Id="earth_fishmonger_aksinya"' in fish and 'RealmVisualAvatar.Style.Artisan,RealmAuthoredHuman.Variant.Fisherwoman' in fish and 'RealmEarthFishmonger.Build(' in world,'exact named fisherwoman integration')
