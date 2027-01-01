@@ -186,7 +186,12 @@ namespace SealUnity.Editor
                     var actor=RealmVisualAvatar.Build(root.transform,palette,style==RealmVisualAvatar.Style.Veteran,style);
                     if(actor.BodyRenderer.bones.Length!=18||!actor.RightHand||!actor.LeftHand||!actor.Head)
                         throw new InvalidOperationException("Portrait/rig mounting broken "+style);
-                    if(actor.UsesNaturalMotion){
+                    if(!actor.UsesNaturalMotion)
+                        throw new InvalidOperationException("Natural motion missing for portrait style "+style);
+                    // Locomotion is now natural for every style; the special
+                    // .270m campaign head/complexion still belongs to the
+                    // unarmored Adventurer model (naturalCivilian).
+                    if(style==RealmVisualAvatar.Style.Adventurer){
                         actor.Pose(0,0,false,false);
                         var complexion=Resources.Load<Texture2D>("Textures/portrait_campaign_complexion");
                         if(!complexion||complexion.width!=1024||complexion.height!=1024||!actor.PortraitBlinkRenderer||
@@ -211,6 +216,8 @@ namespace SealUnity.Editor
                         }
                         if(skinRoles!=3||hairNormals!=2||brows!=1)throw new InvalidOperationException("Natural skin, lip, lid and strand material slots");
                     }
+                    else if(Mathf.Abs(actor.PortraitHeight-.306f)>.0001f)
+                        throw new InvalidOperationException("Legacy portrait height changed "+style);
                     actor.Pose(28,.4f,true,false);
                     if(!actor.PortraitBlinkRenderer||actor.PortraitBlinkIndex<0)throw new InvalidOperationException("Missing portrait eyelid blendshape "+style);
                     int hairRoles=0,irisRoles=0;
