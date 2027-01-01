@@ -23,10 +23,11 @@ namespace SealUnity.Editor {
     Require(e!=null&&!e.activationApproved,"manifest review-only node "+n.Id);
     Require(Mathf.Abs(e.radius-n.Radius)<.001f&&Vector3.Distance(RealmSkyAssetPlacement.V(e.position),V(n.Local))<.001f,"QA radius/origin "+n.Id);
    }
-   var scene=SceneManager.CreateScene("Private integrated Sky "+Guid.NewGuid().ToString("N"),new CreateSceneParameters(LocalPhysicsMode.Physics3D));
-   var owner=new GameObject("Isolated stage owner");SceneManager.MoveGameObjectToScene(owner,scene);
-   var stage=owner.AddComponent<RealmSkyTravelStage>();int paths=0,rays=0,arrivals=0;
+   var scene=EditorSceneManager.NewPreviewScene();
+   GameObject owner=null;RealmSkyTravelStage stage=null;int paths=0,rays=0,arrivals=0;
    try{
+    var physics=RealmSkyArchitectureSmoke.RequireIsolatedPreview(scene);owner=new GameObject("Isolated stage owner");SceneManager.MoveGameObjectToScene(owner,scene);
+    stage=owner.AddComponent<RealmSkyTravelStage>();
     stage.Build(layout,RealmSkyAssetPlacement.BuildCityWithCosmetics,deck,rail);
     Require(stage.Root&&!stage.Root.gameObject.activeSelf,"inactive transaction root");
     SceneManager.MoveGameObjectToScene(stage.Root.gameObject,scene);
@@ -36,7 +37,6 @@ namespace SealUnity.Editor {
     foreach(var city in stage.Cities)city.gameObject.SetActive(true);
     stage.Causeways.gameObject.SetActive(true);stage.Root.gameObject.SetActive(true);
     Physics.SyncTransforms();
-    var physics=scene.GetPhysicsScene();Require(physics.IsValid(),"isolated physics scene");
     physics.Simulate(.02f);
     foreach(var p in layout.AllPaths()){
      paths++;
@@ -59,7 +59,7 @@ namespace SealUnity.Editor {
     Debug.Log("Sky0596 NATIVE isolated B + travel physics PASS: "+paths+" paths, "+rays+" floor rays, "+arrivals+" arrival capsules. NOT gameplay activation approval.");
    }finally{
     if(stage)stage.Clear();if(owner)UnityEngine.Object.DestroyImmediate(owner);
-    EditorSceneManager.CloseScene(scene,true);
+    EditorSceneManager.ClosePreviewScene(scene);
    }
   }
  }
