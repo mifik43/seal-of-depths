@@ -256,6 +256,32 @@ namespace SealUnity.Editor {
    Require(Mathf.Abs(Mathf.Abs(x.x)-1)<.015f,"entry marker reflection");
    return new G.P(entry.entry[0]*Mathf.Sign(x.x),entry.entry[1]);
   }
+  // Separate Editor-only read-only witness; same actual native grid predicate,
+  // dimensions, path order and exterior entry transform as the R6 fixture.
+  public static G.Grid VisualGrid(PhysicsScene physics,RealmSkyTravelStage stage,RealmSkyTravelLayout layout,int cityIndex,int id,out Vector3 entry,out Vector3[] landings,out int mirror){
+   Require(stage&&stage.Root&&stage.Root.gameObject.activeInHierarchy&&!Application.isPlaying&&!RealmSkyTravelRuntime.StageCompileEnabled&&!RealmSkyNpcR2.Active,"isolated visual grid");
+   var city=layout.Cities[cityIndex];var node=city.Get(id);var world=city.World(node);
+   var site=Site(stage.Cities[cityIndex],id);
+   var manifest=Array.Find(RealmSkyAssetPlacement.ReadManifest().entries,e=>e.id==id);Require(manifest!=null,"visual manifest");
+   var actual=ActualEntry(site,manifest);float len=(float)Math.Sqrt(actual.X*actual.X+actual.Z*actual.Z);
+   if(len<.1f)actual=new G.P(0,-manifest.levels[0].footprintRadius);
+   entry=new Vector3(actual.X,0,actual.Z);
+   Transform lod=null;foreach(Transform child in site){var q=child.Find("LOD0");if(q){Require(!lod,"ambiguous visual LOD0");lod=q;}}
+   Require(lod,"visual building LOD0");var marker0=RealmSkyAssetPlacement.Marker(lod,"ru_axis_origin");
+   var markerX=RealmSkyAssetPlacement.Marker(lod,"ru_axis_x");
+   var axis=site.InverseTransformPoint(markerX.position)-site.InverseTransformPoint(marker0.position);
+   Require(Mathf.Abs(Mathf.Abs(axis.x)-1)<.015f,"visual source reflection");mirror=axis.x<0?-1:1;
+   var center=V(world);var points=new List<Vector3>();
+   foreach(var p in layout.AllPaths()){
+    if(p.CityA==cityIndex&&p.NodeA==id)points.Add(V(p.Start)-center);
+    if(!p.Arrival&&p.CityB==cityIndex&&p.NodeB==id)points.Add(V(p.End)-center);
+   }
+   Require(points.Count>0,"visual landing list");landings=points.ToArray();
+   var review=new Review(physics,stage.Root,stage.Cities,new Report());
+   bool Clear(G.P p)=>review.Stand(center+new Vector3(p.X,0,p.Z),Radius+Margin,true,true);
+   var grid=new G.Grid(node.Radius-GridInset,GridStep,Clear);
+   Require(grid.Start(new G.P(points[0].x,points[0].z)),"visual first landing");return grid;
+  }
   static string ReportPath()=>System.IO.Path.Combine(Directory.GetParent(Application.dataPath).FullName,"Builds","Sky0596-native-review","structural-safety-report.json");
   [MenuItem("Seal of Depths/Private 0.59.6/Review structural route and island reachability")]
   public static void Run(){

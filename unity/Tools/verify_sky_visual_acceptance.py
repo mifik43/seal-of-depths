@@ -1,0 +1,76 @@
+"""Verify actual stage-off visual capture evidence. This never approves gameplay or release."""
+import argparse,hashlib,json,math,subprocess,re
+from pathlib import Path
+from PIL import Image
+
+def require(ok,detail):
+ if not ok: raise ValueError('native visual review failed: '+detail)
+def sha(b):return hashlib.sha256(b).hexdigest()
+def xyz(v):return all(isinstance(v.get(k),(float,int)) and math.isfinite(v[k]) for k in ('x','y','z'))
+def point(v):return tuple(float(v[k]) for k in ('x','y','z'))
+def verify_image(path,row):
+ require(path.is_file() and sha(path.read_bytes())==row['sha256'],'exact PNG digest '+row['file'])
+ with Image.open(path) as image:
+  require(image.format=='PNG' and image.size==(1024,768) and row['width']==1024 and row['height']==768,'actual PNG dimensions')
+  pixels=list(image.convert('RGB').getdata())
+  colors=len(set(pixels));bases=(pixels[(768-1)*1024],pixels[0])
+  changes=[sum(sum(abs(a-b) for a,b in zip(p,base))>18 for p in pixels) for base in bases]
+  require(colors>=64 and row['changedPixels']>=1024*768//100,'blank/flat actual PNG')
+  # Texture readback and PNG decoder use opposite Y origins on some devices.
+  require(colors==row['colors'] and row['changedPixels'] in changes,'PNG pixel proof differs from actual camera readback')
+ return row['sha256']
+def main():
+ p=argparse.ArgumentParser();p.add_argument('--repo',type=Path,default=Path('.'));p.add_argument('--expected-tree',required=True);a=p.parse_args()
+ root=a.repo.resolve();require(re.fullmatch('[0-9a-f]{40}',a.expected_tree),'exact source tree')
+ require(subprocess.check_output(['git','-C',str(root),'rev-parse','HEAD^{tree}'],text=True).strip()==a.expected_tree,'wrong source tree')
+ base=root/'unity/Builds/Sky0596-native-review';out=base/'acceptance';res=root/'unity/Assets/Resources/Sky0596'
+ require((base/'.structural-scene.success').read_text().strip()=='Sky0596 structural native candidate review completed; actual-step-120=pass; activation=off; receipt=absent','actual structural marker')
+ require((out/'.visual-capture.success').read_text().strip()=='Sky0596 actual native visual captures=130; sites=58; manual-review=pending; flight-respawn=pending; activation=off; receipt=absent','actual visual marker')
+ raw=(base/'structural-safety-report.json').read_bytes();s=json.loads(raw);v=json.loads((out/'visual-review.json').read_bytes());catalog=json.loads((res/'structural_proxy_candidates.json').read_bytes())
+ require(v.get('schema')=='sky0596-visual-capture-v1' and v.get('structuralPass') is True and s.get('nativePhysicsPass') is True and s.get('failures')==0,'structural native proof')
+ require(v['structuralReportSha256']==sha(raw) and v['manifestSha256']==s['manifestSha256']==sha((res/'sky_manifest.json').read_bytes()) and v['structuralProxySha256']==s['structuralProxySha256']==sha((res/'structural_proxy_candidates.json').read_bytes()),'source/report digests')
+ require(not any(x.is_file() and x.suffix!='.meta' for x in res.glob('gameplay-native-receipt.*')),'unexpected gameplay receipt')
+ require(v.get('captureEvidenceComplete') is True and not v.get('error') and all(v.get(k) is False for k in ('activation','productionEligible','receiptGenerated','manualApproved')),'capture incomplete or unsafe approval')
+ require(v.get('graphicsType') not in ('','Null',None) and v.get('graphicsDevice') and v.get('pipeline') not in ('none','',None),'actual graphics device unavailable')
+ require(v.get('pipelineSource') in ('EXACT_PROJECT_GENERATED_ASSET','EXACT_PROJECT_BUILDER_TRANSIENT') and v.get('pipelineRestored') is True and v.get('pipelineBuilderGit')=='4a4c37aabfb41bfae4b0050ed2dd77f3754a3df8','actual project URP provenance and restore')
+ require(v.get('flightStatus')==v.get('respawnStatus')=='PENDING_REAL_GAMEPLAY_STAGE_OFF' and v.get('wingPoseStatus')=='PENDING_ACTUAL_RUNTIME_WING_VISUAL' and v.get('runtimeReason'),'explicit real runtime pending')
+ require(all(v.get(k)==n for k,n in dict(hostReviewSites=58,sites=58,plannedFrames=130,capturedFrames=130,nativeBodies=22,physicalBands=11,budgetViews=2,pocketViews=1).items()),'native capture counts')
+ flags={e['id']:e['hostBlockers'] for e in catalog['entries'] if e['hostBlockers']}
+ require(len(flags)==58 and all(e['approved'] is False for e in catalog['entries']),'candidate flags intact')
+ native={x['id']:x for x in s['siteReports'] if x['hostReviewRequired']}
+ sites=v.get('siteReports',[]);require(len(sites)==58 and {x['id'] for x in sites}==set(flags)==set(native),'exact individual sites')
+ expected={}
+ for x in sites:
+  i=x['id'];q=native[i];prefix=f'site{i:02d}'
+  require(x.get('approved') is False and x.get('visualStatus')=='PENDING_MANUAL' and x.get('flightStatus')==x.get('respawnStatus')=='PENDING_REAL_GAMEPLAY_STAGE_OFF','manual and runtime remain pending')
+  require(x['hostFlags']==flags[i]==q['hostFlags'] and x['proxyBoxes']==q['proxyBoxes']<=48 and x['freeCells']==q['freeCells'] and x['reachedCells']==q['reachedCells'],'native site geometry/flags '+str(i))
+  bounds=x.get('nativeProxyBounds',[])
+  require(len(bounds)==x['proxyBoxes'] and all(all(xyz(b[k]) for k in ('localCenter','localSize','worldCenter','worldSize')) and all(z>0 for z in point(b['worldSize'])) and all(z>0 for z in point(b['localSize'])) and all(math.isfinite(b['rotation'][k]) for k in ('x','y','z','w')) for b in bounds),'actual native proxy bounds '+str(i))
+  require(x['nativeMirror'] in (-1,1) and xyz(x['center']) and xyz(x['entry']) and len(x['landings'])==q['landingTargets'] and len(x['npcIds'])==len(x['npcAnchors'])==q['npcTargets'] and len(x['actionIds'])==len(x['actionAnchors'])==q['actionTargets'] and all(xyz(p) for p in x['landings']+x['npcAnchors']+x['actionAnchors']),'native individual anchors '+str(i))
+  for kind in ('guest','top'):expected[f'frames/{prefix}-{kind}.png']=(i,kind,0,0)
+  if i in (13,31):expected[f'frames/{prefix}-budget.png']=(i,'budget-proxy',0,0)
+  if i==48:expected[f'frames/{prefix}-grid.png']=(i,'native-grid-cutaway',0,0)
+ for i,o,m in ((41,41,-1),(41,41,1),(42,54,-1),(45,46,-1),(45,50,1),(47,51,-1),(48,24,1),(66,25,1),(66,25,-1),(66,66,-1),(66,66,1)):
+  expected[f'frames/site{i:02d}-band-{"M" if m<0 else "P"}-{o:02d}.png']=(i,'physical-band',o,m)
+ rows=v.get('frames',[]);require(len(rows)==130 and len(expected)==130 and {x['file'] for x in rows}==set(expected),'exact frame coverage')
+ reported_files={x['file'] for site in sites for x in site['frames']};require(reported_files==set(expected) and sum(len(site['frames']) for site in sites)==130,'per site frame coverage')
+ by_file={x['file']:x for x in rows};require(all(by_file[x['file']]==x and x['site']==site['id'] for site in sites for x in site['frames']),'per site frame identity')
+ require({str(x.relative_to(out)) for x in (out/'frames').glob('*.png')}==set(expected),'no missing/extra PNG')
+ for row in rows:
+  i,kind,o,m=expected[row['file']]
+  require((row['site'],row['kind'],row['other'],row['sourceMirrorCase'])==(i,kind,o,m) and row['nativeMirror']==next(x['nativeMirror'] for x in sites if x['id']==i),'frame origin identity')
+  require(row['status']=='CAPTURED_MANUAL_PENDING' and not row['reason'] and row['renderMethod']=='Unity URP SingleCameraRequest' and row['visibleSiteRenderers']>0 and xyz(row['position']) and xyz(row['target']) and point(row['position'])!=point(row['target']),'actual camera evidence')
+  require(row['proxyOverlay']==(kind in ('top','budget-proxy','native-grid-cutaway')) and row['cutaway']==(kind=='native-grid-cutaway'),'diagnostic overlay identity')
+  if kind=='top':require(set(next(x['npcIds'] for x in sites if x['id']==i))<=set(row['npcFrustum']),'native site NPC body anchors outside top camera frustum')
+  verify_image(out/row['file'],row)
+ for i in flags:
+  prefix=f'frames/site{i:02d}';require(by_file[prefix+'-guest.png']['sha256']!=by_file[prefix+'-top.png']['sha256'],'duplicate guest/top evidence')
+ pocket_raw=(out/'site48-grid.json').read_bytes();pocket=json.loads(pocket_raw)
+ require(v['pocketSha256']==sha(pocket_raw) and pocket.get('site')==48 and pocket.get('free')==599 and pocket.get('reached')==578 and pocket.get('disconnected')==21 and pocket.get('status')=='PENDING_MANUAL','native pocket counts, no review waiver')
+ sets=[]
+ for k,n in (('freeLocal',599),('reachedLocal',578),('disconnectedLocal',21)):
+  cells=pocket[k];require(len(cells)==n and all(xyz(q) and abs(q['y'])<.001 and abs(q['x']/.4-round(q['x']/.4))<.001 and abs(q['z']/.4-round(q['z']/.4))<.001 for q in cells),'native sampled coordinate '+k)
+  t={point(q) for q in cells};require(len(t)==n,'unique native cells '+k);sets.append(t)
+ require(sets[1].isdisjoint(sets[2]) and sets[0]==sets[1]|sets[2],'native free/reached/disconnected identity')
+ print(json.dumps({'tree':a.expected_tree,'nativeCaptureEvidenceComplete':True,'frames':130,'sites':58,'manualApproval':False,'flightRespawn':'PENDING_REAL_GAMEPLAY_STAGE_OFF','activation':False,'productionEligible':False},sort_keys=True))
+if __name__=='__main__':main()

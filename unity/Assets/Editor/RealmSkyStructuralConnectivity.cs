@@ -56,6 +56,11 @@ namespace SealUnity.Editor {
     return ReachedCount>0;
    }
    public bool Reachable(P p){foreach(int i in Connectors(p))if(reach[i])return true;return false;}
+   // Read-only coordinate snapshots for the separate visual evidence fixture.
+   public P[] FreeCoordinates(bool reachedOnly){
+    var points=new List<P>();for(int i=0;i<free.Length;i++)if(free[i]&&(!reachedOnly||reach[i]))points.Add(At(i));
+    return points.ToArray();
+   }
   }
  }
 }

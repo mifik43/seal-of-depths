@@ -1,0 +1,306 @@
+name: Unity native Sky 0.59.6 visual acceptance evidence (test only)
+on:
+  push:
+    branches: ['test/unity-0596-sky-acceptance-check']
+    paths:
+      - 'unity/**'
+      - '.github/workflows/unity-sky-visual-acceptance.yml'
+
+permissions:
+  contents: read
+
+# A Personal license may have only one available seat; never activate two
+# editors at once, and do not cancel the active editor mid-return.
+concurrency:
+  group: unity-demo-license
+  cancel-in-progress: false
+
+jobs:
+  license-preflight:
+    if: github.ref == 'refs/heads/test/unity-0596-sky-acceptance-check'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Confirm CI license credentials are configured
+        shell: bash
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          missing=0
+          for name in UNITY_LICENSE UNITY_EMAIL UNITY_PASSWORD; do
+            if [[ -z "${!name:-}" ]]; then
+              echo "::error::Missing Actions secret: $name"
+              missing=1
+            fi
+          done
+          if [[ "$missing" != 0 ]]; then
+            echo "Configure the license through the GitHub Settings UI and rerun all jobs."
+            exit 1
+          fi
+          echo "Required secret names are configured. Activation will be checked by Unity."
+
+  build:
+    needs: license-preflight
+    if: github.ref == 'refs/heads/test/unity-0596-sky-acceptance-check'
+    name: Native Sky visual evidence (no player build)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    strategy:
+      max-parallel: 1
+      fail-fast: false
+      matrix:
+        include:
+          - target: Android
+            image: 'unityci/editor:ubuntu-6000.3.31f1-android-4.0.0@sha256:4b3b326db52e6dd414cc81f065df9b68b2b4fe04e36d4da1e4670692456c940f'
+
+    steps:
+      - name: Checkout isolated test branch
+        uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+
+      - name: Verify reviewed visual acceptance source tree
+        shell: bash
+        env:
+          EXPECTED_SOURCE_TREE: 73676475b170b0d65e1efa378141cfda86cb5ac6
+          EVENT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EVENT_SHA"
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          export GIT_INDEX_FILE="$scratch/index"
+          git read-tree HEAD
+          git update-index --force-remove .github/workflows/unity-sky-visual-acceptance.yml
+          test "$(git write-tree)" = "$EXPECTED_SOURCE_TREE"
+          echo "Reviewed source-only tree verified. Exact full tree: $(git rev-parse HEAD^{tree})"
+
+      - name: Recreate CC0 material and mesh assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Each large editor container includes its own platform toolchain.
+          # Reclaim only unused preinstalled SDKs on this ephemeral runner.
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/local/lib/android /opt/hostedtoolcache/CodeQL
+          sudo apt-get update -qq
+          # Ubuntu's Blender glTF importer uses system NumPy; --no-install-recommends would omit it.
+          sudo apt-get install -y --no-install-recommends blender python3-pil python3-numpy
+          blender -b --python-exit-code 1 --python-expr 'import numpy; print("Blender NumPy:", numpy.__version__)'
+          /usr/bin/python3 unity/Tools/prepare_textures.py godot/assets
+          sha256sum -c unity/SourceAssets/EarthPaving/SHA256SUMS
+          /usr/bin/python3 unity/Tools/build_earth_paving.py
+          /usr/bin/python3 unity/Tools/validate_inventory_art.py
+          blender -b --python-exit-code 1 --python unity/Tools/convert_models.py -- godot/assets
+          blender -b --python-exit-code 1 --python unity/Tools/build_realm_heads.py
+          blender -b --python-exit-code 1 --python unity/Tools/validate_realm_heads.py
+          blender -b --python-exit-code 1 --python unity/Tools/convert_fauna.py -- godot/assets
+          blender -b --python-exit-code 1 --python unity/Tools/build_imperial_architecture.py
+          sha256sum -c unity/SourceAssets/RussianArchitecture/SHA256SUMS
+          blender -b --python-exit-code 1 --python unity/Tools/convert_russian_architecture.py
+          blender -b --python-exit-code 1 --python unity/Tools/build_realm_selection_plates.py
+          blender -b --python-exit-code 1 --python unity/Tools/build_forge_equipment.py
+          blender -b --python-exit-code 1 --python unity/Tools/validate_forge_equipment.py
+          blender -b --python-exit-code 1 --python unity/Tools/build_realm_monsters.py
+          blender -b --python-exit-code 1 --python unity/Tools/validate_realm_monsters.py
+          blender -b --python-exit-code 1 --python unity/Tools/build_landscape_trees.py
+          blender -b --python-exit-code 1 --python unity/Tools/validate_landscape_trees.py
+          /usr/bin/python3 unity/Tools/validate_project.py
+          /usr/bin/python3 unity/Tools/validate_wing_wrap.py
+          df -h .
+
+      - name: Remove stale acceptance and structural evidence
+        shell: bash
+        run: |
+          set -euo pipefail
+          evidence=unity/Builds/Sky0596-native-review
+          rm -rf -- "$evidence/acceptance"
+          rm -f "$evidence/.native-scene.success" "$evidence/.structural-scene.success" \
+            "$evidence/structural-safety-report.json" "$evidence/structural-safety-report.json.tmp" \
+            "$evidence/structural-native-review.json" "$evidence/structural-native-review.json.tmp"
+
+      - name: Licensed Unity visual acceptance evidence (no player build)
+        id: unity_compile
+        # Fail closed: both wrapper process and actual editor completion marker must succeed.
+        uses: game-ci/unity-builder@0f5bb589bc44895b88a5ce023182e4271420cf54 # v6.0.1
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          cliVersion: v0.1.82
+          unityVersion: auto
+          projectPath: unity
+          targetPlatform: ${{ matrix.target }}
+          customImage: ${{ matrix.image }}
+          buildMethod: SealUnity.Editor.RealmSkyVisualAcceptance.RunCi
+          buildName: Sky0596-visual-acceptance
+          buildsPath: unity/Builds/Sky0596-native-review
+          versioning: None
+          allowDirtyBuild: false
+
+      - name: Verify actual structural and visual acceptance evidence
+        shell: bash
+        env:
+          EVENT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EVENT_SHA"
+          expected="$(git rev-parse "$EVENT_SHA^{tree}")"
+          /usr/bin/python3 unity/Tools/verify_sky_structural_native_review.py --repo . --expected-tree "$expected"
+          /usr/bin/python3 unity/Tools/verify_sky_visual_acceptance.py --repo . --expected-tree "$expected"
+          echo "Actual reviewed visual evidence complete; flight/respawn/wing visual and production remain PENDING, stage disabled."
+
+      - name: Retain only exact acceptance and structural evidence (diagnostic if run failed)
+        if: always() && steps.unity_compile.outcome != 'skipped' && steps.unity_compile.outcome != ''
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: Sky0596-visual-acceptance-evidence
+          path: |
+            unity/Builds/Sky0596-native-review/.native-scene.success
+            unity/Builds/Sky0596-native-review/.structural-scene.success
+            unity/Builds/Sky0596-native-review/structural-safety-report.json
+            unity/Builds/Sky0596-native-review/structural-native-review.json
+            unity/Builds/Sky0596-native-review/acceptance/visual-review.json
+            unity/Builds/Sky0596-native-review/acceptance/site48-grid.json
+            unity/Builds/Sky0596-native-review/acceptance/.visual-capture.success
+            unity/Builds/Sky0596-native-review/acceptance/frames/site03-guest.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site03-top.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site04-guest.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site04-top.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site06-guest.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site06-top.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site07-guest.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site07-top.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site08-guest.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site08-top.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site12-guest.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site12-top.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site13-budget.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site13-guest.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site13-top.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site14-guest.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site14-top.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site15-guest.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site15-top.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site16-guest.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site16-top.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site17-guest.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site17-top.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site18-guest.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site18-top.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site19-guest.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site19-top.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site20-guest.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site20-top.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site21-guest.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site21-top.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site24-guest.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site24-top.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site25-guest.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site25-top.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site28-guest.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site28-top.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site29-guest.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site29-top.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site30-guest.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site30-top.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site31-budget.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site31-guest.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site31-top.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site32-guest.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site32-top.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site37-guest.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site37-top.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site41-band-M-41.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site41-band-P-41.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site41-guest.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site41-top.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site42-band-M-54.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site42-guest.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site42-top.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site43-guest.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site43-top.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site44-guest.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site44-top.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site45-band-M-46.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site45-band-P-50.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site45-guest.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site45-top.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site46-guest.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site46-top.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site47-band-M-51.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site47-guest.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site47-top.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site48-band-P-24.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site48-grid.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site48-guest.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site48-top.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site49-guest.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site49-top.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site50-guest.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site50-top.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site51-guest.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site51-top.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site52-guest.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site52-top.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site53-guest.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site53-top.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site54-guest.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site54-top.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site56-guest.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site56-top.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site57-guest.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site57-top.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site58-guest.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site58-top.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site59-guest.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site59-top.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site60-guest.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site60-top.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site61-guest.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site61-top.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site62-guest.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site62-top.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site63-guest.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site63-top.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site64-guest.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site64-top.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site65-guest.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site65-top.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site66-band-M-25.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site66-band-M-66.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site66-band-P-25.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site66-band-P-66.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site66-guest.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site66-top.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site67-guest.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site67-top.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site68-guest.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site68-top.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site69-guest.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site69-top.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site70-guest.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site70-top.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site71-guest.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site71-top.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site72-guest.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site72-top.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site73-guest.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site73-top.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site74-guest.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site74-top.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site75-guest.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site75-top.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site76-guest.png
+            unity/Builds/Sky0596-native-review/acceptance/frames/site76-top.png
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: No player build or release
+        shell: bash
+        run: echo "Native verification only; no APK build/sign/upload, tag, update feed or release."
