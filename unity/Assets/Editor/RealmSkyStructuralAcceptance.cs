@@ -37,7 +37,7 @@ namespace SealUnity.Editor {
    public int tick,flags;public float run,lane,y;public bool grounded;
   }
   [Serializable] public sealed class StepResult {
-   public int nodeA,nodeB,routeColliderId,lowerDeckId,contactCount;public float lane,analyticRise,actualRise,riserRun,initialRun,goalRun,finalRun,finalFootY,finalFloorY,finalGroundContactY;
+   public int nodeA,nodeB,routeColliderId,lowerDeckId,contactCount;public float lane,analyticRise,actualRise,riserRun,initialRun,goalRun,finalRun,finalFootY,finalFloorY,finalGroundContactY,fourthTreadStart,fourthTreadEnd,fourthTreadY;
    public string routeCollider,lowerDeck,riserCollider,initialSupport,finalSupport,reason;public bool passed,grounded;
    public StepTrace[] moves;public RealmSkyStructuralProbeContact.HitRecord[] contacts;
   }
@@ -113,11 +113,19 @@ namespace SealUnity.Editor {
      if(riser.collider!=probe.route||Mathf.Abs(r.riserRun-LandingOverlap)>.035f){Bad("riser belongs to another collider or different run");return probe;}
      if(!GroundRay(path,r.initialRun,lane,out var initial)||!LowerSupport(initial.collider,probe)){Bad("initial floor mismatch");return probe;}
      r.initialSupport=Label(initial.collider);
-     float count=Mathf.Ceil((path.End.Y-path.Start.Y)/StairMaxRise);
-     float tread=(path.Length-2*LandingOverlap)/count;
-     if(tread<StairMinTread-.001f){Bad("invalid tread");return probe;}
-     r.goalRun=LandingOverlap+3*tread+.04f;
-     if(r.goalRun>=path.Length-LandingOverlap){Bad("insufficient dynamic probe length");return probe;}
+     // Derive the fourth actual flat from the same immutable profile that built
+     // the native collider; do not independently round the number of stairs.
+     if(path.Profile.Count<=10){Bad("insufficient authored fourth tread");return probe;}
+     var fourth=path.Profile[8];var fourthEnd=path.Profile[9];var fifth=path.Profile[10];
+     r.fourthTreadStart=fourth.Run;r.fourthTreadEnd=fourthEnd.Run;r.fourthTreadY=fourth.Height;
+     if(Mathf.Abs(fourth.Height-fourthEnd.Height)>.001f||Mathf.Abs(fourthEnd.Run-fifth.Run)>.001f||
+       fifth.Height<=fourth.Height||fifth.Height-fourth.Height>StairMaxRise+.001f||
+       fourth.Run<=LandingOverlap||fourthEnd.Run>=path.Length-LandingOverlap||
+       Mathf.Abs(fourth.Height-(path.Start.Y+4*r.analyticRise))>.035f||
+       !FourthTreadTarget(fourth.Run,fourthEnd.Run,Radius,out r.goalRun)){
+      Bad("no safe authored fourth-tread endpoint");return probe;
+     }
+     if(Mathf.Abs(path.FloorAt(r.goalRun)-r.fourthTreadY)>.001f){Bad("fourth-tread target profile mismatch");return probe;}
      // Initial placement only. All subsequent position change is CC.Move.
      go=new GameObject("QA isolated controller "+path.NodeA+"-"+path.NodeB);
      SceneManager.MoveGameObjectToScene(go,root.gameObject.scene);
@@ -130,8 +138,8 @@ namespace SealUnity.Editor {
      float previousRun=r.initialRun,previousY=go.transform.position.y;
      for(int tick=1;tick<=100;tick++){
       if(!path.Project(go.transform.position.x,go.transform.position.z,out float run,out float side)){Bad("controller left route");return probe;}
-      if(run>=r.goalRun-.015f)break;
-      float amount=Mathf.Min(.055f,r.goalRun+.01f-run);record.Tick=tick;
+      if(run>=r.goalRun-.001f)break;
+      float amount=Mathf.Min(.055f,r.goalRun-run);record.Tick=tick;
       flags=cc.Move(V(path.Direction)*amount+Vector3.down*.03f);Physics.SyncTransforms();
       if(!path.Project(go.transform.position.x,go.transform.position.z,out float next,out float lateral)){Bad("controller left route while moving");return probe;}
       traces.Add(new StepTrace{tick=tick,flags=(int)flags,run=next,lane=lateral,y=go.transform.position.y,grounded=cc.isGrounded});
@@ -140,16 +148,19 @@ namespace SealUnity.Editor {
      }
      record.Tick=101;flags=cc.Move(Vector3.down*.04f);Physics.SyncTransforms();
      r.grounded=cc.isGrounded||(flags&CollisionFlags.Below)!=0;
-     if(!path.Project(go.transform.position.x,go.transform.position.z,out r.finalRun,out float finalLane)||r.finalRun<r.goalRun-.03f||Mathf.Abs(finalLane-lane)>.06f||!r.grounded){Bad("controller did not reach or ground beyond first stair");return probe;}
+     if(!path.Project(go.transform.position.x,go.transform.position.z,out r.finalRun,out float finalLane)||
+       !FourthTreadSettled(r.fourthTreadStart,r.fourthTreadEnd,Radius,r.goalRun,r.finalRun)||
+       Mathf.Abs(finalLane-lane)>.06f||!r.grounded){Bad("controller did not settle at safe fourth-tread endpoint");return probe;}
      r.finalFootY=go.transform.position.y+HeroCenter-Height*.5f;
      if(!GroundRay(path,r.finalRun,finalLane,out var last)||last.collider!=probe.route){Bad("final actual route support mismatch");return probe;}
      r.finalFloorY=last.point.y;r.finalSupport=Label(last.collider);
+     if(Mathf.Abs(r.finalFloorY-r.fourthTreadY)>.035f){Bad("final ray is not the authored fourth tread");return probe;}
      if(r.finalFootY<r.finalFloorY-.06f||r.finalFootY>r.finalFloorY+StairMaxRise+.08f){Bad("controller feet not supported by measured tread");return probe;}
      bool routeContact=false,finalContact=false;
      foreach(var hit in record.Hits){
       if(hit.colliderId!=r.routeColliderId&&hit.colliderId!=r.lowerDeckId){Bad("unexpected controller contact "+hit.collider);return probe;}
       if(hit.colliderId==r.routeColliderId){routeContact=true;
-       if(hit.tick==101&&hit.normalY>=Mathf.Cos(50*Mathf.Deg2Rad)&&Mathf.Abs(hit.pointY-r.finalFootY)<=.10f){finalContact=true;r.finalGroundContactY=hit.pointY;}
+       if(hit.tick==101&&hit.normalY>=Mathf.Cos(50*Mathf.Deg2Rad)&&Mathf.Abs(hit.pointY-r.finalFootY)<=.10f&&Mathf.Abs(hit.pointY-r.finalFloorY)<=.035f){finalContact=true;r.finalGroundContactY=hit.pointY;}
       }
      }
      if(!routeContact||!finalContact){Bad("missing actual route or final upward contact evidence");return probe;}
@@ -197,6 +208,21 @@ namespace SealUnity.Editor {
    }
   }
   static void Require(bool b,string s){if(!b)throw new InvalidOperationException("Structural QA: "+s);}
+  // Target on the same fourth tread, as far from the next riser as possible
+  // with a bounded 2 mm movement tolerance inside the authored flat.
+  static bool FourthTreadTarget(float start,float end,float radius,out float goal){
+   goal=0;
+   if(!RealmSkyTravelLayout.Finite(start)||!RealmSkyTravelLayout.Finite(end)||!RealmSkyTravelLayout.Finite(radius)||start<0||radius<=0)return false;
+   float window=end-start-radius;
+   if(window<.008f)return false;
+   goal=start+Mathf.Min(.04f,window*.5f);
+   return FourthTreadSettled(start,end,radius,goal,goal);
+  }
+  static bool FourthTreadSettled(float start,float end,float radius,float goal,float actual){
+   return RealmSkyTravelLayout.Finite(start)&&RealmSkyTravelLayout.Finite(end)&&RealmSkyTravelLayout.Finite(radius)&&
+    RealmSkyTravelLayout.Finite(goal)&&RealmSkyTravelLayout.Finite(actual)&&radius>0&&start>=0&&end-start-radius>=.008f&&
+    actual>=start+.002f&&actual<=end-radius-.002f&&Mathf.Abs(actual-goal)<=.002f;
+  }
   // GameObject names may literally contain '/'; Transform.Find interprets it
   // as a hierarchy separator. Only the exact immediate child is admissible.
   static Transform ExactDirectChild(Transform parent,string literal){

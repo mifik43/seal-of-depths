@@ -1,5 +1,5 @@
 """Verify stage-off native structural candidate artifacts; cannot issue release proof."""
-import argparse,hashlib,json,subprocess,re
+import argparse,hashlib,json,subprocess,re,math
 from pathlib import Path
 p=argparse.ArgumentParser();p.add_argument('--repo',type=Path,default=Path('.'));p.add_argument('--expected-tree',required=True)
 a=p.parse_args();root=a.repo.resolve()
@@ -44,8 +44,9 @@ require(len(routes)==94 and sum(bool(x.get('arrival')) for x in routes)==3 and l
 # Derive exact authored route identities and stair orientation from the
 # known source tree; no network or dynamic scene assumptions.
 layout=read(root/'unity/Assets/Scripts/Runtime/RealmSkyTravelLayout.cs').decode()
-ys={int(a):float(y) for a,x,y,z in re.findall(r'new Node\((\d+),([-\d.]+)f,([-\d.]+)f,([-\d.]+)f,',layout)}
-require(len(ys)==76,'layout node IDs')
+nodes={int(a):(float(x),float(y),float(z),float(q)) for a,x,y,z,q in re.findall(r'new Node\((\d+),([-\d.]+)f,([-\d.]+)f,([-\d.]+)f,qa\?([-\d.]+)f:',layout)}
+ys={a:n[1] for a,n in nodes.items()}
+require(len(ys)==76,'layout node IDs and QA radii')
 expected=set();ascending={}
 for a,b,w in re.findall(r'new Link\((\d+),(\d+),([-\d.]+)f\)',layout):
  a,b=int(a),int(b);w=float(w)
@@ -77,9 +78,19 @@ for x in steps:
  require(x.get('passed') is True and x.get('grounded') is True and x.get('moves') and x.get('contactCount')==len(x.get('contacts',[]))>0,'actual move evidence '+str(k))
  require(0<x.get('actualRise',0)<=.35 and 0<x.get('analyticRise',0)<=.161 and close(x['actualRise'],x['analyticRise'],.02),'actual rise '+str(k))
  require(close(x['riserRun'],1.10,.035) and x['riserCollider']==x['routeCollider'] and x['initialSupport'] in (x['lowerDeck'],x['routeCollider']) and x['finalSupport']==x['routeCollider'],'exact intended riser support '+str(k))
+ start,end,goal,actual=(x.get(j) for j in ('fourthTreadStart','fourthTreadEnd','goalRun','finalRun'))
+ require(all(isinstance(j,(float,int)) and math.isfinite(j) for j in (start,end,goal,actual)),'finite fourth tread '+str(k))
+ aa,bb=nodes[k[0]],nodes[k[1]]
+ total_rise=bb[1]-aa[1];treads=round(total_rise/x['actualRise'])
+ require(treads>=5 and close(x['actualRise']*treads,total_rise,.01),'measured profile stair count '+str(k))
+ expected_width=(math.hypot(bb[0]-aa[0],bb[2]-aa[2])-aa[3]-bb[3])/treads
+ require(close(end-start,expected_width,.003) and close(start,1.10+3*(end-start),.003) and close(x['fourthTreadY'],aa[1]+4*x['actualRise'],.035),'fourth authored profile '+str(k))
+ window=end-start-.33
+ require(start>1.10 and window>=.008 and close(goal,start+min(.04,window*.5),.001),'safe authored fourth tread target '+str(k))
+ require(start+.002<=actual<=end-.33-.002 and close(actual,goal,.002) and close(x['finalFloorY'],x['fourthTreadY'],.035),'settled on exact fourth tread '+str(k))
  require(x['finalRun']>=x['goalRun']-.03 and x['finalFloorY']-.06<=x['finalFootY']<=x['finalFloorY']+.24,'movement endpoints '+str(k))
  require(all(h['colliderId'] in (x['routeColliderId'],x['lowerDeckId']) for h in x['contacts']),'unexpected actual contact '+str(k))
- require(any(h['tick']==101 and h['colliderId']==x['routeColliderId'] and h['normalY']>=.64 and close(h['pointY'],x['finalFootY'],.10) for h in x['contacts']),'final upward route contact '+str(k))
+ require(any(h['tick']==101 and h['colliderId']==x['routeColliderId'] and h['normalY']>=.64 and close(h['pointY'],x['finalFootY'],.10) and close(h['pointY'],x['finalFloorY'],.035) for h in x['contacts']),'final upward route contact '+str(k))
 require(set(by_step)=={(a,b,j) for a,b in ascending for j in range(5)},'full step lane identity')
 for x in routes:
  expected_steps=5 if (x['nodeA'],x['nodeB']) in ascending else 0
