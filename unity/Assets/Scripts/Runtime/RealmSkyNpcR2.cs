@@ -84,6 +84,13 @@ namespace SealUnity {
             Active=false;return false;
 #endif
         }
+#if SEAL_SKY_0596_CLOSED_QA
+        // Actual native resource validation in the separate synthetic QA app.
+        // Never reinterpret this as a production approval/receipt.
+        internal static bool TryActivateClosedQa(Func<string,bool> resource,Func<int,int,bool> node){
+            Active=RealmSkyClosedQaPermit.SessionReady&&Validate(resource,node);return Active;
+        }
+#endif
         internal static void Deactivate(){Active=false;}
         // Per-city planner: move/claim existing stable actors only; no duplicates.
         public sealed class ClaimSet {

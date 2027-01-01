@@ -10,7 +10,7 @@ namespace SealUnity
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Install()
         {
-#if UNITY_ANDROID && !UNITY_EDITOR
+#if UNITY_ANDROID && !UNITY_EDITOR && !SEAL_SKY_0596_CLOSED_QA
             if (instance != null) return;
             var obj = new GameObject("Realm Mobile Updater");
             DontDestroyOnLoad(obj);
@@ -22,7 +22,7 @@ namespace SealUnity
         // Optional existing game-menu action.
         public static void CheckNow()
         {
-#if UNITY_ANDROID && !UNITY_EDITOR
+#if UNITY_ANDROID && !UNITY_EDITOR && !SEAL_SKY_0596_CLOSED_QA
             if (instance == null) {
                 var obj = new GameObject("Realm Mobile Updater");
                 DontDestroyOnLoad(obj);
@@ -32,7 +32,7 @@ namespace SealUnity
 #endif
         }
 
-#if UNITY_ANDROID && !UNITY_EDITOR
+#if UNITY_ANDROID && !UNITY_EDITOR && !SEAL_SKY_0596_CLOSED_QA
         void OnApplicationPause(bool paused)
         {
             try {

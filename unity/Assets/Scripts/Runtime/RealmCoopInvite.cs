@@ -4,7 +4,11 @@ namespace SealUnity
     // Invitations are personal; never interpret clipboard text as a URL.
     public static class RealmCoopInvite
     {
+#if SEAL_SKY_0596_CLOSED_QA
+        public static string Server => RealmSkyClosedQaPermit.PresenceEndpoint;
+#else
         public const string Server = "wss://coop.sssmall75.ru/rpg";
+#endif
         public const string Room = "ZLATO";
         public static bool ValidKey(string key){
             if(key==null||key.Length!=64)return false;

@@ -26,6 +26,22 @@ namespace SealUnity.Editor
             }
         }
 
+        // Separate explicit batch-only closed synthetic QA package. The normal
+        // Build entrypoint remains unchanged and cannot emit this QA permit.
+        public static void BuildClosedQa()
+        {
+            bool success=false;
+            try{
+                RealmSkyClosedQaBuild.ValidateEnvironment();
+                BuildPlayer(true);success=true;
+            }catch(Exception ex){Debug.LogException(ex);}
+            finally{
+                try{RealmSkyClosedQaBuild.Cleanup();}catch(Exception ex){Debug.LogException(ex);success=false;}
+                if(Application.isBatchMode)EditorApplication.Exit(success?0:1);
+                else if(!success)throw new InvalidOperationException("Closed QA build failed.");
+            }
+        }
+
         static string ResolveOutput(string projectRoot, string fallback, BuildTarget target)
         {
             string[] args = Environment.GetCommandLineArgs();
@@ -560,7 +576,7 @@ namespace SealUnity.Editor
             Debug.Log("Native view safety and wildlife smoke: oversized mesh guard, district bounds, mobile pool, habitat/footfall and escape direction policy.");
         }
 
-        static void BuildPlayer()
+        static void BuildPlayer(bool closedQa=false)
         {
             string projectRoot = Directory.GetParent(Application.dataPath).FullName;
             Directory.SetCurrentDirectory(projectRoot);
@@ -603,17 +619,18 @@ namespace SealUnity.Editor
 
             string output;
             BuildOptions options = BuildOptions.None;
-            PlayerSettings.bundleVersion = "0.59.5";
+            if(!closedQa)PlayerSettings.bundleVersion = "0.59.5";
             if (target == BuildTarget.Android)
             {
                 // Unique demo app ID: installing this must not overwrite
                 // the user's original Godot game. Debug signature for sideload only.
-                PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.sealofdepths.unitydemo");
+                if(closedQa)RealmSkyClosedQaBuild.Prepare(projectRoot);
+                else PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.sealofdepths.unitydemo");
                 PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
                 PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
                 PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
                 PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevelAuto;
-                PlayerSettings.Android.bundleVersionCode = 64;
+                if(!closedQa)PlayerSettings.Android.bundleVersionCode = 64;
                 PlayerSettings.Android.useCustomKeystore = false;
                 EditorUserBuildSettings.buildAppBundle = false;
                 PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
@@ -623,8 +640,8 @@ namespace SealUnity.Editor
                 PlayerSettings.allowedAutorotateToLandscapeRight=true;
                 PlayerSettings.Android.buildApkPerCpuArchitecture = false;
                 PlayerSettings.Android.splitApplicationBinary = false;
-                output = Path.Combine(projectRoot, "Builds", "SealOfDepths-Unity-demo.apk");
-                options = BuildOptions.None; // no debuggable public APK
+                output = closedQa?Path.Combine(projectRoot,"Builds","ClosedQA","SealOfDepths-Unity-0.59.6-closed-qa.apk"):Path.Combine(projectRoot, "Builds", "SealOfDepths-Unity-demo.apk");
+                options = closedQa?BuildOptions.Development:BuildOptions.None; // development only in distinct synthetic QA app
             }
             else
             {
@@ -637,6 +654,7 @@ namespace SealUnity.Editor
             // GameCI validates the exact output path it passes on the command line.
             // Local batch builds (without that flag) keep their documented paths.
             output = ResolveOutput(projectRoot, output, target);
+            if(closedQa)output=RealmSkyClosedQaBuild.ExactOutput(projectRoot,output);
             AssetDatabase.SaveAssets();
             Directory.CreateDirectory(Path.GetDirectoryName(output));
             BuildReport report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
@@ -644,13 +662,15 @@ namespace SealUnity.Editor
                 scenes = new[] { DemoProjectBuilder.ScenePath },
                 locationPathName = output,
                 target = target,
-                options = options
+                options = options,
+                extraScriptingDefines=closedQa?RealmSkyClosedQaBuild.PlayerDefines:Array.Empty<string>()
             });
             if (report.summary.result != BuildResult.Succeeded)
                 throw new InvalidOperationException("Player build failed: " + report.summary.result);
             // An independent success signal for CI; never written if BuildPlayer failed.
             // Generated in the same fresh checkout as the actual player.
-            File.WriteAllText(Path.Combine(projectRoot, "Builds", ".unity-" + target + ".success"), target.ToString());
+            if(closedQa)RealmSkyClosedQaBuild.Complete(projectRoot,output,report);
+            else File.WriteAllText(Path.Combine(projectRoot, "Builds", ".unity-" + target + ".success"), target.ToString());
             Debug.Log("Unity demo player successfully built: " + output + " (" + report.summary.totalSize + " bytes)");
         }
     }

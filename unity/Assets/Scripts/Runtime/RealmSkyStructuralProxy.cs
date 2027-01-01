@@ -14,11 +14,19 @@ namespace SealUnity {
    var ids=new System.Collections.Generic.HashSet<int>();foreach(var e in c.entries)RealmSkyAssetPlacement.Require(e.id>=1&&e.id<=76&&ids.Add(e.id)&&e.boxes!=null&&e.boxes.Length>0,"structural entry "+e.id);
    return catalog=c;
   }
-  public static Transform Build(Transform site,Transform building,RealmSkyAssetPlacement.Entry manifest,bool isolatedReview){
+  public static Transform Build(Transform site,Transform building,RealmSkyAssetPlacement.Entry manifest,bool isolatedReview,bool closedQa=false){
    var e=Array.Find(Read().entries,x=>x.id==manifest.id);
    RealmSkyAssetPlacement.Require(e!=null&&e.sourceGLBsha256==manifest.levels[0].sha256,"proxy source identity "+manifest.id);
-   RealmSkyAssetPlacement.Require(isolatedReview||e.approved&&e.hostBlockers!=null&&e.hostBlockers.Length==0&&e.boxes.Length<=48,"structural review incomplete "+manifest.id);
-   if(isolatedReview)RealmSkyAssetPlacement.Require(!RealmSkyTravelRuntime.StageCompileEnabled&&!site.gameObject.activeInHierarchy,"isolated inactive QA only");
+   if(closedQa){
+#if SEAL_SKY_0596_CLOSED_QA
+    RealmSkyAssetPlacement.Require(!isolatedReview&&RealmSkyClosedQaPermit.SessionReady&&!site.gameObject.activeInHierarchy&&!e.approved&&e.hostBlockers!=null&&e.boxes.Length<=48,"closed QA native candidate only "+manifest.id);
+#else
+    throw new InvalidOperationException("closed QA is not compiled");
+#endif
+   }else{
+    RealmSkyAssetPlacement.Require(isolatedReview||e.approved&&e.hostBlockers!=null&&e.hostBlockers.Length==0&&e.boxes.Length<=48,"structural review incomplete "+manifest.id);
+    if(isolatedReview)RealmSkyAssetPlacement.Require(!RealmSkyTravelRuntime.StageCompileEnabled&&!site.gameObject.activeInHierarchy,"isolated inactive QA only");
+   }
    var lod=building.Find("LOD0");RealmSkyAssetPlacement.Require(lod,"normalized LOD0");
    Vector3 Marker(string n)=>site.InverseTransformPoint(RealmSkyAssetPlacement.Marker(lod,n).position);
    var o=Marker("ru_axis_origin");var x=Marker("ru_axis_x")-o;var y=o-Marker("ru_axis_front");var z=Marker("ru_axis_up")-o;

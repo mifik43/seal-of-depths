@@ -23,9 +23,15 @@ namespace SealUnity {
    }catch{Clear();throw;}
   }
   bool registered;
-  internal bool TryRegister(DemoBootstrap game){
-   if(!game||!RealmSkyGameplayGate.Verified()||!RealmCoopMode.SkyCapabilityReady(game))return false;
+  internal bool TryRegister(DemoBootstrap game,bool resumeClosedQa=false){
+#if SEAL_SKY_0596_CLOSED_QA
+   if(!game||!RealmSkyClosedQaPermit.SessionReady||!RealmCoopMode.SkyCapabilityReady(game))return false;
+   registered=resumeClosedQa?game.TryRegisterClosedQaResume(Cities,Causeways,Layout):
+    game.TryRegisterSkyTravel(Cities,Causeways,Layout,RealmSkyClosedQaPermit.Ready,RealmCoopMode.SkyCapabilityReady(game));return registered;
+#else
+   if(resumeClosedQa||!game||!RealmSkyGameplayGate.Verified()||!RealmCoopMode.SkyCapabilityReady(game))return false;
    registered=game.TryRegisterSkyTravel(Cities,Causeways,Layout,RealmSkyGameplayGate.Verified(),RealmCoopMode.SkyCapabilityReady(game));return registered;
+#endif
   }
   public void Clear(){
    if(Root){if(Application.isPlaying)Destroy(Root.gameObject);else DestroyImmediate(Root.gameObject);Root=null;}

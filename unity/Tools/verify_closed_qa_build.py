@@ -1,0 +1,37 @@
+"""Verify CLOSED synthetic QA APK identity. Does not publish or approve release."""
+import argparse,hashlib,json,re,subprocess
+from pathlib import Path
+PACKAGE="com.sealofdepths.closedqa"
+VERSION="0.59.6-qa1"
+CODE="59601"
+def require(x,label):
+ if not x:raise SystemExit("closed QA APK rejected: "+label)
+def main():
+ p=argparse.ArgumentParser()
+ p.add_argument("--root",type=Path,default=Path("unity/Builds/ClosedQA"))
+ p.add_argument("--expected-tree",required=True)
+ p.add_argument("--aapt",required=True)
+ p.add_argument("--apksigner",required=True)
+ a=p.parse_args()
+ require(re.fullmatch(r"[a-f0-9]{40}",a.expected_tree),"exact reviewed source tree")
+ root=a.root.resolve();apk=root/"SealOfDepths-Unity-0.59.6-closed-qa.apk"
+ require(apk.is_file(),"exact distinct QA artifact")
+ data=json.loads((root/"closed-qa-build-candidate.json").read_bytes())
+ require(data.get("schema")=="sky0596-closed-qa-android-candidate-v1" and data.get("package")==PACKAGE and data.get("version")==VERSION and data.get("versionCode")==int(CODE) and data.get("buildTree")==a.expected_tree,"QA build identity")
+ require(all(data.get(k) is False for k in ("productionEligible","receiptGenerated","deviceGameplayPassed","realEmailTestersReady")) and data.get("syntheticOnly") is True,"no production or device proof")
+ require(data.get("deviceStatus")=="PENDING_ACTUAL_ANDROID_GAMEPLAY" and data.get("saveRestoreStatus")=="PENDING_ACTUAL_FRESH_PROCESS_QA","explicit actual device pending")
+ for k in ("manifestSha256","structuralProxySha256","structuralReportSha256","visualReportSha256","flightReportSha256","flightComparisonSha256","freshStructuralReportSha256"):
+  require(re.fullmatch(r"[a-f0-9]{64}",data.get(k,"")),"evidence hash "+k)
+ h=hashlib.sha256()
+ with apk.open("rb") as f:
+  for b in iter(lambda:f.read(1024*1024),b""):h.update(b)
+ require(h.hexdigest()==data.get("apkSha256") and apk.stat().st_size==data.get("apkBytes"),"actual APK bytes")
+ badging=subprocess.check_output([a.aapt,"dump","badging",str(apk)],text=True)
+ require(re.search(r"^package: name='com\.sealofdepths\.closedqa' versionCode='59601' versionName='0\.59\.6-qa1'",badging,re.M),"actual distinct package/version")
+ require("application-debuggable" in badging,"development QA APK")
+ require("native-code: 'arm64-v8a'" in badging,"actual Android arm64")
+ signer=subprocess.check_output([a.apksigner,"verify","--verbose","--print-certs",str(apk)],text=True,stderr=subprocess.STDOUT)
+ require(re.search(r"Signer #1 certificate DN: .*CN=Android Debug(?:,|$)",signer,re.M),"debug signer only; no production keystore")
+ require(not re.search(r"Signer #(?:[2-9]|[1-9][0-9]) certificate DN:",signer),"one debug signer")
+ print(json.dumps({"package":PACKAGE,"version":VERSION,"apkSha256":h.hexdigest(),"actualIdentityChecked":True,"debugSigner":True,"actualDeviceGameplay":"PENDING","productionEligible":False,"receiptGenerated":False},sort_keys=True))
+if __name__=="__main__":main()

@@ -20,6 +20,10 @@ namespace SealUnity
         static int pendingSlot=-1;static bool pendingNew;
         bool loadingSlot, switchingAccount;string capturedAccount;
         RealmCharacterSlotSave deferredSkyCheckpoint;
+#if SEAL_SKY_0596_CLOSED_QA
+        bool closedQaResumeAttempted;
+        Vector3 closedQaFallbackAt;
+#endif
         float characterSaveElapsed;
         public bool IdentityScopeValid=>!switchingAccount&&RealmAccountScope.Owns(capturedAccount);
         public bool PrepareAccountSwitch(){
@@ -97,7 +101,13 @@ namespace SealUnity
         void Update()
         {
             if(Economy==null||!IdentityScopeValid||!RealmAccountSession.Ready)return;
+#if SEAL_SKY_0596_CLOSED_QA
+            TryResumeClosedQaCheckpoint();
+#endif
             TickSkyTravel();
+#if SEAL_SKY_0596_CLOSED_QA
+            RealmSkyClosedQaTrace.Tick(this);
+#endif
             economyElapsed+=Time.unscaledDeltaTime;saveElapsed+=Time.unscaledDeltaTime;characterSaveElapsed+=Time.unscaledDeltaTime;
             if(economyElapsed>=1){int minutes=Math.Min(60,(int)economyElapsed);economyElapsed-=minutes;Economy.Advance(minutes);}
             if(saveElapsed>=60){saveElapsed=0;if(ActiveSlot<0||Progress.Character==null)SaveEconomy();}
@@ -158,6 +168,9 @@ namespace SealUnity
         // No caller exists and SEAL_SKY_0596_STAGED is absent in signed builds.
         public bool TryRegisterSkyTravel(Transform[] roots,Transform routes,RealmSkyTravelLayout layout,bool nativeVerified,bool versionedOnlineWorldMatched)
         {
+#if SEAL_SKY_0596_CLOSED_QA
+            if(!RealmSkyClosedQaPermit.SessionReady)return false;
+#endif
             if(!RealmSkyTravelRuntime.StageCompileEnabled||!IdentityScopeValid||!RealmAccountSession.Ready||loadingSlot||switchingAccount||SkyTravel||SceneWorld==null||RealmSkyTravelLayout.Applies((int)Area)||
                 !nativeVerified||!versionedOnlineWorldMatched||!RealmCoopMode.SkyCapabilityReady(this)||!ValidateSkyGameplayRoots(roots))return false;
             var old=new[]{SceneWorld.Capitals[1],SceneWorld.MinorTowns[2],SceneWorld.MinorTowns[3]};
@@ -170,6 +183,76 @@ namespace SealUnity
             SceneWorld.Capitals[1]=roots[0].gameObject;SceneWorld.MinorTowns[2]=roots[1].gameObject;SceneWorld.MinorTowns[3]=roots[2].gameObject;
             SkyTravel=stage;foreach(var root in old)if(root)Destroy(root);return true;
         }
+#if SEAL_SKY_0596_CLOSED_QA
+        // Resume only after real synthetic session capability, from an exact
+        // revision2 checkpoint loaded into safe legacy fallback. One attempt per
+        // slot load; failure leaves the old world and deferred save unchanged.
+        void TryResumeClosedQaCheckpoint(){
+            if(closedQaResumeAttempted||deferredSkyCheckpoint==null||loadingSlot||switchingAccount||SkyTravel||!Hero||!Hero.Body||
+                Hero.Flying||!Hero.Body.isGrounded||Vector3.Distance(Hero.transform.position,closedQaFallbackAt)>.25f||
+                !IdentityScopeValid||!RealmSkyClosedQaPermit.SessionReady||!RealmCoopMode.SkyCapabilityReady(this))return;
+            var saved=deferredSkyCheckpoint;
+            if(!RealmSkyClosedQaPolicy.ExactCheckpoint(ActiveSlot,(int)Area,saved.slot,saved.area,saved.skyLayout,RealmSkyTravelSave.QaVersion,
+                RealmSkyTravelSave.Valid(saved.area,saved.skyLayout,saved.skyX,saved.skyY,saved.skyZ),0))return;
+            closedQaResumeAttempted=true;
+            bool resumed=RealmSkyGameplayAssembler.TryRegister(this,palette,true);
+            RealmSkyClosedQaTrace.Event("post-auth-resume-attempt",this,resumed);
+            if(!resumed)Message="Закрытый QA: контрольная точка сохранена; новая сцена не активирована.";
+        }
+        internal bool TryRegisterClosedQaResume(Transform[] roots,Transform routes,RealmSkyTravelLayout layout){
+            var saved=deferredSkyCheckpoint;
+            if(saved==null||loadingSlot||switchingAccount||SkyTravel||!SceneWorldReadyForQa()||!Hero||!Hero.Body||Hero.Flying||!Hero.Body.isGrounded||
+                !IdentityScopeValid||!RealmSkyClosedQaPermit.SessionReady||!RealmCoopMode.SkyCapabilityReady(this)||layout==null||!ValidateSkyGameplayRoots(roots)||
+                !RealmSkyClosedQaPolicy.ExactCheckpoint(ActiveSlot,(int)Area,saved.slot,saved.area,saved.skyLayout,RealmSkyTravelSave.Version(layout),
+                  RealmSkyTravelSave.Valid(saved.area,saved.skyLayout,saved.skyX,saved.skyY,saved.skyZ),0))return false;
+            // Do not migrate corpses in the QA resume transaction. No removal or
+            // conversion of existing objects or persisted records is authorized.
+            foreach(var pair in corpseAreas)if(pair.Key&&RealmSkyTravelLayout.Applies((int)pair.Value))return false;
+            foreach(var bag in pendingCorpses)if(RealmSkyTravelLayout.Applies(bag.area))return false;
+            var old=new[]{SceneWorld.Capitals[1],SceneWorld.MinorTowns[2],SceneWorld.MinorTowns[3]};
+            if(old[0]==null||old[1]==null||old[2]==null)return false;
+            var states=new[]{old[0].activeSelf,old[1].activeSelf,old[2].activeSelf};
+            Vector3 oldPosition=Hero.transform.position;float oldYaw=Hero.transform.eulerAngles.y,oldFar=Hero.Eyes.farClipPlane,oldFog=RenderSettings.fogDensity;
+            var wanted=new Vector3(saved.skyX,saved.skyY,saved.skyZ);
+            var activeStage=gameObject.AddComponent<RealmSkyTravelRuntime>();bool swapped=false,committed=false;
+            try{
+                if(!activeStage.TryPrepare(roots,routes,layout,RealmSkyClosedQaPermit.Ready,RealmCoopMode.SkyCapabilityReady(this))||!activeStage.Begin((int)Area))return false;
+                Physics.SyncTransforms();
+                if(!activeStage.TryRestore(Hero.Body,saved.skyLayout,new RealmSkyTravelLayout.Point(saved.skyX,saved.skyY,saved.skyZ),out var safe)||
+                    !RealmSkyClosedQaPolicy.ExactCheckpoint(ActiveSlot,(int)Area,saved.slot,saved.area,saved.skyLayout,RealmSkyTravelSave.Version(layout),true,Vector3.Distance(safe,wanted)))return false;
+                // Exact native-safe checkpoint verified before replacing any old root.
+                // Do not accept TryRestore's arrival fallback as a successful resume.
+                swapped=true;foreach(var root in old)root.SetActive(false);
+                SceneWorld.Capitals[1]=roots[0].gameObject;SceneWorld.MinorTowns[2]=roots[1].gameObject;SceneWorld.MinorTowns[3]=roots[2].gameObject;
+                SkyTravel=activeStage;Hero.Teleport(safe,saved.yaw);
+                var actual=ActiveRoot();if(!actual)throw new InvalidOperationException("closed QA active root missing");
+                RealmTownActor.BindGuides(actual.transform,this,false);RestoreAreaObjects();
+                Hero.Eyes.farClipPlane=360;RenderSettings.fogDensity=.0045f;RefreshSceneLights();
+                SceneWorld.SetTactical(Hero.Tactical);
+                Atmosphere.Exit();Atmosphere.Enter(this,palette,actual.transform,true,false);
+                Physics.SyncTransforms();committed=true;
+            }catch(Exception e){Debug.LogWarning("Closed QA exact resume rejected: "+e.GetType().Name);}
+            finally{
+                if(!committed){
+                    if(swapped){
+                        SceneWorld.Capitals[1]=old[0];SceneWorld.MinorTowns[2]=old[1];SceneWorld.MinorTowns[3]=old[2];SkyTravel=null;
+                        for(int i=0;i<old.Length;i++)old[i].SetActive(states[i]);
+                        Hero.Teleport(oldPosition,oldYaw);Hero.Eyes.farClipPlane=oldFar;RenderSettings.fogDensity=oldFog;
+                        try{Atmosphere.Exit();var previous=ActiveRoot();if(previous)Atmosphere.Enter(this,palette,previous.transform,true,false);RefreshSceneLights();SceneWorld.SetTactical(Hero.Tactical);}catch{}
+                    }
+                    activeStage.End();Destroy(activeStage);
+                }
+            }
+            if(!committed)return false;
+            foreach(var root in old)Destroy(root);
+            RealmSkyClosedQaTrace.Event("post-auth-exact-checkpoint",this,true,wanted);
+            bool persisted=SaveCharacter();if(persisted)deferredSkyCheckpoint=null;
+            RealmSkyClosedQaTrace.Event("post-auth-resume-save",this,persisted,wanted);
+            Message=persisted?"Закрытый QA: точная контрольная точка восстановлена.":"Закрытый QA: сцена восстановлена; предыдущий файл сохранения сохранён.";
+            return true;
+        }
+        bool SceneWorldReadyForQa()=>SceneWorld!=null&&Economy!=null&&palette&&Atmosphere;
+#endif
         bool ValidateSkyGameplayRoots(Transform[] roots)
         {
             if(roots==null||roots.Length!=3||Economy==null)return false;
@@ -210,7 +293,15 @@ namespace SealUnity
             if(!SkyTravelActive){ResetLocation();return;}
             if(SkyTravel.TryRecovery(Hero.Body,out var safe)){
                 Message="Падение: страховочный ветер вернул к безопасной площадке.";Hero.Teleport(safe,Hero.transform.eulerAngles.y);
-            }else Message="Нет свободной безопасной площадки. Обновление не прошло проверку.";
+#if SEAL_SKY_0596_CLOSED_QA
+                RealmSkyClosedQaTrace.Event("actual-fall-recovery",this,true,safe);
+#endif
+            }else {
+                Message="Нет свободной безопасной площадки. Обновление не прошло проверку.";
+#if SEAL_SKY_0596_CLOSED_QA
+                RealmSkyClosedQaTrace.Event("actual-fall-recovery",this,false);
+#endif
+            }
         }
         public bool IsEarthWildland=>Area==DemoArea.EarthWildlands;
         public bool InRuins=>Area==DemoArea.Ruins;
@@ -682,7 +773,20 @@ namespace SealUnity
         }
         public void ResetLocation()
         {
-            if(SkyTravelActive){if(SkyTravel.TryArrival(Hero.Body,out var arrival))Hero.Teleport(arrival,0);else Message="Посадочная площадка недоступна.";return;}
+            if(SkyTravelActive){
+                if(SkyTravel.TryArrival(Hero.Body,out var arrival)){
+                    Hero.Teleport(arrival,0);
+#if SEAL_SKY_0596_CLOSED_QA
+                    RealmSkyClosedQaTrace.Event("actual-arrival",this,true,arrival);
+#endif
+                }else {
+                    Message="Посадочная площадка недоступна.";
+#if SEAL_SKY_0596_CLOSED_QA
+                    RealmSkyClosedQaTrace.Event("actual-arrival",this,false);
+#endif
+                }
+                return;
+            }
             var q=RealmEarthCapitalLayout.Spawn;
             Vector3 at=Area==DemoArea.EarthCapital?new Vector3(ZoneOffset+q.X,.12f,q.Z):IsEarthWildland?new Vector3(450,RealmOpenWorldLayout.Height(450,0)+.16f,0):IsMinorTown?new Vector3(ZoneOffset,.12f,-14):IsCapital?new Vector3(ZoneOffset,.12f,-10):IsRealmDungeon?RealmDungeonLayout.Spawn+new Vector3(ZoneOffset,0,0):IsRegion?new Vector3(ZoneOffset,.12f,-13):
                 Area==DemoArea.Vault?DemoWorld.VaultSpawn:Area==DemoArea.Forest?DemoWorld.ForestSpawn:Area==DemoArea.Ruins?DemoWorld.RuinSpawn:DemoWorld.TownSpawn;
@@ -809,6 +913,10 @@ namespace SealUnity
                     progress=Progress.ExportState(),campaign=Campaign.ExportState(),errands=Errands.ExportState(),economy=Economy.ExportState(),
                     enemies=enemyRecords.ToArray(),corpses=bags.ToArray()};
                 if(!RealmCharacterSlots.Write(data))return false;
+#if SEAL_SKY_0596_CLOSED_QA
+                if(sky)RealmSkyClosedQaTrace.Event("actual-sky-save",this,true,new Vector3(skyPose.X,skyPose.Y,skyPose.Z));
+                else if(defer)RealmSkyClosedQaTrace.Event("legacy-fallback-saved-deferred-checkpoint",this,true,new Vector3(deferredSkyCheckpoint.skyX,deferredSkyCheckpoint.skyY,deferredSkyCheckpoint.skyZ));
+#endif
                 PlayerPrefs.SetInt(RealmAccountScope.LastSlotPref,ActiveSlot);PlayerPrefs.Save();characterSaveElapsed=0;return true;
             }catch(Exception ex){Debug.LogWarning("Character snapshot failed: "+ex.GetType().Name);return false;}
         }
@@ -854,7 +962,12 @@ namespace SealUnity
                     Enter(area);
                     if((int)area==save.area){
                         if(SkyTravelActive){
-                            if(SkyTravel.TryRestore(Hero.Body,save.skyLayout,new RealmSkyTravelLayout.Point(save.skyX,save.skyY,save.skyZ),out var safe))Hero.Teleport(safe,save.yaw);
+                            if(SkyTravel.TryRestore(Hero.Body,save.skyLayout,new RealmSkyTravelLayout.Point(save.skyX,save.skyY,save.skyZ),out var safe)){
+                                Hero.Teleport(safe,save.yaw);
+#if SEAL_SKY_0596_CLOSED_QA
+                                RealmSkyClosedQaTrace.Event("actual-prepared-stage-restore",this,Vector3.Distance(safe,new Vector3(save.skyX,save.skyY,save.skyZ))<=.001f,safe);
+#endif
+                            }
                         }else if(area==DemoArea.EarthCapital&&save.earthLayout==0){
                             // Old 66×62 positions cannot describe the new city;
                             // Enter has already moved to its known dry arrival.
@@ -863,7 +976,13 @@ namespace SealUnity
                             TryRestorePosition(migrated.X,migrated.Z,save.yaw);
                         }else TryRestorePosition(save.x,save.z,save.yaw);
                     }
-                    if(!SkyTravelActive&&(int)area==save.area&&save.skyLayout>0&&RealmSkyTravelSave.Valid(save.area,save.skyLayout,save.skyX,save.skyY,save.skyZ))deferredSkyCheckpoint=save;
+                    if(!SkyTravelActive&&(int)area==save.area&&save.skyLayout>0&&RealmSkyTravelSave.Valid(save.area,save.skyLayout,save.skyX,save.skyY,save.skyZ)){
+                        deferredSkyCheckpoint=save;
+#if SEAL_SKY_0596_CLOSED_QA
+                        closedQaResumeAttempted=false;closedQaFallbackAt=Hero.transform.position;
+                        RealmSkyClosedQaTrace.Event("actual-deferred-checkpoint-loaded",this,true,new Vector3(save.skyX,save.skyY,save.skyZ));
+#endif
+                    }
                     loadingSlot=false;SaveCharacter();Message=ActiveName+(save.recovered?" · восстановлена резервная копия.":" · игра продолжена.");return true;
                 }catch(Exception ex){
                     loadingSlot=false;Debug.LogWarning("Character load rejected: "+ex.GetType().Name);

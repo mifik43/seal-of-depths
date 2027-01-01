@@ -13,7 +13,9 @@ namespace SealUnity {
   static Vector3 V(Point p)=>new Vector3(p.X,p.Y,p.Z);
   public static bool StageCompileEnabled{
    get{
-#if SEAL_SKY_0596_STAGED
+#if SEAL_SKY_0596_CLOSED_QA
+    return RealmSkyClosedQaPermit.Ready;
+#elif SEAL_SKY_0596_STAGED
     return true;
 #else
     return false;
@@ -23,6 +25,9 @@ namespace SealUnity {
   // Gate requires external native QA and actual versioned handshake. This
   // candidate has no code passing either as true or starting old presence.
   public bool TryPrepare(Transform[] roots,Transform routes,RealmSkyTravelLayout plan,bool assetsNativeVerified,bool versionedOnlineWorldMatched){
+#if SEAL_SKY_0596_CLOSED_QA
+   if(!RealmSkyClosedQaPermit.SessionReady)return false;
+#endif
    if(!StageCompileEnabled||!assetsNativeVerified||!versionedOnlineWorldMatched||Prepared||plan==null||roots==null||roots.Length!=3||!routes)return false;
    for(int i=0;i<3;i++){var r=roots[i];if(!r||r.gameObject.activeSelf||Vector3.Distance(r.position,new Vector3(plan.Cities[i].OriginX,0,0))>.03f||Vector3.Distance(r.lossyScale,Vector3.one)>.001f||Quaternion.Angle(r.rotation,Quaternion.identity)>.01f)return false;}
    if(routes.gameObject.activeSelf||Vector3.Distance(routes.position,Vector3.zero)>.03f||Vector3.Distance(routes.lossyScale,Vector3.one)>.001f||Quaternion.Angle(routes.rotation,Quaternion.identity)>.01f)return false;

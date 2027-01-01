@@ -19,6 +19,9 @@ namespace SealUnity
         readonly byte[] fragment=new byte[4096];
         readonly UTF8Encoding utf8=new UTF8Encoding(false,true);
         bool disposed;
+#if SEAL_SKY_0596_CLOSED_QA
+        bool qaHello;
+#endif
         public WebSocketState State=>socket.State;
 
         public static bool ValidEndpoint(string text,bool allowLoopback)
@@ -32,34 +35,73 @@ namespace SealUnity
             foreach(char c in uri.AbsolutePath)if(!((c>='a'&&c<='z')||(c>='A'&&c<='Z')||(c>='0'&&c<='9')||c=='.'||c=='-'||c=='_'||c=='/'))return false;
             return true;
         }
+#if SEAL_SKY_0596_CLOSED_QA
+        public async Task ConnectAsync(string endpoint,bool confirmedRemote,CancellationToken cancel,bool allowLoopback=false){
+            qaHello=false;
+            if(allowLoopback||!confirmedRemote||!ValidEndpoint(endpoint,false)||endpoint!=RealmSkyClosedQaPermit.PresenceEndpoint)
+                throw new InvalidOperationException("Closed QA exact reserved TLS endpoint required.");
+            using(var budget=CancellationTokenSource.CreateLinkedTokenSource(cancel)){
+                budget.CancelAfter(TimeSpan.FromSeconds(15));var ct=budget.Token;
+                try{
+                    await RealmSkyClosedQaNetwork.VerifyBeforeWssAsync(endpoint,ct).ConfigureAwait(false);
+                    await socket.ConnectAsync(new Uri(endpoint),ct).ConfigureAwait(false);
+                    await SendAsync(RealmSkyClosedQaNetwork.HelloPacket(),ct,MaximumOutgoing,true).ConfigureAwait(false);
+                    RealmSkyClosedQaNetwork.VerifyWssHello(await ReceiveAsync(ct).ConfigureAwait(false));
+                    qaHello=true;
+                }catch{qaHello=false;socket.Abort();throw;}
+            }
+        }
+#else
         public Task ConnectAsync(string endpoint,bool confirmedRemote,CancellationToken cancel,bool allowLoopback=false)
         {
             if(!ValidEndpoint(endpoint,allowLoopback))throw new ArgumentException("Invalid multiplayer endpoint.");
             if(endpoint.StartsWith("wss:",StringComparison.OrdinalIgnoreCase)&&!confirmedRemote)throw new InvalidOperationException("Confirm server address before connecting.");
             return socket.ConnectAsync(new Uri(endpoint),cancel);
         }
+#endif
         static bool Key(string k)=>RealmCoopInvite.ValidKey(k);
         static string Quote(string s)=>"\""+s.Replace("\\","\\\\").Replace("\"","\\\"")+"\"";
-        public Task LoginAsync(string key,CancellationToken cancel){if(!Key(key))throw new ArgumentException("Invalid invitation key.");return SendAsync("{\"type\":\"login\",\"version\":6,\"key\":"+Quote(key)+"}",cancel);}
+        public Task LoginAsync(string key,CancellationToken cancel){
+#if SEAL_SKY_0596_CLOSED_QA
+            throw new InvalidOperationException("Closed QA uses isolated synthetic email session only.");
+#else
+            if(!Key(key))throw new ArgumentException("Invalid invitation key.");return SendAsync("{\"type\":\"login\",\"version\":6,\"key\":"+Quote(key)+"}",cancel);
+#endif
+        }
         public Task LoginSessionAsync(string token,CancellationToken cancel){
             if(!RealmIdentityClient.TokenValid(token))throw new ArgumentException("Invalid session token.");
             return SendAsync("{\"type\":\"login_session\",\"version\":6,\"token\":"+Quote(token)+"}",cancel);
         }
         static string Number(float value)=>value.ToString("R",System.Globalization.CultureInfo.InvariantCulture);
         static string Flag(bool value)=>value?"true":"false";
-        static string PositionFields(RealmCoopPresence.State p){
+        static string PositionFields(RealmCoopPresence.State p,string world=RealmCoopPresence.World){
             if(!RealmCoopPresence.Valid(p))throw new ArgumentException("Invalid existing-world presence");
-            return "\"world\":"+Quote(RealmCoopPresence.World)+",\"area\":"+p.Area+",\"x\":"+Number(p.X)+",\"y\":"+Number(p.Y)+",\"z\":"+Number(p.Z)+",\"yaw\":"+Number(p.Yaw)+",\"wings\":"+p.Wings+",\"run\":"+Flag(p.Run)+",\"fly\":"+Flag(p.Fly)+",\"swim\":"+Flag(p.Swim);
+            return "\"world\":"+Quote(world)+",\"area\":"+p.Area+",\"x\":"+Number(p.X)+",\"y\":"+Number(p.Y)+",\"z\":"+Number(p.Z)+",\"yaw\":"+Number(p.Yaw)+",\"wings\":"+p.Wings+",\"run\":"+Flag(p.Run)+",\"fly\":"+Flag(p.Fly)+",\"swim\":"+Flag(p.Swim);
         }
         public Task JoinRoamAsync(string name,int origin,int profession,RealmCoopPresence.State state,CancellationToken cancel){
             if(!RealmCoopPresence.ValidName(name)||!RealmCoopPresence.ValidAppearance(origin,profession))throw new ArgumentException("Invalid presence appearance");
             return SendAsync("{\"type\":\"join_roam\",\"version\":"+Protocol+",\"room\":"+Quote(RealmCoopInvite.Room)+",\"name\":"+Quote(name)+",\"origin\":"+origin+",\"class\":"+profession+","+PositionFields(state)+"}",cancel);
         }
-        public Task PresenceAsync(RealmCoopPresence.State state,CancellationToken cancel)=>SendAsync("{\"type\":\"roam_position\","+PositionFields(state)+"}",cancel);
+        public Task PresenceAsync(RealmCoopPresence.State state,CancellationToken cancel){
+#if SEAL_CLOSED_PRESENCE_R3
+            return SendAsync("{\"type\":\"roam_position\","+ClosedEarthFields(state)+",\"sky_revision\":"+RealmSkyPresence.Revision+"}",cancel);
+#else
+            return SendAsync("{\"type\":\"roam_position\","+PositionFields(state)+"}",cancel);
+#endif
+        }
+        #if SEAL_CLOSED_PRESENCE_R3
+        static string ClosedEarthFields(RealmCoopPresence.State state){
+            return PositionFields(state,RealmSkyPresence.EarthWorld);
+        }
+#endif
         // Opt-in extensions. No field added to the legacy methods.
         public Task JoinRoamWithSkyProbeAsync(string name,int origin,int profession,RealmCoopPresence.State state,CancellationToken cancel){
             if(!RealmCoopPresence.ValidName(name)||!RealmCoopPresence.ValidAppearance(origin,profession))throw new ArgumentException("Invalid presence appearance");
+            #if SEAL_CLOSED_PRESENCE_R3
+            return SendAsync("{\"type\":\"join_roam\",\"version\":"+Protocol+",\"room\":"+Quote(RealmCoopInvite.Room)+",\"name\":"+Quote(name)+",\"origin\":"+origin+",\"class\":"+profession+","+ClosedEarthFields(state)+",\"sky_revision\":"+RealmSkyPresence.Revision+"}",cancel);
+#else
             return SendAsync("{\"type\":\"join_roam\",\"version\":"+Protocol+",\"room\":"+Quote(RealmCoopInvite.Room)+",\"name\":"+Quote(name)+",\"origin\":"+origin+",\"class\":"+profession+","+PositionFields(state)+",\"sky_revision\":"+RealmSkyPresence.Revision+"}",cancel);
+#endif
         }
         static string SkyPositionFields(RealmCoopPresence.State p){
             if(!RealmSkyPresence.Valid(RealmSkyPresence.World,p))throw new ArgumentException("Invalid Sky presence");
@@ -72,16 +114,36 @@ namespace SealUnity
         public Task SkyPresenceAsync(RealmCoopPresence.State state,CancellationToken cancel)=>SendAsync("{\"type\":\"roam_position\","+SkyPositionFields(state)+",\"sky_revision\":"+RealmSkyPresence.Revision+"}",cancel);
         public Task SwitchRoamAsync(string from,string target,int transition,RealmCoopPresence.State state,CancellationToken cancel){
             if(!RealmSkyPresence.Known(from)||!RealmSkyPresence.Known(target)||from==target||transition<1||!RealmSkyPresence.Valid(target,state))throw new ArgumentException("Invalid presence scope switch");
+            #if SEAL_CLOSED_PRESENCE_R3
+            string fields=target==RealmSkyPresence.World?SkyPositionFields(state):ClosedEarthFields(state);
+#else
             string fields=target==RealmSkyPresence.World?SkyPositionFields(state):PositionFields(state);
+#endif
             return SendAsync("{\"type\":\"roam_switch\",\"version\":"+Protocol+",\"from_world\":"+Quote(from)+",\"transition\":"+transition+","+fields+",\"sky_revision\":"+RealmSkyPresence.Revision+"}",cancel);
         }
-        public Task FeedbackAsync(string id,string version,string text,CancellationToken cancel)=>SendAsync(RealmFeedbackDraft.Packet(id,version,text),cancel,RealmFeedbackDraft.MaximumPacket);
+        public Task FeedbackAsync(string id,string version,string text,CancellationToken cancel){
+#if SEAL_SKY_0596_CLOSED_QA
+            throw new InvalidOperationException("External developer mail is disabled in synthetic QA.");
+#else
+            return SendAsync(RealmFeedbackDraft.Packet(id,version,text),cancel,RealmFeedbackDraft.MaximumPacket);
+#endif
+        }
         public Task ChatHelloAsync(CancellationToken cancel)=>SendAsync("{\"type\":\"chat_hello\"}",cancel);
         public Task ChatAsync(string nonce,string channel,string target,string text,CancellationToken cancel)=>SendAsync(RealmChatModel.SendPacket(nonce,channel,target,text),cancel,RealmChatModel.MaximumPacket);
         public Task ChatBlockAsync(string target,bool value,CancellationToken cancel)=>SendAsync(RealmChatModel.BlockPacket(target,value),cancel);
-        public Task ChatReportAsync(string id,string reason,string version,CancellationToken cancel)=>SendAsync(RealmChatModel.ReportPacket(id,reason,version),cancel);
-        async Task SendAsync(string text,CancellationToken cancel,int maximum=MaximumOutgoing)
+        public Task ChatReportAsync(string id,string reason,string version,CancellationToken cancel){
+#if SEAL_SKY_0596_CLOSED_QA
+            throw new InvalidOperationException("External report delivery is disabled in synthetic QA.");
+#else
+            return SendAsync(RealmChatModel.ReportPacket(id,reason,version),cancel);
+#endif
+        }
+        async Task SendAsync(string text,CancellationToken cancel,int maximum=MaximumOutgoing,bool qaPreAuth=false)
         {
+#if SEAL_SKY_0596_CLOSED_QA
+            if(qaPreAuth?(qaHello||text!=RealmSkyClosedQaNetwork.HelloPacket()):!qaHello)
+                throw new InvalidOperationException("Closed QA WSS instance not verified; no credential or message sent.");
+#endif
             if(disposed||socket.State!=WebSocketState.Open)throw new InvalidOperationException("Expedition is disconnected.");
             byte[] data=utf8.GetBytes(text);
             if(data.Length>maximum){Array.Clear(data,0,data.Length);throw new ArgumentException("Oversized expedition input.");}

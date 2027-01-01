@@ -9,7 +9,11 @@ using UnityEngine;
 namespace SealUnity {
     // Private 0.59.6 client candidate. Only exact home server HTTPS routes.
     public sealed class RealmIdentityClient : IDisposable {
+#if SEAL_SKY_0596_CLOSED_QA
+        public static string Server=>RealmSkyClosedQaPermit.AuthBase;
+#else
         public const string Server="https://coop.sssmall75.ru/auth/";
+#endif
         const int Limit=2048;
         readonly HttpClient http;
         public RealmIdentityClient():this(new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false}){}
@@ -45,7 +49,13 @@ namespace SealUnity {
         async Task<Reply> Ask(string path,string json,HttpStatusCode expected,CancellationToken cancel){
             using(var budget=CancellationTokenSource.CreateLinkedTokenSource(cancel)){
                 budget.CancelAfter(TimeSpan.FromSeconds(15));cancel=budget.Token;
+#if SEAL_SKY_0596_CLOSED_QA
+                await RealmSkyClosedQaNetwork.VerifyHttpAsync(http,cancel).ConfigureAwait(false);
+#endif
                 using(var message=new HttpRequestMessage(HttpMethod.Post,new Uri(Server+path))){
+#if SEAL_SKY_0596_CLOSED_QA
+                    RealmSkyClosedQaNetwork.AddInstance(message);
+#endif
                     message.Content=new StringContent(json,Encoding.UTF8,"application/json");
                     using(var reply=await http.SendAsync(message,HttpCompletionOption.ResponseHeadersRead,cancel).ConfigureAwait(false)){
                         if(reply.StatusCode!=expected)return null;
@@ -69,6 +79,9 @@ namespace SealUnity {
         }
         public async Task<string> StartAsync(string email,CancellationToken cancel){
             if(!EmailInputValid(email))throw new ArgumentException("invalid email");
+#if SEAL_SKY_0596_CLOSED_QA
+            if(!RealmSkyClosedQaPolicy.SyntheticEmail(email))throw new ArgumentException("Closed QA accepts only synthetic .invalid email.");
+#endif
             var r=await Ask("v1/email/start",JsonUtility.ToJson(new EmailRequest{email=email}),HttpStatusCode.Accepted,cancel).ConfigureAwait(false);
             return r?.status=="requested"&&ChallengeValid(r.challenge)?r.challenge:null;
         }
