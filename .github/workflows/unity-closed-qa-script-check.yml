@@ -27,7 +27,7 @@ jobs:
       - name: Verify reviewed source projection and clean stage-off inputs
         shell: bash
         env:
-          EXPECTED_SOURCE_TREE: 3e967fc73ef42e7aa125ae3b15f419b991a636f8
+          EXPECTED_SOURCE_TREE: 5dccd81ac4b65f9aed90bbefb5bcac6a0f492f9c
           EVENT_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail

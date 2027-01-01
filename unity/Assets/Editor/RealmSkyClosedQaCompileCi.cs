@@ -25,7 +25,8 @@ namespace SealUnity.Editor {
    string root=Directory.GetParent(Application.dataPath).FullName;
    Require(!File.Exists(Path.Combine(root,"Assets","csc.rsp")),"no global response-file defines");
    string evidence=Path.Combine(root,"Builds","ClosedQA-script-check"),output=Path.Combine(root,"Library","ClosedQA-script-only");
-   Require(!Directory.Exists(output)&&(!Directory.Exists(evidence)||!Directory.EnumerateFileSystemEntries(evidence).Any()),"fresh script-only directory");
+   Require(!Directory.Exists(output),"fresh isolated Library script-only compiler output");
+   Require(!File.Exists(Path.Combine(evidence,"script-compile-report.json")),"fresh exact evidence marker (runner may create its output directory/logs)");
    Directory.CreateDirectory(evidence);VerifyNoApk(root);
    try {
     Directory.CreateDirectory(output);
