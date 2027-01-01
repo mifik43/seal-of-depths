@@ -7,14 +7,14 @@ using UnityEngine;
 namespace SealUnity
 {
     [Serializable] public sealed class RealmEnemySlot {public string id;public int hp;public long readyAt;}
-    [Serializable] public sealed class RealmCorpseSlot {public int area,earthLayout;public float x,z;public string[] keys;public int[] counts;}
+    [Serializable] public sealed class RealmCorpseSlot {public int area,earthLayout,skyLayout;public float x,z,skyX,skyY,skyZ;public string[] keys;public int[] counts;}
     [Serializable] public sealed class RealmCharacterSlotSave
     {
-        public int schema=1,slot,area,realm,heroClass,level,offlineRemainder,earthLayout;
+        public int schema=1,slot,area,realm,heroClass,level,offlineRemainder,earthLayout,skyLayout;
         [NonSerialized] public bool recovered;
         public string name;
         public long utc;
-        public float x,z,yaw;
+        public float x,z,yaw,skyX,skyY,skyZ;
         public DemoProgressSave progress;
         public RealmCampaignSave campaign;
         public TownErrandsSave errands;
@@ -33,7 +33,7 @@ namespace SealUnity
     {
         public const int Count=4;
         const int MaxBytes=4_000_000;
-        static string Folder=>Path.Combine(Application.persistentDataPath,"character-slots-v1");
+        static string Folder=>Path.Combine(RealmAccountScope.SaveRoot(Application.persistentDataPath,RealmAccountScope.Active),"character-slots-v1");
         static string PathFor(int slot,string folder=null)=>Path.Combine(folder??Folder,"slot-"+slot+".json");
         public static bool ValidSlot(int slot)=>slot>=0&&slot<Count;
         public static bool Exists(int slot)=>ValidSlot(slot)&&(File.Exists(PathFor(slot))||File.Exists(PathFor(slot)+".bak")||File.Exists(PathFor(slot)+".tmp"));
@@ -46,6 +46,7 @@ namespace SealUnity
         static bool Valid(RealmCharacterSlotSave s,int slot)
         {
             if(s==null||s.schema!=1||s.slot!=slot||s.progress==null||s.campaign==null||s.errands==null||s.economy==null)return false;
+            if(!RealmSkyTravelSave.Valid(s.area,s.skyLayout,s.skyX,s.skyY,s.skyZ))return false;
             if(!Enum.IsDefined(typeof(DemoArea),s.area)||!Enum.IsDefined(typeof(Kingdom),s.realm)||!Enum.IsDefined(typeof(RealmClass),s.heroClass)||s.level<1||s.level>10000)return false;
             if(!(s.utc>0&&Finite(s.x)&&Finite(s.z)&&Finite(s.yaw)&&(s.area==(int)DemoArea.EarthCapital?RealmEarthCapitalLayout.PositionValid(s.earthLayout,s.x,s.z):
                 s.earthLayout==0&&(s.area==(int)DemoArea.EarthWildlands?RealmOpenWorldLayout.SavePosition(s.x,s.z):Mathf.Abs(s.x)<=45&&Mathf.Abs(s.z)<=45))&&s.enemies!=null&&s.enemies.Length<=512&&s.corpses!=null&&s.corpses.Length<=256))return false;
@@ -61,7 +62,7 @@ namespace SealUnity
         }
         public static bool ValidCorpse(RealmCorpseSlot bag)
         {
-            if(bag==null||!Enum.IsDefined(typeof(DemoArea),bag.area)||!Finite(bag.x)||!Finite(bag.z)||(bag.area==(int)DemoArea.EarthCapital?(bag.earthLayout==0?(Mathf.Abs(bag.x)>44||Mathf.Abs(bag.z)>44):!RealmEarthCapitalLayout.PositionValid(bag.earthLayout,bag.x,bag.z)):
+            if(bag==null||!RealmSkyTravelSave.Valid(bag.area,bag.skyLayout,bag.skyX,bag.skyY,bag.skyZ)||!Enum.IsDefined(typeof(DemoArea),bag.area)||!Finite(bag.x)||!Finite(bag.z)||(bag.area==(int)DemoArea.EarthCapital?(bag.earthLayout==0?(Mathf.Abs(bag.x)>44||Mathf.Abs(bag.z)>44):!RealmEarthCapitalLayout.PositionValid(bag.earthLayout,bag.x,bag.z)):
                 bag.earthLayout!=0||(bag.area==(int)DemoArea.EarthWildlands?!RealmOpenWorldLayout.SavePosition(bag.x,bag.z):Mathf.Abs(bag.x)>44||Mathf.Abs(bag.z)>44))||
                 bag.keys==null||bag.counts==null||bag.keys.Length==0||bag.keys.Length!=bag.counts.Length||bag.keys.Length>RealmEconomy.Catalog.Count)return false;
             var distinct=new HashSet<string>();

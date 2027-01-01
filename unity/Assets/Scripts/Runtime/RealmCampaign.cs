@@ -8,7 +8,7 @@ namespace SealUnity
     {
         public const string Title="Печать Четырёх Царств";
         public const string Prologue="Светомир I был предан. Император ушёл и обещал вернуться, чтобы свершилась справедливость. Крон-Чернобог мстит за проигранную первую войну, причины которой забыты. После нового раскола у Пепельного Столба заключили перемирие. Четыре части Печати подтверждают законность престола; каждое царство хранит свою часть. Посланцы тайно соперничают за власть.";
-        public static string Recruiter(Kingdom k)=>k==Kingdom.Earth?"Иван Береслав":k==Kingdom.Sky?"Сирин":k==Kingdom.Water?"Айгуль Приливная":"Кром";
+        public static string Recruiter(Kingdom k)=>k==Kingdom.Earth?"Иван Береслав":k==Kingdom.Sky?RealmSkyNpcR2.RecruiterDisplay("Сирин",RealmSkyNpcR2.Active):k==Kingdom.Water?"Айгуль Приливная":"Кром";
         public static string RecruiterRank(Kingdom k)=>k==Kingdom.Earth?"Ротмистр Тайной канцелярии":k==Kingdom.Sky?"Крылатый дьяк":k==Kingdom.Water?"Шаманка":"Тяжёлый страж";
         public static string Dungeon(Kingdom k)=>k==Kingdom.Earth?"Провал Короля":k==Kingdom.Sky?"Небесная Кузня":k==Kingdom.Water?"Затонувший Сенат":"Крон-Литейня";
         public static string Boss(Kingdom k)=>k==Kingdom.Earth?"Тень Регента":k==Kingdom.Sky?"Падший Звонарь":k==Kingdom.Water?"Канцлер-Утопленник":"Молотобоец Крона";

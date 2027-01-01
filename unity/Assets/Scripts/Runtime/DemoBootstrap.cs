@@ -18,7 +18,22 @@ namespace SealUnity
         public int ActiveSlot {get;private set;}=-1;
         public string ActiveName {get;private set;}
         static int pendingSlot=-1;static bool pendingNew;
-        bool loadingSlot;float characterSaveElapsed;
+        bool loadingSlot, switchingAccount;string capturedAccount;
+        float characterSaveElapsed;
+        public bool IdentityScopeValid=>!switchingAccount&&RealmAccountScope.Owns(capturedAccount);
+        public bool PrepareAccountSwitch(){
+            if(!IdentityScopeValid||!Hero)return false;
+            if(Progress.Character!=null&&!SaveCharacter())return false;
+            if(Progress.Character==null&&RealmAccountSession.Ready&&!TrySaveEconomy())return false;
+            switchingAccount=true;loadingSlot=true;Hero.ClearInput();
+            RealmCoopMode.StopForAccountSwitch();
+            pendingSlot=-1;pendingNew=false;return true;
+        }
+        public void CancelAccountSwitch(){switchingAccount=false;loadingSlot=false;}
+        public void ReloadAccount(){
+            if(!switchingAccount)throw new InvalidOperationException("account not frozen");
+            UnityEngine.SceneManagement.SceneManager.LoadScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex);
+        }
         RealmCreationHud creator;
         readonly Dictionary<string,int> savedEnemyHealth=new Dictionary<string,int>();
         readonly Dictionary<string,long> wildRespawn=new Dictionary<string,long>(StringComparer.Ordinal);
@@ -27,14 +42,14 @@ namespace SealUnity
         readonly Dictionary<DemoInteractable,DemoArea> corpseAreas=new Dictionary<DemoInteractable,DemoArea>();
         public bool ArchiveSlot(int slot)
         {
-            if(slot==ActiveSlot&&Progress.Character!=null)return false;
+            if(!RealmAccountSession.Ready||!IdentityScopeValid||slot==ActiveSlot&&Progress.Character!=null)return false;
             if(!RealmCharacterSlots.Archive(slot))return false;
-            if(PlayerPrefs.GetInt("seal_last_character",-1)==slot)PlayerPrefs.DeleteKey("seal_last_character");
+            if(PlayerPrefs.GetInt(RealmAccountScope.LastSlotPref,-1)==slot)PlayerPrefs.DeleteKey(RealmAccountScope.LastSlotPref);
             return true;
         }
         public bool RequestSlot(int slot,bool create)
         {
-            if(!RealmCharacterSlots.ValidSlot(slot))return false;
+            if(!RealmAccountSession.Ready||!IdentityScopeValid||!RealmCharacterSlots.ValidSlot(slot))return false;
             if(create&&RealmCharacterSlots.Exists(slot))return false;
             if(!create&&!RealmCharacterSlots.Exists(slot))return false;
             if(Progress.Character!=null&&slot==ActiveSlot&&!create){MainMenu.Continue();return true;}
@@ -56,7 +71,7 @@ namespace SealUnity
         [Serializable] sealed class PreviewSave {public long utc;public int offlineRemainder;public RealmEconomySave world;}
         float economyElapsed,saveElapsed;long suspendedUtc;int offlineRemainder;
         void AdvanceIdle(long seconds){long scaled=Math.Min(86400000L,Math.Max(0,seconds))+offlineRemainder;Economy.AdvanceOffline(scaled/1000);offlineRemainder=(int)(scaled%1000);}
-        string EconomyFile=>Path.Combine(Application.persistentDataPath,"economy-preview.json");
+        string EconomyFile=>Path.Combine(RealmAccountScope.SaveRoot(Application.persistentDataPath,capturedAccount),"economy-preview.json");
         void LoadEconomy()
         {
             Economy=new RealmEconomy();
@@ -67,17 +82,21 @@ namespace SealUnity
                 if(restored!=null){Economy=restored;offlineRemainder=Mathf.Clamp(save.offlineRemainder,0,999);AdvanceIdle(DateTimeOffset.UtcNow.ToUnixTimeSeconds()-save.utc);}
             }catch(Exception){Debug.LogWarning("Local preview economy could not be restored.");}
         }
-        void SaveEconomy()
+        void SaveEconomy(){if(RealmAccountSession.Ready)TrySaveEconomy();}
+        bool TrySaveEconomy()
         {
-            if(Economy==null)return;
+            if(Economy==null||!IdentityScopeValid)return false;
             try{
+                Directory.CreateDirectory(Path.GetDirectoryName(EconomyFile));
                 var temp=EconomyFile+".tmp";File.WriteAllText(temp,JsonUtility.ToJson(new PreviewSave{utc=DateTimeOffset.UtcNow.ToUnixTimeSeconds(),world=Economy.ExportState(),offlineRemainder=offlineRemainder}));
                 if(File.Exists(EconomyFile))File.Replace(temp,EconomyFile,null);else File.Move(temp,EconomyFile);
-            }catch(Exception){Debug.LogWarning("Local preview economy save failed; prior copy retained.");}
+                return true;
+            }catch(Exception){Debug.LogWarning("Local preview economy save failed; prior copy retained.");return false;}
         }
         void Update()
         {
-            if(Economy==null)return;
+            if(Economy==null||!IdentityScopeValid||!RealmAccountSession.Ready)return;
+            TickSkyTravel();
             economyElapsed+=Time.unscaledDeltaTime;saveElapsed+=Time.unscaledDeltaTime;characterSaveElapsed+=Time.unscaledDeltaTime;
             if(economyElapsed>=1){int minutes=Math.Min(60,(int)economyElapsed);economyElapsed-=minutes;Economy.Advance(minutes);}
             if(saveElapsed>=60){saveElapsed=0;if(ActiveSlot<0||Progress.Character==null)SaveEconomy();}
@@ -88,7 +107,7 @@ namespace SealUnity
         void OnApplicationFocus(bool focused){if(!focused&&Progress.Character!=null)SaveCharacter();}
         void OnApplicationPause(bool paused)
         {
-            if(Economy==null)return;
+            if(Economy==null||!IdentityScopeValid)return;
             if(paused){suspendedUtc=DateTimeOffset.UtcNow.ToUnixTimeSeconds();SaveAll();}
             else if(suspendedUtc>0){AdvanceIdle(DateTimeOffset.UtcNow.ToUnixTimeSeconds()-suspendedUtc);suspendedUtc=0;SaveAll();}
         }
@@ -131,6 +150,62 @@ namespace SealUnity
         float blessingReady;
         public DemoArea Area {get;private set;}
         public RealmSeamlessWorld Stream{get;private set;}
+        public RealmSkyTravelRuntime SkyTravel{get;private set;}
+        public bool SkyTravelActive=>SkyTravel&&SkyTravel.Active;
+        // External versioned online/native-verified assembler must supply
+        // complete gameplay roots, with all persistent interaction identities.
+        // No caller exists and SEAL_SKY_0596_STAGED is absent in signed builds.
+        public bool TryRegisterSkyTravel(Transform[] roots,Transform routes,RealmSkyTravelLayout layout,bool nativeVerified,bool versionedOnlineWorldMatched)
+        {
+            if(!RealmSkyTravelRuntime.StageCompileEnabled||!IdentityScopeValid||!RealmAccountSession.Ready||loadingSlot||switchingAccount||SkyTravel||SceneWorld==null||SceneWorld.Capitals[1]||SceneWorld.MinorTowns[2]||SceneWorld.MinorTowns[3]||
+                !nativeVerified||!versionedOnlineWorldMatched||!RealmCoopMode.SkyCapabilityReady(this)||!ValidateSkyGameplayRoots(roots))return false;
+            var stage=gameObject.AddComponent<RealmSkyTravelRuntime>();
+            if(!stage.TryPrepare(roots,routes,layout,nativeVerified,versionedOnlineWorldMatched)){Destroy(stage);return false;}
+            SceneWorld.Capitals[1]=roots[0].gameObject;SceneWorld.MinorTowns[2]=roots[1].gameObject;SceneWorld.MinorTowns[3]=roots[2].gameObject;
+            SkyTravel=stage;return true;
+        }
+        bool ValidateSkyGameplayRoots(Transform[] roots)
+        {
+            if(roots==null||roots.Length!=3||Economy==null)return false;
+            foreach(var root in roots)if(!root)return false;
+            var capital=roots[0].GetComponentsInChildren<DemoInteractable>(true);
+            bool Any(Func<DemoInteractable,bool> test){foreach(var item in capital)if(item&&test(item))return true;return false;}
+            if(!Any(i=>i.action==DemoInteraction.Recruit&&i.targetRealm==Kingdom.Sky)||!Any(i=>i.action==DemoInteraction.Temple)||
+                !Any(i=>i.action==DemoInteraction.ToRealmDungeon&&i.targetRealm==Kingdom.Sky)||!Any(i=>i.action==DemoInteraction.ToRegion&&i.regionIndex==2)||
+                !Any(i=>i.action==DemoInteraction.ToRegion&&i.regionIndex==0)||!Any(i=>i.action==DemoInteraction.ToTown)||!Any(i=>i.action==DemoInteraction.AuctionHouse))return false;
+            for(int w=1;w<=3;w++){int q=w;if(!Any(i=>i.action==DemoInteraction.WingMerchant&&(int)i.offeredWing==q))return false;}
+            foreach(var npc in Economy.Npcs)if(npc.Home==Kingdom.Sky||npc.Profession==RealmProfession.Caravan)
+                if(!Any(i=>i.action==DemoInteraction.Craftsman&&i.npcId==npc.Id))return false;
+            for(int n=0;n<3;n++)if(n!=1){int q=n;if(!Any(i=>i.action==DemoInteraction.ToCapital&&(int)i.targetRealm==q))return false;}
+            if(!Any(i=>i.action==DemoInteraction.ToCapital&&i.targetRealm==Kingdom.Underground))return false;
+            for(int town=2;town<=3;town++){
+                int townId=town;var list=roots[town-1].GetComponentsInChildren<DemoInteractable>(true);
+                bool TownAny(Func<DemoInteractable,bool> test){foreach(var item in list)if(item&&test(item))return true;return false;}
+                for(int n=0;n<RealmTowns.Population(town);n++){int q=n;int count=0;foreach(var item in list)if(item&&item.action==DemoInteraction.TownErrand&&item.townIndex==townId&&item.npcIndex==q)count++;if(count!=1)return false;}
+                int cityArea=(int)DemoArea.SaltFord+town;string[] resources={"feathers","herbs","web","wood","crystal","grain"};
+                for(int r=0;r<resources.Length;r++){string id=cityArea+"-"+r+"-"+resources[r];if(PlayerCrafting.Gathering.ContainsKey(resources[r])&&RealmEconomy.Catalog.ContainsKey(resources[r])&&!TownAny(i=>i.action==DemoInteraction.Resource&&i.resourceId==id))return false;}
+                if(!TownAny(i=>i.action==DemoInteraction.ToRegion&&i.regionIndex==2)||!TownAny(i=>i.action==DemoInteraction.ToMinorTown&&i.townIndex==(townId^1))||
+                    !TownAny(i=>i.action==DemoInteraction.ToCapital&&i.targetRealm==Kingdom.Sky))return false;
+                if(!Any(i=>i.action==DemoInteraction.ToMinorTown&&i.townIndex==townId))return false;
+            }
+            return true;
+        }
+        void TickSkyTravel()
+        {
+            if(!IdentityScopeValid||loadingSlot||switchingAccount||!SkyTravelActive||!Hero)return;
+            int next=SkyTravel.Tick(Hero.Body,Hero.transform.position);if(next==(int)Area)return;
+            Area=(DemoArea)next; // No Enter, transform reset or teleport across bridge.
+            var root=ActiveRoot();if(root)RealmTownActor.BindGuides(root.transform,this,false);
+            RestoreAreaObjects();RestoreCorpses();Message="Мост семи небес · "+AreaName;SaveCharacter();
+        }
+        public void RecoverSkyFall()
+        {
+            if(!IdentityScopeValid||loadingSlot||switchingAccount)return;
+            if(!SkyTravelActive){ResetLocation();return;}
+            if(SkyTravel.TryRecovery(Hero.Body,out var safe)){
+                Message="Падение: страховочный ветер вернул к безопасной площадке.";Hero.Teleport(safe,Hero.transform.eulerAngles.y);
+            }else Message="Нет свободной безопасной площадки. Обновление не прошло проверку.";
+        }
         public bool IsEarthWildland=>Area==DemoArea.EarthWildlands;
         public bool InRuins=>Area==DemoArea.Ruins;
         public bool InCombatZone=>Area==DemoArea.Ruins||Area==DemoArea.Forest||Area==DemoArea.Vault||IsRealmDungeon||IsOuter||IsEarthWildland;
@@ -141,13 +216,13 @@ namespace SealUnity
         public bool IsMinorTown=>(int)Area>=(int)DemoArea.SaltFord&&(int)Area<=(int)DemoArea.HammerGarrison;
         public int CurrentTown=>IsMinorTown?(int)Area-(int)DemoArea.SaltFord:-1;
         public Kingdom LocalRealm=>IsEarthWildland?Kingdom.Earth:IsMinorTown?RealmTowns.Realm(CurrentTown):IsCapital?(Kingdom)((int)Area-(int)DemoArea.EarthCapital):IsRealmDungeon?(Kingdom)((int)Area-(int)DemoArea.EarthDungeon):IsOuter?(Kingdom)((int)Area-(int)DemoArea.AshSteppe):(Progress.Character?.Origin??Kingdom.Earth);
-        public float ZoneOffset=>Area==DemoArea.EarthCapital?RealmEarthCapitalLayout.WorldOriginX:IsEarthWildland?RealmOpenWorldLayout.OriginX:IsMinorTown?1700+CurrentTown*100:IsCapital?400+(int)LocalRealm*100:IsRegion?800+((int)Area-(int)DemoArea.Crossroads)*100:IsRealmDungeon?1300+(int)LocalRealm*100:Area==DemoArea.Ruins?100:Area==DemoArea.Forest?200:Area==DemoArea.Vault?300:0;
+        public float ZoneOffset=>SkyTravel&&SkyTravel.Prepared&&RealmSkyTravelLayout.Applies((int)Area)?SkyTravel.Layout.OriginX((int)Area):Area==DemoArea.EarthCapital?RealmEarthCapitalLayout.WorldOriginX:IsEarthWildland?RealmOpenWorldLayout.OriginX:IsMinorTown?1700+CurrentTown*100:IsCapital?400+(int)LocalRealm*100:IsRegion?800+((int)Area-(int)DemoArea.Crossroads)*100:IsRealmDungeon?1300+(int)LocalRealm*100:Area==DemoArea.Ruins?100:Area==DemoArea.Forest?200:Area==DemoArea.Vault?300:0;
         public bool InWater=>Area==DemoArea.WaterCapital||Area==DemoArea.CoralCathedrals||Area==DemoArea.WaterDungeon||(IsMinorTown&&LocalRealm==Kingdom.Water);
         public bool CanFlyHere=>IsEarthWildland||Area==DemoArea.Town||Area==DemoArea.Forest||Area==DemoArea.EarthCapital||Area==DemoArea.SkyCapital||Area==DemoArea.SkyFragments||Area==DemoArea.Crossroads||Area==DemoArea.AshSteppe||(IsMinorTown&&(LocalRealm==Kingdom.Earth||LocalRealm==Kingdom.Sky));
         public bool CreationOpen=>Progress.Character==null;
         public void CreateCharacter(RealmCharacter c,string name=null)
         {
-            if(!RealmCharacterSlots.ValidSlot(ActiveSlot)||RealmCharacterSlots.Exists(ActiveSlot)||!Progress.Choose(c))return;ActiveName=RealmCharacterSlots.CleanName(name,ActiveSlot);Progress.Enlist(c.Origin);Hero.ApplyCharacter(c);
+            if(!RealmAccountSession.Ready||!IdentityScopeValid||!RealmCharacterSlots.ValidSlot(ActiveSlot)||RealmCharacterSlots.Exists(ActiveSlot)||!Progress.Choose(c))return;ActiveName=RealmCharacterSlots.CleanName(name,ActiveSlot);Progress.Enlist(c.Origin);Hero.ApplyCharacter(c);
             Enter(CapitalArea(c.Origin));Message="Добро пожаловать в "+RealmRules.Capital(c.Origin)+". Получи тайный приказ у "+RealmLore.Recruiter(c.Origin)+".";
             if(!SaveCharacter())Message="Герой создан, но запись не удалась. Не закрывай игру; сохранение будет повторено.";
         }
@@ -185,6 +260,7 @@ namespace SealUnity
             var root=ActiveRoot();var bag=Progress.DropCorpse();
             if(root&&bag.Count>0){
                 var pos=Hero.transform.position;pos.y=.12f;
+                if(SkyTravelActive){if(!SkyTravel.TryRecovery(Hero.Body,out pos)){var q=SkyTravel.Layout.Arrival((int)Area);pos=new Vector3(q.X,q.Y,q.Z);}}
                 if(Area==DemoArea.Forest)pos.y=ImperialFrontier.Height(pos.x-200,pos.z)+.12f;
                 if(IsEarthWildland)pos.y=Stream.FloorAt(pos.x,pos.z)+.12f;
                 if(Area==DemoArea.EarthCapital)pos.y=RealmEarthCapitalLayout.Floor(pos.x-ZoneOffset,pos.z)+.12f;
@@ -194,7 +270,7 @@ namespace SealUnity
             }
             Progress.Restore();Enter(Progress.Enlisted?CapitalArea(Progress.Character.Origin):DemoArea.Crossroads);
             if(Area==DemoArea.EarthCapital){var q=RealmEarthCapitalLayout.Revive;Hero.Teleport(new Vector3(ZoneOffset+q.X,.12f,q.Z),0);}
-            else if(IsCapital)Hero.Teleport(new Vector3(ZoneOffset,.12f,-22.3f),0);
+            else if(IsCapital&&!SkyTravelActive)Hero.Teleport(new Vector3(ZoneOffset,.12f,-22.3f),0);
             Message="Возрождение в храме · потеряно опыта "+lost+". Вернись за вещами.";SaveCharacter();
         }
         void PrepareArea(DemoArea area)
@@ -304,6 +380,7 @@ namespace SealUnity
         Volume volume;
         void Awake()
         {
+            capturedAccount=RealmAccountScope.Active;
             if(!palette)palette=Resources.Load<DemoPalette>("Generated/DemoPalette");
             if(!palette){Debug.LogError("Seal of Depths: run Seal of Depths > Create demo in the Unity Editor.");enabled=false;return;}
             LoadEconomy();SceneWorld=new DemoWorld(palette);SceneWorld.Build(transform);
@@ -381,7 +458,7 @@ namespace SealUnity
                     else Message=node!=null&&node.ReadyAt>Economy.GameMinutes?"Ресурс ещё восстанавливается.":node!=null&&node.Rule.Tool!=CraftTool.None?"Инструмент: "+RealmCraftHud.ToolName(node.Rule.Tool):"Нет свободного места.";
                     break;
                 case DemoInteraction.ToMinorTown:
-                    if(item.townIndex<0||item.townIndex>=8||!Progress.Enlisted||(!IsOuter&&!IsMinorTown)||RealmTowns.Realm(item.townIndex)!=LocalRealm)return;
+                    if(item.townIndex<0||item.townIndex>=8||!Progress.Enlisted||(!IsOuter&&!IsMinorTown&&!(SkyTravelActive&&IsCapital&&ActiveRoot()&&item.transform.IsChildOf(ActiveRoot().transform)))||RealmTowns.Realm(item.townIndex)!=LocalRealm)return;
                     Economy.Advance(RealmTowns.TravelMinutes(item.townIndex));Enter(MinorArea(item.townIndex));Message="Дорожный переход · "+AreaName+" · "+RealmTowns.TravelMinutes(item.townIndex)+" игровых мин.";break;
                 case DemoInteraction.TownErrand:
                     if(!IsMinorTown||CurrentTown!=item.townIndex)return;
@@ -415,7 +492,8 @@ namespace SealUnity
                 case DemoInteraction.ToCapital:
                     bool capitalChild=Area==DemoArea.EarthCapital&&ActiveRoot()&&item.transform.IsChildOf(ActiveRoot().transform);
                     bool provinceChild=IsEarthWildland&&Stream&&Stream.Root&&item.transform.IsChildOf(Stream.Root.transform);
-                    if(Area!=DemoArea.Town&&!IsRegion&&!IsRealmDungeon&&!RealmEarthCapitalLayout.CapitalPortalAllowed(Area,item.targetRealm==Kingdom.Earth,capitalChild,provinceChild))return;
+                    bool skyPortal=SkyTravelActive&&ActiveRoot()&&item.transform.IsChildOf(ActiveRoot().transform);
+                    if(Area!=DemoArea.Town&&!IsRegion&&!IsRealmDungeon&&!skyPortal&&!RealmEarthCapitalLayout.CapitalPortalAllowed(Area,item.targetRealm==Kingdom.Earth,capitalChild,provinceChild))return;
                     if(!Progress.Enlisted){Message="Нельзя покинуть заставу без первого приказа.";return;}
                     Enter(CapitalArea(item.targetRealm));Message="Добро пожаловать в "+RealmRules.Capital(item.targetRealm);break;
                 case DemoInteraction.ToEarthProvince:
@@ -597,6 +675,7 @@ namespace SealUnity
         }
         public void ResetLocation()
         {
+            if(SkyTravelActive){if(SkyTravel.TryArrival(Hero.Body,out var arrival))Hero.Teleport(arrival,0);else Message="Посадочная площадка недоступна.";return;}
             var q=RealmEarthCapitalLayout.Spawn;
             Vector3 at=Area==DemoArea.EarthCapital?new Vector3(ZoneOffset+q.X,.12f,q.Z):IsEarthWildland?new Vector3(450,RealmOpenWorldLayout.Height(450,0)+.16f,0):IsMinorTown?new Vector3(ZoneOffset,.12f,-14):IsCapital?new Vector3(ZoneOffset,.12f,-10):IsRealmDungeon?RealmDungeonLayout.Spawn+new Vector3(ZoneOffset,0,0):IsRegion?new Vector3(ZoneOffset,.12f,-13):
                 Area==DemoArea.Vault?DemoWorld.VaultSpawn:Area==DemoArea.Forest?DemoWorld.ForestSpawn:Area==DemoArea.Ruins?DemoWorld.RuinSpawn:DemoWorld.TownSpawn;
@@ -607,6 +686,7 @@ namespace SealUnity
             var combatVisuals=GetComponent<RealmCombatVisuals>();if(combatVisuals)combatVisuals.Clear();
             if(Atmosphere)Atmosphere.Exit();else Atmosphere=gameObject.AddComponent<RealmLivingAtmosphere>();
             if(Stream)Stream.End();
+            if(SkyTravel)SkyTravel.End();
             bool seamless=RealmOpenWorldLayout.Supports(area)&&Progress.Enlisted;
             if(seamless&&!Stream){Stream=gameObject.AddComponent<RealmSeamlessWorld>();Stream.Initialize(this,palette);}
             Area=area;
@@ -616,8 +696,9 @@ namespace SealUnity
             for(int i=0;i<5;i++)if(SceneWorld.Regions[i])SceneWorld.Regions[i].SetActive(false);
             for(int i=0;i<8;i++)if(SceneWorld.MinorTowns[i])SceneWorld.MinorTowns[i].SetActive(false);
             PrepareArea(area);
-            if(IsCapital)SceneWorld.Capitals[(int)LocalRealm].SetActive(true);
-            if(IsMinorTown)SceneWorld.MinorTowns[CurrentTown].SetActive(true);
+            bool sky=SkyTravel&&SkyTravel.Prepared&&RealmSkyTravelLayout.Applies((int)area)&&SkyTravel.Begin((int)area);
+            if(IsCapital&&!sky)SceneWorld.Capitals[(int)LocalRealm].SetActive(true);
+            if(IsMinorTown&&!sky)SceneWorld.MinorTowns[CurrentTown].SetActive(true);
             if(IsRegion)SceneWorld.Regions[(int)area-(int)DemoArea.Crossroads].SetActive(true);
             if(IsRealmDungeon)SceneWorld.RealmDungeons[(int)LocalRealm].SetActive(true);
             if(IsCapital||IsMinorTown||area==DemoArea.Town||area==DemoArea.Crossroads)RealmTownActor.BindGuides(ActiveRoot().transform,this,area==DemoArea.Town);
@@ -646,7 +727,8 @@ namespace SealUnity
                 Hero.Eyes.clearFlags=CameraClearFlags.SolidColor;Hero.Eyes.backgroundColor=new Color(.05f,.045f,.06f);
                 RenderSettings.ambientSkyColor=new Color(.34f,.31f,.40f);RenderSettings.fogColor=new Color(.12f,.10f,.15f);RenderSettings.fogDensity=.018f;
             }
-            Hero.Eyes.farClipPlane=area==DemoArea.EarthCapital?220:150;
+            Hero.Eyes.farClipPlane=sky?360:area==DemoArea.EarthCapital?220:150;
+            if(sky)RenderSettings.fogDensity=.0045f;
             if(area==DemoArea.EarthCapital)RenderSettings.fogDensity=.005f;
             RefreshSceneLights();RenderSettings.fogMode=FogMode.ExponentialSquared;SceneWorld.SetTactical(Hero.Tactical);Physics.SyncTransforms();ResetLocation();
             if(seamless)Stream.Begin();
@@ -672,7 +754,7 @@ namespace SealUnity
         }
         public bool SaveCharacter()
         {
-            if(loadingSlot||Progress.Character==null||!RealmCharacterSlots.ValidSlot(ActiveSlot)||!Hero||Economy==null)return false;
+            if(!IdentityScopeValid||loadingSlot||Progress.Character==null||!RealmCharacterSlots.ValidSlot(ActiveSlot)||!Hero||Economy==null)return false;
             try{
                 var enemiesToSave=new Dictionary<string,int>(savedEnemyHealth,StringComparer.Ordinal);
                 foreach(var e in enemies)if(e&&!string.IsNullOrEmpty(e.SaveId))enemiesToSave[e.SaveId]=e.Hp;
@@ -688,19 +770,32 @@ namespace SealUnity
                         var safe=RealmEarthCapitalLayout.RestorePoint(RealmEarthCapitalLayout.Version,bagX,bagZ);
                         bagX=safe.X;bagZ=safe.Z;bagLayout=RealmEarthCapitalLayout.Version;
                     }
-                    bags.Add(new RealmCorpseSlot{area=(int)area,x=bagX,z=bagZ,earthLayout=bagLayout,keys=keys.ToArray(),counts=counts.ToArray()});
+                    var record=new RealmCorpseSlot{area=(int)area,x=bagX,z=bagZ,earthLayout=bagLayout,keys=keys.ToArray(),counts=counts.ToArray()};
+                    if(SkyTravel&&SkyTravel.Prepared&&RealmSkyTravelLayout.Applies((int)area)){
+                        var world=marker.transform.position;var point=new RealmSkyTravelLayout.Point(world.x,world.y,world.z);
+                        if(!SkyTravel.Layout.Checkpoint((int)area,point))point=SkyTravel.Layout.Arrival((int)area);
+                        var fallback=RealmSkyTravelLayout.LegacyFallback((int)area);record.x=fallback.X;record.z=fallback.Z;
+                        record.skyLayout=RealmSkyTravelSave.Version(SkyTravel.Layout);record.skyX=point.X;record.skyY=point.Y;record.skyZ=point.Z;
+                    }
+                    bags.Add(record);
                 }
                 var pos=Hero.transform.position;var character=Progress.Character;
+                bool sky=SkyTravelActive;RealmSkyTravelLayout.Point skyPose=default,legacySky=default;
+                if(sky){
+                    if(!SkyTravel.TryPersistence(Hero.Body,pos,out skyPose))return false;
+                    legacySky=RealmSkyTravelLayout.LegacyFallback((int)Area);
+                }
                 bool expanded=Area==DemoArea.EarthCapital;var earthSafe=RealmEarthCapitalLayout.RestorePoint(RealmEarthCapitalLayout.Version,pos.x-ZoneOffset,pos.z);
                 var data=new RealmCharacterSlotSave{slot=ActiveSlot,name=RealmCharacterSlots.CleanName(ActiveName,ActiveSlot),
                     area=(int)Area,realm=(int)character.Origin,heroClass=(int)character.Class,level=Progress.Level,
                     utc=DateTimeOffset.UtcNow.ToUnixTimeSeconds(),earthLayout=expanded?RealmEarthCapitalLayout.Version:0,
-                    x=expanded?earthSafe.X:IsEarthWildland?pos.x-ZoneOffset:Mathf.Clamp(pos.x-ZoneOffset,-45,45),z=expanded?earthSafe.Z:IsEarthWildland?pos.z:Mathf.Clamp(pos.z,-45,45),
+                    x=sky?legacySky.X:expanded?earthSafe.X:IsEarthWildland?pos.x-ZoneOffset:Mathf.Clamp(pos.x-ZoneOffset,-45,45),z=sky?legacySky.Z:expanded?earthSafe.Z:IsEarthWildland?pos.z:Mathf.Clamp(pos.z,-45,45),
+                    skyLayout=sky?RealmSkyTravelSave.Version(SkyTravel.Layout):0,skyX=sky?skyPose.X:0,skyY=sky?skyPose.Y:0,skyZ=sky?skyPose.Z:0,
                     yaw=Hero.transform.eulerAngles.y,offlineRemainder=offlineRemainder,
                     progress=Progress.ExportState(),campaign=Campaign.ExportState(),errands=Errands.ExportState(),economy=Economy.ExportState(),
                     enemies=enemyRecords.ToArray(),corpses=bags.ToArray()};
                 if(!RealmCharacterSlots.Write(data))return false;
-                PlayerPrefs.SetInt("seal_last_character",ActiveSlot);PlayerPrefs.Save();characterSaveElapsed=0;return true;
+                PlayerPrefs.SetInt(RealmAccountScope.LastSlotPref,ActiveSlot);PlayerPrefs.Save();characterSaveElapsed=0;return true;
             }catch(Exception ex){Debug.LogWarning("Character snapshot failed: "+ex.GetType().Name);return false;}
         }
         bool TryLoadSlot(int slot)
@@ -743,7 +838,9 @@ namespace SealUnity
                         area=CapitalArea(progress.Character.Origin);
                     Enter(area);
                     if((int)area==save.area){
-                        if(area==DemoArea.EarthCapital&&save.earthLayout==0){
+                        if(SkyTravelActive){
+                            if(SkyTravel.TryRestore(Hero.Body,save.skyLayout,new RealmSkyTravelLayout.Point(save.skyX,save.skyY,save.skyZ),out var safe))Hero.Teleport(safe,save.yaw);
+                        }else if(area==DemoArea.EarthCapital&&save.earthLayout==0){
                             // Old 66×62 positions cannot describe the new city;
                             // Enter has already moved to its known dry arrival.
                         }else if(area==DemoArea.EarthCapital&&save.earthLayout==1){
@@ -801,6 +898,10 @@ namespace SealUnity
                 var record=pendingCorpses[i];if(record.area!=(int)Area)continue;
                 var bag=new Dictionary<string,int>();for(int j=0;j<record.keys.Length;j++)bag.Add(record.keys[j],record.counts[j]);
                 var loc=new Vector3(record.x,Ground(record.x,record.z)+.12f,record.z);
+                if(SkyTravelActive){
+                    var point=SkyTravel.ResolveCorpse(Hero.Body,record.skyLayout,new RealmSkyTravelLayout.Point(record.skyX,record.skyY,record.skyZ),i);
+                    loc=root.transform.InverseTransformPoint(new Vector3(point.X,point.Y,point.Z));
+                }
                 if(Area==DemoArea.EarthCapital){
                     Physics.SyncTransforms();var world=loc+new Vector3(ZoneOffset,0,0);
                     if(!RealmEarthCapitalLayout.SavePosition(record.x,record.z)||Physics.CheckCapsule(world+Vector3.up*.39f,world+Vector3.up*1.41f,.29f,~0,QueryTriggerInteraction.Ignore)){

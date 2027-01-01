@@ -56,8 +56,8 @@ namespace SealUnity
         int ascendFinger=-1,descendFinger=-1;
         public bool CanAdjustHeight=>Game.Progress.Character!=null&&(Game.InWater?RealmRules.CanSwim(Game.Progress.Character.Origin):Game.CanFlyHere&&Game.Progress.Crafting.WingLift(Game.Progress.Character.Origin,Game.Progress.Character.Wings)>0);
         public string HeightCaption=>Game.InWater?"Глубина "+Mathf.Max(0,4.2f-transform.position.y).ToString("0.0")+" м":"Высота "+Mathf.Max(0,transform.position.y).ToString("0.0")+" м";
-        float FloorHeight()=>Game.Area==DemoArea.EarthCapital?RealmEarthCapitalLayout.FloorBelow(transform.position.x-Game.ZoneOffset,transform.position.z,transform.position.y):Game.IsEarthWildland?Game.Stream.FloorAt(transform.position.x,transform.position.z):Game.Area==DemoArea.Forest?ImperialFrontier.Height(transform.position.x-200,transform.position.z):Game.Area==DemoArea.Town?DemoWorld.Height(transform.position.x,transform.position.z):0;
-        float MaxFlightHeight=>Game.Area==DemoArea.EarthCapital&&InnateFlight?16f:Game.Area==DemoArea.Town||Game.Area==DemoArea.Forest?3f:Game.IsMinorTown?5f:12f;
+        float FloorHeight()=>Game.SkyTravelActive?(Game.SkyTravel.TryFloor(transform.position,out float skyFloor)?skyFloor:RealmSkyTravelLayout.LowerFlight):Game.Area==DemoArea.EarthCapital?RealmEarthCapitalLayout.FloorBelow(transform.position.x-Game.ZoneOffset,transform.position.z,transform.position.y):Game.IsEarthWildland?Game.Stream.FloorAt(transform.position.x,transform.position.z):Game.Area==DemoArea.Forest?ImperialFrontier.Height(transform.position.x-200,transform.position.z):Game.Area==DemoArea.Town?DemoWorld.Height(transform.position.x,transform.position.z):0;
+        float MaxFlightHeight=>Game.SkyTravelActive?RealmSkyTravelLayout.UpperFlight:Game.Area==DemoArea.EarthCapital&&InnateFlight?16f:Game.Area==DemoArea.Town||Game.Area==DemoArea.Forest?3f:Game.IsMinorTown?5f:12f;
         public void ClearInput(){moveFinger=lookFinger=attackFinger=ascendFinger=descendFinger=-1;moveVector=Vector2.zero;runMovement=0;Running=false;lookTravel=0;horizontalVelocity=Vector3.zero;approachTarget=null;gatherFirst=gatherSecond=null;nextGatherScan=0;}
         void VerticalCommand(int direction,float step)
         {
@@ -69,7 +69,7 @@ namespace SealUnity
                 if(!Flying&&direction>0){ToggleTravel();if(!Flying)return;}
                 if(!Flying)return;
                 landing=false;flightHeight=Mathf.Clamp(flightHeight+direction*step,FloorHeight()+.13f,MaxFlightHeight);
-                if(direction<0&&flightHeight<=FloorHeight()+.18f)landing=true;
+                if(direction<0&&flightHeight<=FloorHeight()+.18f&&(!Game.SkyTravelActive||Game.SkyTravel.TryFloor(transform.position,out _)))landing=true;
             }
         }
         public void RefillAir(){Air=MaxAir;airTick=0;}
@@ -81,7 +81,10 @@ namespace SealUnity
                 if(!RealmRules.CanSwim(c.Origin)){Game.SetMessage("Жители Глубин ходят по дну. Ищи воздушный источник.");return;}
                 Swimming=!Swimming;swimHeight=Mathf.Clamp(transform.position.y,.13f,4.8f);return;
             }
-            if(Flying){landing=true;flightHeight=FloorHeight()+.13f;return;}
+            if(Flying){
+                if(Game.SkyTravelActive&&!Game.SkyTravel.TryFloor(transform.position,out _)){Game.SetMessage("Под вами нет площадки. Выберите остров или мост.");return;}
+                landing=true;flightHeight=FloorHeight()+.13f;return;
+            }
             if(!Game.CanFlyHere){Game.SetMessage("Здесь полёт невозможен.");return;}
             if(Game.Progress.Crafting.WingLift(c.Origin,c.Wings)<=0){Game.SetMessage("Нужны крылья достаточной подъёмной силы.");return;}
             if(!Game.Progress.Crafting.CanTakeOff(c.Origin,c.Wings,Stamina)){Game.SetMessage("Мало сил для взлёта.");return;}
@@ -324,7 +327,9 @@ namespace SealUnity
             if(Body.isGrounded&&vertical<0)vertical=-1.8f;
             vertical=Mathf.Max(-30,vertical-18f*Time.deltaTime);
             if(!Game.CanFlyHere)Flying=false;
-            if(Flying){vertical=Mathf.Clamp((flightHeight-transform.position.y)*3,-3,3);if(landing&&(transform.position.y<=FloorHeight()+.22f||Body.isGrounded&&vertical<=0)){Flying=false;landing=false;vertical=-1.8f;}}
+            if(Flying){
+                if(landing&&Game.SkyTravelActive&&!Game.SkyTravel.TryFloor(transform.position,out _)){landing=false;flightHeight=transform.position.y;Game.SetMessage("Посадка отменена: под вами нет площадки.");}
+                vertical=Mathf.Clamp((flightHeight-transform.position.y)*3,-3,3);if(landing&&(transform.position.y<=FloorHeight()+.22f||Body.isGrounded&&vertical<=0)){Flying=false;landing=false;vertical=-1.8f;}}
             if(Game.InWater&&Swimming){vertical=Mathf.Clamp((swimHeight-transform.position.y)*2,-2.5f,2.5f);if(swimHeight<=.15f&&transform.position.y<.24f){Swimming=false;vertical=-1.8f;}}
             if(!Game.InWater)Swimming=false;
             if(wings)wings.Flying=Flying;
@@ -337,10 +342,12 @@ namespace SealUnity
             horizontalVelocity=Vector3.MoveTowards(horizontalVelocity,destination,dt*(movement.sqrMagnitude>.01f?16:21));
             if(Dodging)horizontalVelocity=Vector3.zero;
             var before=transform.position;
-            Body.Move(((Dodging?dodgeDirection*7.5f:horizontalVelocity)+Vector3.up*vertical)*dt);
+            var motion=((Dodging?dodgeDirection*7.5f:horizontalVelocity)+Vector3.up*vertical)*dt;
+            if(Game.SkyTravelActive){motion=Game.SkyTravel.LimitMotion(before,motion,out bool clipped);if(clipped)Game.SetMessage("Граница облачного архипелага. Вернитесь к островам.");}
+            Body.Move(motion);
             var travelled=transform.position-before;travelled.y=0;
             speed=travelled.magnitude/Mathf.Max(.001f,dt);
-            if(transform.position.y<-9)Game.ResetLocation();
+            if(transform.position.y<-9){if(Game.SkyTravelActive)Game.RecoverSkyFall();else Game.ResetLocation();}
             TickBreathing();
             swing=Mathf.Max(0,swing-Time.deltaTime);float attack=swing>0?1-swing/swingDuration:0;
             var cls=Game.Progress.Character.Class;

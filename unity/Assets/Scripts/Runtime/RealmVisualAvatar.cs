@@ -44,6 +44,7 @@ namespace SealUnity
         public static readonly Vector3 SmithGripAxis=new Vector3(-.25248048f,-.11521041f,.96071857f);
         public static readonly Vector3 SmithGripCenter=new Vector3(-.04548519f,-.07210565f,-.00242400f);
         public RealmAuthoredHuman.Variant AuthoredVariant { get; private set; }
+        public string AuthoredResourceRoot {get;private set;}=RealmAuthoredHuman.ResourceRoot;
         public SkinnedMeshRenderer[] AuthoredRenderers { get; private set; }
         Vector3 pelvisRest=V(0,.865f,0);
         Vector3[][] authoredSoles; Vector3[] authoredRollPivots;
@@ -181,7 +182,7 @@ namespace SealUnity
 
         void BuildAuthored(RealmAuthoredHuman.Asset asset,RealmAuthoredHuman.Variant variant)
         {
-            UsesAuthoredHuman=true;AuthoredVariant=variant;naturalCivilian=true;naturalMotion=true;pelvisRest=asset.Joints[0];
+            UsesAuthoredHuman=true;AuthoredVariant=variant;AuthoredResourceRoot=asset.SourceRoot;naturalCivilian=true;naturalMotion=true;pelvisRest=asset.Joints[0];
             // Translation-only canonical bind skeleton: the production pose
             // math expects +Y up, +Z forward and identity rest rotations.
             bones=new Transform[18];

@@ -41,6 +41,10 @@ namespace SealUnity
         static bool Key(string k)=>RealmCoopInvite.ValidKey(k);
         static string Quote(string s)=>"\""+s.Replace("\\","\\\\").Replace("\"","\\\"")+"\"";
         public Task LoginAsync(string key,CancellationToken cancel){if(!Key(key))throw new ArgumentException("Invalid invitation key.");return SendAsync("{\"type\":\"login\",\"version\":6,\"key\":"+Quote(key)+"}",cancel);}
+        public Task LoginSessionAsync(string token,CancellationToken cancel){
+            if(!RealmIdentityClient.TokenValid(token))throw new ArgumentException("Invalid session token.");
+            return SendAsync("{\"type\":\"login_session\",\"version\":6,\"token\":"+Quote(token)+"}",cancel);
+        }
         static string Number(float value)=>value.ToString("R",System.Globalization.CultureInfo.InvariantCulture);
         static string Flag(bool value)=>value?"true":"false";
         static string PositionFields(RealmCoopPresence.State p){
@@ -52,6 +56,25 @@ namespace SealUnity
             return SendAsync("{\"type\":\"join_roam\",\"version\":"+Protocol+",\"room\":"+Quote(RealmCoopInvite.Room)+",\"name\":"+Quote(name)+",\"origin\":"+origin+",\"class\":"+profession+","+PositionFields(state)+"}",cancel);
         }
         public Task PresenceAsync(RealmCoopPresence.State state,CancellationToken cancel)=>SendAsync("{\"type\":\"roam_position\","+PositionFields(state)+"}",cancel);
+        // Opt-in extensions. No field added to the legacy methods.
+        public Task JoinRoamWithSkyProbeAsync(string name,int origin,int profession,RealmCoopPresence.State state,CancellationToken cancel){
+            if(!RealmCoopPresence.ValidName(name)||!RealmCoopPresence.ValidAppearance(origin,profession))throw new ArgumentException("Invalid presence appearance");
+            return SendAsync("{\"type\":\"join_roam\",\"version\":"+Protocol+",\"room\":"+Quote(RealmCoopInvite.Room)+",\"name\":"+Quote(name)+",\"origin\":"+origin+",\"class\":"+profession+","+PositionFields(state)+",\"sky_revision\":"+RealmSkyPresence.Revision+"}",cancel);
+        }
+        static string SkyPositionFields(RealmCoopPresence.State p){
+            if(!RealmSkyPresence.Valid(RealmSkyPresence.World,p))throw new ArgumentException("Invalid Sky presence");
+            return "\"world\":"+Quote(RealmSkyPresence.World)+",\"area\":"+p.Area+",\"x\":"+Number(p.X)+",\"y\":"+Number(p.Y)+",\"z\":"+Number(p.Z)+",\"yaw\":"+Number(p.Yaw)+",\"wings\":"+p.Wings+",\"run\":"+Flag(p.Run)+",\"fly\":"+Flag(p.Fly)+",\"swim\":"+Flag(p.Swim);
+        }
+        public Task JoinSkyRoamAsync(string name,int origin,int profession,RealmCoopPresence.State state,CancellationToken cancel){
+            if(!RealmCoopPresence.ValidName(name)||!RealmCoopPresence.ValidAppearance(origin,profession))throw new ArgumentException("Invalid presence appearance");
+            return SendAsync("{\"type\":\"join_roam\",\"version\":"+Protocol+",\"room\":"+Quote(RealmCoopInvite.Room)+",\"name\":"+Quote(name)+",\"origin\":"+origin+",\"class\":"+profession+","+SkyPositionFields(state)+",\"sky_revision\":"+RealmSkyPresence.Revision+"}",cancel);
+        }
+        public Task SkyPresenceAsync(RealmCoopPresence.State state,CancellationToken cancel)=>SendAsync("{\"type\":\"roam_position\","+SkyPositionFields(state)+",\"sky_revision\":"+RealmSkyPresence.Revision+"}",cancel);
+        public Task SwitchRoamAsync(string from,string target,int transition,RealmCoopPresence.State state,CancellationToken cancel){
+            if(!RealmSkyPresence.Known(from)||!RealmSkyPresence.Known(target)||from==target||transition<1||!RealmSkyPresence.Valid(target,state))throw new ArgumentException("Invalid presence scope switch");
+            string fields=target==RealmSkyPresence.World?SkyPositionFields(state):PositionFields(state);
+            return SendAsync("{\"type\":\"roam_switch\",\"version\":"+Protocol+",\"from_world\":"+Quote(from)+",\"transition\":"+transition+","+fields+",\"sky_revision\":"+RealmSkyPresence.Revision+"}",cancel);
+        }
         public Task FeedbackAsync(string id,string version,string text,CancellationToken cancel)=>SendAsync(RealmFeedbackDraft.Packet(id,version,text),cancel,RealmFeedbackDraft.MaximumPacket);
         public Task ChatHelloAsync(CancellationToken cancel)=>SendAsync("{\"type\":\"chat_hello\"}",cancel);
         public Task ChatAsync(string nonce,string channel,string target,string text,CancellationToken cancel)=>SendAsync(RealmChatModel.SendPacket(nonce,channel,target,text),cancel,RealmChatModel.MaximumPacket);
@@ -78,6 +101,10 @@ namespace SealUnity
                     if(part.EndOfMessage)return utf8.GetString(output.ToArray());
                 }
             }
+        }
+        public Task CloseAsync(CancellationToken cancel){
+            if(disposed||socket.State!=WebSocketState.Open)return Task.CompletedTask;
+            return socket.CloseAsync(WebSocketCloseStatus.NormalClosure,"",cancel);
         }
         public void Dispose(){if(disposed)return;disposed=true;socket.Abort();socket.Dispose();}
     }

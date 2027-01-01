@@ -18,8 +18,8 @@ namespace SealUnity
         public static bool FemaleVariant(Variant variant)=>variant==Variant.Female||variant==Variant.Guard||variant==Variant.Fisherwoman||variant==Variant.Ruta||variant==Variant.Marta||variant==Variant.Pharmacist||variant==Variant.Bathkeeper||RealmEarthNpcRoster.IsFemale(variant)||RealmSkyNpcRoster.IsFemale(variant);
         public const string ResourceRoot="AuthoredHumans/";
         static readonly int[] CanonicalParents={-1,0,1,2,1,4,5,1,7,8,0,10,11,0,13,14,0,0};
-        static readonly Dictionary<Variant,Asset> assets=new Dictionary<Variant,Asset>();
-        static readonly HashSet<Variant> failed=new HashSet<Variant>();
+        static readonly Dictionary<string,Asset> assets=new Dictionary<string,Asset>(StringComparer.Ordinal);
+        static readonly HashSet<string> failed=new HashSet<string>(StringComparer.Ordinal);
         public sealed class Level
         {
             public readonly Mesh Mesh;public readonly Material[] Materials;public readonly int Triangles;
@@ -28,9 +28,10 @@ namespace SealUnity
         public sealed class Asset
         {
             public readonly Vector3[] Joints;public readonly int[] Parents;public readonly Level[] Lods;
-            public readonly Vector3[][] Soles;public readonly Vector3[] RollPivots;public readonly float Lane;
-            public Asset(Vector3[] joints,int[] parents,Level[] levels)
+            public readonly Vector3[][] Soles;public readonly Vector3[] RollPivots;public readonly float Lane;public readonly string SourceRoot;
+            public Asset(Vector3[] joints,int[] parents,Level[] levels,string sourceRoot=RealmAuthoredHuman.ResourceRoot)
             {
+                SourceRoot=sourceRoot;
                 Joints=joints;Parents=parents;Lods=levels;Lane=(Mathf.Abs(joints[12].x)+Mathf.Abs(joints[15].x))*.5f;
                 Soles=new Vector3[2][];RollPivots=new Vector3[2];
                 // Derive geometric supports from every actual LOD. Lowest
@@ -63,8 +64,8 @@ namespace SealUnity
         static bool Finite(float x)=>!float.IsNaN(x)&&!float.IsInfinity(x);
         static bool Finite(Vector3 v)=>Finite(v.x)&&Finite(v.y)&&Finite(v.z);
         static float Channel(float x)=>x<=.0031308f?12.92f*x:1.055f*Mathf.Pow(x,1f/2.4f)-.055f;
-        static Texture2D Texture(string name){if(name.Length==0)return null;Require(name.StartsWith("h_",StringComparison.Ordinal)&&name.IndexOf('/')<0&&name.IndexOf('\\')<0,"resource name");var t=Resources.Load<Texture2D>(ResourceRoot+name);Require(t!=null,"texture "+name);return t;}
-        static Material ReadMaterial(BinaryReader r,DemoPalette palette,Dictionary<string,Material> materials)
+        static Texture2D Texture(string name,string root){if(name.Length==0)return null;Require(name.StartsWith("h_",StringComparison.Ordinal)&&name.IndexOf('/')<0&&name.IndexOf('\\')<0,"resource name");var t=Resources.Load<Texture2D>(root+name);Require(t!=null,"texture "+name);return t;}
+        static Material ReadMaterial(BinaryReader r,DemoPalette palette,Dictionary<string,Material> materials,string root)
         {
             string name=ReadString(r),albedo=ReadString(r),normal=ReadString(r);var color=V(r);float smooth=r.ReadSingle(),metal=r.ReadSingle(),strength=r.ReadSingle(),repeat=r.ReadSingle(),mix=r.ReadSingle();int alpha=r.ReadByte();Require(alpha>=0&&alpha<=2,"alpha mode");
             Require(Finite(color)&&Finite(smooth)&&Finite(metal)&&Finite(strength)&&Finite(repeat)&&Finite(mix),"finite material");
@@ -77,8 +78,8 @@ namespace SealUnity
             // Blender source factors are linear; Unity material colors use
             // sRGB inspector representation, texture importer decodes maps.
             mat.SetColor("_BaseColor",new Color(Channel(color.x),Channel(color.y),Channel(color.z),1));mat.SetFloat("_Smoothness",smooth);mat.SetFloat("_Metallic",metal);
-            var main=Texture(albedo);if(main){mat.SetTexture("_BaseMap",main);mat.SetTextureScale("_BaseMap",new Vector2(repeat,repeat));}
-            var nm=Texture(normal);if(nm){mat.SetTexture("_BumpMap",nm);mat.SetFloat("_BumpScale",strength);mat.EnableKeyword("_NORMALMAP");}
+            var main=Texture(albedo,root);if(main){mat.SetTexture("_BaseMap",main);mat.SetTextureScale("_BaseMap",new Vector2(repeat,repeat));}
+            var nm=Texture(normal,root);if(nm){mat.SetTexture("_BumpMap",nm);mat.SetFloat("_BumpScale",strength);mat.EnableKeyword("_NORMALMAP");}
             // The eye texture has a transparent front-cornea UV island.
             // Treating it as opaque makes the iris black. Thin lash/brow
             // opacity is graduated, not an opaque painted strip.
@@ -90,7 +91,7 @@ namespace SealUnity
             }
             return mat;
         }
-        static Level ReadLevel(byte[] data,DemoPalette palette,Dictionary<string,Material> materials,ref Vector3[] joints,ref int[] parents)
+        static Level ReadLevel(byte[] data,DemoPalette palette,Dictionary<string,Material> materials,ref Vector3[] joints,ref int[] parents,string root)
         {
             using(var stream=new MemoryStream(data,false))using(var r=new BinaryReader(stream)){
                 Require(r.ReadUInt32()==0x31484453,"SDH1 header");int count=r.ReadInt32(),slots=r.ReadInt32(),triangles=r.ReadInt32();
@@ -98,7 +99,7 @@ namespace SealUnity
                 var p=new int[18];var j=new Vector3[18];for(int i=0;i<18;i++){p[i]=r.ReadInt32();Require(p[i]==CanonicalParents[i],"parent topology");}
                 for(int i=0;i<18;i++){j[i]=V(r);Require(Finite(j[i])&&j[i].magnitude<3,"finite metre joints");if(joints!=null)Require(Vector3.Distance(j[i],joints[i])<.00001f,"all LODs share bind rig");}
                 if(joints==null){joints=j;parents=p;}
-                var mat=new Material[slots];for(int i=0;i<slots;i++)mat[i]=ReadMaterial(r,palette,materials);
+                var mat=new Material[slots];for(int i=0;i<slots;i++)mat[i]=ReadMaterial(r,palette,materials,root);
                 var vertices=new Vector3[count];var normals=new Vector3[count];var uv=new Vector2[count];var weights=new BoneWeight[count];
                 for(int i=0;i<count;i++){
                     vertices[i]=V(r);normals[i]=V(r);uv[i]=new Vector2(r.ReadSingle(),r.ReadSingle());
@@ -155,22 +156,29 @@ namespace SealUnity
                 Require(changed>300&&r.BaseStream.Position==r.BaseStream.Length,"actual nonempty localized digit curl");mesh.AddBlendShapeFrame("HammerGrip",100f,delta,normals,tangents);
             }
         }
-        public static bool TryGet(Variant variant,DemoPalette palette,out Asset asset)
+        public static bool TryGet(Variant variant,DemoPalette palette,out Asset asset)=>TryGetAtRoot(variant,palette,RealmSkyNpcR2.RootForVariant((int)variant,ResourceRoot),out asset);
+        // QA can parse isolated R2 bodies before any stage activation.
+        internal static bool TryGetR2ForQa(Variant variant,DemoPalette palette,out Asset asset){
+            if(!RealmSkyNpcR2.ByVariant((int)variant,out _)){asset=null;return false;}
+            return TryGetAtRoot(variant,palette,RealmSkyNpcR2.ResourceRoot,out asset);
+        }
+        static bool TryGetAtRoot(Variant variant,DemoPalette palette,string root,out Asset asset)
         {
-            if(assets.TryGetValue(variant,out asset))return true;if(variant==Variant.Legacy||failed.Contains(variant))return false;
+            string key=root+variant.ToString();
+            if(assets.TryGetValue(key,out asset))return true;if(variant==Variant.Legacy||failed.Contains(key))return false;
             var loaded=new List<Level>();var materials=new Dictionary<string,Material>();
             try{
                 Vector3[] joints=null;int[] parents=null;var gender=variant==Variant.Male?"male":variant==Variant.Female?"female":variant==Variant.Smith?"smith":variant==Variant.Guard?"guard":variant==Variant.Fisherwoman?"fisherwoman":variant==Variant.Ivor?"ivor":variant==Variant.Yaromir?"yaromir":variant==Variant.Ruta?"ruta":variant==Variant.Marta?"marta":variant==Variant.PortWorker?"port":variant==Variant.Stablekeeper?"stable":variant==Variant.Pharmacist?"aglaya":variant==Variant.Bathkeeper?"evdokia":null;if(gender==null)gender=RealmEarthNpcRoster.Stem(variant)??RealmSkyNpcRoster.Stem(variant);Require(gender!=null,"known variant");
-                for(int i=0;i<3;i++){var file=Resources.Load<TextAsset>(ResourceRoot+gender+"_lod"+i);Require(file!=null,"missing LOD "+i);loaded.Add(ReadLevel(file.bytes,palette,materials,ref joints,ref parents));}
+                for(int i=0;i<3;i++){var file=Resources.Load<TextAsset>(root+gender+"_lod"+i);Require(file!=null,"missing LOD "+i);loaded.Add(ReadLevel(file.bytes,palette,materials,ref joints,ref parents,root));}
                 Require(loaded[0].Triangles>loaded[1].Triangles&&loaded[1].Triangles>loaded[2].Triangles,"strictly reduced LODs");
                 // Near-only eyelid shape. Lower LODs have no facial morph
                 // allocation and their eyes are not discernible at distance.
-                var blink=Resources.Load<TextAsset>(ResourceRoot+gender+"_blink");Require(blink!=null,"missing anatomical blink");ReadBlink(loaded[0].Mesh,blink.bytes);
+                var blink=Resources.Load<TextAsset>(root+gender+"_blink");Require(blink!=null,"missing anatomical blink");ReadBlink(loaded[0].Mesh,blink.bytes);
                 if(variant==Variant.Smith)for(int i=0;i<3;i++){var grip=Resources.Load<TextAsset>(ResourceRoot+"smith_grip"+i);Require(grip!=null,"missing anatomical hammer grip "+i);ReadHammerGrip(loaded[i].Mesh,grip.bytes);}
-                asset=new Asset(joints,parents,loaded.ToArray());assets.Add(variant,asset);return true;
+                asset=new Asset(joints,parents,loaded.ToArray(),root);assets.Add(key,asset);return true;
             }catch(Exception e){
                 foreach(var level in loaded)UnityEngine.Object.Destroy(level.Mesh);foreach(var mat in materials.Values)UnityEngine.Object.Destroy(mat);
-                failed.Add(variant);Debug.LogWarning(e.Message+" — keeping legacy NPC visual");asset=null;return false;
+                failed.Add(key);Debug.LogWarning(e.Message+" — keeping legacy NPC visual");asset=null;return false;
             }
         }
     }

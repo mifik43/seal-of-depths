@@ -16,7 +16,7 @@ namespace SealUnity
             var rig=Geometry.Group("Craftsperson rig",n.transform,Vector3.zero).transform;
             var human=RealmAuthoredHuman.MarketPilot(npc.Id);
             if(place==Kingdom.Sky&&human==RealmAuthoredHuman.Variant.Legacy)human=RealmSkyNpcRoster.MarketVariant(npc.Id);
-            actor.avatar=RealmVisualAvatar.Build(rig,p,npc.Profession==RealmProfession.Smith||npc.Profession==RealmProfession.Weaponsmith,RealmVisualAvatar.MarketStyle(npc.Name,npc.Profession==RealmProfession.Healer||npc.Profession==RealmProfession.Alchemist?RealmVisualAvatar.Style.Scholar:RealmVisualAvatar.Style.Artisan),human);
+            actor.avatar=RealmVisualAvatar.Build(rig,p,npc.Profession==RealmProfession.Smith||npc.Profession==RealmProfession.Weaponsmith,RealmVisualAvatar.MarketStyle(npc.LegacyName,npc.Profession==RealmProfession.Healer||npc.Profession==RealmProfession.Alchemist?RealmVisualAvatar.Style.Scholar:RealmVisualAvatar.Style.Artisan),human);
             actor.tool=actor.avatar.RightHand;
             if(place==Kingdom.Sky)RealmWings.Create(rig,p,false);
             bool smith=npc.Profession==RealmProfession.Smith||npc.Profession==RealmProfession.Weaponsmith;

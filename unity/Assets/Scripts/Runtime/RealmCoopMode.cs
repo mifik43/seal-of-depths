@@ -12,18 +12,25 @@ namespace SealUnity
     public sealed class RealmCoopMode:MonoBehaviour
     {
         static RealmCoopMode active;
-        static readonly RealmFeedbackDraft feedbackDraft=new RealmFeedbackDraft();
+        static bool SessionMode=>RealmAccountSession.Mode==RealmAccountSession.Entry.Email;
+        static string CurrentCredential()=>SessionMode?RealmAccountSession.Token:RealmAccountSession.LegacyAllowed?ReadStoredInvite():"";
+        public static void StopForAccountSwitch(){if(active)active.ReturnToSolo();}
+        // No persistent capability. Actual current identity+connection ack,
+        // compile gate and separately verified native assets are all required.
+        public static bool SkyCapabilityReady(DemoBootstrap game)=>RealmSkyTravelRuntime.StageCompileEnabled&&active&&active.game==game&&game.IdentityScopeValid&&
+            active.joined&&!active.scope.Pending&&active.scope.Capable;
+        readonly RealmFeedbackDraft feedbackDraft=new RealmFeedbackDraft();
         const string AutoPref="seal_online_autoconnect",SignOutPref="seal_online_signed_out";
         static RealmCoopMode Bind(RealmMainMenu menu){
-            if(!menu||!menu.Game||!menu.Game.Hero||menu.Game.CreationOpen)return null;
+            if(!menu||!menu.Game||!menu.Game.Hero||menu.Game.CreationOpen||!menu.Game.IdentityScopeValid||!RealmAccountSession.OnlineAllowed)return null;
             if(active&&(active.menu!=menu||active.boundSlot!=menu.Game.ActiveSlot))active.ReturnToSolo();
             if(active)return active;
             var palette=Resources.Load<DemoPalette>("Generated/DemoPalette");if(!palette)return null;
             var root=new GameObject("Online world presence");root.transform.SetParent(menu.Game.transform,false);
-            var mode=root.AddComponent<RealmCoopMode>();mode.menu=menu;mode.game=menu.Game;mode.palette=palette;mode.boundSlot=menu.Game.ActiveSlot;
-            mode.savedInvite=HasStoredInvite();
+            var mode=root.AddComponent<RealmCoopMode>();mode.menu=menu;mode.game=menu.Game;mode.palette=palette;mode.boundSlot=menu.Game.ActiveSlot;mode.boundMode=RealmAccountSession.Mode;
+            mode.savedInvite=RealmIdentityClient.TokenValid(CurrentCredential());
             if(!mode.savedInvite&&PlayerPrefs.GetInt(AutoPref,0)==1){PlayerPrefs.SetInt(AutoPref,0);PlayerPrefs.Save();}
-            mode.retry.SetEnabled(mode.savedInvite&&PlayerPrefs.GetInt(SignOutPref,0)!=1,Time.unscaledTime);active=mode;
+            mode.retry.SetEnabled(mode.savedInvite&&RealmAccountSession.AutoConnectAllowed&&(SessionMode||PlayerPrefs.GetInt(SignOutPref,0)!=1),Time.unscaledTime);active=mode;
             return mode;
         }
         // Called when the selected existing character is ready, not from title
@@ -33,10 +40,10 @@ namespace SealUnity
             Bind(menu);
         }
         public static void OpenFeedback(RealmMainMenu menu){
-            var mode=Bind(menu);if(!mode)return;
+            var mode=Bind(menu);if(!mode){if(menu&&menu.Game)menu.ShowAccount();return;}
             mode.lobby=true;mode.feedbackOpen=true;mode.chatOpen=false;
             if(mode.transport==null)mode.feedbackOnly=true;
-            mode.notice="Для отправки войдите по персональному приглашению.";
+            mode.notice="Для отправки войдите в аккаунт.";
         }
         public static bool ChatAvailable(RealmMainMenu menu)=>active&&active.menu==menu&&active.joined&&active.chatVersion==1&&active.chat.Ready;
         public static void OpenChat(RealmMainMenu menu){
@@ -47,90 +54,76 @@ namespace SealUnity
         public static int ChatUnread(RealmMainMenu menu)=>active&&active.menu==menu?active.chatUnread:0;
         public static bool LobbyOpen(RealmMainMenu menu)=>active&&active.menu==menu&&active.lobby;
         public static void Open(RealmMainMenu menu){
-            var mode=Bind(menu);if(!mode)return;mode.feedbackOpen=false;mode.chatOpen=false;mode.lobby=true;
-            mode.savedInvite=HasStoredInvite();
+            var mode=Bind(menu);if(!mode){if(menu&&menu.Game)menu.ShowAccount();return;}mode.feedbackOpen=false;mode.chatOpen=false;mode.lobby=true;
+            mode.savedInvite=RealmIdentityClient.TokenValid(CurrentCredential());
         }
         public static string Caption(RealmMainMenu menu)=>active&&active.menu==menu?active.ConnectionCaption:"Офлайн";
-        string ConnectionCaption=>joined?"Онлайн":busy?"Подключение…":retry.Scheduled?"Офлайн · повтор подключения":"Офлайн";
+        string ConnectionCaption=>joined&&!scope.CanSend(DesiredWorld())?"Переключение мира…":joined?"Онлайн":busy?"Подключение…":retry.Scheduled?"Офлайн · повтор подключения":"Офлайн";
         [Serializable] sealed class PlayerRow {public int id,area,origin,wings,@class;public string name;public float x,y,z,yaw;public bool run,fly,swim;}
         [Serializable] sealed class PacketKind {public string type;}
         [Serializable] sealed class FeedbackReceipt {public string type,id,status;}
-        [Serializable] sealed class Message {public string type,text,world;public int id,version,chat_version;public PlayerRow[] players;}
+        [Serializable] sealed class Message {public string type,text,world,account_id,target;public int id,version,chat_version,sky_revision,transition;public PlayerRow[] players;}
         sealed class Actor{public GameObject root;public RealmVisualAvatar avatar;public RealmWings wings;public Vector3 target;public Quaternion rotation;public PlayerRow row;public float phase,blend;}
-        RealmMainMenu menu;DemoBootstrap game;DemoPalette palette;RealmCoopTransport transport;CancellationTokenSource connection;
+        RealmMainMenu menu;DemoBootstrap game;DemoPalette palette;RealmCoopTransport transport;CancellationTokenSource connection;RealmAccountSession.Entry boundMode;
         readonly Dictionary<int,Actor> actors=new Dictionary<int,Actor>();
         int own=-1,partyCount,shownArea=-1,boundSlot=-1;
         readonly RealmOnlineRetry retry=new RealmOnlineRetry();
+        readonly RealmSkyPresenceSession scope=new RealmSkyPresenceSession();
+        float switchDeadline;
         readonly RealmChatModel chat=new RealmChatModel();
         int chatVersion,chatAttempt,chatUnread;float chatDeadline;bool chatOpen,chatResumeWorld,chatBlocks,chatReport;
         string chatDetail="";Vector2 chatScroll;
-        TouchScreenKeyboard chatKeyboard;string key="",notice="Скопируйте своё персональное приглашение и войдите.";
-        bool lobby,savedInvite,manualInvite,busy,joined,sendBusy,returning,authenticated,feedbackOpen,feedbackOnly,paused;float nextSend,feedbackDeadline;int feedbackAttempt;TouchScreenKeyboard feedbackKeyboard;GUIStyle heading,body,button;
-        static bool HasStoredInvite(){
+        TouchScreenKeyboard chatKeyboard;string notice="Подключение аккаунта…";
+        bool lobby,savedInvite,busy,joined,sendBusy,returning,authenticated,feedbackOpen,feedbackOnly,paused;float nextSend,feedbackDeadline;int feedbackAttempt;TouchScreenKeyboard feedbackKeyboard;GUIStyle heading,body,button;
+        public static bool HasStoredInvite(){
 #if UNITY_ANDROID && !UNITY_EDITOR
             try{using(var unity=new AndroidJavaClass("com.unity3d.player.UnityPlayer"))using(var activity=unity.GetStatic<AndroidJavaObject>("currentActivity"))using(var store=new AndroidJavaClass("com.sealofdepths.updater.CoopInviteStore"))return store.CallStatic<bool>("has",activity);}catch(Exception){}
 #endif
             return false;
         }
+        public static bool HasUsableLegacyCredential()=>RealmIdentityClient.TokenValid(ReadStoredInvite());
         static string ReadStoredInvite(){
 #if UNITY_ANDROID && !UNITY_EDITOR
             try{using(var unity=new AndroidJavaClass("com.unity3d.player.UnityPlayer"))using(var activity=unity.GetStatic<AndroidJavaObject>("currentActivity"))using(var store=new AndroidJavaClass("com.sealofdepths.updater.CoopInviteStore"))return store.CallStatic<string>("read",activity);}catch(Exception){}
 #endif
             return "";
         }
-        static bool SaveStoredInvite(string invite){
-#if UNITY_ANDROID && !UNITY_EDITOR
-            try{using(var unity=new AndroidJavaClass("com.unity3d.player.UnityPlayer"))using(var activity=unity.GetStatic<AndroidJavaObject>("currentActivity"))using(var store=new AndroidJavaClass("com.sealofdepths.updater.CoopInviteStore"))return store.CallStatic<bool>("save",activity,invite);}catch(Exception){}
-#endif
-            return false;
-        }
         void SetAuto(bool value){
             bool enabled=value&&savedInvite;
+            RealmAccountSession.SetAutoConnect(enabled);
+            if(SessionMode){retry.SetEnabled(enabled,Time.unscaledTime);return;}
             PlayerPrefs.SetInt(AutoPref,enabled?1:0);if(enabled)PlayerPrefs.SetInt(SignOutPref,0);PlayerPrefs.Save();
             retry.SetEnabled(enabled,Time.unscaledTime);
         }
         void Disconnect(){
             var client=transport;transport=null;var cancellation=connection;connection=null;
             cancellation?.Cancel();client?.Dispose();
-            CloseChatKeyboard();chatVersion=0;chatUnread=0;chat.Disconnect();chatDetail="";chatReport=false;joined=false;authenticated=false;busy=false;sendBusy=false;own=-1;partyCount=0;ClearActors();if(active==this)feedbackDraft.Interrupted();
+            CloseChatKeyboard();chatVersion=0;chatUnread=0;chat.Disconnect();chatDetail="";chatReport=false;joined=false;authenticated=false;busy=false;sendBusy=false;own=-1;partyCount=0;scope.Reset();ClearActors();if(active==this)feedbackDraft.Interrupted();
         }
         void StopOnline(){
-            PlayerPrefs.SetInt(SignOutPref,1);SetAuto(false);Disconnect();feedbackOnly=false;notice="Офлайн. Локальная игра продолжается.";
+            if(!SessionMode)PlayerPrefs.SetInt(SignOutPref,1);SetAuto(false);Disconnect();feedbackOnly=false;notice="Офлайн. Локальная игра продолжается.";
         }
-        void ForgetInvite(){
-            StopOnline();
-            bool cleared=false;
-#if UNITY_ANDROID && !UNITY_EDITOR
-            try{using(var unity=new AndroidJavaClass("com.unity3d.player.UnityPlayer"))using(var activity=unity.GetStatic<AndroidJavaObject>("currentActivity"))using(var store=new AndroidJavaClass("com.sealofdepths.updater.CoopInviteStore"))cleared=store.CallStatic<bool>("clear",activity);}catch(Exception){}
-#endif
-            savedInvite=HasStoredInvite();key="";
-            notice=cleared||!savedInvite?"Скопируйте новое персональное приглашение.":"Не удалось забыть приглашение. Повторите попытку.";
-        }
-        void LoginFromClipboard(bool remember,bool auto=false){
-            if(busy||transport!=null)return;
-            // Android clipboard is read only after the user presses this button.
-            string raw;try{raw=GUIUtility.systemCopyBuffer;}catch(Exception){notice="Буфер недоступен. Введите приглашение вручную.";manualInvite=true;return;}
-            if(!RealmCoopInvite.TryClipboard(raw,out string invite)){notice="Сначала скопируйте персональное приглашение целиком.";return;}
-            Login(invite,remember,auto);
-        }
-        int AreaId()=>RealmCoopPresence.AreaId((int)game.Area,game.Stream!=null&&game.Stream.Active);
+        string DesiredWorld()=>RealmSkyPresence.Desired(game&&game.SkyTravelActive);
+        int AreaId()=>RealmSkyPresence.AreaId((int)game.Area,game.Stream!=null&&game.Stream.Active,game.SkyTravelActive);
         RealmCoopPresence.State Capture(){var hero=game.Hero;var p=hero.transform.position;return new RealmCoopPresence.State(AreaId(),p.x,p.y,p.z,Mathf.Repeat(hero.transform.eulerAngles.y,360),(int)game.Progress.Character.Wings,hero.Running,hero.Flying,hero.Swimming);}
-        async void Login(string invitation,bool remember,bool enableAuto=false,bool automatic=false){
-            if(busy||transport!=null||!game||game.CreationOpen||paused)return;
-            if(!RealmCoopInvite.ValidKey(invitation)||!RealmCoopTransport.ValidEndpoint(RealmCoopInvite.Server,false)){retry.Lost(Time.unscaledTime,true);notice="Приглашение не найдено или неверно. Скопируйте его целиком.";return;}
+        async void Login(string invitation,bool automatic=false){
+            if(busy||transport!=null||!game||!game.IdentityScopeValid||game.CreationOpen||paused||!RealmAccountSession.OnlineAllowed||boundMode!=RealmAccountSession.Mode)return;
+            if(game.SkyTravelActive&&!RealmSkyTravelRuntime.StageCompileEnabled){notice="Небесный мир пока не прошёл проверку.";return;}
+            if(!RealmCoopInvite.ValidKey(invitation)||!RealmCoopTransport.ValidEndpoint(RealmCoopInvite.Server,false)){retry.Lost(Time.unscaledTime,true);notice="Не удалось подтвердить вход. Откройте онлайн-аккаунт.";return;}
             if(!automatic)retry.Manual();else retry.Started();
-            bool feedbackSession=feedbackOpen&&!joined&&!automatic,rejected=false;feedbackOnly=feedbackSession;
-            key="";busy=true;notice="Подключение…";connection=new CancellationTokenSource();
+            bool sessionMode=SessionMode; string account=RealmAccountScope.Active;
+            bool feedbackSession=feedbackOpen&&!joined&&!automatic,rejected=false,scopeRejected=false;feedbackOnly=feedbackSession;
+            busy=true;notice="Подключение…";connection=new CancellationTokenSource();
             var client=new RealmCoopTransport();transport=client;var source=connection;var token=source.Token;bool sentJoin=false;
             try{
                 using(var limits=CancellationTokenSource.CreateLinkedTokenSource(token)){
-                    limits.CancelAfter(TimeSpan.FromSeconds(15));await client.ConnectAsync(RealmCoopInvite.Server,true,limits.Token);await client.LoginAsync(invitation,limits.Token);
+                    limits.CancelAfter(TimeSpan.FromSeconds(15));await client.ConnectAsync(RealmCoopInvite.Server,true,limits.Token);if(sessionMode)await client.LoginSessionAsync(invitation,limits.Token);else await client.LoginAsync(invitation,limits.Token);
                 }
                 while(!token.IsCancellationRequested){
                     string text;
                     if(!authenticated||!joined&&!feedbackSession){using(var limits=CancellationTokenSource.CreateLinkedTokenSource(token)){limits.CancelAfter(TimeSpan.FromSeconds(15));text=await client.ReceiveAsync(limits.Token);}}
                     else text=await client.ReceiveAsync(token);
-                    if(returning||transport!=client||token.IsCancellationRequested)break;
+                    if(returning||transport!=client||token.IsCancellationRequested||!game||!game.IdentityScopeValid||boundMode!=RealmAccountSession.Mode)break;
                     if(text==null)throw new InvalidOperationException("closed");
                     // Separate receipt DTO avoids the world protocol's integer player id.
                     var kind=JsonUtility.FromJson<PacketKind>(text);
@@ -156,31 +149,47 @@ namespace SealUnity
                     }
                     var msg=JsonUtility.FromJson<Message>(text);if(msg==null)throw new InvalidOperationException("packet");
                     if(msg.type=="profile"&&!sentJoin&&!authenticated){
+                        if(sessionMode&&(!RealmAccountScope.Owns(account)||!RealmAccountSession.ProfileMatches(account,msg.account_id))){rejected=true;notice="Аккаунт не подтверждён.";break;}
                         authenticated=true;
-                        bool saved=true;if(remember){saved=SaveStoredInvite(invitation);savedInvite=HasStoredInvite();if(enableAuto&&saved&&savedInvite)SetAuto(true);}
-                        invitation=null;remember=false;
+                        invitation=null;
                         if(feedbackSession){busy=false;notice="Вход принят. Можно написать сообщение.";continue;}
-                        notice=saved?"Входим в знакомый мир…":"Вход принят, но не удалось запомнить приглашение.";
+                        notice="Входим в знакомый мир…";
+                        string desired=DesiredWorld();bool probe=RealmSkyTravelRuntime.StageCompileEnabled;
+                        var state=Capture();
+                        if(!scope.RequestJoin(desired,probe)||!RealmSkyPresence.Valid(desired,state)){scopeRejected=rejected=true;notice="Позиция или версия мира не прошла проверку.";break;}
                         var c=game.Progress.Character;sentJoin=true;
-                        await client.JoinRoamAsync(RealmCoopPresence.SafeName(game.ActiveName),(int)c.Origin,(int)c.Class,Capture(),token);
+                        if(desired==RealmSkyPresence.World)await client.JoinSkyRoamAsync(RealmCoopPresence.SafeName(game.ActiveName),(int)c.Origin,(int)c.Class,state,token);
+                        else if(probe)await client.JoinRoamWithSkyProbeAsync(RealmCoopPresence.SafeName(game.ActiveName),(int)c.Origin,(int)c.Class,state,token);
+                        else await client.JoinRoamAsync(RealmCoopPresence.SafeName(game.ActiveName),(int)c.Origin,(int)c.Class,state,token);
                     }
                     else if(msg.type=="roam_welcome"&&sentJoin&&!joined){
-                        if(msg.version!=RealmCoopTransport.Protocol||msg.world!=RealmCoopPresence.World||msg.id<1){rejected=true;notice="Версия сетевого мира несовместима. Локальная игра продолжается.";break;}
+                        if(!scope.AcceptWelcome(msg.version,msg.world,msg.sky_revision,msg.id)){scopeRejected=rejected=true;notice="Сервер не подтвердил версию мира.";break;}
                         own=msg.id;joined=true;busy=false;retry.Connected();shownArea=AreaId();notice="Онлайн. Ваш мир, герой и личные сохранения не меняются.";
                         chatVersion=msg.chat_version==1?1:0;
                         if(chatVersion==1)await client.ChatHelloAsync(token);
                     }
-                    else if(msg.type=="roam_snapshot"&&joined&&msg.world==RealmCoopPresence.World)Apply(msg.players);
-                    else if(msg.type=="notice"){notice="Сервер отклонил вход. Проверьте приглашение или попробуйте позже.";if(!joined){rejected=true;break;}}
+                    else if(msg.type=="roam_switch_ack"&&joined){
+                        if(!scope.AcceptSwitch(msg.version,msg.world,msg.target,msg.sky_revision,msg.id,msg.transition)){scopeRejected=rejected=true;notice="Неверное подтверждение перехода мира.";break;}
+                        ClearActors();partyCount=0;shownArea=-1;notice="Онлайн · мир подтверждён.";
+                    }
+                    else if(msg.type=="roam_switch_rejected"&&joined){
+                        bool valid=scope.IsRejection(msg.version,msg.world,msg.target,msg.sky_revision,msg.id,msg.transition);
+                        scopeRejected=true;rejected=!valid;notice=valid?"Мир заполнен. Повторяем подключение.":"Некорректный ответ перехода.";break;
+                    }
+                    else if(msg.type=="roam_snapshot"&&joined){
+                        if(scope.AcceptSnapshot(msg.world,msg.sky_revision,DesiredWorld()))Apply(msg.players);
+                        else if(!scope.Pending&&scope.World==RealmSkyPresence.World){ClearActors();partyCount=0;}
+                    }
+                    else if(msg.type=="notice"){notice="Сервер не подтвердил вход. Откройте онлайн-аккаунт или попробуйте позже.";if(!joined){if(sentJoin)scopeRejected=true;rejected=true;break;}}
                 }
             }catch(OperationCanceledException){if(!returning&&transport==client&&!token.IsCancellationRequested)notice="Сервер не ответил вовремя. Локальная игра продолжается.";}
-            catch(Exception){if(!returning&&transport==client)notice="Связь недоступна. Локальная игра продолжается.";}
+            catch(Exception){if(!returning&&transport==client)notice=DesiredWorld()==RealmSkyPresence.World?"Небесный онлайн-мир не подтверждён.":"Связь недоступна. Локальная игра продолжается.";}
             finally{
-                invitation=null;key="";
+                invitation=null;
                 if(transport==client){
                     Disconnect();
                     if(!returning&&!paused&&!feedbackSession){
-                        if(rejected&&savedInvite){PlayerPrefs.SetInt(SignOutPref,1);PlayerPrefs.Save();}
+                        if(rejected&&!scopeRejected&&savedInvite&&!sessionMode){PlayerPrefs.SetInt(SignOutPref,1);PlayerPrefs.Save();}
                         retry.Lost(Time.unscaledTime,rejected);
                     }
                 }
@@ -189,8 +198,8 @@ namespace SealUnity
         }
         static RealmCoopPresence.State State(PlayerRow p)=>new RealmCoopPresence.State(p.area,p.x,p.y,p.z,p.yaw,p.wings,p.run,p.fly,p.swim);
         void Apply(PlayerRow[] list){
-            if(list==null||list.Length>4)return;var seen=new HashSet<int>();
-            foreach(var p in list)if(p==null||p.id<=0||!seen.Add(p.id)||!RealmCoopPresence.Valid(State(p))||!RealmCoopPresence.ValidAppearance(p.origin,p.@class))return;
+            if(list==null||list.Length>4||!scope.CanSend(DesiredWorld())){if(scope.World==RealmSkyPresence.World){ClearActors();partyCount=0;}return;}var seen=new HashSet<int>();
+            foreach(var p in list)if(p==null||p.id<=0||!seen.Add(p.id)||!RealmSkyPresence.Valid(scope.World,State(p))||!RealmCoopPresence.ValidAppearance(p.origin,p.@class)){if(scope.World==RealmSkyPresence.World){ClearActors();partyCount=0;}return;}
             partyCount=list.Length;int area=AreaId();if(area!=shownArea){ClearActors();shownArea=area;}
             var visible=new HashSet<int>();foreach(var p in list){
                 if(p.id==own||p.area!=area)continue;p.name=RealmCoopPresence.SafeName(p.name);visible.Add(p.id);Vector3 pos=new Vector3(p.x,p.y,p.z);
@@ -208,10 +217,19 @@ namespace SealUnity
         }
         void ClearActors(){foreach(var a in actors.Values)if(a.root)Destroy(a.root);actors.Clear();}
         async void SendPresence(){
-            if(sendBusy||transport==null||!joined||!game||game.CreationOpen)return;
-            var state=Capture();if(!RealmCoopPresence.Valid(state))return;sendBusy=true;
+            if(sendBusy||transport==null||!joined||!game||!game.IdentityScopeValid||game.CreationOpen||boundMode!=RealmAccountSession.Mode||!scope.CanSend(DesiredWorld()))return;
+            var state=Capture();var world=scope.World;if(!RealmSkyPresence.Valid(world,state))return;sendBusy=true;
             var client=transport;var cancel=connection;
-            try{await client.PresenceAsync(state,cancel.Token);}catch(Exception){if(transport==client&&!returning)cancel.Cancel();}finally{if(transport==client)sendBusy=false;}
+            try{if(world==RealmSkyPresence.World)await client.SkyPresenceAsync(state,cancel.Token);else await client.PresenceAsync(state,cancel.Token);}catch(Exception){if(transport==client&&!returning)cancel.Cancel();}finally{if(transport==client)sendBusy=false;}
+        }
+        async void SendScopeSwitch(){
+            if(!game||!game.IdentityScopeValid||!joined||transport==null||scope.Pending||sendBusy||!RealmSkyTravelRuntime.StageCompileEnabled)return;
+            var target=DesiredWorld();var current=scope.World;var state=Capture();
+            if(!RealmSkyPresence.Valid(target,state))return;
+            if(!scope.BeginSwitch(target,out int transition))return;
+            switchDeadline=Time.unscaledTime+5;ClearActors();partyCount=0;notice="Переключение мира…";
+            var client=transport;var cancel=connection;
+            try{await client.SwitchRoamAsync(current,target,transition,state,cancel.Token);}catch(Exception){if(transport==client&&!returning)cancel.Cancel();}
         }
         async void SendFeedback(){
             if(!authenticated||transport==null||connection==null||!feedbackDraft.Begin(Application.version))return;
@@ -262,9 +280,17 @@ namespace SealUnity
             if(chat.Pending&&Time.unscaledTime>=chatDeadline)chat.Interrupted();
             if(feedbackKeyboard!=null&&feedbackKeyboard.status!=TouchScreenKeyboard.Status.Visible)CloseFeedbackKeyboard();
             if(feedbackDraft.Pending&&Time.unscaledTime>=feedbackDeadline)feedbackDraft.Interrupted();
-            if(!game||game.CreationOpen||game.ActiveSlot!=boundSlot){ReturnToSolo();return;}
+            if(returning)return;
+            if(!game||!game.IdentityScopeValid||game.CreationOpen||game.ActiveSlot!=boundSlot||boundMode!=RealmAccountSession.Mode){ReturnToSolo();return;}
+            if(game.SkyTravelActive&&!RealmSkyTravelRuntime.StageCompileEnabled){ReturnToSolo();return;}
+            if(scope.Pending){if(Time.unscaledTime>=switchDeadline&&connection!=null){notice="Переход мира не подтверждён.";connection.Cancel();}return;}
+            if(joined&&scope.World!=DesiredWorld()){
+                ClearActors();partyCount=0;
+                if(!scope.Capable||!RealmSkyTravelRuntime.StageCompileEnabled){Disconnect();retry.Lost(Time.unscaledTime,true);notice="Сервер не поддерживает новый мир.";return;}
+                SendScopeSwitch();return;
+            }
             if(lobby&&Input.GetKeyDown(KeyCode.Escape)){if(chatOpen)CloseChat();else if(feedbackOpen)CloseFeedback();else{lobby=false;if(chatResumeWorld){chatResumeWorld=false;menu.Continue();}}return;}
-            if(!paused&&!feedbackOpen&&!feedbackOnly&&!busy&&transport==null&&retry.Due(Time.unscaledTime)){Login(ReadStoredInvite(),false,false,true);}
+            if(!paused&&!feedbackOpen&&!feedbackOnly&&!busy&&transport==null&&retry.Due(Time.unscaledTime)){Login(CurrentCredential(),true);}
             if(!joined)return;int area=AreaId();if(area!=shownArea){ClearActors();shownArea=area;}
             float dt=Mathf.Min(Time.unscaledDeltaTime,.12f);
             foreach(var pair in actors){var a=pair.Value;var old=a.root.transform.position;
@@ -364,6 +390,7 @@ namespace SealUnity
             }
         }
         void OnGUI(){
+            if(returning||!game||!game.IdentityScopeValid||boundMode!=RealmAccountSession.Mode)return;
             if(heading==null)Style();var safe=Screen.safeArea;float scale=Mathf.Max(.6f,Mathf.Min(safe.width/920f,safe.height/520f));float w=safe.width/scale,h=safe.height/scale;var old=GUI.matrix;GUI.matrix=Matrix4x4.TRS(new Vector3(safe.x,Screen.height-safe.yMax,0),Quaternion.identity,new Vector3(scale,scale,1))*old;
             if(lobby&&chatOpen){ChatPanel(w,h,Mathf.Max(44,Mathf.Ceil(44/scale)));GUI.matrix=old;return;}
             if(lobby){
@@ -372,20 +399,17 @@ namespace SealUnity
                 GUI.Label(new Rect(10,10,w-navWidth-30,nav),feedbackOpen?"НАПИСАТЬ РАЗРАБОТЧИКУ":"ПОДКЛЮЧЕНИЕ К МИРУ",heading);
                 if(feedbackOpen&&authenticated){FeedbackForm(w,h,nav);GUI.matrix=old;return;}
                 float left=20,width=w-40,y=65;
-                GUI.Label(new Rect(left,y,width,46),feedbackOpen?"Вход по приглашению. Мир и прогресс не меняются.":ConnectionCaption+" · локальные сохранения работают без сервера",body);y+=50;
+                GUI.Label(new Rect(left,y,width,46),feedbackOpen?"Вход в аккаунт. Мир и прогресс не меняются.":ConnectionCaption+" · локальные сохранения работают без сервера",body);y+=50;
                 if(!feedbackOpen&&(joined||busy)){
                     GUI.Label(new Rect(left,y,width,42),joined?"Игроков в мире: "+partyCount+"/4. Бои и задания пока личные.":"Подключение к закрытому серверу…",body);y+=48;
                     if(GUI.Button(new Rect(left,y,width,48),joined?"Отключиться":"Отменить подключение",button))StopOnline();y+=54;
 
                 }else if(!busy&&savedInvite){
-                    if(GUI.Button(new Rect(left,y,width,54),feedbackOpen?"Войти по приглашению":"Подключиться сейчас",button)){if(!feedbackOpen)SetAuto(true);Login(ReadStoredInvite(),false);}y+=60;
-                    if(GUI.Button(new Rect(left,y,width,48),"Забыть приглашение и отключиться",button))ForgetInvite();
+                    if(GUI.Button(new Rect(left,y,width,54),feedbackOpen?"Войти в аккаунт":"Подключиться сейчас",button)){if(!feedbackOpen)SetAuto(true);Login(CurrentCredential());}y+=60;
+                    if(GUI.Button(new Rect(left,y,width,48),"Онлайн-аккаунт",button)){lobby=false;menu.ShowAccount();}
                 }else if(!busy){
-                    GUI.Label(new Rect(left,y,width,44),"Для первого входа требуется активировать аккаунт.",body);y+=48;
-                    if(GUI.Button(new Rect(left,y,width,52),feedbackOpen?"Вставить, войти и запомнить на телефоне":"Вставить, запомнить и автоматически подключаться",button))LoginFromClipboard(true,!feedbackOpen);y+=58;
-                    if(GUI.Button(new Rect(left,y,width,44),"Вставить и войти без сохранения",button))LoginFromClipboard(false);y+=50;
-                    if(GUI.Button(new Rect(left,y,width,38),manualInvite?"Скрыть ручной ввод":"Ввести приглашение вручную",button))manualInvite=!manualInvite;y+=42;
-                    if(manualInvite){key=GUI.PasswordField(new Rect(left,y,width,44),key,'●',64);y+=48;float half=(width-8)*.5f;if(GUI.Button(new Rect(left,y,half,44),feedbackOpen?"Войти и запомнить":"Войти + автоподключение",button))Login(key,true,!feedbackOpen);if(GUI.Button(new Rect(left+half+8,y,half,44),"Только войти",button))Login(key,false);}
+                    GUI.Label(new Rect(left,y,width,44),"Войдите в онлайн-аккаунт.",body);y+=48;
+                    if(GUI.Button(new Rect(left,y,width,52),"Открыть вход",button)){lobby=false;menu.ShowAccount();}
                 }
                 GUI.Label(new Rect(20,h-65,w-40,56),notice,body);
             }else if(joined&&game.Hero.Eyes){
@@ -396,12 +420,12 @@ namespace SealUnity
             }
             GUI.matrix=old;
         }
-        void ReturnToSolo(){if(returning)return;CloseFeedbackKeyboard();returning=true;lobby=false;key="";retry.Pause();Disconnect();if(active==this)active=null;Destroy(gameObject);}
+        void ReturnToSolo(){if(returning)return;CloseFeedbackKeyboard();returning=true;lobby=false;retry.Pause();Disconnect();if(active==this)active=null;Destroy(gameObject);}
         void OnApplicationPause(bool value){
             paused=value;
             if(paused){CloseFeedbackKeyboard();retry.Pause();Disconnect();}
-            else{savedInvite=HasStoredInvite();if(!savedInvite&&retry.Enabled)SetAuto(false);retry.Resume(Time.unscaledTime);}
+            else{savedInvite=RealmIdentityClient.TokenValid(CurrentCredential());if(!savedInvite&&retry.Enabled)SetAuto(false);retry.Resume(Time.unscaledTime);}
         }
-        void OnDestroy(){returning=true;key="";retry.Pause();Disconnect();if(active==this)active=null;}
+        void OnDestroy(){returning=true;retry.Pause();Disconnect();if(active==this)active=null;}
     }
 }

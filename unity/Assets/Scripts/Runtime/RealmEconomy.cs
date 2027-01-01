@@ -41,7 +41,8 @@ namespace SealUnity
     public sealed class RealmEconomyNpc
     {
         public string Id {get;}
-        public string Name {get;}
+        public string LegacyName {get;}
+        public string Name=>RealmSkyNpcR2.MarketDisplay(Id,LegacyName,RealmSkyNpcR2.Active);
         public RealmProfession Profession {get;}
         public string Specialty {get;}
         public RealmPersonality Personality {get;}
@@ -71,7 +72,7 @@ namespace SealUnity
         public string LastEvent {get;}
         internal RealmEconomyNpc(string id,string name,RealmProfession role,string specialty,RealmPersonality personality,Kingdom home,Kingdom location,Kingdom destination,int travel,int gold,int xp,string research,int insights,int observation,Dictionary<string,int> stock,Dictionary<string,int> playerStock,string[] recipes,string[] journal,string supplyItem,int supplyMinutes,int supplyCount,bool supplySelf)
         {
-            Id=id;Name=name;Profession=role;Specialty=specialty;Personality=personality;Home=home;Location=location;Destination=destination;TravelMinutes=travel;
+            Id=id;LegacyName=name;Profession=role;Specialty=specialty;Personality=personality;Home=home;Location=location;Destination=destination;TravelMinutes=travel;
             Gold=gold;Experience=xp;Research=research;Insights=insights;Observation=observation;SupplyItem=supplyItem;SupplyMinutes=supplyMinutes;SupplyCount=supplyCount;SupplySelf=supplySelf;
             Stock=new ReadOnlyDictionary<string,int>(stock);PlayerStock=new ReadOnlyDictionary<string,int>(playerStock);
             KnownRecipes=Array.AsReadOnly(recipes);Journal=Array.AsReadOnly(journal);LastEvent=journal.Length==0?string.Empty:journal[journal.Length-1];

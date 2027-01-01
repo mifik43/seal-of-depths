@@ -1,0 +1,6782 @@
+{
+  "entries": [
+    {
+      "id": 1,
+      "approved": false,
+      "entry": [
+        0,
+        -10.515,
+        0
+      ],
+      "entrySource": "authored recommended approach metadata",
+      "boxes": [
+        {
+          "role": "wall segment",
+          "center": [
+            -1.65,
+            -8.405,
+            1.07
+          ],
+          "size": [
+            0.23,
+            2.875641,
+            1.661646
+          ],
+          "sourceMaterial": "stone"
+        },
+        {
+          "role": "wall segment",
+          "center": [
+            1.65,
+            -8.405,
+            1.07
+          ],
+          "size": [
+            0.23,
+            2.875641,
+            1.661646
+          ],
+          "sourceMaterial": "stone"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -1.68,
+            -5.75,
+            2.99
+          ],
+          "size": [
+            0.25,
+            0.25,
+            2.54
+          ],
+          "sourceMaterial": "redwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            1.68,
+            -5.75,
+            2.99
+          ],
+          "size": [
+            0.25,
+            0.25,
+            2.54
+          ],
+          "sourceMaterial": "redwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -6.422,
+            -4.805,
+            3.0
+          ],
+          "size": [
+            0.13,
+            0.18,
+            3.12
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -6.422,
+            4.805,
+            3.0
+          ],
+          "size": [
+            0.13,
+            0.18,
+            3.12
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -6.33,
+            -4.897,
+            3.0
+          ],
+          "size": [
+            0.18,
+            0.13,
+            3.12
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -6.33,
+            4.897,
+            3.0
+          ],
+          "size": [
+            0.18,
+            0.13,
+            3.12
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            6.33,
+            -4.897,
+            3.0
+          ],
+          "size": [
+            0.18,
+            0.13,
+            3.12
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            6.33,
+            4.897,
+            3.0
+          ],
+          "size": [
+            0.18,
+            0.13,
+            3.12
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            6.422,
+            -4.805,
+            3.0
+          ],
+          "size": [
+            0.13,
+            0.18,
+            3.12
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            6.422,
+            4.805,
+            3.0
+          ],
+          "size": [
+            0.13,
+            0.18,
+            3.12
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -6.495,
+            -2.925,
+            3.0
+          ],
+          "size": [
+            0.19,
+            0.12,
+            3.12
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -6.495,
+            -0.975,
+            3.0
+          ],
+          "size": [
+            0.19,
+            0.12,
+            3.12
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -6.495,
+            0.975,
+            3.0
+          ],
+          "size": [
+            0.19,
+            0.12,
+            3.12
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -6.495,
+            2.925,
+            3.0
+          ],
+          "size": [
+            0.19,
+            0.12,
+            3.12
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -4.571429,
+            -4.97,
+            3.0
+          ],
+          "size": [
+            0.12,
+            0.19,
+            3.12
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -4.571429,
+            4.97,
+            3.0
+          ],
+          "size": [
+            0.12,
+            0.19,
+            3.12
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -2.742857,
+            -4.97,
+            3.0
+          ],
+          "size": [
+            0.12,
+            0.19,
+            3.12
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -2.742857,
+            4.97,
+            3.0
+          ],
+          "size": [
+            0.12,
+            0.19,
+            3.12
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -0.914286,
+            -4.97,
+            3.0
+          ],
+          "size": [
+            0.12,
+            0.19,
+            3.12
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -0.914286,
+            4.97,
+            3.0
+          ],
+          "size": [
+            0.12,
+            0.19,
+            3.12
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            0.914286,
+            4.97,
+            3.0
+          ],
+          "size": [
+            0.12,
+            0.19,
+            3.12
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            2.742857,
+            -4.97,
+            3.0
+          ],
+          "size": [
+            0.12,
+            0.19,
+            3.12
+          ],
+          "sourceMaterial": "darkwood"
+        }
+      ],
+      "rejectedCount": 0,
+      "sourceTriangles": 7054,
+      "note": "geometry-derived candidates only. Exact door, walkable stairs/foundation, role and contact need Unity visual/physics QA; no entire decorative mesh, no automatic activation."
+    },
+    {
+      "id": 5,
+      "approved": false,
+      "entry": [
+        0,
+        -8.89,
+        0
+      ],
+      "entrySource": "authored recommended approach metadata",
+      "boxes": [
+        {
+          "role": "wall segment",
+          "center": [
+            -1.65,
+            -6.78,
+            1.07
+          ],
+          "size": [
+            0.23,
+            2.875641,
+            1.661646
+          ],
+          "sourceMaterial": "stone"
+        },
+        {
+          "role": "wall segment",
+          "center": [
+            1.65,
+            -6.78,
+            1.07
+          ],
+          "size": [
+            0.23,
+            2.875641,
+            1.661646
+          ],
+          "sourceMaterial": "stone"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -3.82,
+            -4.3,
+            2.87
+          ],
+          "size": [
+            0.29,
+            0.29,
+            2.38
+          ],
+          "sourceMaterial": "redwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -1.7,
+            -4.3,
+            2.87
+          ],
+          "size": [
+            0.29,
+            0.29,
+            2.38
+          ],
+          "sourceMaterial": "redwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            1.7,
+            -4.3,
+            2.87
+          ],
+          "size": [
+            0.29,
+            0.29,
+            2.38
+          ],
+          "sourceMaterial": "redwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            3.82,
+            -4.3,
+            2.87
+          ],
+          "size": [
+            0.29,
+            0.29,
+            2.38
+          ],
+          "sourceMaterial": "redwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -4.772,
+            -3.58,
+            2.89
+          ],
+          "size": [
+            0.13,
+            0.18,
+            2.9
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -4.772,
+            3.58,
+            2.89
+          ],
+          "size": [
+            0.13,
+            0.18,
+            2.9
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -4.68,
+            -3.672,
+            2.89
+          ],
+          "size": [
+            0.18,
+            0.13,
+            2.9
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -4.68,
+            3.672,
+            2.89
+          ],
+          "size": [
+            0.18,
+            0.13,
+            2.9
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            4.68,
+            -3.672,
+            2.89
+          ],
+          "size": [
+            0.18,
+            0.13,
+            2.9
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            4.68,
+            3.672,
+            2.89
+          ],
+          "size": [
+            0.18,
+            0.13,
+            2.9
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            4.772,
+            -3.58,
+            2.89
+          ],
+          "size": [
+            0.13,
+            0.18,
+            2.9
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            4.772,
+            3.58,
+            2.89
+          ],
+          "size": [
+            0.13,
+            0.18,
+            2.9
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -4.845,
+            -1.825,
+            2.89
+          ],
+          "size": [
+            0.19,
+            0.12,
+            2.9
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -4.845,
+            0.0,
+            2.89
+          ],
+          "size": [
+            0.19,
+            0.12,
+            2.9
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -4.845,
+            1.825,
+            2.89
+          ],
+          "size": [
+            0.19,
+            0.12,
+            2.9
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -2.85,
+            -3.745,
+            2.89
+          ],
+          "size": [
+            0.12,
+            0.19,
+            2.9
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -2.85,
+            3.745,
+            2.89
+          ],
+          "size": [
+            0.12,
+            0.19,
+            2.9
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -0.95,
+            -3.745,
+            2.89
+          ],
+          "size": [
+            0.12,
+            0.19,
+            2.9
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -0.95,
+            3.745,
+            2.89
+          ],
+          "size": [
+            0.12,
+            0.19,
+            2.9
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            0.95,
+            3.745,
+            2.89
+          ],
+          "size": [
+            0.12,
+            0.19,
+            2.9
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            2.85,
+            -3.745,
+            2.89
+          ],
+          "size": [
+            0.12,
+            0.19,
+            2.9
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            2.85,
+            3.745,
+            2.89
+          ],
+          "size": [
+            0.12,
+            0.19,
+            2.9
+          ],
+          "sourceMaterial": "darkwood"
+        }
+      ],
+      "rejectedCount": 0,
+      "sourceTriangles": 4798,
+      "note": "geometry-derived candidates only. Exact door, walkable stairs/foundation, role and contact need Unity visual/physics QA; no entire decorative mesh, no automatic activation."
+    },
+    {
+      "id": 11,
+      "approved": false,
+      "entry": [
+        0,
+        -5.282500000000001,
+        0
+      ],
+      "entrySource": "unverified estimated approach",
+      "boxes": [
+        {
+          "role": "foundation",
+          "center": [
+            0.0,
+            0.0,
+            0.16
+          ],
+          "size": [
+            11.9,
+            8.1,
+            0.32
+          ],
+          "sourceMaterial": "stone"
+        },
+        {
+          "role": "wall segment",
+          "center": [
+            0.0,
+            3.18,
+            2.09
+          ],
+          "size": [
+            10.4,
+            0.24,
+            3.3
+          ],
+          "sourceMaterial": "plaster"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -5.2,
+            3.3,
+            2.09
+          ],
+          "size": [
+            0.22,
+            0.22,
+            3.3
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -1.733333,
+            3.3,
+            2.09
+          ],
+          "size": [
+            0.22,
+            0.22,
+            3.3
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            1.733333,
+            3.3,
+            2.09
+          ],
+          "size": [
+            0.22,
+            0.22,
+            3.3
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            5.2,
+            3.3,
+            2.09
+          ],
+          "size": [
+            0.22,
+            0.22,
+            3.3
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -5.2,
+            -3.3,
+            0.87
+          ],
+          "size": [
+            0.13,
+            0.13,
+            0.86
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -5.2,
+            -2.357143,
+            0.87
+          ],
+          "size": [
+            0.13,
+            0.13,
+            0.86
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -5.2,
+            -1.414286,
+            0.87
+          ],
+          "size": [
+            0.13,
+            0.13,
+            0.86
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -5.2,
+            -0.471428,
+            0.87
+          ],
+          "size": [
+            0.13,
+            0.13,
+            0.86
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -5.2,
+            0.471429,
+            0.87
+          ],
+          "size": [
+            0.13,
+            0.13,
+            0.86
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -5.2,
+            1.414286,
+            0.87
+          ],
+          "size": [
+            0.13,
+            0.13,
+            0.86
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -5.2,
+            2.357143,
+            0.87
+          ],
+          "size": [
+            0.13,
+            0.13,
+            0.86
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -5.2,
+            3.3,
+            0.87
+          ],
+          "size": [
+            0.13,
+            0.13,
+            0.86
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            5.2,
+            -3.3,
+            0.87
+          ],
+          "size": [
+            0.13,
+            0.13,
+            0.86
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            5.2,
+            -2.357143,
+            0.87
+          ],
+          "size": [
+            0.13,
+            0.13,
+            0.86
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            5.2,
+            -1.414286,
+            0.87
+          ],
+          "size": [
+            0.13,
+            0.13,
+            0.86
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            5.2,
+            -0.471428,
+            0.87
+          ],
+          "size": [
+            0.13,
+            0.13,
+            0.86
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            5.2,
+            0.471429,
+            0.87
+          ],
+          "size": [
+            0.13,
+            0.13,
+            0.86
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            5.2,
+            1.414286,
+            0.87
+          ],
+          "size": [
+            0.13,
+            0.13,
+            0.86
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            5.2,
+            2.357143,
+            0.87
+          ],
+          "size": [
+            0.13,
+            0.13,
+            0.86
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            5.2,
+            3.3,
+            0.87
+          ],
+          "size": [
+            0.13,
+            0.13,
+            0.86
+          ],
+          "sourceMaterial": "darkwood"
+        }
+      ],
+      "rejectedCount": 0,
+      "sourceTriangles": 3914,
+      "note": "geometry-derived candidates only. Exact door, walkable stairs/foundation, role and contact need Unity visual/physics QA; no entire decorative mesh, no automatic activation."
+    },
+    {
+      "id": 12,
+      "approved": false,
+      "entry": [
+        0,
+        -5.3825,
+        0
+      ],
+      "entrySource": "unverified estimated approach",
+      "boxes": [
+        {
+          "role": "foundation",
+          "center": [
+            0.0,
+            0.0,
+            0.16
+          ],
+          "size": [
+            9.15,
+            8.3,
+            0.32
+          ],
+          "sourceMaterial": "stone"
+        },
+        {
+          "role": "foundation",
+          "center": [
+            4.71,
+            -0.1,
+            0.16
+          ],
+          "size": [
+            1.72,
+            7.02,
+            0.32
+          ],
+          "sourceMaterial": "stone"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -3.9,
+            -3.45,
+            2.19
+          ],
+          "size": [
+            0.2,
+            0.2,
+            3.5
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -3.9,
+            3.45,
+            2.19
+          ],
+          "size": [
+            0.2,
+            0.2,
+            3.5
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            3.9,
+            -3.45,
+            2.19
+          ],
+          "size": [
+            0.2,
+            0.2,
+            3.5
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            3.9,
+            3.45,
+            2.19
+          ],
+          "size": [
+            0.2,
+            0.2,
+            3.5
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            5.51,
+            -3.45,
+            1.62
+          ],
+          "size": [
+            0.17,
+            0.17,
+            2.36
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            5.51,
+            -1.15,
+            1.62
+          ],
+          "size": [
+            0.17,
+            0.17,
+            2.36
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            5.51,
+            1.15,
+            1.62
+          ],
+          "size": [
+            0.17,
+            0.17,
+            2.36
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            5.51,
+            3.45,
+            1.62
+          ],
+          "size": [
+            0.17,
+            0.17,
+            2.36
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -1.0,
+            -3.485,
+            1.815
+          ],
+          "size": [
+            0.1,
+            0.13,
+            2.75
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            1.0,
+            -3.485,
+            1.815
+          ],
+          "size": [
+            0.1,
+            0.13,
+            2.75
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -3.46,
+            -3.5,
+            2.05
+          ],
+          "size": [
+            0.1,
+            0.13,
+            2.1
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -1.76,
+            -3.5,
+            2.05
+          ],
+          "size": [
+            0.1,
+            0.13,
+            2.1
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            1.76,
+            -3.5,
+            2.05
+          ],
+          "size": [
+            0.1,
+            0.13,
+            2.1
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            3.46,
+            -3.5,
+            2.05
+          ],
+          "size": [
+            0.1,
+            0.13,
+            2.1
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            5.515,
+            -3.385,
+            1.62
+          ],
+          "size": [
+            0.13,
+            0.1,
+            1.88
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            5.515,
+            -1.215,
+            1.62
+          ],
+          "size": [
+            0.13,
+            0.1,
+            1.88
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            5.515,
+            -1.085,
+            1.62
+          ],
+          "size": [
+            0.13,
+            0.1,
+            1.88
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            5.515,
+            1.085,
+            1.62
+          ],
+          "size": [
+            0.13,
+            0.1,
+            1.88
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            5.515,
+            1.215,
+            1.62
+          ],
+          "size": [
+            0.13,
+            0.1,
+            1.88
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            5.515,
+            3.385,
+            1.62
+          ],
+          "size": [
+            0.13,
+            0.1,
+            1.88
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -3.042,
+            3.475,
+            1.93
+          ],
+          "size": [
+            0.1,
+            0.13,
+            1.18
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -1.014,
+            3.475,
+            1.93
+          ],
+          "size": [
+            0.1,
+            0.13,
+            1.18
+          ],
+          "sourceMaterial": "darkwood"
+        }
+      ],
+      "rejectedCount": 0,
+      "sourceTriangles": 6888,
+      "note": "geometry-derived candidates only. Exact door, walkable stairs/foundation, role and contact need Unity visual/physics QA; no entire decorative mesh, no automatic activation."
+    },
+    {
+      "id": 13,
+      "approved": false,
+      "entry": [
+        0,
+        -5.590000000000001,
+        0
+      ],
+      "entrySource": "unverified estimated approach",
+      "boxes": [
+        {
+          "role": "foundation",
+          "center": [
+            0.0,
+            0.0,
+            0.16
+          ],
+          "size": [
+            10.0,
+            8.0,
+            0.32
+          ],
+          "sourceMaterial": "stone"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -4.35,
+            -3.3,
+            1.89
+          ],
+          "size": [
+            0.2,
+            0.2,
+            2.9
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -4.35,
+            3.3,
+            1.89
+          ],
+          "size": [
+            0.2,
+            0.2,
+            2.9
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            4.35,
+            -3.3,
+            1.89
+          ],
+          "size": [
+            0.2,
+            0.2,
+            2.9
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            4.35,
+            3.3,
+            1.89
+          ],
+          "size": [
+            0.2,
+            0.2,
+            2.9
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -1.38,
+            -4.27,
+            1.715
+          ],
+          "size": [
+            0.18,
+            0.18,
+            2.55
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            1.38,
+            -4.27,
+            1.715
+          ],
+          "size": [
+            0.18,
+            0.18,
+            2.55
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -0.87,
+            -3.345,
+            1.54
+          ],
+          "size": [
+            0.1,
+            0.13,
+            2.2
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            0.87,
+            -3.345,
+            1.54
+          ],
+          "size": [
+            0.1,
+            0.13,
+            2.2
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -3.905,
+            -3.445,
+            1.99
+          ],
+          "size": [
+            0.1,
+            0.13,
+            1.66
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -1.835,
+            -3.445,
+            1.99
+          ],
+          "size": [
+            0.1,
+            0.13,
+            1.66
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            1.835,
+            -3.445,
+            1.99
+          ],
+          "size": [
+            0.1,
+            0.13,
+            1.66
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            3.905,
+            -3.445,
+            1.99
+          ],
+          "size": [
+            0.1,
+            0.13,
+            1.66
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -3.393,
+            3.325,
+            1.93
+          ],
+          "size": [
+            0.1,
+            0.13,
+            1.18
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -1.131,
+            3.325,
+            1.93
+          ],
+          "size": [
+            0.1,
+            0.13,
+            1.18
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            1.131,
+            3.325,
+            1.93
+          ],
+          "size": [
+            0.1,
+            0.13,
+            1.18
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            3.393,
+            3.325,
+            1.93
+          ],
+          "size": [
+            0.1,
+            0.13,
+            1.18
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -4.385,
+            -2.31,
+            1.895
+          ],
+          "size": [
+            0.13,
+            0.1,
+            1.15
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -4.385,
+            -0.33,
+            1.895
+          ],
+          "size": [
+            0.13,
+            0.1,
+            1.15
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -4.385,
+            0.33,
+            1.895
+          ],
+          "size": [
+            0.13,
+            0.1,
+            1.15
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -4.385,
+            2.31,
+            1.895
+          ],
+          "size": [
+            0.13,
+            0.1,
+            1.15
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            4.385,
+            -2.31,
+            1.895
+          ],
+          "size": [
+            0.13,
+            0.1,
+            1.15
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            4.385,
+            -0.33,
+            1.895
+          ],
+          "size": [
+            0.13,
+            0.1,
+            1.15
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            4.385,
+            0.33,
+            1.895
+          ],
+          "size": [
+            0.13,
+            0.1,
+            1.15
+          ],
+          "sourceMaterial": "darkwood"
+        }
+      ],
+      "rejectedCount": 0,
+      "sourceTriangles": 9560,
+      "note": "geometry-derived candidates only. Exact door, walkable stairs/foundation, role and contact need Unity visual/physics QA; no entire decorative mesh, no automatic activation."
+    },
+    {
+      "id": 15,
+      "approved": false,
+      "entry": [
+        0,
+        -4.3825,
+        0
+      ],
+      "entrySource": "unverified estimated approach",
+      "boxes": [
+        {
+          "role": "foundation",
+          "center": [
+            0.0,
+            0.0,
+            0.16
+          ],
+          "size": [
+            7.35,
+            6.3,
+            0.32
+          ],
+          "sourceMaterial": "stone"
+        },
+        {
+          "role": "wall segment",
+          "center": [
+            1.86,
+            1.53,
+            1.34
+          ],
+          "size": [
+            1.57,
+            0.25,
+            1.8
+          ],
+          "sourceMaterial": "stone"
+        },
+        {
+          "role": "wall segment",
+          "center": [
+            1.11,
+            0.97,
+            1.24
+          ],
+          "size": [
+            0.28,
+            1.3,
+            1.6
+          ],
+          "sourceMaterial": "stone"
+        },
+        {
+          "role": "wall segment",
+          "center": [
+            2.61,
+            0.97,
+            1.24
+          ],
+          "size": [
+            0.28,
+            1.3,
+            1.6
+          ],
+          "sourceMaterial": "stone"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -3.0,
+            -2.45,
+            1.865
+          ],
+          "size": [
+            0.2,
+            0.2,
+            2.85
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -3.0,
+            2.45,
+            1.865
+          ],
+          "size": [
+            0.2,
+            0.2,
+            2.85
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            3.0,
+            -2.45,
+            1.865
+          ],
+          "size": [
+            0.2,
+            0.2,
+            2.85
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            3.0,
+            2.45,
+            1.865
+          ],
+          "size": [
+            0.2,
+            0.2,
+            2.85
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -3.0,
+            -2.45,
+            1.865
+          ],
+          "size": [
+            0.19,
+            0.19,
+            2.85
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -1.14,
+            -2.45,
+            1.865
+          ],
+          "size": [
+            0.19,
+            0.19,
+            2.85
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            1.14,
+            -2.45,
+            1.865
+          ],
+          "size": [
+            0.19,
+            0.19,
+            2.85
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            3.0,
+            -2.45,
+            1.865
+          ],
+          "size": [
+            0.19,
+            0.19,
+            2.85
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -2.34,
+            2.475,
+            1.93
+          ],
+          "size": [
+            0.1,
+            0.13,
+            1.18
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -0.78,
+            2.475,
+            1.93
+          ],
+          "size": [
+            0.1,
+            0.13,
+            1.18
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            0.78,
+            2.475,
+            1.93
+          ],
+          "size": [
+            0.1,
+            0.13,
+            1.18
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            2.34,
+            2.475,
+            1.93
+          ],
+          "size": [
+            0.1,
+            0.13,
+            1.18
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -3.035,
+            -1.715,
+            1.895
+          ],
+          "size": [
+            0.13,
+            0.1,
+            1.15
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -3.035,
+            -0.245,
+            1.895
+          ],
+          "size": [
+            0.13,
+            0.1,
+            1.15
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -3.035,
+            0.245,
+            1.895
+          ],
+          "size": [
+            0.13,
+            0.1,
+            1.15
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -3.035,
+            1.715,
+            1.895
+          ],
+          "size": [
+            0.13,
+            0.1,
+            1.15
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            3.035,
+            -1.715,
+            1.895
+          ],
+          "size": [
+            0.13,
+            0.1,
+            1.15
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            3.035,
+            -0.245,
+            1.895
+          ],
+          "size": [
+            0.13,
+            0.1,
+            1.15
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            3.035,
+            0.245,
+            1.895
+          ],
+          "size": [
+            0.13,
+            0.1,
+            1.15
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            3.035,
+            1.715,
+            1.895
+          ],
+          "size": [
+            0.13,
+            0.1,
+            1.15
+          ],
+          "sourceMaterial": "darkwood"
+        }
+      ],
+      "rejectedCount": 0,
+      "sourceTriangles": 5714,
+      "note": "geometry-derived candidates only. Exact door, walkable stairs/foundation, role and contact need Unity visual/physics QA; no entire decorative mesh, no automatic activation."
+    },
+    {
+      "id": 16,
+      "approved": false,
+      "entry": [
+        0,
+        -4.3325000000000005,
+        0
+      ],
+      "entrySource": "unverified estimated approach",
+      "boxes": [
+        {
+          "role": "foundation",
+          "center": [
+            0.0,
+            0.0,
+            0.16
+          ],
+          "size": [
+            7.95,
+            6.2,
+            0.32
+          ],
+          "sourceMaterial": "stone"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -3.3,
+            -2.4,
+            1.915
+          ],
+          "size": [
+            0.2,
+            0.2,
+            2.95
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -3.3,
+            2.4,
+            1.915
+          ],
+          "size": [
+            0.2,
+            0.2,
+            2.95
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            3.3,
+            -2.4,
+            1.915
+          ],
+          "size": [
+            0.2,
+            0.2,
+            2.95
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            3.3,
+            2.4,
+            1.915
+          ],
+          "size": [
+            0.2,
+            0.2,
+            2.95
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -3.3,
+            -2.4,
+            1.915
+          ],
+          "size": [
+            0.19,
+            0.19,
+            2.95
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -1.254,
+            -2.4,
+            1.915
+          ],
+          "size": [
+            0.19,
+            0.19,
+            2.95
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            1.254,
+            -2.4,
+            1.915
+          ],
+          "size": [
+            0.19,
+            0.19,
+            2.95
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            3.3,
+            -2.4,
+            1.915
+          ],
+          "size": [
+            0.19,
+            0.19,
+            2.95
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            2.838,
+            -2.795703,
+            1.69
+          ],
+          "size": [
+            0.085595,
+            0.081406,
+            2.5
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -2.574,
+            2.425,
+            1.93
+          ],
+          "size": [
+            0.1,
+            0.13,
+            1.18
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -0.858,
+            2.425,
+            1.93
+          ],
+          "size": [
+            0.1,
+            0.13,
+            1.18
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            0.858,
+            2.425,
+            1.93
+          ],
+          "size": [
+            0.1,
+            0.13,
+            1.18
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            2.574,
+            2.425,
+            1.93
+          ],
+          "size": [
+            0.1,
+            0.13,
+            1.18
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -3.335,
+            -1.68,
+            1.895
+          ],
+          "size": [
+            0.13,
+            0.1,
+            1.15
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -3.335,
+            -0.24,
+            1.895
+          ],
+          "size": [
+            0.13,
+            0.1,
+            1.15
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -3.335,
+            0.24,
+            1.895
+          ],
+          "size": [
+            0.13,
+            0.1,
+            1.15
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -3.335,
+            1.68,
+            1.895
+          ],
+          "size": [
+            0.13,
+            0.1,
+            1.15
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            3.335,
+            -1.68,
+            1.895
+          ],
+          "size": [
+            0.13,
+            0.1,
+            1.15
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            3.335,
+            -0.24,
+            1.895
+          ],
+          "size": [
+            0.13,
+            0.1,
+            1.15
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            3.335,
+            0.24,
+            1.895
+          ],
+          "size": [
+            0.13,
+            0.1,
+            1.15
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            3.335,
+            1.68,
+            1.895
+          ],
+          "size": [
+            0.13,
+            0.1,
+            1.15
+          ],
+          "sourceMaterial": "darkwood"
+        }
+      ],
+      "rejectedCount": 0,
+      "sourceTriangles": 5892,
+      "note": "geometry-derived candidates only. Exact door, walkable stairs/foundation, role and contact need Unity visual/physics QA; no entire decorative mesh, no automatic activation."
+    },
+    {
+      "id": 17,
+      "approved": false,
+      "entry": [
+        0,
+        -4.2825,
+        0
+      ],
+      "entrySource": "unverified estimated approach",
+      "boxes": [
+        {
+          "role": "foundation",
+          "center": [
+            0.0,
+            0.0,
+            0.16
+          ],
+          "size": [
+            7.95,
+            6.1,
+            0.32
+          ],
+          "sourceMaterial": "stone"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -3.3,
+            -2.35,
+            1.88
+          ],
+          "size": [
+            0.2,
+            0.2,
+            2.88
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -3.3,
+            2.35,
+            1.88
+          ],
+          "size": [
+            0.2,
+            0.2,
+            2.88
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            3.3,
+            -2.35,
+            1.88
+          ],
+          "size": [
+            0.2,
+            0.2,
+            2.88
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            3.3,
+            2.35,
+            1.88
+          ],
+          "size": [
+            0.2,
+            0.2,
+            2.88
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -3.3,
+            -2.35,
+            1.88
+          ],
+          "size": [
+            0.19,
+            0.19,
+            2.88
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -1.254,
+            -2.35,
+            1.88
+          ],
+          "size": [
+            0.19,
+            0.19,
+            2.88
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            1.254,
+            -2.35,
+            1.88
+          ],
+          "size": [
+            0.19,
+            0.19,
+            2.88
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            3.3,
+            -2.35,
+            1.88
+          ],
+          "size": [
+            0.19,
+            0.19,
+            2.88
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -2.574,
+            2.375,
+            1.93
+          ],
+          "size": [
+            0.1,
+            0.13,
+            1.18
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -0.858,
+            2.375,
+            1.93
+          ],
+          "size": [
+            0.1,
+            0.13,
+            1.18
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            0.858,
+            2.375,
+            1.93
+          ],
+          "size": [
+            0.1,
+            0.13,
+            1.18
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            2.574,
+            2.375,
+            1.93
+          ],
+          "size": [
+            0.1,
+            0.13,
+            1.18
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -3.335,
+            -1.645,
+            1.895
+          ],
+          "size": [
+            0.13,
+            0.1,
+            1.15
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -3.335,
+            -0.235,
+            1.895
+          ],
+          "size": [
+            0.13,
+            0.1,
+            1.15
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -3.335,
+            0.235,
+            1.895
+          ],
+          "size": [
+            0.13,
+            0.1,
+            1.15
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -3.335,
+            1.645,
+            1.895
+          ],
+          "size": [
+            0.13,
+            0.1,
+            1.15
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            3.335,
+            -1.645,
+            1.895
+          ],
+          "size": [
+            0.13,
+            0.1,
+            1.15
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            3.335,
+            -0.235,
+            1.895
+          ],
+          "size": [
+            0.13,
+            0.1,
+            1.15
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            3.335,
+            0.235,
+            1.895
+          ],
+          "size": [
+            0.13,
+            0.1,
+            1.15
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            3.335,
+            1.645,
+            1.895
+          ],
+          "size": [
+            0.13,
+            0.1,
+            1.15
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            2.376,
+            -1.516371,
+            1.54
+          ],
+          "size": [
+            0.07228,
+            0.068743,
+            1.98
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -2.97,
+            -2.75,
+            1.46
+          ],
+          "size": [
+            0.060622,
+            0.07,
+            2.04
+          ],
+          "sourceMaterial": "wood"
+        }
+      ],
+      "rejectedCount": 0,
+      "sourceTriangles": 5546,
+      "note": "geometry-derived candidates only. Exact door, walkable stairs/foundation, role and contact need Unity visual/physics QA; no entire decorative mesh, no automatic activation."
+    },
+    {
+      "id": 18,
+      "approved": false,
+      "entry": [
+        0,
+        -4.3325000000000005,
+        0
+      ],
+      "entrySource": "unverified estimated approach",
+      "boxes": [
+        {
+          "role": "foundation",
+          "center": [
+            0.0,
+            0.0,
+            0.16
+          ],
+          "size": [
+            7.45,
+            6.2,
+            0.32
+          ],
+          "sourceMaterial": "stone"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -3.05,
+            -2.4,
+            1.9
+          ],
+          "size": [
+            0.2,
+            0.2,
+            2.92
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -3.05,
+            2.4,
+            1.9
+          ],
+          "size": [
+            0.2,
+            0.2,
+            2.92
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            3.05,
+            -2.4,
+            1.9
+          ],
+          "size": [
+            0.2,
+            0.2,
+            2.92
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            3.05,
+            2.4,
+            1.9
+          ],
+          "size": [
+            0.2,
+            0.2,
+            2.92
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -3.05,
+            -2.4,
+            1.9
+          ],
+          "size": [
+            0.19,
+            0.19,
+            2.92
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -1.159,
+            -2.4,
+            1.9
+          ],
+          "size": [
+            0.19,
+            0.19,
+            2.92
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            1.159,
+            -2.4,
+            1.9
+          ],
+          "size": [
+            0.19,
+            0.19,
+            2.92
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            3.05,
+            -2.4,
+            1.9
+          ],
+          "size": [
+            0.19,
+            0.19,
+            2.92
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -2.379,
+            2.425,
+            1.93
+          ],
+          "size": [
+            0.1,
+            0.13,
+            1.18
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -0.793,
+            2.425,
+            1.93
+          ],
+          "size": [
+            0.1,
+            0.13,
+            1.18
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            0.793,
+            2.425,
+            1.93
+          ],
+          "size": [
+            0.1,
+            0.13,
+            1.18
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            2.379,
+            2.425,
+            1.93
+          ],
+          "size": [
+            0.1,
+            0.13,
+            1.18
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -3.085,
+            -1.68,
+            1.895
+          ],
+          "size": [
+            0.13,
+            0.1,
+            1.15
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -3.085,
+            -0.24,
+            1.895
+          ],
+          "size": [
+            0.13,
+            0.1,
+            1.15
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -3.085,
+            0.24,
+            1.895
+          ],
+          "size": [
+            0.13,
+            0.1,
+            1.15
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -3.085,
+            1.68,
+            1.895
+          ],
+          "size": [
+            0.13,
+            0.1,
+            1.15
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            3.085,
+            -1.68,
+            1.895
+          ],
+          "size": [
+            0.13,
+            0.1,
+            1.15
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            3.085,
+            -0.24,
+            1.895
+          ],
+          "size": [
+            0.13,
+            0.1,
+            1.15
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            3.085,
+            0.24,
+            1.895
+          ],
+          "size": [
+            0.13,
+            0.1,
+            1.15
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            3.085,
+            1.68,
+            1.895
+          ],
+          "size": [
+            0.13,
+            0.1,
+            1.15
+          ],
+          "sourceMaterial": "darkwood"
+        }
+      ],
+      "rejectedCount": 0,
+      "sourceTriangles": 5748,
+      "note": "geometry-derived candidates only. Exact door, walkable stairs/foundation, role and contact need Unity visual/physics QA; no entire decorative mesh, no automatic activation."
+    },
+    {
+      "id": 20,
+      "approved": false,
+      "entry": [
+        0,
+        -4.4825,
+        0
+      ],
+      "entrySource": "unverified estimated approach",
+      "boxes": [
+        {
+          "role": "foundation",
+          "center": [
+            0.0,
+            0.0,
+            0.16
+          ],
+          "size": [
+            8.25,
+            6.5,
+            0.32
+          ],
+          "sourceMaterial": "stone"
+        },
+        {
+          "role": "foundation",
+          "center": [
+            4.08,
+            0.5,
+            0.14
+          ],
+          "size": [
+            1.28,
+            3.85,
+            0.28
+          ],
+          "sourceMaterial": "stone"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            2.07,
+            1.545,
+            1.45
+          ],
+          "size": [
+            0.636994,
+            0.494177,
+            1.757
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            2.25,
+            1.545,
+            1.45
+          ],
+          "size": [
+            0.636994,
+            0.494177,
+            1.757
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            2.43,
+            1.545,
+            1.45
+          ],
+          "size": [
+            0.636994,
+            0.494177,
+            1.757
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            2.61,
+            1.545,
+            1.45
+          ],
+          "size": [
+            0.636994,
+            0.494177,
+            1.757
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -3.45,
+            -2.55,
+            1.89
+          ],
+          "size": [
+            0.2,
+            0.2,
+            2.9
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -3.45,
+            2.55,
+            1.89
+          ],
+          "size": [
+            0.2,
+            0.2,
+            2.9
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            3.45,
+            -2.55,
+            1.89
+          ],
+          "size": [
+            0.2,
+            0.2,
+            2.9
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            3.45,
+            2.55,
+            1.89
+          ],
+          "size": [
+            0.2,
+            0.2,
+            2.9
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -3.45,
+            -2.55,
+            1.89
+          ],
+          "size": [
+            0.19,
+            0.19,
+            2.9
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -1.311,
+            -2.55,
+            1.89
+          ],
+          "size": [
+            0.19,
+            0.19,
+            2.9
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            1.311,
+            -2.55,
+            1.89
+          ],
+          "size": [
+            0.19,
+            0.19,
+            2.9
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            3.45,
+            -2.55,
+            1.89
+          ],
+          "size": [
+            0.19,
+            0.19,
+            2.9
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            4.59,
+            -1.24,
+            1.365
+          ],
+          "size": [
+            0.14,
+            0.14,
+            2.17
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            4.59,
+            2.22,
+            1.365
+          ],
+          "size": [
+            0.14,
+            0.14,
+            2.17
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -3.1,
+            1.85,
+            1.29
+          ],
+          "size": [
+            0.13,
+            0.13,
+            1.7
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -2.214286,
+            1.85,
+            1.29
+          ],
+          "size": [
+            0.13,
+            0.13,
+            1.7
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -1.328571,
+            1.85,
+            1.29
+          ],
+          "size": [
+            0.13,
+            0.13,
+            1.7
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -0.442857,
+            1.85,
+            1.29
+          ],
+          "size": [
+            0.13,
+            0.13,
+            1.7
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            0.442857,
+            1.85,
+            1.29
+          ],
+          "size": [
+            0.13,
+            0.13,
+            1.7
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            1.328571,
+            1.85,
+            1.29
+          ],
+          "size": [
+            0.13,
+            0.13,
+            1.7
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            2.214286,
+            1.85,
+            1.29
+          ],
+          "size": [
+            0.13,
+            0.13,
+            1.7
+          ],
+          "sourceMaterial": "darkwood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            3.1,
+            1.85,
+            1.29
+          ],
+          "size": [
+            0.13,
+            0.13,
+            1.7
+          ],
+          "sourceMaterial": "darkwood"
+        }
+      ],
+      "rejectedCount": 0,
+      "sourceTriangles": 4492,
+      "note": "geometry-derived candidates only. Exact door, walkable stairs/foundation, role and contact need Unity visual/physics QA; no entire decorative mesh, no automatic activation."
+    },
+    {
+      "id": 41,
+      "approved": false,
+      "entry": [
+        0,
+        -5.7250000000000005,
+        0
+      ],
+      "entrySource": "unverified estimated approach",
+      "boxes": [
+        {
+          "role": "foundation",
+          "center": [
+            -1.85,
+            -4.22,
+            0.055
+          ],
+          "size": [
+            2.45,
+            0.64,
+            0.11
+          ],
+          "sourceMaterial": "stone"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -3.932591,
+            2.63369,
+            1.029844
+          ],
+          "size": [
+            0.496765,
+            0.30898,
+            2.103246
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -2.75,
+            -1.72,
+            2.0
+          ],
+          "size": [
+            0.25,
+            0.25,
+            2.84
+          ],
+          "sourceMaterial": "red"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -2.75,
+            1.86,
+            2.0
+          ],
+          "size": [
+            0.25,
+            0.25,
+            2.84
+          ],
+          "sourceMaterial": "red"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            2.75,
+            -1.72,
+            2.0
+          ],
+          "size": [
+            0.25,
+            0.25,
+            2.84
+          ],
+          "sourceMaterial": "red"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            2.75,
+            1.86,
+            2.0
+          ],
+          "size": [
+            0.25,
+            0.25,
+            2.84
+          ],
+          "sourceMaterial": "red"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            3.26,
+            -1.15,
+            1.75
+          ],
+          "size": [
+            0.22,
+            0.22,
+            2.25
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -3.6,
+            -2.05,
+            -0.56
+          ],
+          "size": [
+            0.23,
+            0.23,
+            1.65
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -3.6,
+            2.55,
+            -0.56
+          ],
+          "size": [
+            0.23,
+            0.23,
+            1.65
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            0.4,
+            -3.065,
+            -0.56
+          ],
+          "size": [
+            0.23,
+            0.23,
+            1.65
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            3.4,
+            -4.515,
+            -0.56
+          ],
+          "size": [
+            0.23,
+            0.23,
+            1.65
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            3.4,
+            -3.065,
+            -0.56
+          ],
+          "size": [
+            0.23,
+            0.23,
+            1.65
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            3.6,
+            -2.05,
+            -0.56
+          ],
+          "size": [
+            0.23,
+            0.23,
+            1.65
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            3.6,
+            2.55,
+            -0.56
+          ],
+          "size": [
+            0.23,
+            0.23,
+            1.65
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -3.93,
+            -2.36,
+            1.08
+          ],
+          "size": [
+            0.16,
+            0.16,
+            0.9
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -3.93,
+            -1.306,
+            1.08
+          ],
+          "size": [
+            0.16,
+            0.16,
+            0.9
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -3.93,
+            -0.252,
+            1.08
+          ],
+          "size": [
+            0.16,
+            0.16,
+            0.9
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -3.93,
+            0.802,
+            1.08
+          ],
+          "size": [
+            0.16,
+            0.16,
+            0.9
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -3.93,
+            1.856,
+            1.08
+          ],
+          "size": [
+            0.16,
+            0.16,
+            0.9
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -3.93,
+            2.91,
+            1.08
+          ],
+          "size": [
+            0.16,
+            0.16,
+            0.9
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -3.08,
+            -2.36,
+            1.08
+          ],
+          "size": [
+            0.16,
+            0.16,
+            0.9
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -2.9475,
+            2.91,
+            1.08
+          ],
+          "size": [
+            0.16,
+            0.16,
+            0.9
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -1.965,
+            2.91,
+            1.08
+          ],
+          "size": [
+            0.16,
+            0.16,
+            0.9
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -0.9825,
+            2.91,
+            1.08
+          ],
+          "size": [
+            0.16,
+            0.16,
+            0.9
+          ],
+          "sourceMaterial": "wood"
+        }
+      ],
+      "rejectedCount": 1,
+      "sourceTriangles": 6780,
+      "note": "geometry-derived candidates only. Exact door, walkable stairs/foundation, role and contact need Unity visual/physics QA; no entire decorative mesh, no automatic activation."
+    },
+    {
+      "id": 42,
+      "approved": false,
+      "entry": [
+        0,
+        -5.1930000000000005,
+        0
+      ],
+      "entrySource": "unverified estimated approach",
+      "boxes": [
+        {
+          "role": "foundation",
+          "center": [
+            0.0,
+            -4.19,
+            0.055
+          ],
+          "size": [
+            1.8,
+            0.73,
+            0.11
+          ],
+          "sourceMaterial": "stone"
+        },
+        {
+          "role": "foundation",
+          "center": [
+            -3.35,
+            -2.35,
+            0.17
+          ],
+          "size": [
+            0.65,
+            0.65,
+            0.34
+          ],
+          "sourceMaterial": "stone"
+        },
+        {
+          "role": "foundation",
+          "center": [
+            3.35,
+            -2.35,
+            0.17
+          ],
+          "size": [
+            0.65,
+            0.65,
+            0.34
+          ],
+          "sourceMaterial": "stone"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -3.83686,
+            1.322621,
+            1.097375
+          ],
+          "size": [
+            0.52934,
+            0.329241,
+            2.241164
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -2.67,
+            -2.584,
+            1.68
+          ],
+          "size": [
+            0.15,
+            0.16,
+            2.32
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            2.67,
+            -2.584,
+            1.68
+          ],
+          "size": [
+            0.15,
+            0.16,
+            2.32
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -2.85,
+            -2.75,
+            0.97
+          ],
+          "size": [
+            0.16,
+            0.16,
+            0.9
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -1.985,
+            -2.75,
+            0.97
+          ],
+          "size": [
+            0.16,
+            0.16,
+            0.9
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -1.12,
+            -2.75,
+            0.97
+          ],
+          "size": [
+            0.16,
+            0.16,
+            0.9
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            1.12,
+            -2.75,
+            0.97
+          ],
+          "size": [
+            0.16,
+            0.16,
+            0.9
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            1.985,
+            -2.75,
+            0.97
+          ],
+          "size": [
+            0.16,
+            0.16,
+            0.9
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            2.85,
+            -2.75,
+            0.97
+          ],
+          "size": [
+            0.16,
+            0.16,
+            0.9
+          ],
+          "sourceMaterial": "wood"
+        }
+      ],
+      "rejectedCount": 0,
+      "sourceTriangles": 7980,
+      "note": "geometry-derived candidates only. Exact door, walkable stairs/foundation, role and contact need Unity visual/physics QA; no entire decorative mesh, no automatic activation."
+    },
+    {
+      "id": 43,
+      "approved": false,
+      "entry": [
+        0,
+        -4.188,
+        0
+      ],
+      "entrySource": "unverified estimated approach",
+      "boxes": [
+        {
+          "role": "foundation",
+          "center": [
+            0.0,
+            -3.05,
+            0.055
+          ],
+          "size": [
+            2.7,
+            1.0,
+            0.11
+          ],
+          "sourceMaterial": "stone"
+        },
+        {
+          "role": "foundation",
+          "center": [
+            -2.28,
+            0.0,
+            0.45
+          ],
+          "size": [
+            0.61,
+            0.61,
+            0.41
+          ],
+          "sourceMaterial": "stone"
+        },
+        {
+          "role": "foundation",
+          "center": [
+            2.28,
+            0.0,
+            0.45
+          ],
+          "size": [
+            0.61,
+            0.61,
+            0.41
+          ],
+          "sourceMaterial": "stone"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -2.28,
+            0.0,
+            1.8
+          ],
+          "size": [
+            0.42,
+            0.42,
+            3.0
+          ],
+          "sourceMaterial": "red"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            2.28,
+            0.0,
+            1.8
+          ],
+          "size": [
+            0.42,
+            0.42,
+            3.0
+          ],
+          "sourceMaterial": "red"
+        }
+      ],
+      "rejectedCount": 0,
+      "sourceTriangles": 6840,
+      "note": "geometry-derived candidates only. Exact door, walkable stairs/foundation, role and contact need Unity visual/physics QA; no entire decorative mesh, no automatic activation."
+    },
+    {
+      "id": 44,
+      "approved": false,
+      "entry": [
+        0,
+        -5.023000000000001,
+        0
+      ],
+      "entrySource": "unverified estimated approach",
+      "boxes": [
+        {
+          "role": "foundation",
+          "center": [
+            -0.7,
+            -3.835,
+            0.055
+          ],
+          "size": [
+            1.8,
+            1.1,
+            0.11
+          ],
+          "sourceMaterial": "stone"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -3.964771,
+            2.055963,
+            0.886341
+          ],
+          "size": [
+            0.427543,
+            0.265926,
+            1.810171
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -3.42,
+            -2.505,
+            1.74
+          ],
+          "size": [
+            0.16,
+            0.16,
+            2.4
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            1.32,
+            -2.505,
+            1.74
+          ],
+          "size": [
+            0.16,
+            0.16,
+            2.4
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -3.7,
+            0.24,
+            1.855
+          ],
+          "size": [
+            0.15,
+            0.1,
+            2.63
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -3.7,
+            1.89,
+            1.855
+          ],
+          "size": [
+            0.15,
+            0.1,
+            2.63
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            1.6,
+            0.24,
+            1.855
+          ],
+          "size": [
+            0.15,
+            0.1,
+            2.63
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            1.6,
+            1.89,
+            1.855
+          ],
+          "size": [
+            0.15,
+            0.1,
+            2.63
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            1.25,
+            -2.82,
+            0.97
+          ],
+          "size": [
+            0.16,
+            0.16,
+            0.9
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            2.1575,
+            -2.82,
+            0.97
+          ],
+          "size": [
+            0.16,
+            0.16,
+            0.9
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            3.065,
+            -2.82,
+            0.97
+          ],
+          "size": [
+            0.16,
+            0.16,
+            0.9
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            3.9725,
+            -2.82,
+            0.97
+          ],
+          "size": [
+            0.16,
+            0.16,
+            0.9
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            4.88,
+            -2.82,
+            0.97
+          ],
+          "size": [
+            0.16,
+            0.16,
+            0.9
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            1.355,
+            -1.325,
+            1.95
+          ],
+          "size": [
+            0.065,
+            0.048,
+            2.34
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            1.355,
+            -0.675,
+            1.95
+          ],
+          "size": [
+            0.065,
+            0.048,
+            2.34
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            1.355,
+            -0.025,
+            1.95
+          ],
+          "size": [
+            0.065,
+            0.048,
+            2.34
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            1.355,
+            0.625,
+            1.95
+          ],
+          "size": [
+            0.065,
+            0.048,
+            2.34
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            1.355,
+            1.275,
+            1.95
+          ],
+          "size": [
+            0.065,
+            0.048,
+            2.34
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            1.355,
+            1.925,
+            1.95
+          ],
+          "size": [
+            0.065,
+            0.048,
+            2.34
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            2.025,
+            -1.975,
+            1.95
+          ],
+          "size": [
+            0.048,
+            0.065,
+            2.34
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            2.025,
+            2.575,
+            1.95
+          ],
+          "size": [
+            0.048,
+            0.065,
+            2.34
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            2.695,
+            -1.975,
+            1.95
+          ],
+          "size": [
+            0.048,
+            0.065,
+            2.34
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            2.695,
+            2.575,
+            1.95
+          ],
+          "size": [
+            0.048,
+            0.065,
+            2.34
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            3.365,
+            -1.975,
+            1.95
+          ],
+          "size": [
+            0.048,
+            0.065,
+            2.34
+          ],
+          "sourceMaterial": "wood"
+        }
+      ],
+      "rejectedCount": 0,
+      "sourceTriangles": 9688,
+      "note": "geometry-derived candidates only. Exact door, walkable stairs/foundation, role and contact need Unity visual/physics QA; no entire decorative mesh, no automatic activation."
+    },
+    {
+      "id": 45,
+      "approved": false,
+      "entry": [
+        0,
+        -4.1930000000000005,
+        0
+      ],
+      "entrySource": "unverified estimated approach",
+      "boxes": [
+        {
+          "role": "foundation",
+          "center": [
+            0.0,
+            -3.19,
+            0.055
+          ],
+          "size": [
+            1.8,
+            0.73,
+            0.11
+          ],
+          "sourceMaterial": "stone"
+        },
+        {
+          "role": "wall segment",
+          "center": [
+            -4.805,
+            0.65,
+            2.87
+          ],
+          "size": [
+            0.11,
+            2.964,
+            0.78
+          ],
+          "sourceMaterial": "plaster"
+        },
+        {
+          "role": "wall segment",
+          "center": [
+            -2.595,
+            0.65,
+            2.87
+          ],
+          "size": [
+            0.11,
+            2.964,
+            0.78
+          ],
+          "sourceMaterial": "plaster"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -4.65,
+            -0.85,
+            1.2
+          ],
+          "size": [
+            0.17,
+            0.17,
+            2.4
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -4.65,
+            2.15,
+            1.2
+          ],
+          "size": [
+            0.17,
+            0.17,
+            2.4
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -2.9,
+            -0.85,
+            1.2
+          ],
+          "size": [
+            0.17,
+            0.17,
+            2.4
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -2.9,
+            2.15,
+            1.2
+          ],
+          "size": [
+            0.17,
+            0.17,
+            2.4
+          ],
+          "sourceMaterial": "wood"
+        }
+      ],
+      "rejectedCount": 0,
+      "sourceTriangles": 5884,
+      "note": "geometry-derived candidates only. Exact door, walkable stairs/foundation, role and contact need Unity visual/physics QA; no entire decorative mesh, no automatic activation."
+    },
+    {
+      "id": 46,
+      "approved": false,
+      "entry": [
+        0,
+        -4.913,
+        0
+      ],
+      "entrySource": "unverified estimated approach",
+      "boxes": [
+        {
+          "role": "foundation",
+          "center": [
+            0.0,
+            -3.91,
+            0.055
+          ],
+          "size": [
+            1.8,
+            0.73,
+            0.11
+          ],
+          "sourceMaterial": "stone"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -2.945,
+            -2.3404,
+            1.68
+          ],
+          "size": [
+            0.15,
+            0.16,
+            2.32
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            2.945,
+            -2.3404,
+            1.68
+          ],
+          "size": [
+            0.15,
+            0.16,
+            2.32
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -0.2,
+            1.9,
+            3.525
+          ],
+          "size": [
+            0.13,
+            0.13,
+            2.05
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            2.8,
+            1.9,
+            3.525
+          ],
+          "size": [
+            0.13,
+            0.13,
+            2.05
+          ],
+          "sourceMaterial": "wood"
+        }
+      ],
+      "rejectedCount": 0,
+      "sourceTriangles": 5696,
+      "note": "geometry-derived candidates only. Exact door, walkable stairs/foundation, role and contact need Unity visual/physics QA; no entire decorative mesh, no automatic activation."
+    },
+    {
+      "id": 47,
+      "approved": false,
+      "entry": [
+        0,
+        -5.018000000000001,
+        0
+      ],
+      "entrySource": "unverified estimated approach",
+      "boxes": [
+        {
+          "role": "foundation",
+          "center": [
+            0.0,
+            -4.015,
+            0.055
+          ],
+          "size": [
+            1.8,
+            0.73,
+            0.11
+          ],
+          "sourceMaterial": "stone"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -3.310442,
+            1.283289,
+            1.055168
+          ],
+          "size": [
+            0.508981,
+            0.316578,
+            2.154965
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -2.545,
+            -2.409,
+            1.68
+          ],
+          "size": [
+            0.15,
+            0.16,
+            2.32
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            2.545,
+            -2.409,
+            1.68
+          ],
+          "size": [
+            0.15,
+            0.16,
+            2.32
+          ],
+          "sourceMaterial": "wood"
+        }
+      ],
+      "rejectedCount": 0,
+      "sourceTriangles": 6016,
+      "note": "geometry-derived candidates only. Exact door, walkable stairs/foundation, role and contact need Unity visual/physics QA; no entire decorative mesh, no automatic activation."
+    },
+    {
+      "id": 48,
+      "approved": false,
+      "entry": [
+        0,
+        -3.157915,
+        0
+      ],
+      "entrySource": "unverified estimated approach",
+      "boxes": [],
+      "rejectedCount": 0,
+      "sourceTriangles": 3656,
+      "note": "geometry-derived candidates only. Exact door, walkable stairs/foundation, role and contact need Unity visual/physics QA; no entire decorative mesh, no automatic activation."
+    },
+    {
+      "id": 49,
+      "approved": false,
+      "entry": [
+        0,
+        -5.368,
+        0
+      ],
+      "entrySource": "unverified estimated approach",
+      "boxes": [
+        {
+          "role": "foundation",
+          "center": [
+            0.0,
+            -4.365,
+            0.055
+          ],
+          "size": [
+            1.8,
+            0.73,
+            0.11
+          ],
+          "sourceMaterial": "stone"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            3.857439,
+            1.381818,
+            1.148023
+          ],
+          "size": [
+            0.553771,
+            0.344437,
+            2.344602
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -3.095,
+            -2.745,
+            1.68
+          ],
+          "size": [
+            0.15,
+            0.16,
+            2.32
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            3.095,
+            -2.745,
+            1.68
+          ],
+          "size": [
+            0.15,
+            0.16,
+            2.32
+          ],
+          "sourceMaterial": "wood"
+        }
+      ],
+      "rejectedCount": 0,
+      "sourceTriangles": 8132,
+      "note": "geometry-derived candidates only. Exact door, walkable stairs/foundation, role and contact need Unity visual/physics QA; no entire decorative mesh, no automatic activation."
+    },
+    {
+      "id": 51,
+      "approved": false,
+      "entry": [
+        0,
+        -5.043,
+        0
+      ],
+      "entrySource": "unverified estimated approach",
+      "boxes": [
+        {
+          "role": "foundation",
+          "center": [
+            0.0,
+            -4.04,
+            0.055
+          ],
+          "size": [
+            1.8,
+            0.73,
+            0.11
+          ],
+          "sourceMaterial": "stone"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -2.47,
+            -2.42,
+            1.68
+          ],
+          "size": [
+            0.15,
+            0.16,
+            2.32
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            2.47,
+            -2.42,
+            1.68
+          ],
+          "size": [
+            0.15,
+            0.16,
+            2.32
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -2.526207,
+            -2.6,
+            1.645
+          ],
+          "size": [
+            0.117586,
+            0.123637,
+            2.25
+          ],
+          "sourceMaterial": "wood"
+        }
+      ],
+      "rejectedCount": 0,
+      "sourceTriangles": 5056,
+      "note": "geometry-derived candidates only. Exact door, walkable stairs/foundation, role and contact need Unity visual/physics QA; no entire decorative mesh, no automatic activation."
+    },
+    {
+      "id": 52,
+      "approved": false,
+      "entry": [
+        0,
+        -5.093,
+        0
+      ],
+      "entrySource": "unverified estimated approach",
+      "boxes": [
+        {
+          "role": "foundation",
+          "center": [
+            0.0,
+            -4.09,
+            0.055
+          ],
+          "size": [
+            1.8,
+            0.73,
+            0.11
+          ],
+          "sourceMaterial": "stone"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -3.035518,
+            1.637968,
+            0.759721
+          ],
+          "size": [
+            0.366466,
+            0.227936,
+            1.551575
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            2.06,
+            -1.8,
+            1.4
+          ],
+          "size": [
+            0.16,
+            0.16,
+            2.75
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            2.06,
+            2.1,
+            1.4
+          ],
+          "size": [
+            0.16,
+            0.16,
+            2.75
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            4.56,
+            -1.8,
+            1.4
+          ],
+          "size": [
+            0.16,
+            0.16,
+            2.75
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            4.56,
+            2.1,
+            1.4
+          ],
+          "size": [
+            0.16,
+            0.16,
+            2.75
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -2.67,
+            -2.512,
+            1.68
+          ],
+          "size": [
+            0.15,
+            0.16,
+            2.32
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            2.67,
+            -2.512,
+            1.68
+          ],
+          "size": [
+            0.15,
+            0.16,
+            2.32
+          ],
+          "sourceMaterial": "wood"
+        }
+      ],
+      "rejectedCount": 0,
+      "sourceTriangles": 7436,
+      "note": "geometry-derived candidates only. Exact door, walkable stairs/foundation, role and contact need Unity visual/physics QA; no entire decorative mesh, no automatic activation."
+    },
+    {
+      "id": 53,
+      "approved": false,
+      "entry": [
+        0,
+        -5.043,
+        0
+      ],
+      "entrySource": "unverified estimated approach",
+      "boxes": [
+        {
+          "role": "foundation",
+          "center": [
+            0.0,
+            -4.04,
+            0.055
+          ],
+          "size": [
+            1.8,
+            0.73,
+            0.11
+          ],
+          "sourceMaterial": "stone"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -1.497693,
+            -2.38,
+            0.97
+          ],
+          "size": [
+            0.524615,
+            0.551613,
+            0.9
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -2.47,
+            -2.448,
+            1.68
+          ],
+          "size": [
+            0.15,
+            0.16,
+            2.32
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            2.47,
+            -2.448,
+            1.68
+          ],
+          "size": [
+            0.15,
+            0.16,
+            2.32
+          ],
+          "sourceMaterial": "wood"
+        }
+      ],
+      "rejectedCount": 0,
+      "sourceTriangles": 5984,
+      "note": "geometry-derived candidates only. Exact door, walkable stairs/foundation, role and contact need Unity visual/physics QA; no entire decorative mesh, no automatic activation."
+    },
+    {
+      "id": 54,
+      "approved": false,
+      "entry": [
+        0,
+        -4.5680000000000005,
+        0
+      ],
+      "entrySource": "unverified estimated approach",
+      "boxes": [
+        {
+          "role": "foundation",
+          "center": [
+            -0.76,
+            -3.565,
+            0.055
+          ],
+          "size": [
+            1.8,
+            0.73,
+            0.11
+          ],
+          "sourceMaterial": "stone"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -3.188354,
+            1.286631,
+            0.844135
+          ],
+          "size": [
+            0.407184,
+            0.253262,
+            1.723972
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -2.705,
+            -2.015,
+            1.68
+          ],
+          "size": [
+            0.15,
+            0.16,
+            2.32
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            1.185,
+            -2.015,
+            1.68
+          ],
+          "size": [
+            0.15,
+            0.16,
+            2.32
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            1.18,
+            -0.85,
+            1.27
+          ],
+          "size": [
+            0.14,
+            0.14,
+            1.9
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            1.18,
+            1.7,
+            1.27
+          ],
+          "size": [
+            0.14,
+            0.14,
+            1.9
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            3.26,
+            -0.85,
+            1.27
+          ],
+          "size": [
+            0.14,
+            0.14,
+            1.9
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            3.26,
+            1.7,
+            1.27
+          ],
+          "size": [
+            0.14,
+            0.14,
+            1.9
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            3.213793,
+            1.13,
+            0.95
+          ],
+          "size": [
+            0.117586,
+            0.123637,
+            1.9
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            1.7,
+            -0.85,
+            1.36
+          ],
+          "size": [
+            0.055,
+            0.055,
+            1.77
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            1.7,
+            1.7,
+            1.36
+          ],
+          "size": [
+            0.055,
+            0.055,
+            1.77
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            2.22,
+            -0.85,
+            1.36
+          ],
+          "size": [
+            0.055,
+            0.055,
+            1.77
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            2.22,
+            1.7,
+            1.36
+          ],
+          "size": [
+            0.055,
+            0.055,
+            1.77
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            2.74,
+            -0.85,
+            1.36
+          ],
+          "size": [
+            0.055,
+            0.055,
+            1.77
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            2.74,
+            1.7,
+            1.36
+          ],
+          "size": [
+            0.055,
+            0.055,
+            1.77
+          ],
+          "sourceMaterial": "wood"
+        }
+      ],
+      "rejectedCount": 0,
+      "sourceTriangles": 8248,
+      "note": "geometry-derived candidates only. Exact door, walkable stairs/foundation, role and contact need Unity visual/physics QA; no entire decorative mesh, no automatic activation."
+    },
+    {
+      "id": 55,
+      "approved": false,
+      "entry": [
+        0,
+        -2.8674999999999997,
+        0
+      ],
+      "entrySource": "unverified estimated approach",
+      "boxes": [
+        {
+          "role": "foundation",
+          "center": [
+            0.0,
+            0.0,
+            0.26
+          ],
+          "size": [
+            3.4,
+            3.15,
+            0.52
+          ],
+          "sourceMaterial": "stone"
+        }
+      ],
+      "rejectedCount": 0,
+      "sourceTriangles": 3604,
+      "note": "geometry-derived candidates only. Exact door, walkable stairs/foundation, role and contact need Unity visual/physics QA; no entire decorative mesh, no automatic activation."
+    },
+    {
+      "id": 56,
+      "approved": false,
+      "entry": [
+        0,
+        -4.9030000000000005,
+        0
+      ],
+      "entrySource": "unverified estimated approach",
+      "boxes": [
+        {
+          "role": "foundation",
+          "center": [
+            0.0,
+            -3.9,
+            0.055
+          ],
+          "size": [
+            1.8,
+            0.73,
+            0.11
+          ],
+          "sourceMaterial": "stone"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -2.67,
+            -2.322,
+            1.68
+          ],
+          "size": [
+            0.15,
+            0.16,
+            2.32
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            2.67,
+            -2.322,
+            1.68
+          ],
+          "size": [
+            0.15,
+            0.16,
+            2.32
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -3.706207,
+            -0.8,
+            1.375
+          ],
+          "size": [
+            0.117586,
+            0.123637,
+            2.45
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -1.206207,
+            -0.8,
+            1.375
+          ],
+          "size": [
+            0.117586,
+            0.123637,
+            2.45
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -3.2,
+            -0.8,
+            2.03
+          ],
+          "size": [
+            0.53,
+            0.05,
+            0.92
+          ],
+          "sourceMaterial": "red"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            0.5,
+            -1.55,
+            1.17
+          ],
+          "size": [
+            0.11,
+            0.11,
+            1.6
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            0.5,
+            -0.71,
+            1.17
+          ],
+          "size": [
+            0.11,
+            0.11,
+            1.6
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            2.0,
+            -1.55,
+            1.17
+          ],
+          "size": [
+            0.11,
+            0.11,
+            1.6
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            2.0,
+            -0.71,
+            1.17
+          ],
+          "size": [
+            0.11,
+            0.11,
+            1.6
+          ],
+          "sourceMaterial": "wood"
+        }
+      ],
+      "rejectedCount": 0,
+      "sourceTriangles": 5024,
+      "note": "geometry-derived candidates only. Exact door, walkable stairs/foundation, role and contact need Unity visual/physics QA; no entire decorative mesh, no automatic activation."
+    },
+    {
+      "id": 58,
+      "approved": false,
+      "entry": [
+        0,
+        -4.368,
+        0
+      ],
+      "entrySource": "unverified estimated approach",
+      "boxes": [
+        {
+          "role": "foundation",
+          "center": [
+            -2.58,
+            -2.58,
+            0.22
+          ],
+          "size": [
+            0.64,
+            0.64,
+            0.44
+          ],
+          "sourceMaterial": "stone"
+        },
+        {
+          "role": "foundation",
+          "center": [
+            2.58,
+            -2.58,
+            0.22
+          ],
+          "size": [
+            0.64,
+            0.64,
+            0.44
+          ],
+          "sourceMaterial": "stone"
+        },
+        {
+          "role": "foundation",
+          "center": [
+            0.0,
+            -3.365,
+            0.055
+          ],
+          "size": [
+            1.8,
+            0.73,
+            0.11
+          ],
+          "sourceMaterial": "stone"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            3.125915,
+            1.617701,
+            0.776604
+          ],
+          "size": [
+            0.37461,
+            0.233001,
+            1.586054
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -2.937668,
+            1.408369,
+            0.734397
+          ],
+          "size": [
+            0.35425,
+            0.220338,
+            1.499856
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -1.995,
+            -1.843,
+            1.68
+          ],
+          "size": [
+            0.15,
+            0.16,
+            2.32
+          ],
+          "sourceMaterial": "wood"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            1.995,
+            -1.843,
+            1.68
+          ],
+          "size": [
+            0.15,
+            0.16,
+            2.32
+          ],
+          "sourceMaterial": "wood"
+        }
+      ],
+      "rejectedCount": 0,
+      "sourceTriangles": 5888,
+      "note": "geometry-derived candidates only. Exact door, walkable stairs/foundation, role and contact need Unity visual/physics QA; no entire decorative mesh, no automatic activation."
+    },
+    {
+      "id": 60,
+      "approved": false,
+      "entry": [
+        0.0,
+        -3.94,
+        0.0
+      ],
+      "entrySource": "authored entry_front marker",
+      "boxes": [
+        {
+          "role": "foundation",
+          "center": [
+            0.0,
+            0.0,
+            0.09
+          ],
+          "size": [
+            7.1,
+            5.9,
+            0.18
+          ],
+          "sourceMaterial": "stone_pigment"
+        },
+        {
+          "role": "foundation",
+          "center": [
+            0.0,
+            0.0,
+            0.225
+          ],
+          "size": [
+            7.24,
+            6.04,
+            0.09
+          ],
+          "sourceMaterial": "stone_pigment"
+        },
+        {
+          "role": "foundation",
+          "center": [
+            -1.02884,
+            2.031457,
+            0.53
+          ],
+          "size": [
+            2.125061,
+            0.895983,
+            0.46
+          ],
+          "sourceMaterial": "stone_pigment"
+        },
+        {
+          "role": "foundation",
+          "center": [
+            1.02884,
+            2.031457,
+            0.53
+          ],
+          "size": [
+            2.125061,
+            0.895983,
+            0.46
+          ],
+          "sourceMaterial": "stone_pigment"
+        },
+        {
+          "role": "foundation",
+          "center": [
+            -2.48384,
+            -0.841457,
+            0.53
+          ],
+          "size": [
+            1.039663,
+            1.777795,
+            0.46
+          ],
+          "sourceMaterial": "stone_pigment"
+        },
+        {
+          "role": "foundation",
+          "center": [
+            -2.48384,
+            0.841457,
+            0.53
+          ],
+          "size": [
+            1.039663,
+            1.777795,
+            0.46
+          ],
+          "sourceMaterial": "stone_pigment"
+        },
+        {
+          "role": "foundation",
+          "center": [
+            2.48384,
+            -0.841457,
+            0.53
+          ],
+          "size": [
+            1.039663,
+            1.777795,
+            0.46
+          ],
+          "sourceMaterial": "stone_pigment"
+        },
+        {
+          "role": "foundation",
+          "center": [
+            2.48384,
+            0.841457,
+            0.53
+          ],
+          "size": [
+            1.039663,
+            1.777795,
+            0.46
+          ],
+          "sourceMaterial": "stone_pigment"
+        },
+        {
+          "role": "foundation",
+          "center": [
+            -2.48,
+            -1.82,
+            0.51
+          ],
+          "size": [
+            0.7,
+            0.7,
+            0.42
+          ],
+          "sourceMaterial": "stone_pigment"
+        },
+        {
+          "role": "foundation",
+          "center": [
+            2.48,
+            -1.82,
+            0.51
+          ],
+          "size": [
+            0.7,
+            0.7,
+            0.42
+          ],
+          "sourceMaterial": "stone_pigment"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -2.795596,
+            1.909805,
+            0.884454
+          ],
+          "size": [
+            0.268938,
+            0.210791,
+            1.202932
+          ],
+          "sourceMaterial": "timber_pigment"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            2.804404,
+            1.909805,
+            0.884454
+          ],
+          "size": [
+            0.268938,
+            0.210791,
+            1.202932
+          ],
+          "sourceMaterial": "timber_pigment"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -2.91,
+            0.0,
+            1.64
+          ],
+          "size": [
+            0.145,
+            0.145,
+            2.68
+          ],
+          "sourceMaterial": "timber_pigment"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -2.057681,
+            -1.682914,
+            1.64
+          ],
+          "size": [
+            0.145,
+            0.145,
+            2.68
+          ],
+          "sourceMaterial": "timber_pigment"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -2.057681,
+            1.682914,
+            1.64
+          ],
+          "size": [
+            0.145,
+            0.145,
+            2.68
+          ],
+          "sourceMaterial": "timber_pigment"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            0.0,
+            2.38,
+            1.64
+          ],
+          "size": [
+            0.145,
+            0.145,
+            2.68
+          ],
+          "sourceMaterial": "timber_pigment"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            2.057681,
+            -1.682914,
+            1.64
+          ],
+          "size": [
+            0.145,
+            0.145,
+            2.68
+          ],
+          "sourceMaterial": "timber_pigment"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            2.057681,
+            1.682914,
+            1.64
+          ],
+          "size": [
+            0.145,
+            0.145,
+            2.68
+          ],
+          "sourceMaterial": "timber_pigment"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            2.91,
+            0.0,
+            1.64
+          ],
+          "size": [
+            0.145,
+            0.145,
+            2.68
+          ],
+          "sourceMaterial": "timber_pigment"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -1.25,
+            -2.31,
+            2.17
+          ],
+          "size": [
+            0.39,
+            0.045,
+            0.93
+          ],
+          "sourceMaterial": "timber_pigment"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            1.25,
+            -2.31,
+            2.17
+          ],
+          "size": [
+            0.39,
+            0.045,
+            0.93
+          ],
+          "sourceMaterial": "timber_pigment"
+        }
+      ],
+      "rejectedCount": 3,
+      "sourceTriangles": 5752,
+      "note": "geometry-derived candidates only. Exact door, walkable stairs/foundation, role and contact need Unity visual/physics QA; no entire decorative mesh, no automatic activation."
+    },
+    {
+      "id": 61,
+      "approved": false,
+      "entry": [
+        0.0,
+        -3.56,
+        0.0
+      ],
+      "entrySource": "authored entry_front marker",
+      "boxes": [
+        {
+          "role": "foundation",
+          "center": [
+            0.0,
+            0.0,
+            0.09
+          ],
+          "size": [
+            6.9,
+            5.8,
+            0.18
+          ],
+          "sourceMaterial": "stone_pigment"
+        },
+        {
+          "role": "foundation",
+          "center": [
+            0.0,
+            0.0,
+            0.225
+          ],
+          "size": [
+            7.04,
+            5.94,
+            0.09
+          ],
+          "sourceMaterial": "stone_pigment"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -2.865596,
+            1.509805,
+            0.894454
+          ],
+          "size": [
+            0.268938,
+            0.210791,
+            1.202932
+          ],
+          "sourceMaterial": "timber_pigment"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            2.874404,
+            1.509805,
+            0.894454
+          ],
+          "size": [
+            0.268938,
+            0.210791,
+            1.202932
+          ],
+          "sourceMaterial": "timber_pigment"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -2.525,
+            -1.015,
+            1.56
+          ],
+          "size": [
+            0.115,
+            0.145,
+            2.54
+          ],
+          "sourceMaterial": "timber_pigment"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -0.725,
+            -1.015,
+            1.56
+          ],
+          "size": [
+            0.115,
+            0.145,
+            2.54
+          ],
+          "sourceMaterial": "timber_pigment"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            0.725,
+            -1.015,
+            1.56
+          ],
+          "size": [
+            0.115,
+            0.145,
+            2.54
+          ],
+          "sourceMaterial": "timber_pigment"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            2.525,
+            -1.015,
+            1.56
+          ],
+          "size": [
+            0.115,
+            0.145,
+            2.54
+          ],
+          "sourceMaterial": "timber_pigment"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -2.525,
+            2.335,
+            1.56
+          ],
+          "size": [
+            0.13,
+            0.13,
+            2.5
+          ],
+          "sourceMaterial": "timber_pigment"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            2.525,
+            2.335,
+            1.56
+          ],
+          "size": [
+            0.13,
+            0.13,
+            2.5
+          ],
+          "sourceMaterial": "timber_pigment"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -2.635,
+            -1.8372,
+            1.2
+          ],
+          "size": [
+            0.14,
+            0.14,
+            2.1
+          ],
+          "sourceMaterial": "timber_pigment"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            2.635,
+            -1.8372,
+            1.2
+          ],
+          "size": [
+            0.14,
+            0.14,
+            2.1
+          ],
+          "sourceMaterial": "timber_pigment"
+        }
+      ],
+      "rejectedCount": 0,
+      "sourceTriangles": 4470,
+      "note": "geometry-derived candidates only. Exact door, walkable stairs/foundation, role and contact need Unity visual/physics QA; no entire decorative mesh, no automatic activation."
+    },
+    {
+      "id": 62,
+      "approved": false,
+      "entry": [
+        0.0,
+        -3.56,
+        0.0
+      ],
+      "entrySource": "authored entry_front marker",
+      "boxes": [
+        {
+          "role": "foundation",
+          "center": [
+            0.0,
+            0.0,
+            0.09
+          ],
+          "size": [
+            6.5,
+            5.8,
+            0.18
+          ],
+          "sourceMaterial": "stone_pigment"
+        },
+        {
+          "role": "foundation",
+          "center": [
+            0.0,
+            0.0,
+            0.225
+          ],
+          "size": [
+            6.64,
+            5.94,
+            0.09
+          ],
+          "sourceMaterial": "stone_pigment"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            2.515368,
+            1.46195,
+            1.022304
+          ],
+          "size": [
+            0.327768,
+            0.256901,
+            1.466073
+          ],
+          "sourceMaterial": "timber_pigment"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -1.92,
+            -1.235,
+            1.585
+          ],
+          "size": [
+            0.115,
+            0.145,
+            2.59
+          ],
+          "sourceMaterial": "timber_pigment"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -0.34,
+            -1.235,
+            1.585
+          ],
+          "size": [
+            0.115,
+            0.145,
+            2.59
+          ],
+          "sourceMaterial": "timber_pigment"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            0.9,
+            -1.235,
+            1.585
+          ],
+          "size": [
+            0.115,
+            0.145,
+            2.59
+          ],
+          "sourceMaterial": "timber_pigment"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            2.48,
+            -1.235,
+            1.585
+          ],
+          "size": [
+            0.115,
+            0.145,
+            2.59
+          ],
+          "sourceMaterial": "timber_pigment"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -1.92,
+            2.235,
+            1.585
+          ],
+          "size": [
+            0.13,
+            0.13,
+            2.55
+          ],
+          "sourceMaterial": "timber_pigment"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            2.48,
+            2.235,
+            1.585
+          ],
+          "size": [
+            0.13,
+            0.13,
+            2.55
+          ],
+          "sourceMaterial": "timber_pigment"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -1.985,
+            -2.2984,
+            1.12
+          ],
+          "size": [
+            0.14,
+            0.14,
+            2.1
+          ],
+          "sourceMaterial": "timber_pigment"
+        }
+      ],
+      "rejectedCount": 1,
+      "sourceTriangles": 4608,
+      "note": "geometry-derived candidates only. Exact door, walkable stairs/foundation, role and contact need Unity visual/physics QA; no entire decorative mesh, no automatic activation."
+    },
+    {
+      "id": 75,
+      "approved": false,
+      "entry": [
+        0.0,
+        -3.8,
+        0.0
+      ],
+      "entrySource": "authored entry_front marker",
+      "boxes": [
+        {
+          "role": "foundation",
+          "center": [
+            0.0,
+            0.0,
+            0.12
+          ],
+          "size": [
+            6.36,
+            6.36,
+            0.2
+          ],
+          "sourceMaterial": "stone_pigment"
+        },
+        {
+          "role": "foundation",
+          "center": [
+            0.0,
+            0.0,
+            0.255
+          ],
+          "size": [
+            6.44,
+            6.44,
+            0.07
+          ],
+          "sourceMaterial": "stone_pigment"
+        },
+        {
+          "role": "foundation",
+          "center": [
+            0.0,
+            0.0,
+            0.32
+          ],
+          "size": [
+            6.26,
+            6.26,
+            0.06
+          ],
+          "sourceMaterial": "stone_pigment"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -2.03,
+            0.91,
+            2.03
+          ],
+          "size": [
+            0.22,
+            0.24,
+            2.86
+          ],
+          "sourceMaterial": "timber_pigment"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            2.03,
+            0.91,
+            2.03
+          ],
+          "size": [
+            0.22,
+            0.24,
+            2.86
+          ],
+          "sourceMaterial": "timber_pigment"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -2.03,
+            0.89,
+            2.58
+          ],
+          "size": [
+            0.43,
+            0.048,
+            1.38
+          ],
+          "sourceMaterial": "timber_pigment"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            2.03,
+            0.89,
+            2.58
+          ],
+          "size": [
+            0.43,
+            0.048,
+            1.38
+          ],
+          "sourceMaterial": "timber_pigment"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -2.90816,
+            0.357077,
+            0.78
+          ],
+          "size": [
+            0.12,
+            0.12,
+            0.86
+          ],
+          "sourceMaterial": "timber_pigment"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -2.8378,
+            -0.143563,
+            0.78
+          ],
+          "size": [
+            0.12,
+            0.12,
+            0.86
+          ],
+          "sourceMaterial": "timber_pigment"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -2.76744,
+            -0.644202,
+            0.78
+          ],
+          "size": [
+            0.12,
+            0.12,
+            0.86
+          ],
+          "sourceMaterial": "timber_pigment"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -2.718774,
+            0.825824,
+            0.78
+          ],
+          "size": [
+            0.12,
+            0.12,
+            0.86
+          ],
+          "sourceMaterial": "timber_pigment"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -2.697079,
+            -1.144842,
+            0.78
+          ],
+          "size": [
+            0.12,
+            0.12,
+            0.86
+          ],
+          "sourceMaterial": "timber_pigment"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -2.529388,
+            1.294571,
+            0.78
+          ],
+          "size": [
+            0.12,
+            0.12,
+            0.86
+          ],
+          "sourceMaterial": "timber_pigment"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -2.385826,
+            -1.543229,
+            0.78
+          ],
+          "size": [
+            0.12,
+            0.12,
+            0.86
+          ],
+          "sourceMaterial": "timber_pigment"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -2.340002,
+            1.763318,
+            0.78
+          ],
+          "size": [
+            0.12,
+            0.12,
+            0.86
+          ],
+          "sourceMaterial": "timber_pigment"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -2.074572,
+            -1.941615,
+            0.78
+          ],
+          "size": [
+            0.12,
+            0.12,
+            0.86
+          ],
+          "sourceMaterial": "timber_pigment"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -1.941615,
+            2.074572,
+            0.78
+          ],
+          "size": [
+            0.12,
+            0.12,
+            0.86
+          ],
+          "sourceMaterial": "timber_pigment"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -1.763318,
+            -2.340002,
+            0.78
+          ],
+          "size": [
+            0.12,
+            0.12,
+            0.86
+          ],
+          "sourceMaterial": "timber_pigment"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -1.543229,
+            2.385826,
+            0.78
+          ],
+          "size": [
+            0.12,
+            0.12,
+            0.86
+          ],
+          "sourceMaterial": "timber_pigment"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -1.144842,
+            2.697079,
+            0.78
+          ],
+          "size": [
+            0.12,
+            0.12,
+            0.86
+          ],
+          "sourceMaterial": "timber_pigment"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -0.644202,
+            2.76744,
+            0.78
+          ],
+          "size": [
+            0.12,
+            0.12,
+            0.86
+          ],
+          "sourceMaterial": "timber_pigment"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -0.143563,
+            2.8378,
+            0.78
+          ],
+          "size": [
+            0.12,
+            0.12,
+            0.86
+          ],
+          "sourceMaterial": "timber_pigment"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            0.357077,
+            2.90816,
+            0.78
+          ],
+          "size": [
+            0.12,
+            0.12,
+            0.86
+          ],
+          "sourceMaterial": "timber_pigment"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            0.825824,
+            2.718774,
+            0.78
+          ],
+          "size": [
+            0.12,
+            0.12,
+            0.86
+          ],
+          "sourceMaterial": "timber_pigment"
+        }
+      ],
+      "rejectedCount": 0,
+      "sourceTriangles": 8642,
+      "note": "geometry-derived candidates only. Exact door, walkable stairs/foundation, role and contact need Unity visual/physics QA; no entire decorative mesh, no automatic activation."
+    },
+    {
+      "id": 76,
+      "approved": false,
+      "entry": [
+        0.0,
+        -3.56,
+        0.0
+      ],
+      "entrySource": "authored entry_front marker",
+      "boxes": [
+        {
+          "role": "foundation",
+          "center": [
+            0.0,
+            0.0,
+            0.09
+          ],
+          "size": [
+            7.3,
+            5.8,
+            0.18
+          ],
+          "sourceMaterial": "stone_pigment"
+        },
+        {
+          "role": "foundation",
+          "center": [
+            0.0,
+            0.0,
+            0.225
+          ],
+          "size": [
+            7.44,
+            5.94,
+            0.09
+          ],
+          "sourceMaterial": "stone_pigment"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -2.775,
+            -0.93,
+            1.59
+          ],
+          "size": [
+            0.13,
+            0.13,
+            2.55
+          ],
+          "sourceMaterial": "timber_pigment"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -2.775,
+            2.17,
+            1.59
+          ],
+          "size": [
+            0.13,
+            0.13,
+            2.55
+          ],
+          "sourceMaterial": "timber_pigment"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            1.475,
+            -0.93,
+            1.59
+          ],
+          "size": [
+            0.13,
+            0.13,
+            2.55
+          ],
+          "sourceMaterial": "timber_pigment"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            1.475,
+            2.17,
+            1.59
+          ],
+          "size": [
+            0.13,
+            0.13,
+            2.55
+          ],
+          "sourceMaterial": "timber_pigment"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            1.195,
+            -0.875,
+            1.495
+          ],
+          "size": [
+            0.115,
+            0.145,
+            2.41
+          ],
+          "sourceMaterial": "timber_pigment"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            1.695,
+            -0.875,
+            1.495
+          ],
+          "size": [
+            0.115,
+            0.145,
+            2.41
+          ],
+          "sourceMaterial": "timber_pigment"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            2.645,
+            -0.875,
+            1.495
+          ],
+          "size": [
+            0.115,
+            0.145,
+            2.41
+          ],
+          "sourceMaterial": "timber_pigment"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            3.145,
+            -0.875,
+            1.495
+          ],
+          "size": [
+            0.115,
+            0.145,
+            2.41
+          ],
+          "sourceMaterial": "timber_pigment"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            1.195,
+            2.075,
+            1.495
+          ],
+          "size": [
+            0.13,
+            0.13,
+            2.37
+          ],
+          "sourceMaterial": "timber_pigment"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            3.145,
+            2.075,
+            1.495
+          ],
+          "size": [
+            0.13,
+            0.13,
+            2.37
+          ],
+          "sourceMaterial": "timber_pigment"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -2.775,
+            -0.93,
+            1.74
+          ],
+          "size": [
+            0.064086,
+            0.074,
+            2.24
+          ],
+          "sourceMaterial": "timber_pigment"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -2.775,
+            0.62,
+            1.74
+          ],
+          "size": [
+            0.064086,
+            0.074,
+            2.24
+          ],
+          "sourceMaterial": "timber_pigment"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            -2.775,
+            2.17,
+            1.74
+          ],
+          "size": [
+            0.064086,
+            0.074,
+            2.24
+          ],
+          "sourceMaterial": "timber_pigment"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            1.475,
+            -0.93,
+            1.74
+          ],
+          "size": [
+            0.064086,
+            0.074,
+            2.24
+          ],
+          "sourceMaterial": "timber_pigment"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            1.475,
+            0.62,
+            1.74
+          ],
+          "size": [
+            0.064086,
+            0.074,
+            2.24
+          ],
+          "sourceMaterial": "timber_pigment"
+        },
+        {
+          "role": "structural column",
+          "center": [
+            1.475,
+            2.17,
+            1.74
+          ],
+          "size": [
+            0.064086,
+            0.074,
+            2.24
+          ],
+          "sourceMaterial": "timber_pigment"
+        }
+      ],
+      "rejectedCount": 0,
+      "sourceTriangles": 4600,
+      "note": "geometry-derived candidates only. Exact door, walkable stairs/foundation, role and contact need Unity visual/physics QA; no entire decorative mesh, no automatic activation."
+    }
+  ]
+}

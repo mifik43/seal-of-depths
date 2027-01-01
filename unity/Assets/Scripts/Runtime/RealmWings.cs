@@ -40,8 +40,10 @@ namespace SealUnity
             string key;
             if(avatar.UsesAuthoredHuman){if(!RealmSkyNpcRoster.Find(avatar.AuthoredVariant,out var entry)||entry.Powerful!=powerful)return null;key=entry.Id;}
             else key=avatar.WingGenericKey(powerful);
-            if(wraps.TryGetValue(key,out var known))return known;
-            var bytes=Resources.Load<TextAsset>("AuthoredHumans/"+key+"_wingwrap");
+            string root=avatar.UsesAuthoredHuman?avatar.AuthoredResourceRoot:RealmAuthoredHuman.ResourceRoot;
+            string cacheKey=root+key;
+            if(wraps.TryGetValue(cacheKey,out var known))return known;
+            var bytes=Resources.Load<TextAsset>(root+key+"_wingwrap");
             if(!bytes)return null;
             try{
                 using(var stream=new MemoryStream(bytes.bytes))using(var reader=new BinaryReader(stream)){
@@ -60,7 +62,7 @@ namespace SealUnity
                         }
                     }
                     if(stream.Position!=stream.Length)throw new InvalidDataException("wing wrap trailing bytes");
-                    wraps.Add(key,data);return data;
+                    wraps.Add(cacheKey,data);return data;
                 }
             }catch(Exception e){Debug.LogWarning("Wing wrap "+key+": "+e.Message+"; using fitted folded wings");return null;}
         }

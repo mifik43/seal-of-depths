@@ -13,6 +13,7 @@ namespace SealUnity
         RealmLanternLighting lanterns;
         Material sky,cloudMaterial;Texture3D cloudDensity;bool cloudVolume;readonly Renderer[] cloudRenderers=new Renderer[5];readonly MaterialPropertyBlock[] cloudBlocks=new MaterialPropertyBlock[5];readonly float[] cloudArea=new float[5],cloudDistance=new float[5];readonly int[] cloudOrder=new int[5],cloudSteps=new int[5];readonly float[] cloudFade=new float[5];Mesh bodyMesh,wingMesh,cloudMesh;RealmLocalWildlife ground;GameObject weather;readonly List<Transform> clouds=new List<Transform>();bool surface,water;int lastMinute=-1;
         readonly List<Transform> bodies=new List<Transform>(),left=new List<Transform>(),right=new List<Transform>();
+        RealmAmbientBirdArt birdArt;readonly List<RealmAmbientBirdArt.Rig> birdRigs=new List<RealmAmbientBirdArt.Rig>();
         int perchState;float nextPerch,fleeUntil;Vector3 perchPoint,fleeDirection;
         public static int ClockMinute(long minute)=>(int)((minute%1440+480+1440)%1440);
         public static float Daylight(long minute){
@@ -28,7 +29,7 @@ namespace SealUnity
             sun=null;sky=null;surface=false;water=false;
             if(visual){visual.SetActive(false);Destroy(visual);}
             ground?.Dispose();ground=null;if(weather){weather.SetActive(false);Destroy(weather);}weather=null;clouds.Clear();for(int i=0;i<cloudRenderers.Length;i++){cloudRenderers[i]=null;cloudBlocks[i]=null;}if(cloudMesh)Destroy(cloudMesh);cloudMesh=null;if(cloudMaterial)Destroy(cloudMaterial);cloudMaterial=null;
-            perchState=0;nextPerch=fleeUntil=0;visual=null;if(bodyMesh)Destroy(bodyMesh);if(wingMesh)Destroy(wingMesh);bodyMesh=wingMesh=null;bodies.Clear();left.Clear();right.Clear();
+            perchState=0;nextPerch=fleeUntil=0;visual=null;if(bodyMesh)Destroy(bodyMesh);if(wingMesh)Destroy(wingMesh);bodyMesh=wingMesh=null;bodies.Clear();left.Clear();right.Clear();birdArt?.Dispose();birdArt=null;birdRigs.Clear();
         }
         public void Enter(DemoBootstrap owner,DemoPalette palette,Transform root,bool openSky,bool underwater){
             game=owner;surface=openSky;water=underwater;lastMinute=-1;sun=RenderSettings.sun;sky=surface?RenderSettings.skybox:null;
@@ -58,18 +59,20 @@ namespace SealUnity
             if(!surface&&!water)return;
             visual=Geometry.Group(water?"Shoal of small fish":"Migrating bird flock",root,Vector3.zero);
             if(game.Stream&&game.Stream.Active&&game.Hero){var p=game.Hero.transform.position;visual.transform.localPosition=new Vector3(p.x-RealmOpenWorldLayout.OriginX,0,p.z);}
-            bodyMesh=Body(water);wingMesh=Wing(water);
+            if(water){bodyMesh=Body(true);wingMesh=Wing(true);}else birdArt=new RealmAmbientBirdArt(palette);
             for(int i=0;i<6;i++){
                 var bird=Geometry.Group("Ambient wildlife "+i,visual.transform,Vector3.zero).transform;
-                bird.localScale=Vector3.one*(water?.76f:1.04f)*(1+(i%3)*.10f);
-                var body=Geometry.MeshObject("Tapered body",bird,Vector3.zero,bodyMesh,water?palette.imperialTeal:palette.dark);
-                var l=Geometry.Group("Left fin or wing",bird,new Vector3(-.055f,0,.03f)).transform;
-                var r=Geometry.Group("Right fin or wing",bird,new Vector3(.055f,0,.03f)).transform;
-                var a=Geometry.MeshObject("Swept membrane",l,Vector3.zero,wingMesh,water?palette.imperialTeal:palette.dark);
-                var b=Geometry.MeshObject("Swept membrane",r,Vector3.zero,wingMesh,water?palette.imperialTeal:palette.dark);
-                b.transform.localScale=new Vector3(-1,1,1);
+                bird.localScale=water?Vector3.one*.76f*(1+(i%3)*.10f):Vector3.one*1.04f*(1-(i%3)*.10f);
+                if(water){
+                    var body=Geometry.MeshObject("Tapered body",bird,Vector3.zero,bodyMesh,water?palette.imperialTeal:palette.dark);
+                    var l=Geometry.Group("Left fin or wing",bird,new Vector3(-.055f,0,.03f)).transform;
+                    var r=Geometry.Group("Right fin or wing",bird,new Vector3(.055f,0,.03f)).transform;
+                    var a=Geometry.MeshObject("Swept membrane",l,Vector3.zero,wingMesh,water?palette.imperialTeal:palette.dark);
+                    var b=Geometry.MeshObject("Swept membrane",r,Vector3.zero,wingMesh,water?palette.imperialTeal:palette.dark);
+                    b.transform.localScale=new Vector3(-1,1,1);left.Add(l);right.Add(r);
+                }else birdRigs.Add(birdArt.Build(bird));
                 foreach(var renderer in bird.GetComponentsInChildren<Renderer>())renderer.shadowCastingMode=ShadowCastingMode.Off;
-                bird.localPosition=new Vector3(8+i*.35f,water?2.45f:6.8f,i*1.8f);bodies.Add(bird);left.Add(l);right.Add(r);
+                bird.localPosition=new Vector3(8+i*.35f,water?2.45f:6.8f,i*1.8f);bodies.Add(bird);
             }
             Update();
         }
@@ -207,6 +210,7 @@ namespace SealUnity
                 var bird=bodies[i];bool active=i<budget;
                 if(bird.gameObject.activeSelf!=active)bird.gameObject.SetActive(active);
                 if(!active)continue;
+                if(!water)birdRigs[i].SelectLod(game.Hero?Vector3.Distance(bird.position,game.Hero.transform.position):99,RealmEnvironmentArt.Quality==0);
                 if(i==0&&dayPerch&&perchState>0){
                     var hero=game.Hero.transform.position;
                     if(perchState==1){
@@ -216,16 +220,19 @@ namespace SealUnity
                             fleeDirection=perchPoint-hero;fleeDirection.y=0;if(fleeDirection.sqrMagnitude<.01f)fleeDirection=Vector3.forward;fleeDirection.Normalize();
                             perchState=2;fleeUntil=Time.time+2.6f;
                         }else{
+                            Vector3 toward=perchPoint-bird.position;
                             bird.position=Vector3.MoveTowards(bird.position,perchPoint,Time.deltaTime*6);
-                            bird.localRotation=Quaternion.Euler(Mathf.Sin(Time.time*3)*6,Time.time*12,0);
-                            left[i].localRotation=Quaternion.Euler(0,0,-38);right[i].localRotation=Quaternion.Euler(0,0,38);continue;
+                            float distance=Vector3.Distance(bird.position,perchPoint);
+                            toward.y=0;if(toward.sqrMagnitude>.015f)bird.rotation=Quaternion.RotateTowards(bird.rotation,Quaternion.LookRotation(toward),Time.deltaTime*180);
+                            if(distance<.08f){var heading=bird.forward;heading.y=0;if(heading.sqrMagnitude>.001f)bird.rotation=Quaternion.RotateTowards(bird.rotation,Quaternion.LookRotation(heading),Time.deltaTime*240);}
+                            float fold=1-Mathf.SmoothStep(0,1,Mathf.Clamp01(distance/.65f));
+                            birdRigs[i].Pose(Time.time,i,fold,false,Time.deltaTime);continue;
                         }
                     }
                     if(perchState==2){
                         bird.position+=(fleeDirection*3.5f+Vector3.up*2.7f)*Time.deltaTime;
-                        bird.rotation=Quaternion.LookRotation(fleeDirection+Vector3.up*.23f);
-                        float escapeFlap=Mathf.Sin(Time.time*13)*54;
-                        left[i].localRotation=Quaternion.Euler(0,0,escapeFlap);right[i].localRotation=Quaternion.Euler(0,0,-escapeFlap);
+                        bird.rotation=Quaternion.RotateTowards(bird.rotation,Quaternion.LookRotation(fleeDirection+Vector3.up*.23f),Time.deltaTime*420);
+                        birdRigs[i].Pose(Time.time,i,0,true,Time.deltaTime);
                         if(Time.time>=fleeUntil){perchState=0;nextPerch=Time.time+20;}
                         continue;
                     }
@@ -239,8 +246,10 @@ namespace SealUnity
                 }
                 bird.localPosition=Vector3.MoveTowards(bird.localPosition,goal,Time.deltaTime*(water?5:12));
                 bird.localRotation=Quaternion.LookRotation(new Vector3(-Mathf.Sin(a)*rx,0,Mathf.Cos(a)*rz));
-                float flap=Mathf.Sin(Time.time*(water?5f:7.7f)+i*.8f)*(water?19:31);
-                left[i].localRotation=Quaternion.Euler(0,0,flap);right[i].localRotation=Quaternion.Euler(0,0,-flap);
+                if(water){
+                    float flap=Mathf.Sin(Time.time*(water?5f:7.7f)+i*.8f)*(water?19:31);
+                    left[i].localRotation=Quaternion.Euler(0,0,flap);right[i].localRotation=Quaternion.Euler(0,0,-flap);
+                }else birdRigs[i].Pose(Time.time,i,0,false,Time.deltaTime);
             }
         }
         void OnDestroy(){Exit();if(cloudDensity)Destroy(cloudDensity);cloudDensity=null;}

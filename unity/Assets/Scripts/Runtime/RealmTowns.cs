@@ -41,7 +41,7 @@ namespace SealUnity
         public static TownResident Resident(int town,int index)
         {
             if(town<0||town>=8||index<0||index>=Population(town))throw new ArgumentOutOfRangeException();
-            return new TownResident(people[town][index],roles[index],stories[town],materials[town][index],2+index%3,14+index*3);
+            return new TownResident(RealmSkyNpcR2.TownDisplay(town,index,people[town][index],RealmSkyNpcR2.Active),roles[index],stories[town],materials[town][index],2+index%3,14+index*3);
         }
     }
     [Serializable] public sealed class TownErrandsSave

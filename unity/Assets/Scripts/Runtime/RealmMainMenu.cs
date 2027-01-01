@@ -1,6 +1,8 @@
 using UnityEngine;
 using System;
 using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace SealUnity
 {
@@ -10,6 +12,137 @@ namespace SealUnity
         public DemoBootstrap Game;
         public bool Open{get;private set;}
         int page,selected=-1;
+        string email="",code="",challenge;
+        bool accountBusy;
+        CancellationTokenSource accountRequest;
+        TouchScreenKeyboard accountKeyboard;bool typingCode;
+        void CloseAccountKeyboard(){
+            if(accountKeyboard==null)return;
+            if(accountKeyboard.status!=TouchScreenKeyboard.Status.Canceled){
+                if(typingCode)code=accountKeyboard.text??"";else email=(accountKeyboard.text??"").Trim();
+            }
+            accountKeyboard.active=false;accountKeyboard=null;
+        }
+        public void ShowAccount(){
+            if(!Open)Show();
+            if(accountBusy)return;
+            CloseAccountKeyboard();notice="";email="";code="";challenge=null;Page(5);
+        }
+        void AccountPage()=>ShowAccount();
+        bool CurrentRequest(CancellationTokenSource req)=>this&&accountRequest==req&&!req.IsCancellationRequested;
+        void EndRequest(CancellationTokenSource req){
+            if(accountRequest==req){accountBusy=false;accountRequest=null;}
+            req.Dispose();
+        }
+        async void RestoreAccount(){
+            if(RealmAccountSession.RestoreAttempted)return;
+            RealmAccountSession.RestoreAttempted=true;
+            if(RealmAccountSession.Ready)return;
+            bool stored=RealmAccountSession.HasStored();
+            if(RealmAccountSession.TryResumeLegacyAtStartup(stored,RealmCoopMode.HasUsableLegacyCredential())){Page(0);return;}
+            Page(5);
+            if(!RealmAccountSession.MayRestore)return;
+            var token=RealmAccountSession.ReadStored();
+            if(!RealmIdentityClient.TokenValid(token)){
+                if(stored)notice="Сохранённый вход недоступен. Войдите по почте.";
+                return;
+            }
+            accountBusy=true;InvalidateTapMap();notice="Проверяем сохранённый аккаунт…";accountRequest=new CancellationTokenSource();var req=accountRequest;
+            try{
+                var id=await RealmAccountSession.VerifyAsync(token,req.Token);
+                if(!CurrentRequest(req))return;
+                if(id==null){notice="Сохранённый вход не подтверждён. Войдите по почте.";return;}
+                EnterVerified(token,id);
+            }catch(Exception){if(CurrentRequest(req))notice="Сервер пока недоступен. Повторите вход позже.";}
+            finally{EndRequest(req);}
+        }
+        void EnterVerified(string token,string id){
+            if(!Game||!Game.PrepareAccountSwitch()){notice="Сначала сохраните текущего героя.";return;}
+            if(!RealmAccountSession.ActivateVerified(token,id)){Game.CancelAccountSwitch();notice="Не удалось безопасно сохранить вход.";return;}
+            CloseAccountKeyboard();email="";code="";challenge=null;Game.ReloadAccount();
+        }
+        void ChooseOffline(){
+            if(accountBusy||RealmAccountScope.Active!=null)return;
+            CloseAccountKeyboard();email="";code="";challenge=null;
+            RealmCoopMode.StopForAccountSwitch();
+            RealmAccountSession.SetOffline();notice="Локальная игра. Онлайн отключён.";Page(0);
+        }
+        void ChooseLegacy(){
+            if(accountBusy||RealmAccountScope.Active!=null)return;
+            if(!RealmCoopMode.HasUsableLegacyCredential()){notice="Прежний вход недоступен.";return;}
+            RealmCoopMode.StopForAccountSwitch();
+            if(!RealmAccountSession.TryChooseLegacy(true)){notice="Прежний вход недоступен.";return;}
+            CloseAccountKeyboard();email="";code="";challenge=null;notice="Прежний онлайн-вход сохранён.";Page(0);
+        }
+        async void StartEmail(){
+            if(accountBusy||!RealmIdentityClient.EmailInputValid(email))return;
+            accountBusy=true;InvalidateTapMap();notice="Запрашиваем письмо…";accountRequest=new CancellationTokenSource();var req=accountRequest;
+            try{using(var client=new RealmIdentityClient()){
+                var result=await client.StartAsync(email,req.Token);
+                if(!CurrentRequest(req))return;
+                challenge=result;code="";notice=result==null?"Сейчас запрос недоступен. Попробуйте позже.":"Если адрес принят, проверьте почту и введите 8 цифр.";
+            }}catch(Exception){if(CurrentRequest(req))notice="Сервер недоступен. Попробуйте позже.";}
+            finally{EndRequest(req);}
+        }
+        async void VerifyEmail(){
+            if(accountBusy||!RealmIdentityClient.ChallengeValid(challenge)||!RealmIdentityClient.CodeValid(code))return;
+            accountBusy=true;InvalidateTapMap();notice="Проверяем код…";accountRequest=new CancellationTokenSource();var req=accountRequest;
+            try{using(var client=new RealmIdentityClient()){
+                var token=await client.ConfirmAsync(challenge,code,req.Token);code="";
+                if(!CurrentRequest(req))return;
+                if(token==null){notice="Код не принят. Проверьте код или запросите новый.";return;}
+                var id=await RealmAccountSession.VerifyAsync(token,req.Token);
+                if(!CurrentRequest(req))return;
+                if(id==null){notice="Игровой сервер не подтвердил аккаунт. Запросите новый код.";challenge=null;return;}
+                EnterVerified(token,id);
+            }}catch(Exception){if(CurrentRequest(req)){challenge=null;notice="Связь недоступна. Запросите новый код." ;}}
+            finally{EndRequest(req);}
+        }
+        async void SignOut(){
+            if(accountBusy||RealmAccountScope.Active==null)return;
+            if(!Game.PrepareAccountSwitch()){notice="Сначала сохраните текущего героя.";return;}
+            accountBusy=true;InvalidateTapMap();notice="Выходим из аккаунта…";accountRequest=new CancellationTokenSource();var req=accountRequest;
+            string token=RealmAccountSession.Token;
+            try{
+                RealmAccountSession.BlockAutomaticEntry();
+                bool revoked=false;
+                try{using(var client=new RealmIdentityClient())revoked=await client.LogoutAsync(token,req.Token);}
+                catch(Exception){/* local signout still must finish */}
+                if(!CurrentRequest(req))return;
+                bool removed=RealmAccountSession.ClearStored();
+                RealmAccountSession.ReturnToEntry();
+                nextAccountNotice=!revoked?"Выход на телефоне выполнен. Сервер не подтвердил завершение сеанса.":!removed?"Выход выполнен; удаление старой записи на телефоне не подтверждено.":"Вы вышли из аккаунта.";
+                Game.ReloadAccount();
+            }catch(Exception){if(CurrentRequest(req)){Game.CancelAccountSwitch();notice="Не удалось безопасно завершить выход. Повторите." ;}}
+            finally{EndRequest(req);}
+        }
+        static string nextAccountNotice;
+        void AccountForm(RealmMenuLayout l){
+            GUI.Label(R(l.Subtitle),RealmAccountScope.Active==null?"Вход или регистрация":"Аккаунт подтверждён",text);
+            if(RealmAccountScope.Active!=null){
+                Btn(l.Row(0),"Сменить аккаунт / выйти",accountBusy?null:(Action)SignOut,true);
+                Btn(l.Row(1),"Подключение к миру",accountBusy||Game.CreationOpen?null:(Action)(()=>RealmCoopMode.Open(this)));
+                Btn(l.Row(2),"Назад",accountBusy?null:(Action)(()=>Page(0)));
+            }else{
+                bool confirm=RealmIdentityClient.ChallengeValid(challenge);
+                if(!accountBusy&&accountKeyboard==null){
+                    if(Application.isMobilePlatform){
+                        Btn(l.Row(0),confirm?(code.Length==0?"Введите код из письма":new string('•',code.Length)):(email.Length==0?"Введите электронную почту":email),()=>{
+                            if(accountBusy)return;
+                            typingCode=confirm;accountKeyboard=TouchScreenKeyboard.Open(confirm?code:email,confirm?TouchScreenKeyboardType.NumberPad:TouchScreenKeyboardType.EmailAddress,false,false,confirm,false,confirm?"Код из письма":"Электронная почта",confirm?8:254);
+                        });
+                    }else if(confirm)code=GUI.PasswordField(R(l.Row(0)),code,'•',8);else email=GUI.TextField(R(l.Row(0)),email,254);
+                    Btn(l.Row(1),confirm?"Подтвердить код":"Получить письмо",confirm?(RealmIdentityClient.CodeValid(code)?(Action)VerifyEmail:null):(RealmIdentityClient.EmailInputValid(email)?(Action)StartEmail:null),true);
+                    if(confirm)Btn(l.Row(2),"Другой адрес / новый код",()=>{if(!accountBusy){challenge=null;code="";notice="";}});
+                }
+                if(RealmCoopMode.HasStoredInvite()){
+                    Btn(l.HalfRow(3,0),"Играть офлайн",accountBusy?null:(Action)ChooseOffline);
+                    Btn(l.HalfRow(3,1),"Прежний вход",accountBusy?null:(Action)ChooseLegacy);
+                }else Btn(l.Row(3),"Играть офлайн",accountBusy?null:(Action)ChooseOffline);
+            }
+            GUI.Label(R(l.FullNote),notice,text);
+        }
+
         string notice="";
         RealmSlotSummary[] slots=new RealmSlotSummary[RealmCharacterSlots.Count];
         float blockedUntil,menuTapAfter,drawerOpenedAt;
@@ -17,7 +150,7 @@ namespace SealUnity
         public bool DrawerOpen=>Open&&page==0&&Game!=null&&!Game.CreationOpen;
         RealmMenuLayout Layout=>new RealmMenuLayout(W,H,Scale);
         static Rect R(MenuRect r)=>new Rect(r.X,r.Y,r.W,r.H);
-        public bool InputBlocked=>Open||Time.unscaledTime<blockedUntil;
+        public bool InputBlocked=>!RealmAccountSession.Ready||!Game||!Game.IdentityScopeValid||Open||Time.unscaledTime<blockedUntil;
         GUIStyle title,text,button;
         Rect tapSafe;bool tapReady;
         readonly List<KeyValuePair<Rect,Action>> taps=new List<KeyValuePair<Rect,Action>>();
@@ -33,15 +166,15 @@ namespace SealUnity
             Game.Hud.ClosePanels();if(Game.TradeHud.Open)Game.TradeHud.Close();if(Game.CraftHud.Open)Game.CraftHud.Close();
             Game.Hero.ClearInput();
             notice=Game.CreationOpen||Game.SaveCharacter()?"":"Сохранение не удалось. Не закрывай игру, повтори сохранение.";
-            Refresh();Open=true;page=0;selected=-1;drawerOpenedAt=Time.unscaledTime;menuTapAfter=Time.unscaledTime+.18f;Time.timeScale=0;Cursor.lockState=CursorLockMode.None;
+            Refresh();Open=true;page=RealmAccountSession.Ready?0:5;selected=-1;drawerOpenedAt=Time.unscaledTime;menuTapAfter=Time.unscaledTime+.18f;Time.timeScale=0;Cursor.lockState=CursorLockMode.None;if(!string.IsNullOrEmpty(nextAccountNotice)){notice=nextAccountNotice;nextAccountNotice=null;}
         }
         public void ShowSlots(string error="")
         {Show();notice=error;Page(1);}
         public void Continue()
-        {InvalidateTapMap();Open=false;page=0;blockedUntil=Time.unscaledTime+.28f;Time.timeScale=1;Game.Hero.ClearInput();}
+        {if(!RealmAccountSession.Ready||!Game||!Game.IdentityScopeValid)return;InvalidateTapMap();Open=false;page=0;blockedUntil=Time.unscaledTime+.28f;Time.timeScale=1;Game.Hero.ClearInput();}
         int LastSlot()
         {
-            int last=PlayerPrefs.GetInt("seal_last_character",-1);
+            int last=PlayerPrefs.GetInt(RealmAccountScope.LastSlotPref,-1);
             if(RealmCharacterSlots.ValidSlot(last)&&slots[last]?.Readable==true)return last;
             for(int i=0;i<slots.Length;i++)if(slots[i]?.Readable==true)return i;
             return -1;
@@ -62,7 +195,13 @@ namespace SealUnity
         }
         void Update()
         {
-            if(Game==null)return;RealmCoopMode.EnsureOnline(this);if(RealmCoopMode.LobbyOpen(this))return;
+            if(Game==null)return;
+            if(!RealmAccountSession.RestoreAttempted)RestoreAccount();
+            if(!Game.IdentityScopeValid)return;
+            if(accountKeyboard!=null&&accountKeyboard.status!=TouchScreenKeyboard.Status.Visible)CloseAccountKeyboard();
+            if(accountBusy&&Input.GetKeyDown(KeyCode.Escape))return;
+            if(!RealmAccountSession.Ready&&page==5&&Input.GetKeyDown(KeyCode.Escape))return;
+            if(page!=5)RealmCoopMode.EnsureOnline(this);if(RealmCoopMode.LobbyOpen(this))return;
             if(Input.GetKeyDown(KeyCode.Escape)){
                 if(Open){if(page!=0)Page(0);else if(!Game.CreationOpen)Continue();else Page(2);}
                 else{
@@ -121,7 +260,7 @@ namespace SealUnity
                 case RealmMenuShortcut.Controls:Page(4);return;
                 case RealmMenuShortcut.Update:RealmMobileUpdater.CheckNow();return;
                 case RealmMenuShortcut.Exit:Page(2);return;
-                case RealmMenuShortcut.Coop:OpenCoop();return;
+                case RealmMenuShortcut.Coop:AccountPage();return;
                 case RealmMenuShortcut.Feedback:RealmCoopMode.OpenFeedback(this);return;
             }
             // Old modal closes before opening the existing target sheet. The
@@ -138,7 +277,7 @@ namespace SealUnity
         }
         void OnGUI()
         {
-            if(!Open||Game==null||RealmCoopMode.LobbyOpen(this))return;if(title==null)Styles();
+            if(!Open||Game==null||!Game.IdentityScopeValid||RealmCoopMode.LobbyOpen(this))return;if(title==null)Styles();
             if(Event.current.type==EventType.Repaint){taps.Clear();tapSafe=Safe;tapReady=true;}
             var old=GUI.matrix;GUI.matrix=Matrix4x4.TRS(new Vector3(Safe.x,Screen.height-Safe.yMax,0),Quaternion.identity,new Vector3(Scale,Scale,1))*old;
             var l=Layout;title.fontSize=l.TitleFont;text.fontSize=l.BodyFont;button.fontSize=l.ButtonFont;
@@ -148,7 +287,7 @@ namespace SealUnity
                 GUI.matrix=old;return;
             }
             RealmImperialUiArt.Backdrop(R(l.Screen));
-            GUI.Label(R(l.Header),page==1?"МОИ ПЕРСОНАЖИ":page==4?"НАСТРОЙКИ И КАМЕРА":"ПЕЧАТЬ ЧЕТЫРЁХ ЦАРСТВ",title);
+            GUI.Label(R(l.Header),page==1?"МОИ ПЕРСОНАЖИ":page==4?"НАСТРОЙКИ И КАМЕРА":page==5?"ОНЛАЙН-АККАУНТ":"ПЕЧАТЬ ЧЕТЫРЁХ ЦАРСТВ",title);
             if(page==0){
                 GUI.Label(R(l.Subtitle),"Век Перемирия · "+Application.version,text);
                 int last=LastSlot();string resume=!Game.CreationOpen?"Продолжить · "+Game.ActiveName:last>=0?"Продолжить · "+slots[last].Name:"Начать новую игру";
@@ -157,7 +296,9 @@ namespace SealUnity
                 Btn(l.HalfRow(1,1),"Настройки",()=>Page(4));
                 Btn(l.HalfRow(2,0),"Обновление",RealmMobileUpdater.CheckNow);
                 Btn(l.HalfRow(2,1),"Выход",()=>Page(2));
+                Btn(l.Row(3),RealmAccountScope.Active!=null?"Онлайн-аккаунт":"Войти / зарегистрироваться",AccountPage,true);
                 GUI.Label(R(l.FullNote),string.IsNullOrEmpty(notice)?"Прогресс сохраняется автоматически на этом устройстве.":notice,text);
+            }else if(page==5){AccountForm(l);
             }else if(page==1){
                 for(int i=0;i<slots.Length;i++){
                     int slot=i;var s=slots[i];
@@ -181,7 +322,7 @@ namespace SealUnity
                 Btn(l.Setting(4),"Оружие от 1-го лица: "+(RealmControlSettings.ShowWeapon?"видно":"скрыто"),()=>Change(RealmControlSettings.ToggleWeapon));
                 Btn(l.Setting(5),"Камера: "+RealmControlSettings.CameraCaption,()=>Change(RealmControlSettings.CycleZoom));
                 Btn(l.Setting(6),"Сброс управления",()=>Change(()=>{RealmControlSettings.Reset();Game.Hero.ResetRunMode();}));
-                Btn(l.Setting(7),"Подключение к миру\n"+RealmCoopMode.Caption(this),OpenCoop);
+                Btn(l.Setting(7),"Онлайн-аккаунт\n"+RealmCoopMode.Caption(this),AccountPage);
                 Btn(l.Setting(8),"Графика · "+Game.QualityName,Game.CycleQuality);
                 Btn(l.Setting(9),"Назад",()=>Page(0),true);
                 GUI.Label(R(l.FullNote),string.IsNullOrEmpty(notice)?"Коснись цели или кнопки «Цель», веди джойстик, поворачивай взгляд свободным пальцем.":notice,text);
@@ -200,6 +341,6 @@ namespace SealUnity
         void OnDisable(){InvalidateTapMap();}
         void OnApplicationPause(bool paused){if(paused)InvalidateTapMap();}
         void OnApplicationFocus(bool focused){if(!focused)InvalidateTapMap();}
-        void OnDestroy(){InvalidateTapMap();if(Open)Time.timeScale=1;}
+        void OnDestroy(){accountRequest?.Cancel();CloseAccountKeyboard();InvalidateTapMap();if(Open&&Game&&Game.IdentityScopeValid)Time.timeScale=1;}
     }
 }

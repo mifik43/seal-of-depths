@@ -3,8 +3,8 @@ namespace SealUnity {
     // Stable visual identities: no quest, economy or save identifiers changed.
     public static class RealmSkyNpcRoster {
         public readonly struct Entry {
-            public readonly RealmAuthoredHuman.Variant Variant;public readonly string Id,Name,Role;public readonly int Town,Slot;public readonly bool Female,Powerful;
-            public Entry(RealmAuthoredHuman.Variant v,string id,string name,string role,int town,int slot,bool female,bool powerful){Variant=v;Id=id;Name=name;Role=role;Town=town;Slot=slot;Female=female;Powerful=powerful;}
+            public readonly RealmAuthoredHuman.Variant Variant;public readonly string Id,LegacyName,Role;public string Name=>RealmSkyNpcR2.Display(Id,LegacyName,RealmSkyNpcR2.Active);public readonly int Town,Slot;public readonly bool Female,Powerful;
+            public Entry(RealmAuthoredHuman.Variant v,string id,string name,string role,int town,int slot,bool female,bool powerful){Variant=v;Id=id;LegacyName=name;Role=role;Town=town;Slot=slot;Female=female;Powerful=powerful;}
         }
         public static readonly Entry[] Entries={
             new Entry(RealmAuthoredHuman.Variant.SkySirin,"sky_sirin","Сирин","Посланец Белогорья",-1,0,false,false),
