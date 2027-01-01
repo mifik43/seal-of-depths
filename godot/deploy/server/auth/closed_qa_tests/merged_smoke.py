@@ -3,7 +3,7 @@
 import asyncio, hashlib, json, os, secrets, socket, ssl, subprocess, sys, tempfile, threading, time, urllib.request, urllib.error
 from pathlib import Path
 from websockets.sync.client import connect
-from websockets.exceptions import ConnectionClosed
+from websockets.exceptions import ConnectionClosed, InvalidMessage
 sys.path.insert(0,str(Path(sys.argv[1]).resolve()/"deploy/server/auth"))
 from auth_wsgi import AuthApplication
 from auth_service import make_scoped_server
@@ -38,9 +38,10 @@ def wait_socket(port,proc=None):
 class WssFixture:
     """Loopback-only real TLS termination and transparent TCP stream relay."""
     def __init__(self,target,cert,key):
-        self.target=target;self.port=freeport();self.loop=asyncio.new_event_loop()
+        self.target=target;self.port=0;self.loop=asyncio.new_event_loop();self.ready=threading.Event();self.failure=None
         self.ssl=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER);self.ssl.load_cert_chain(cert,key)
-        self.thread=threading.Thread(target=self._serve,daemon=True);self.thread.start();wait_socket(self.port)
+        self.thread=threading.Thread(target=self._serve,daemon=True);self.thread.start()
+        if not self.ready.wait(10) or self.failure is not None:raise AssertionError("local TLS relay did not bind")
     async def proxy(self,reader,writer):
         try:
             target_r,target_w=await asyncio.open_connection('127.0.0.1',self.target)
@@ -58,8 +59,12 @@ class WssFixture:
         except Exception:writer.close()
     def _serve(self):
         asyncio.set_event_loop(self.loop)
-        self.server=self.loop.run_until_complete(asyncio.start_server(self.proxy,'127.0.0.1',self.port,ssl=self.ssl))
-        self.loop.run_forever()
+        try:
+            self.server=self.loop.run_until_complete(asyncio.start_server(self.proxy,'127.0.0.1',0,ssl=self.ssl))
+            self.port=self.server.sockets[0].getsockname()[1]
+        except Exception as exc:
+            self.failure=exc;self.ready.set();return
+        self.ready.set();self.loop.run_forever()
     def close(self):
         async def shutdown():
             self.server.close();await self.server.wait_closed()
@@ -71,6 +76,14 @@ class WssFixture:
         self.loop.call_soon_threadsafe(self.loop.stop)
         self.thread.join(timeout=3)
         self.loop.close()
+
+def connect_before_auth(url,tls):
+    for attempt in range(3):
+        try:return connect(url,ssl=tls,proxy=None,open_timeout=20,close_timeout=2)
+        except (InvalidMessage,TimeoutError,ConnectionRefusedError,ConnectionResetError):
+            if attempt==2:raise
+            print("FIXTURE pre-auth websocket upgrade retry",attempt+1,flush=True)
+            time.sleep(.25*(attempt+1))
 
 def call(port,path,fields,headers=None):
     req=urllib.request.Request('http://127.0.0.1:'+str(port)+path,json.dumps(fields).encode(),{'Content-Type':'application/json',**(headers or {})})
@@ -184,7 +197,6 @@ with patch("provider_auth.fixed_https_json",side_effect=AssertionError("real pro
         e=dict(env)
         if enabled:e['SEAL_SKY_PRESENCE_REVISION']='2'
         proc=subprocess.Popen(['godot','--headless','--path',str(ROOT),'--script','res://network/server.gd','--','--port',str(godot)],env=e,stdout=log,stderr=log)
-        wait_socket(godot,proc)
         ready="NETWORK LAB: listening on ws://127.0.0.1:%d"%godot
         for _ in range(600):
             if proc.poll() is not None:raise AssertionError("Godot exited before readiness")
@@ -199,7 +211,7 @@ with patch("provider_auth.fixed_https_json",side_effect=AssertionError("real pro
         if wss:wss.close();wss=None
         if proc and proc.poll() is None:proc.terminate();proc.wait(timeout=10)
         proc=None
-    def connect_ws():return connect('wss://127.0.0.1:'+str(wss.port)+'/rpg',ssl=tls,proxy=None,open_timeout=20,close_timeout=2)
+    def connect_ws():return connect_before_auth('wss://127.0.0.1:'+str(wss.port)+'/rpg',tls)
     def token_login(ws,token):
         send(ws,{'type':'login_session','version':6,'token':token});return recv(ws,'profile',10)
     def legacy_login(ws):

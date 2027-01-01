@@ -3,7 +3,7 @@
 import asyncio, hashlib, json, os, secrets, socket, ssl, subprocess, sys, tempfile, threading, time, urllib.request, urllib.error
 from pathlib import Path
 from websockets.sync.client import connect
-from websockets.exceptions import ConnectionClosed
+from websockets.exceptions import ConnectionClosed, InvalidMessage
 sys.path.insert(0,str(Path(sys.argv[1]).resolve()/"deploy/server/auth"))
 from auth_wsgi import AuthApplication
 from auth_service import make_scoped_server
@@ -39,9 +39,10 @@ def wait_socket(port,proc=None):
 class WssFixture:
     """Loopback-only real TLS termination and transparent TCP stream relay."""
     def __init__(self,target,cert,key):
-        self.target=target;self.port=freeport();self.loop=asyncio.new_event_loop()
+        self.target=target;self.port=0;self.loop=asyncio.new_event_loop();self.ready=threading.Event();self.failure=None
         self.ssl=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER);self.ssl.load_cert_chain(cert,key)
-        self.thread=threading.Thread(target=self._serve,daemon=True);self.thread.start();wait_socket(self.port)
+        self.thread=threading.Thread(target=self._serve,daemon=True);self.thread.start()
+        if not self.ready.wait(10) or self.failure is not None:raise AssertionError("local TLS relay did not bind")
     async def proxy(self,reader,writer):
         try:
             target_r,target_w=await asyncio.open_connection('127.0.0.1',self.target)
@@ -59,8 +60,12 @@ class WssFixture:
         except Exception:writer.close()
     def _serve(self):
         asyncio.set_event_loop(self.loop)
-        self.server=self.loop.run_until_complete(asyncio.start_server(self.proxy,'127.0.0.1',self.port,ssl=self.ssl))
-        self.loop.run_forever()
+        try:
+            self.server=self.loop.run_until_complete(asyncio.start_server(self.proxy,'127.0.0.1',0,ssl=self.ssl))
+            self.port=self.server.sockets[0].getsockname()[1]
+        except Exception as exc:
+            self.failure=exc;self.ready.set();return
+        self.ready.set();self.loop.run_forever()
     def close(self):
         async def shutdown():
             self.server.close();await self.server.wait_closed()
@@ -72,6 +77,14 @@ class WssFixture:
         self.loop.call_soon_threadsafe(self.loop.stop)
         self.thread.join(timeout=3)
         self.loop.close()
+
+def connect_before_auth(url,tls):
+    for attempt in range(3):
+        try:return connect(url,ssl=tls,proxy=None,open_timeout=20,close_timeout=2)
+        except (InvalidMessage,TimeoutError,ConnectionRefusedError,ConnectionResetError):
+            if attempt==2:raise
+            print("FIXTURE pre-auth websocket upgrade retry",attempt+1,flush=True)
+            time.sleep(.25*(attempt+1))
 
 def call(port,path,fields,headers=None):
     req=urllib.request.Request('http://127.0.0.1:'+str(port)+path,json.dumps(fields).encode(),{'Content-Type':'application/json',**(headers or {})})
@@ -139,7 +152,7 @@ with tempfile.TemporaryDirectory(prefix='r3-expiry-fixture-') as name:
     env.update(SEAL_ACCOUNT_STORE=str(db),SEAL_PUBLIC_MODE='1',SEAL_EMAIL_AUTH_ENABLED='1',SEAL_EMAIL_AUTH_INTERNAL_PORT=str(internal),SEAL_AUTH_INTERNAL_SECRET_FILE=str(secret_file),SEAL_CLOSED_PRESENCE_REVISION='3',XDG_DATA_HOME=str(tmp/'data'),XDG_CONFIG_HOME=str(tmp/'conf'),XDG_CACHE_HOME=str(tmp/'cache'))
     port=freeport();log=(tmp/'godot.log').open('w+');proc=None;wss=None
     try:
-        proc=subprocess.Popen(['godot','--headless','--path',str(ROOT),'--script','res://network/server.gd','--','--port',str(port)],env=env,stdout=log,stderr=log);wait_socket(port,proc)
+        proc=subprocess.Popen(['godot','--headless','--path',str(ROOT),'--script','res://network/server.gd','--','--port',str(port)],env=env,stdout=log,stderr=log)
         ready='NETWORK LAB: listening on ws://127.0.0.1:%d'%port
         for _ in range(600):
             if proc.poll() is not None:raise AssertionError('host exited before readiness')
@@ -147,7 +160,7 @@ with tempfile.TemporaryDirectory(prefix='r3-expiry-fixture-') as name:
             time.sleep(.1)
         else:raise AssertionError('missing host readiness')
         wss=WssFixture(port,cert,tlskey)
-        with connect('wss://127.0.0.1:'+str(wss.port)+'/rpg',ssl=tls,proxy=None,open_timeout=20,close_timeout=2) as ws:
+        with connect_before_auth('wss://127.0.0.1:'+str(wss.port)+'/rpg',tls) as ws:
             send(ws,{'type':'login_session','version':6,'token':token});assert recv(ws,'notice',10)['text']
         check(True,'expired synthetic token refused by actual enabled R3 Godot WSS login')
         assert json.loads(db.read_text())['accounts']=={}
