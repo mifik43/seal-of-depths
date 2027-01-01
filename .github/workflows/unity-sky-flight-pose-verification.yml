@@ -66,7 +66,7 @@ jobs:
       - name: Verify reviewed flight pose source tree
         shell: bash
         env:
-          EXPECTED_SOURCE_TREE: 296b9a4f426219a524bfd010cbb74310480aa687
+          EXPECTED_SOURCE_TREE: 3b70359129d12eb8b4dfdb18e64425b69036aa91
           EVENT_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
@@ -149,8 +149,13 @@ jobs:
           report_dir=sky0596-flight-verification
           mkdir -m 700 -- "$report_dir"
           test ! -e "$report_dir/comparative-bvh-report.json"
-          blender -b --python-exit-code 1 --python unity/Tools/diagnose_native_flight_pose.py -- --root "$evidence/diagnostic-paired" --output "$report_dir/diagnostic-hypotheses.json"
-          blender -b --python-exit-code 1 --python unity/Tools/verify_native_flight_pose.py -- --root "$evidence" --output "$report_dir/comparative-bvh-report.json"
+          ordinary=0
+          sweep=0
+          blender -b --python-exit-code 1 --python unity/Tools/verify_native_flight_pose.py -- --root "$evidence" --output "$report_dir/comparative-bvh-report.json" || ordinary=$?
+          blender -b --python-exit-code 1 --python unity/Tools/verify_native_flight_phase_sweep.py -- --root "$evidence" --output "$report_dir/phase-sweep-bvh-report.json" || sweep=$?
+          test "$ordinary" = 0
+          test "$sweep" = 0
+          test -s "$report_dir/phase-sweep-bvh-report.json"
           test -s "$report_dir/comparative-bvh-report.json"
           echo "Native pose comparison complete. Active gameplay, respawn, visual screenshots, online/saves, Android and production remain PENDING."
 
@@ -162,6 +167,6 @@ jobs:
           path: |
             unity/Builds/Sky0596-flight-pose-draft/native-flight-pose-report.json
             sky0596-flight-verification/comparative-bvh-report.json
-            sky0596-flight-verification/diagnostic-hypotheses.json
+            sky0596-flight-verification/phase-sweep-bvh-report.json
           if-no-files-found: warn
           retention-days: 7
