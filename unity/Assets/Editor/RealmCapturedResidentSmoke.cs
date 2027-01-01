@@ -173,20 +173,20 @@ namespace SealUnity.Editor
                 RealmEarthNewResidents.Build(game,palette,residentsCapital.transform);
                 var people=residentsCapital.GetComponentsInChildren<RealmTownActor>(true);
                 Check(people.Length==4&&economy.Npcs.Count==roster,"four unique civilian actors and unchanged economy roster");
-                foreach(var (id,variant,home,name,greeting) in new[]{
+                foreach(var (id,variant,residentHome,name,greeting) in new[]{
                     (RealmEarthNewResidents.PortId,RealmAuthoredHuman.Variant.PortWorker,RealmEarthNewResidents.PortHome,RealmEarthNewResidents.PortName,RealmEarthNewResidents.PortGreeting),
                     (RealmEarthNewResidents.StableId,RealmAuthoredHuman.Variant.Stablekeeper,RealmEarthNewResidents.StableHome,RealmEarthNewResidents.StableName,RealmEarthNewResidents.StableGreeting),
                     (RealmEarthNewResidents.PharmacyId,RealmAuthoredHuman.Variant.Pharmacist,RealmEarthNewResidents.PharmacyHome,RealmEarthNewResidents.PharmacyName,RealmEarthNewResidents.PharmacyGreeting),
                     (RealmEarthNewResidents.BathId,RealmAuthoredHuman.Variant.Bathkeeper,RealmEarthNewResidents.BathHome,RealmEarthNewResidents.BathName,RealmEarthNewResidents.BathGreeting)})
                 {
-                    var person=residentsCapital.transform.Find(id);Check(person&&Vector3.Distance(person.localPosition,home)<.001f&&person.GetComponent<CapsuleCollider>(),"named native citizen exact clear home and capsule");
+                    var person=residentsCapital.transform.Find(id);Check(person&&Vector3.Distance(person.localPosition,residentHome)<.001f&&person.GetComponent<CapsuleCollider>(),"named native citizen exact clear home and capsule");
                     var a=person.GetComponentInChildren<RealmVisualAvatar>(true);Check(a&&a.AuthoredVariant==variant&&a.UsesCapturedWalk&&a.AuthoredRenderers.Length==3,"distinct new actual native geometry and captured movement");
                     VerifyNativeMaterials(a,2);
                     var talk=person.GetComponent<DemoInteractable>();Check(talk&&talk.action==DemoInteraction.CitizenTalk&&talk.npcId==id&&economy.GetNpc(id)==null,"no phantom economy action");
                     RealmDialogueHud.Describe(new DemoProgress(),new RealmCampaign(),new TownErrands(),DemoArea.EarthCapital,talk,out string who,out string what,out string _);
                     Check(who==name&&what==greeting,"distinct truthful dialogue");
                     foreach(float dx in new[]{-1.10f,0f,1.10f})foreach(float dz in new[]{-1.10f,0f,1.10f}){
-                        var at=home+new Vector3(dx,0,dz);Check(!RealmEarthCapitalLayout.OnRoad(at.x,at.z),"resident short walk avoids road");
+                        var at=residentHome+new Vector3(dx,0,dz);Check(!RealmEarthCapitalLayout.OnRoad(at.x,at.z),"resident short walk avoids road");
                         foreach(var box in residentsCapital.GetComponentsInChildren<BoxCollider>(true)){
                             if(box.isTrigger||box.transform.IsChildOf(person))continue;
                             var pos=box.transform.InverseTransformPoint(residentsCapital.transform.TransformPoint(at+Vector3.up*.90f))-box.center;var half=box.size*.5f;

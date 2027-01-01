@@ -193,9 +193,9 @@ namespace SealUnity.Editor
                     var group=section.GetComponentInChildren<LODGroup>(true);var detail=group.GetLODs();Check(detail.Length==3,"three original separate section LODs");
                     foreach(var rr in detail[0].renderers){
                         var mf=rr.GetComponent<MeshFilter>();Check(mf&&mf.sharedMesh,"actual native palace geometry");
-                        var bb=mf.sharedMesh.bounds;
+                        var meshBounds=mf.sharedMesh.bounds;
                         foreach(int sx in new[]{-1,1})foreach(int sy in new[]{-1,1})foreach(int sz in new[]{-1,1}){
-                            var point=palace.InverseTransformPoint(mf.transform.TransformPoint(bb.center+Vector3.Scale(bb.extents,new Vector3(sx,sy,sz))));
+                            var point=palace.InverseTransformPoint(mf.transform.TransformPoint(meshBounds.center+Vector3.Scale(meshBounds.extents,new Vector3(sx,sy,sz))));
                             if(!havePalaceBounds){palaceBounds=new Bounds(point,Vector3.zero);havePalaceBounds=true;}else palaceBounds.Encapsulate(point);
                         }
                     }
