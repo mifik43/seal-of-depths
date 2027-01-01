@@ -65,6 +65,41 @@ namespace SealUnity.Editor {
    }finally{UnityEngine.Object.DestroyImmediate(bake);}
   }
   static void Capture(BinaryWriter f,SkinnedMeshRenderer[] rs,Transform reference){Require(rs.Length==9,"one body and eight actual wing groups");f.Write(rs.Length);foreach(var r in rs)MeshData(f,r,reference);}
+  // Diagnostic evidence only: targeted samples retain the strict ordinary capture.
+  // Temporary bone hypotheses are restored, never installed in runtime code.
+  static bool DiagnosticTick(string id,int tick){
+   if(id=="generic_0_0_1__30Hz")return (tick>=33&&tick<=109);
+   return id.EndsWith("_1_1__60Hz",StringComparison.Ordinal)&&tick>=195&&tick<=218;
+  }
+  static void DescribeTriangles(string id,SkinnedMeshRenderer body,int[] triIds){
+   var mesh=body.sharedMesh;var tris=Enumerable.Range(0,mesh.subMeshCount).SelectMany(i=>mesh.GetTriangles(i)).ToArray();var weights=mesh.boneWeights;var verts=mesh.vertices;
+   foreach(int t in triIds){
+    if(t<0||t*3+2>=tris.Length)continue;
+    var ids=new[]{tris[t*3],tris[t*3+1],tris[t*3+2]};
+    var details=ids.Select(i=>{
+     var b=weights[i];var v=verts[i];return $"v{i} ({v.x:F3},{v.y:F3},{v.z:F3}) {body.bones[b.boneIndex0].name}:{b.weight0:F2},{body.bones[b.boneIndex1].name}:{b.weight1:F2}";
+    });
+    Debug.Log("Sky flight diagnostic "+id+" body triangle "+t+" "+string.Join(" | ",details));
+   }
+  }
+  static void DiagnosticCandidates(string id,int tick,RealmVisualAvatar a,SkinnedMeshRenderer[] rs,string output){
+   var bones=a.BodyRenderer.bones;var rotation=bones.Select(x=>x.localRotation).ToArray();var position=bones.Select(x=>x.localPosition).ToArray();
+   string dir=Path.Combine(Directory.GetParent(output).FullName,"diagnostic-paired");Directory.CreateDirectory(dir);
+   try{
+    // Neutral relative head avoids sweeping shoulder coverts; trial forward
+    // thigh angles retain actual candidate knees/feet and the wing phase.
+    foreach(int hip in new[]{0,-12,-20,-28,-36}){
+     for(int i=0;i<bones.Length;i++){bones[i].localRotation=rotation[i];bones[i].localPosition=position[i];}
+     bones[3].localRotation=Quaternion.identity;
+     if(hip!=0){bones[10].localRotation=Quaternion.Euler(hip,0,-1);bones[13].localRotation=Quaternion.Euler(hip+2,0,1);}
+     float l=SignedKnee(a,10,11,12),r=SignedKnee(a,13,14,15);Require(l>5&&r>5&&l<50&&r<50,"diagnostic signed knee "+id);
+     string file=Path.Combine(dir,id+"__trajectory__"+tick.ToString("D4")+"__hip_"+hip+".bin.gz");
+     using(var stream=File.Create(file))using(var gz=new GZipStream(stream,System.IO.Compression.CompressionLevel.Fastest))using(var writer=new BinaryWriter(gz)){
+      writer.Write(0x31564c46);Capture(writer,rs,a.UpperBackBone);a.Pose(0,0,false,true);Capture(writer,rs,a.UpperBackBone);
+     }
+    }
+   }finally{for(int i=0;i<bones.Length;i++){bones[i].localRotation=rotation[i];bones[i].localPosition=position[i];}}
+  }
   static void NegativeGate(CharacterController body,VariantResult row){
    var x=body.transform.position;var runtime=body.gameObject.AddComponent<RealmSkyTravelRuntime>();
    try{
@@ -112,6 +147,10 @@ namespace SealUnity.Editor {
      w.AdvancePose(dt);row.opened|=w.FlightVisualFullyOpen;
      if(flying){float l=SignedKnee(a,10,11,12),r=SignedKnee(a,13,14,15);Require(l>5&&r>5&&l<50&&r<50,"actual native signed knee "+id+" tick "+tick+": "+l+"/"+r);row.minLeft=Mathf.Min(row.minLeft,l);row.minRight=Mathf.Min(row.minRight,r);row.maxLeft=Mathf.Max(row.maxLeft,l);row.maxRight=Mathf.Max(row.maxRight,r);row.airTicks++;}
      if(!samples.Contains(tick))continue;
+     if(flying&&DiagnosticTick(id,tick)){
+      if((hz==30&&tick==33)||(hz==60&&tick==195))DescribeTriangles(id,a.BodyRenderer,new[]{1520,1545,3104,3105,3249,4341,4343,4348,4351,4364,4365,4367,4372,4374,4375});
+      DiagnosticCandidates(id,tick,a,rs,output);
+     }
      string file=Path.Combine(output,id+"__trajectory__"+tick.ToString("D4")+".bin.gz");
      using(var stream=File.Create(file))using(var gz=new GZipStream(stream,System.IO.Compression.CompressionLevel.Fastest))using(var writer=new BinaryWriter(gz)){
       writer.Write(0x31564c46);Capture(writer,rs,a.UpperBackBone);
