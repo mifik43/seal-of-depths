@@ -24,6 +24,12 @@ namespace SealUnity.Editor
             if(m.addCollider){m.addCollider=false;changed=true;}
             if(!m.preserveHierarchy){m.preserveHierarchy=true;changed=true;}
             if(m.meshCompression!=ModelImporterMeshCompression.Off){m.meshCompression=ModelImporterMeshCompression.Off;changed=true;}
+            // The close merchant-bay ivory mesh exceeds 65,535 imported vertices
+            // after normal/UV seams. Keep its one authored material group intact.
+            // Unity 6 Android uses GLES3/Vulkan, both support 32-bit mesh indices.
+            if(m.assetPath=="Assets/Resources/Models/ru_merchantbay_0.fbx"&&m.indexFormat!=ModelImporterIndexFormat.UInt32){
+                m.indexFormat=ModelImporterIndexFormat.UInt32;changed=true;
+            }
             if(m.globalScale!=1f){m.globalScale=1f;changed=true;}
             return changed;
         }

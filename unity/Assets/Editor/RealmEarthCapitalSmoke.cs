@@ -315,6 +315,8 @@ namespace SealUnity.Editor
                 var bayLod=bayArt.GetComponentInChildren<LODGroup>(true);Check(bayLod&&bayLod.GetLODs().Length==3,"merchant bay all native LODs");
                 Check(bayLod.GetLODs().Select(t=>t.renderers.Sum(rr=>(long)rr.GetComponent<MeshFilter>().sharedMesh.GetIndexCount(0)/3)).SequenceEqual(new long[]{53032,10052,7332}),"exact bay native triangle budgets");
                 Check(bayLod.GetLODs().Select(t=>t.renderers.Length).SequenceEqual(new[]{12,12,10}),"merchant bay exact material groups");
+                var bayIvory=bayLod.GetLODs()[0].renderers.Single(rr=>rr.name=="seal_ru_merchantbay_ivory"||rr.GetComponent<MeshFilter>().sharedMesh.name=="seal_ru_merchantbay_ivory").GetComponent<MeshFilter>().sharedMesh;
+                Check(bayIvory.indexFormat==UnityEngine.Rendering.IndexFormat.UInt32,"native merchant bay ivory retains 32-bit mesh indices without automatic split");
                 var bayNative=bayLod.transform.Find("Native merchantbay LOD 0");Check(bayNative,"merchant bay native marker root");
                 Vector3 BMarker(string marker)=>bayNative.GetComponentsInChildren<Transform>(true).Single(t=>t.name==marker).position;
                 var bo=BMarker("ru_axis_origin");var bx=BMarker("ru_axis_x")-bo;var bb=bo-BMarker("ru_axis_front");var bu=BMarker("ru_axis_up")-bo;
