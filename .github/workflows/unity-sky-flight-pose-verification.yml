@@ -146,9 +146,11 @@ jobs:
           test "$(git rev-parse HEAD)" = "$EVENT_SHA"
           evidence=unity/Builds/Sky0596-flight-pose-draft
           test -f "$evidence/native-flight-pose-report.json"
-          test ! -e "$evidence/comparative-bvh-report.json"
-          blender -b --python-exit-code 1 --python unity/Tools/verify_native_flight_pose.py -- --root "$evidence" --output "$evidence/comparative-bvh-report.json"
-          test -s "$evidence/comparative-bvh-report.json"
+          report_dir=sky0596-flight-verification
+          mkdir -m 700 -- "$report_dir"
+          test ! -e "$report_dir/comparative-bvh-report.json"
+          blender -b --python-exit-code 1 --python unity/Tools/verify_native_flight_pose.py -- --root "$evidence" --output "$report_dir/comparative-bvh-report.json"
+          test -s "$report_dir/comparative-bvh-report.json"
           echo "Native pose comparison complete. Active gameplay, respawn, visual screenshots, online/saves, Android and production remain PENDING."
 
       - name: Retain only explicit flight comparison reports
@@ -158,6 +160,6 @@ jobs:
           name: Sky0596-native-flight-pose-evidence
           path: |
             unity/Builds/Sky0596-flight-pose-draft/native-flight-pose-report.json
-            unity/Builds/Sky0596-flight-pose-draft/comparative-bvh-report.json
+            sky0596-flight-verification/comparative-bvh-report.json
           if-no-files-found: warn
           retention-days: 7
