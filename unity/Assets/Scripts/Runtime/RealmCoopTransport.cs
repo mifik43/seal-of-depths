@@ -47,19 +47,34 @@ namespace SealUnity
         }
         static string Number(float value)=>value.ToString("R",System.Globalization.CultureInfo.InvariantCulture);
         static string Flag(bool value)=>value?"true":"false";
-        static string PositionFields(RealmCoopPresence.State p){
+        static string PositionFields(RealmCoopPresence.State p,string world=RealmCoopPresence.World){
             if(!RealmCoopPresence.Valid(p))throw new ArgumentException("Invalid existing-world presence");
-            return "\"world\":"+Quote(RealmCoopPresence.World)+",\"area\":"+p.Area+",\"x\":"+Number(p.X)+",\"y\":"+Number(p.Y)+",\"z\":"+Number(p.Z)+",\"yaw\":"+Number(p.Yaw)+",\"wings\":"+p.Wings+",\"run\":"+Flag(p.Run)+",\"fly\":"+Flag(p.Fly)+",\"swim\":"+Flag(p.Swim);
+            return "\"world\":"+Quote(world)+",\"area\":"+p.Area+",\"x\":"+Number(p.X)+",\"y\":"+Number(p.Y)+",\"z\":"+Number(p.Z)+",\"yaw\":"+Number(p.Yaw)+",\"wings\":"+p.Wings+",\"run\":"+Flag(p.Run)+",\"fly\":"+Flag(p.Fly)+",\"swim\":"+Flag(p.Swim);
         }
         public Task JoinRoamAsync(string name,int origin,int profession,RealmCoopPresence.State state,CancellationToken cancel){
             if(!RealmCoopPresence.ValidName(name)||!RealmCoopPresence.ValidAppearance(origin,profession))throw new ArgumentException("Invalid presence appearance");
             return SendAsync("{\"type\":\"join_roam\",\"version\":"+Protocol+",\"room\":"+Quote(RealmCoopInvite.Room)+",\"name\":"+Quote(name)+",\"origin\":"+origin+",\"class\":"+profession+","+PositionFields(state)+"}",cancel);
         }
-        public Task PresenceAsync(RealmCoopPresence.State state,CancellationToken cancel)=>SendAsync("{\"type\":\"roam_position\","+PositionFields(state)+"}",cancel);
+        public Task PresenceAsync(RealmCoopPresence.State state,CancellationToken cancel){
+#if SEAL_CLOSED_PRESENCE_R3
+            return SendAsync("{\"type\":\"roam_position\","+ClosedEarthFields(state)+",\"sky_revision\":"+RealmSkyPresence.Revision+"}",cancel);
+#else
+            return SendAsync("{\"type\":\"roam_position\","+PositionFields(state)+"}",cancel);
+#endif
+        }
+        #if SEAL_CLOSED_PRESENCE_R3
+        static string ClosedEarthFields(RealmCoopPresence.State state){
+            return PositionFields(state,RealmSkyPresence.EarthWorld);
+        }
+#endif
         // Opt-in extensions. No field added to the legacy methods.
         public Task JoinRoamWithSkyProbeAsync(string name,int origin,int profession,RealmCoopPresence.State state,CancellationToken cancel){
             if(!RealmCoopPresence.ValidName(name)||!RealmCoopPresence.ValidAppearance(origin,profession))throw new ArgumentException("Invalid presence appearance");
+            #if SEAL_CLOSED_PRESENCE_R3
+            return SendAsync("{\"type\":\"join_roam\",\"version\":"+Protocol+",\"room\":"+Quote(RealmCoopInvite.Room)+",\"name\":"+Quote(name)+",\"origin\":"+origin+",\"class\":"+profession+","+ClosedEarthFields(state)+",\"sky_revision\":"+RealmSkyPresence.Revision+"}",cancel);
+#else
             return SendAsync("{\"type\":\"join_roam\",\"version\":"+Protocol+",\"room\":"+Quote(RealmCoopInvite.Room)+",\"name\":"+Quote(name)+",\"origin\":"+origin+",\"class\":"+profession+","+PositionFields(state)+",\"sky_revision\":"+RealmSkyPresence.Revision+"}",cancel);
+#endif
         }
         static string SkyPositionFields(RealmCoopPresence.State p){
             if(!RealmSkyPresence.Valid(RealmSkyPresence.World,p))throw new ArgumentException("Invalid Sky presence");
@@ -72,7 +87,11 @@ namespace SealUnity
         public Task SkyPresenceAsync(RealmCoopPresence.State state,CancellationToken cancel)=>SendAsync("{\"type\":\"roam_position\","+SkyPositionFields(state)+",\"sky_revision\":"+RealmSkyPresence.Revision+"}",cancel);
         public Task SwitchRoamAsync(string from,string target,int transition,RealmCoopPresence.State state,CancellationToken cancel){
             if(!RealmSkyPresence.Known(from)||!RealmSkyPresence.Known(target)||from==target||transition<1||!RealmSkyPresence.Valid(target,state))throw new ArgumentException("Invalid presence scope switch");
+            #if SEAL_CLOSED_PRESENCE_R3
+            string fields=target==RealmSkyPresence.World?SkyPositionFields(state):ClosedEarthFields(state);
+#else
             string fields=target==RealmSkyPresence.World?SkyPositionFields(state):PositionFields(state);
+#endif
             return SendAsync("{\"type\":\"roam_switch\",\"version\":"+Protocol+",\"from_world\":"+Quote(from)+",\"transition\":"+transition+","+fields+",\"sky_revision\":"+RealmSkyPresence.Revision+"}",cancel);
         }
         public Task FeedbackAsync(string id,string version,string text,CancellationToken cancel)=>SendAsync(RealmFeedbackDraft.Packet(id,version,text),cancel,RealmFeedbackDraft.MaximumPacket);

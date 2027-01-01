@@ -18,7 +18,7 @@ namespace SealUnity
         // No persistent capability. Actual current identity+connection ack,
         // compile gate and separately verified native assets are all required.
         public static bool SkyCapabilityReady(DemoBootstrap game)=>RealmSkyTravelRuntime.StageCompileEnabled&&active&&active.game==game&&game.IdentityScopeValid&&
-            active.joined&&!active.scope.Pending&&active.scope.Capable;
+            active.joined&&!active.scope.Pending&&active.scope.Capable&&active.SkyTravelServerAllowed;
         readonly RealmFeedbackDraft feedbackDraft=new RealmFeedbackDraft();
         const string AutoPref="seal_online_autoconnect",SignOutPref="seal_online_signed_out";
         static RealmCoopMode Bind(RealmMainMenu menu){
@@ -62,13 +62,18 @@ namespace SealUnity
         [Serializable] sealed class PlayerRow {public int id,area,origin,wings,@class;public string name;public float x,y,z,yaw;public bool run,fly,swim;}
         [Serializable] sealed class PacketKind {public string type;}
         [Serializable] sealed class FeedbackReceipt {public string type,id,status;}
-        [Serializable] sealed class Message {public string type,text,world,account_id,target;public int id,version,chat_version,sky_revision,transition;public PlayerRow[] players;}
+        [Serializable] sealed class Message {public string type,text,world,account_id,target,reason;public int id,version,chat_version,sky_revision,transition,capacity;public bool sky_travel;public PlayerRow[] players;}
         sealed class Actor{public GameObject root;public RealmVisualAvatar avatar;public RealmWings wings;public Vector3 target;public Quaternion rotation;public PlayerRow row;public float phase,blend;}
         RealmMainMenu menu;DemoBootstrap game;DemoPalette palette;RealmCoopTransport transport;CancellationTokenSource connection;RealmAccountSession.Entry boundMode;
         readonly Dictionary<int,Actor> actors=new Dictionary<int,Actor>();
         int own=-1,partyCount,shownArea=-1,boundSlot=-1;
         readonly RealmOnlineRetry retry=new RealmOnlineRetry();
         readonly RealmSkyPresenceSession scope=new RealmSkyPresenceSession();
+#if SEAL_CLOSED_PRESENCE_R3
+        bool SkyTravelServerAllowed;
+#else
+        bool SkyTravelServerAllowed=>true;
+#endif
         float switchDeadline;
         readonly RealmChatModel chat=new RealmChatModel();
         int chatVersion,chatAttempt,chatUnread;float chatDeadline;bool chatOpen,chatResumeWorld,chatBlocks,chatReport;
@@ -98,7 +103,11 @@ namespace SealUnity
         void Disconnect(){
             var client=transport;transport=null;var cancellation=connection;connection=null;
             cancellation?.Cancel();client?.Dispose();
-            CloseChatKeyboard();chatVersion=0;chatUnread=0;chat.Disconnect();chatDetail="";chatReport=false;joined=false;authenticated=false;busy=false;sendBusy=false;own=-1;partyCount=0;scope.Reset();ClearActors();if(active==this)feedbackDraft.Interrupted();
+            CloseChatKeyboard();chatVersion=0;chatUnread=0;chat.Disconnect();chatDetail="";chatReport=false;joined=false;authenticated=false;busy=false;sendBusy=false;own=-1;partyCount=0;scope.Reset();
+#if SEAL_CLOSED_PRESENCE_R3
+            SkyTravelServerAllowed=false;
+#endif
+            ClearActors();if(active==this)feedbackDraft.Interrupted();
         }
         void StopOnline(){
             if(!SessionMode)PlayerPrefs.SetInt(SignOutPref,1);SetAuto(false);Disconnect();feedbackOnly=false;notice="Офлайн. Локальная игра продолжается.";
@@ -155,6 +164,9 @@ namespace SealUnity
                         if(feedbackSession){busy=false;notice="Вход принят. Можно написать сообщение.";continue;}
                         notice="Входим в знакомый мир…";
                         string desired=DesiredWorld();bool probe=RealmSkyTravelRuntime.StageCompileEnabled;
+#if SEAL_CLOSED_PRESENCE_R3
+                        probe=true;
+#endif
                         var state=Capture();
                         if(!scope.RequestJoin(desired,probe)||!RealmSkyPresence.Valid(desired,state)){scopeRejected=rejected=true;notice="Позиция или версия мира не прошла проверку.";break;}
                         var c=game.Progress.Character;sentJoin=true;
@@ -163,12 +175,20 @@ namespace SealUnity
                         else await client.JoinRoamAsync(RealmCoopPresence.SafeName(game.ActiveName),(int)c.Origin,(int)c.Class,state,token);
                     }
                     else if(msg.type=="roam_welcome"&&sentJoin&&!joined){
+                        #if SEAL_CLOSED_PRESENCE_R3
+                        if(msg.capacity!=RealmSkyPresence.Capacity){scopeRejected=rejected=true;notice="Сервер не подтвердил вместимость мира.";break;}
+                        SkyTravelServerAllowed=msg.sky_travel;
+                        if(DesiredWorld()==RealmSkyPresence.World&&!SkyTravelServerAllowed){scopeRejected=rejected=true;notice="Небесный мир пока не доступен.";break;}
+#endif
                         if(!scope.AcceptWelcome(msg.version,msg.world,msg.sky_revision,msg.id)){scopeRejected=rejected=true;notice="Сервер не подтвердил версию мира.";break;}
                         own=msg.id;joined=true;busy=false;retry.Connected();shownArea=AreaId();notice="Онлайн. Ваш мир, герой и личные сохранения не меняются.";
                         chatVersion=msg.chat_version==1?1:0;
                         if(chatVersion==1)await client.ChatHelloAsync(token);
                     }
                     else if(msg.type=="roam_switch_ack"&&joined){
+                        #if SEAL_CLOSED_PRESENCE_R3
+                        if(msg.capacity!=RealmSkyPresence.Capacity){scopeRejected=rejected=true;notice="Сервер не подтвердил вместимость мира.";break;}
+#endif
                         if(!scope.AcceptSwitch(msg.version,msg.world,msg.target,msg.sky_revision,msg.id,msg.transition)){scopeRejected=rejected=true;notice="Неверное подтверждение перехода мира.";break;}
                         ClearActors();partyCount=0;shownArea=-1;notice="Онлайн · мир подтверждён.";
                     }
@@ -177,10 +197,13 @@ namespace SealUnity
                         scopeRejected=true;rejected=!valid;notice=valid?"Мир заполнен. Повторяем подключение.":"Некорректный ответ перехода.";break;
                     }
                     else if(msg.type=="roam_snapshot"&&joined){
+                        #if SEAL_CLOSED_PRESENCE_R3
+                        if(msg.capacity!=RealmSkyPresence.Capacity){ClearActors();partyCount=0;continue;}
+#endif
                         if(scope.AcceptSnapshot(msg.world,msg.sky_revision,DesiredWorld()))Apply(msg.players);
-                        else if(!scope.Pending&&scope.World==RealmSkyPresence.World){ClearActors();partyCount=0;}
+                        else if(!scope.Pending&&(scope.World==RealmSkyPresence.World||PresenceLimit>4)){ClearActors();partyCount=0;}
                     }
-                    else if(msg.type=="notice"){notice="Сервер не подтвердил вход. Откройте онлайн-аккаунт или попробуйте позже.";if(!joined){if(sentJoin)scopeRejected=true;rejected=true;break;}}
+                    else if(msg.type=="notice"){notice=msg.reason=="room_full"||msg.text=="Комната друзей уже заполнена."?"Онлайн-мир заполнен. Освободите место или повторите позже.":"Сервер не подтвердил вход. Откройте онлайн-аккаунт или попробуйте позже.";if(!joined){if(sentJoin)scopeRejected=true;rejected=true;break;}}
                 }
             }catch(OperationCanceledException){if(!returning&&transport==client&&!token.IsCancellationRequested)notice="Сервер не ответил вовремя. Локальная игра продолжается.";}
             catch(Exception){if(!returning&&transport==client)notice=DesiredWorld()==RealmSkyPresence.World?"Небесный онлайн-мир не подтверждён.":"Связь недоступна. Локальная игра продолжается.";}
@@ -197,9 +220,17 @@ namespace SealUnity
             }
         }
         static RealmCoopPresence.State State(PlayerRow p)=>new RealmCoopPresence.State(p.area,p.x,p.y,p.z,p.yaw,p.wings,p.run,p.fly,p.swim);
+        #if SEAL_CLOSED_PRESENCE_R3
+        const int PresenceLimit=RealmSkyPresence.Capacity;
+#else
+        const int PresenceLimit=4;
+#endif
         void Apply(PlayerRow[] list){
-            if(list==null||list.Length>4||!scope.CanSend(DesiredWorld())){if(scope.World==RealmSkyPresence.World){ClearActors();partyCount=0;}return;}var seen=new HashSet<int>();
+            if(list==null||list.Length>PresenceLimit||!scope.CanSend(DesiredWorld())){if(scope.World==RealmSkyPresence.World||PresenceLimit>4){ClearActors();partyCount=0;}return;}var seen=new HashSet<int>();
             foreach(var p in list)if(p==null||p.id<=0||!seen.Add(p.id)||!RealmSkyPresence.Valid(scope.World,State(p))||!RealmCoopPresence.ValidAppearance(p.origin,p.@class)){if(scope.World==RealmSkyPresence.World){ClearActors();partyCount=0;}return;}
+            #if SEAL_CLOSED_PRESENCE_R3
+            if(!seen.Contains(own)){ClearActors();partyCount=0;return;}
+#endif
             partyCount=list.Length;int area=AreaId();if(area!=shownArea){ClearActors();shownArea=area;}
             var visible=new HashSet<int>();foreach(var p in list){
                 if(p.id==own||p.area!=area)continue;p.name=RealmCoopPresence.SafeName(p.name);visible.Add(p.id);Vector3 pos=new Vector3(p.x,p.y,p.z);
@@ -286,7 +317,7 @@ namespace SealUnity
             if(scope.Pending){if(Time.unscaledTime>=switchDeadline&&connection!=null){notice="Переход мира не подтверждён.";connection.Cancel();}return;}
             if(joined&&scope.World!=DesiredWorld()){
                 ClearActors();partyCount=0;
-                if(!scope.Capable||!RealmSkyTravelRuntime.StageCompileEnabled){Disconnect();retry.Lost(Time.unscaledTime,true);notice="Сервер не поддерживает новый мир.";return;}
+                if(!scope.Capable||!SkyTravelServerAllowed||!RealmSkyTravelRuntime.StageCompileEnabled){Disconnect();retry.Lost(Time.unscaledTime,true);notice="Сервер не поддерживает новый мир.";return;}
                 SendScopeSwitch();return;
             }
             if(lobby&&Input.GetKeyDown(KeyCode.Escape)){if(chatOpen)CloseChat();else if(feedbackOpen)CloseFeedback();else{lobby=false;if(chatResumeWorld){chatResumeWorld=false;menu.Continue();}}return;}
@@ -410,7 +441,7 @@ namespace SealUnity
                 float left=20,width=w-40,y=65;
                 GUI.Label(new Rect(left,y,width,46),feedbackOpen?"Вход в аккаунт. Мир и прогресс не меняются.":ConnectionCaption+" · локальные сохранения работают без сервера",body);y+=50;
                 if(!feedbackOpen&&(joined||busy)){
-                    GUI.Label(new Rect(left,y,width,42),joined?"Игроков в мире: "+partyCount+"/4. Бои и задания пока личные.":"Подключение к закрытому серверу…",body);y+=48;
+                    GUI.Label(new Rect(left,y,width,42),joined?"Игроков в мире: "+partyCount+"/"+PresenceLimit+". Бои и задания пока личные.":"Подключение к закрытому серверу…",body);y+=48;
                     if(GUI.Button(new Rect(left,y,width,48),joined?"Отключиться":"Отменить подключение",button))StopOnline();y+=54;
 
                 }else if(!busy&&savedInvite){
