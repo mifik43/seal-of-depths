@@ -426,16 +426,18 @@ namespace SealUnity
         public static Vector3 CarpenterHomeApproach(Transform capital,RealmRussianArchitecture.Building b)=>capital.InverseTransformPoint(b.SourcePoint(-1.73f,-4.15f,0));
         public static Vector3 PlainHomeApproach(Transform capital,RealmRussianArchitecture.Building b)=>capital.InverseTransformPoint(b.SourcePoint(0,-5.30f,0));
         // Historic reference-inspired closed residences. The mesh remains exact source metres.
-        public const string ReferenceRedName="Earth B5 carved red roof historic residence";
+        public const string ReferenceRedName="Earth R3 carved red roof historic residence";
         public const string ReferenceLogName="Earth R1 two-storey log manor with balcony";
         public const string ReferenceTealName="Earth ZhS turquoise pavilion residence";
         public const string ReferenceRedFootpath="Carved manor pedestrian link";
         public const string ReferenceLogFootpath="Historic log manor pedestrian link";
         public const string ReferenceTealFootpath="Turquoise pavilion pedestrian link";
-        public static readonly Vector3 ReferenceRedPosition=new Vector3(124,0,123);
-        public static readonly Vector3 ReferenceLogPosition=new Vector3(-186.8f,0,-145);
+        // B5 belongs to the distinct brick merchant house. This home faces the east R3 street.
+        public static readonly Vector3 ReferenceRedPosition=new Vector3(40,0,-138.5f);
+        // Keep the ochre courtyard and its gate clear; use the vacant south end of R1.
+        public static readonly Vector3 ReferenceLogPosition=new Vector3(-186.8f,0,-170);
         public static readonly Vector3 ReferenceTealPosition=new Vector3(102,0,-164);
-        public const float ReferenceRedRoadEdge=112.5f,ReferenceLogRoadEdge=-198.4f,ReferenceTealRoadEdge=73f;
+        public const float ReferenceRedRoadEdge=67f,ReferenceLogRoadEdge=-198.4f,ReferenceTealRoadEdge=73f;
         static void ReferenceRedColliders(RealmRussianArchitecture.Building b)
         {
             Box(b,"Closed main hewn timber manor",-7.5f,-4.5f,0,7.5f,4.5f,6.6f);
@@ -470,7 +472,7 @@ namespace SealUnity
             Box(b,"Real shallow doorstep",-1.07f,-6.12f,0,1.07f,-5.18f,.36f);
         }
         public static bool TryBuildReferenceRed(Transform capital,DemoPalette p,out RealmRussianArchitecture.Building b)
-            =>RealmRussianArchitecture.TryBuildUrbanAsset(capital,ReferenceRedName,"refredmanor",ReferenceRedPosition,0,p,ReferenceRedColliders,out b,true);
+            =>RealmRussianArchitecture.TryBuildUrbanAsset(capital,ReferenceRedName,"refredmanor",ReferenceRedPosition,-90,p,ReferenceRedColliders,out b,true);
         public static bool TryBuildReferenceLog(Transform capital,DemoPalette p,out RealmRussianArchitecture.Building b)
             =>RealmRussianArchitecture.TryBuildUrbanAsset(capital,ReferenceLogName,"reflogmanor",ReferenceLogPosition,90,p,ReferenceLogColliders,out b,true);
         public static bool TryBuildReferenceTeal(Transform capital,DemoPalette p,out RealmRussianArchitecture.Building b)

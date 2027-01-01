@@ -534,7 +534,7 @@ class Program {
   Check(RealmEarthNewCivicsArt.TryBuildReferenceLog(civicFixture.transform,pal,out var logReference),"historic photo inspired reflogmanor mounted");
   Check(RealmEarthNewCivicsArt.TryBuildReferenceTeal(civicFixture.transform,pal,out var tealReference),"historic photo inspired refturquoise mounted");
   foreach(var (building,pos,dir,tri,groups,xlo,xhi,zlo,zhi) in new[]{
-   (redReference,RealmEarthNewCivicsArt.ReferenceRedPosition,V(0,0,-1),new long[]{27576,15040,7272},new[]{13,13,12},115f,133f,115f,131f),
+   (redReference,RealmEarthNewCivicsArt.ReferenceRedPosition,V(1,0,0),new long[]{27576,15040,7272},new[]{13,13,12},19f,59f,-171.5f,-126.5f),
    (logReference,RealmEarthNewCivicsArt.ReferenceLogPosition,V(-1,0,0),new long[]{14268,9948,5648},new[]{14,14,13},-215f,-179f,-180f,-118f),
    (tealReference,RealmEarthNewCivicsArt.ReferenceTealPosition,V(-1,0,0),new long[]{19740,12604,6788},new[]{14,14,12},93f,129f,-179f,-149f)}){
    Check(building.Scale==1&&building.Lod.GetLODs().Length==3,"source metre and actual three civic tiers");
@@ -545,8 +545,13 @@ class Program {
    Check(Math.Min(v0.x,v1.x)>xlo&&Math.Max(v0.x,v1.x)<xhi&&Math.Min(v0.z,v1.z)>zlo&&Math.Max(v0.z,v1.z)<zhi,"all actual civic bounds within assigned plot");
    Check(Occupied(civicFixture,building.SourcePoint(0,0,.08f)),"closed civic body solid");
   }
+  Check(RealmEarthBrickMerchantArt.TryBuild(civicFixture.transform,pal,out var combinedBrick),"combined city fixture includes earlier brick residence");
+  Check(RealmEarthOchreArt.TryBuild(civicFixture.transform,pal,out var combinedOchre),"combined city fixture includes earlier ochre courtyard");
+  Check(RealmEarthIzbaArt.TryBuild(civicFixture.transform,pal,out _),"combined city fixture includes earlier R3 izba");
+  Check(!Occupied(civicFixture,combinedBrick.SourcePoint(0,-5.55f,.12f))&&!Occupied(civicFixture,combinedBrick.SourcePoint(0,-6.5f,0)),"combined B5 front remains clear");
+  Check(!Occupied(civicFixture,combinedOchre.SourcePoint(3.54f,-5.7f,.12f))&&!Occupied(civicFixture,combinedOchre.SourcePoint(3.68f,1.65f,.27f)),"combined R1 yard remains clear");
   var redReferenceEntry=RealmEarthNewCivicsArt.ReferenceRedApproach(civicFixture.transform,redReference);
-  for(int m=0;m<=30;m++)Check(!Occupied(civicFixture,V(redReferenceEntry.x,.08f,redReferenceEntry.z+(RealmEarthNewCivicsArt.ReferenceRedRoadEdge-redReferenceEntry.z)*m/30)),"refredmanor pedestrian approach clear");
+  for(int m=0;m<=30;m++)Check(!Occupied(civicFixture,V(redReferenceEntry.x+(RealmEarthNewCivicsArt.ReferenceRedRoadEdge-redReferenceEntry.x)*m/30,.08f,redReferenceEntry.z)),"refredmanor pedestrian approach clear");
   {var key="Models/ru_refredmanor_2";var old=Resources.Data[key];Resources.Data.Remove(key);Check(!RealmEarthNewCivicsArt.TryBuildReferenceRed(missingCivic.transform,pal,out _)&&!missingCivic.transform.Find(RealmEarthNewCivicsArt.ReferenceRedName),"missing historic home tier rollback");Resources.Data[key]=old;}
   var logReferenceEntry=RealmEarthNewCivicsArt.ReferenceLogApproach(civicFixture.transform,logReference);
   for(int m=0;m<=30;m++)Check(!Occupied(civicFixture,V(logReferenceEntry.x+(RealmEarthNewCivicsArt.ReferenceLogRoadEdge-logReferenceEntry.x)*m/30,.08f,logReferenceEntry.z)),"reflogmanor pedestrian approach clear");

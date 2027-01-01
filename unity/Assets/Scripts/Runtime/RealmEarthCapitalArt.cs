@@ -121,6 +121,7 @@ namespace SealUnity
             bool weaverHomeBuilt=RealmEarthNewCivicsArt.TryBuildWeaverHome(capital,p,out var weaverHome);
             bool carpenterHomeBuilt=RealmEarthNewCivicsArt.TryBuildCarpenterHome(capital,p,out var carpenterHome);
             bool plainHomeBuilt=RealmEarthNewCivicsArt.TryBuildPlainHome(capital,p,out var plainHome);
+            bool brickMerchantBuilt=RealmEarthBrickMerchantArt.TryBuild(capital,p,out _);
             bool referenceRedBuilt=RealmEarthNewCivicsArt.TryBuildReferenceRed(capital,p,out var refRed);
             bool referenceLogBuilt=RealmEarthNewCivicsArt.TryBuildReferenceLog(capital,p,out var refLog);
             bool referenceTealBuilt=RealmEarthNewCivicsArt.TryBuildReferenceTeal(capital,p,out var refTeal);
@@ -278,7 +279,7 @@ namespace SealUnity
             }
             if(referenceRedBuilt){
                 var entry=RealmEarthNewCivicsArt.ReferenceRedApproach(capital,refRed);float edge=RealmEarthNewCivicsArt.ReferenceRedRoadEdge;
-                if(entry.z>edge){var link=new FlatDraft();link.Rect(entry.x,(entry.z+edge)*.5f,1.4f,entry.z-edge,.023f);link.Attach(RealmEarthNewCivicsArt.ReferenceRedFootpath,root,imperialPaving?imperialPaving:p.cobble);}
+                if(entry.x<edge){var link=new FlatDraft();link.Rect((entry.x+edge)*.5f,entry.z,edge-entry.x,1.4f,.023f);link.Attach(RealmEarthNewCivicsArt.ReferenceRedFootpath,root,imperialPaving?imperialPaving:p.cobble);}
             }
             if(referenceLogBuilt){
                 var entry=RealmEarthNewCivicsArt.ReferenceLogApproach(capital,refLog);float edge=RealmEarthNewCivicsArt.ReferenceLogRoadEdge;
@@ -314,7 +315,7 @@ namespace SealUnity
                     case "dock":if(plot.Id!="МД-В"&&!plot.Id.StartsWith("Причал",StringComparison.Ordinal))outlines.Outline(plot,.041f);break;
                     case "existing":case "new":case "reserve":case "residential":case "stall":
                         if(izbaBuilt&&plot.Id=="Р3")outlines.OutlineWithEastGate(plot,.041f,RealmEarthIzbaArt.GateApproach(capital,izba).z);
-                        else if((!palaceBuilt||plot.Id!="Б1")&&(!templeBuilt||plot.Id!="Т")&&(!atelierBuilt||plot.Id!="Б12")&&(!tavernBuilt||plot.Id!="Б13")&&(!pharmacyBuilt||plot.Id!="Б11")&&(!bakeryBuilt||plot.Id!="ПК-1")&&(!stableBuilt||plot.Id!="Б7")&&(!bathBuilt||plot.Id!="Бн")&&(!packhouseBuilt||plot.Id!="ПАК")&&(!exchangeBuilt||plot.Id!="РБ")&&(!towerBuilt||plot.Id!="ВБ")&&(!insuranceBuilt||plot.Id!="СТРАХ")&&(!dryTimberBuilt||plot.Id!="СК-1")&&(!dryBrickBuilt||plot.Id!="СК-2")&&(!archiveBuilt||plot.Id!="АРХ")&&(!treasuryBuilt||plot.Id!="Каз")&&(!waterEmbassyBuilt||plot.Id!="ВОД-П")&&(!skyEmbassyBuilt||plot.Id!="Н")&&(!westOfficeBuilt||plot.Id!="РУ1")&&(!marketOfficeBuilt||plot.Id!="РУ2")&&(!roadInnBuilt||plot.Id!="Кр")&&(!referenceRedBuilt||plot.Id!="Б5")&&(!joinedLogBuilt||plot.Id!="Б8")&&(!darkChapelBuilt||plot.Id!="Ус")&&(!carvedCourtBuilt||plot.Id!="Остр")&&(!stoneGuestHallBuilt||plot.Id!="ПЗ-1"))outlines.Outline(plot,.041f);break;
+                        else if((!palaceBuilt||plot.Id!="Б1")&&(!templeBuilt||plot.Id!="Т")&&(!atelierBuilt||plot.Id!="Б12")&&(!tavernBuilt||plot.Id!="Б13")&&(!pharmacyBuilt||plot.Id!="Б11")&&(!bakeryBuilt||plot.Id!="ПК-1")&&(!stableBuilt||plot.Id!="Б7")&&(!bathBuilt||plot.Id!="Бн")&&(!packhouseBuilt||plot.Id!="ПАК")&&(!exchangeBuilt||plot.Id!="РБ")&&(!towerBuilt||plot.Id!="ВБ")&&(!insuranceBuilt||plot.Id!="СТРАХ")&&(!dryTimberBuilt||plot.Id!="СК-1")&&(!dryBrickBuilt||plot.Id!="СК-2")&&(!archiveBuilt||plot.Id!="АРХ")&&(!treasuryBuilt||plot.Id!="Каз")&&(!waterEmbassyBuilt||plot.Id!="ВОД-П")&&(!skyEmbassyBuilt||plot.Id!="Н")&&(!westOfficeBuilt||plot.Id!="РУ1")&&(!marketOfficeBuilt||plot.Id!="РУ2")&&(!roadInnBuilt||plot.Id!="Кр")&&(!brickMerchantBuilt||plot.Id!="Б5")&&(!joinedLogBuilt||plot.Id!="Б8")&&(!darkChapelBuilt||plot.Id!="Ус")&&(!carvedCourtBuilt||plot.Id!="Остр")&&(!stoneGuestHallBuilt||plot.Id!="ПЗ-1"))outlines.Outline(plot,.041f);break;
                 }
             }
             plaza.Attach("Two plazas and open trade rows",root,imperialPaving?imperialPaving:p.cobble);pads.Attach("Portal and landing foundations",root,p.plaster);garden.Attach("Approved garden beds",root,p.forest);upperGardenBed.Attach("Upper garden original surface",root,RealmEnvironmentArt.UpperGardenMeadow(p));outlines.Attach("Reserved plots awaiting authored structures",root,p.wall);
@@ -352,7 +353,6 @@ namespace SealUnity
             RealmEarthUrbanArt.TryBuildNorthPlaza(capital,p);
             RealmEarthUrbanArt.BuildBuildings(capital,p);
             RealmEarthOchreArt.TryBuild(capital,p,out _);
-            RealmEarthBrickMerchantArt.TryBuild(capital,p,out _);
             if(!RealmEarthUrbanArt.TryBuildSouthPark(capital,p))RealmWorldArt.Fountain(capital,At(RealmEarthCapitalLayout.SouthFountain),p,p.wall,p.roofTeal);
             if(RealmEarthUrbanArt.TryBuildUpperGarden(capital,p,out var upperGarden))RealmEnvironmentArt.UpperGardenFlowers(upperGarden,p);
             // Real shared vegetation only within garden sites, never near flight
