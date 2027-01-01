@@ -66,7 +66,7 @@ jobs:
       - name: Verify reviewed structural source tree
         shell: bash
         env:
-          EXPECTED_SOURCE_TREE: d62a4c3ea0a872316e4284ac89439b0b4274af88
+          EXPECTED_SOURCE_TREE: f60e399db5dd9bf2362bccf810792e1fe4b39bae
           EVENT_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail

@@ -11,7 +11,7 @@ namespace SealUnity.Editor {
  // Private additional structural native candidate acceptance. No gameplay,
  // no registration, no approval bits, no release receipt.
  public static class RealmSkyStructuralAcceptance {
-  const float Radius=.33f,Margin=.05f,Height=1.80f,FootLift=.045f,GridStep=.4f,GridInset=.45f;
+  const float Radius=.33f,Margin=.05f,Height=1.80f,FootLift=.045f,GridStep=.4f,GridInset=.45f,HeroStep=.35f,HeroCenter=.91f,HeroSkin=.035f;
   static Vector3 V(Point p)=>new Vector3(p.X,p.Y,p.Z);
   [Serializable] public sealed class SiteResult {
    public int id,city,proxyBoxes,landingTargets,landingConnected,npcTargets,npcConnected,actionTargets,actionConnected,freeCells,reachedCells,gridSamples;
@@ -19,20 +19,35 @@ namespace SealUnity.Editor {
    public string[] hostFlags;
   }
   [Serializable] public sealed class RouteResult {
-   public int nodeA,nodeB,samples,clear,guards,guardsClear;public bool arrival,rainbow,capClear;
+   public int nodeA,nodeB,samples,clear,guards,guardsClear,stepLaneTests,stepLaneClear,stepTransitionContacts;public bool arrival,rainbow,capClear;
   }
   [Serializable] public sealed class Report {
-   public string schema="sky0596-structural-native-acceptance-v2",scope="isolated candidate physics; no gameplay or release receipt",error,manifestSha256,structuralProxySha256;
+   public string schema="sky0596-structural-native-acceptance-v3",scope="isolated candidate physics; no gameplay or release receipt",error,manifestSha256,structuralProxySha256;
    public bool nativePhysicsPass,activation,releaseEligible;
-   public int sites,structuralBoxes,paths,routeSamples,routeClear,guardTests,guardClear,arrivalCapTests,arrivalCapClear,arrivals,arrivalClear,npc,npcClear,actions,actionClear,landingTargets,landingConnected,entryApproaches,entryConnected,gridSamples,floorRays,capsuleTests,failures,hostReviewSites;
+   public int sites,structuralBoxes,paths,routeSamples,routeClear,guardTests,guardClear,arrivalCapTests,arrivalCapClear,arrivals,arrivalClear,npc,npcClear,actions,actionClear,landingTargets,landingConnected,entryApproaches,entryConnected,gridSamples,floorRays,capsuleTests,failures,hostReviewSites,ascendingRoutes,stepLaneTests,stepLaneClear,stepTransitionContacts;
    public int[] cityProxyBoxes;
-   public SiteResult[] siteReports;public RouteResult[] routeReports;
+   public SiteResult[] siteReports;public RouteResult[] routeReports;public RouteDiagnostic[] routeDiagnostics;public StepResult[] stepReports;
    public string[] issues;
   }
+  [Serializable] public sealed class RouteDiagnostic {
+   public int nodeA,nodeB,supportId;public float run,lane,expectedY,supportY;
+   public string support,reason;public string[] blockers;public bool verifiedTransition;
+  }
+  [Serializable] public sealed class StepTrace {
+   public int tick,flags;public float run,lane,y;public bool grounded;
+  }
+  [Serializable] public sealed class StepResult {
+   public int nodeA,nodeB,routeColliderId,lowerDeckId,contactCount;public float lane,analyticRise,actualRise,riserRun,initialRun,goalRun,finalRun,finalFootY,finalFloorY,finalGroundContactY;
+   public string routeCollider,lowerDeck,riserCollider,initialSupport,finalSupport,reason;public bool passed,grounded;
+   public StepTrace[] moves;public RealmSkyStructuralProbeContact.HitRecord[] contacts;
+  }
+  sealed class StepProbe {
+   public Collider route,lowerDeck;public float lowerY;public StepResult result;
+  }
   sealed class Review {
-   readonly PhysicsScene physics;readonly Transform root;readonly Report report;
+   readonly PhysicsScene physics;readonly Transform root;readonly Report report;readonly Transform[] cities;
    readonly Collider[] hits=new Collider[128];
-   public Review(PhysicsScene p,Transform t,Report r){physics=p;root=t;report=r;}
+   public Review(PhysicsScene p,Transform t,Transform[] c,Report r){physics=p;root=t;cities=c;report=r;}
    public bool Guard(Vector3 at,Vector3 direction,float expected){
     if(!physics.Raycast(at+Vector3.up*.60f,direction,out var hit,expected+.14f,~0,QueryTriggerInteraction.Ignore))return false;
     return hit.collider&&hit.collider.transform.IsChildOf(root)&&
@@ -63,6 +78,123 @@ namespace SealUnity.Editor {
     }
     return true;
    }
+   static string Label(Collider c)=>c?RealmSkyStructuralProbeContact.Label(c):"(no collider)";
+   bool GroundRay(RealmSkyTravelLayout.Path path,float run,float lane,out RaycastHit hit){
+    report.floorRays++;var at=V(path.At(run,path.FloorAt(run),lane));
+    return physics.Raycast(at+Vector3.up*.24f,Vector3.down,out hit,.48f,~0,QueryTriggerInteraction.Ignore)&&hit.collider&&hit.collider.transform.IsChildOf(root)&&hit.normal.y>=Mathf.Cos(50*Mathf.Deg2Rad)&&Mathf.Abs(hit.point.y-at.y)<=.035f;
+   }
+   bool LowerSupport(Collider c,StepProbe p)=>c&&(c==p.route||c==p.lowerDeck);
+   public StepProbe ProbeFirstStep(RealmSkyTravelLayout.Path path,float lane){
+    var r=new StepResult{nodeA=path.NodeA,nodeB=path.NodeB,lane=lane,initialRun=.32f,reason="unverified"};
+    var probe=new StepProbe{result=r};var traces=new List<StepTrace>();GameObject go=null;
+    RealmSkyStructuralProbeContact record=null;
+    void Bad(string reason){if(r.reason=="unverified")r.reason=reason;}
+    try{
+     var local=cities[path.CityA].Find("Sky local pedestrian routes and arrival pad");
+     var floor=local?local.Find("Walkable floor collision"):null;
+     var island=Site(cities[path.CityA],path.NodeA).Find("Island ground collision/visible deck");
+     probe.route=floor?floor.GetComponent<MeshCollider>():null;
+     probe.lowerDeck=island?island.GetComponent<MeshCollider>():null;
+     if(!probe.route||!probe.lowerDeck){Bad("missing exact native route floor or lower island deck");return probe;}
+     r.routeCollider=Label(probe.route);r.lowerDeck=Label(probe.lowerDeck);
+     r.routeColliderId=probe.route.GetInstanceID();r.lowerDeckId=probe.lowerDeck.GetInstanceID();
+     const float before=LandingOverlap-.06f,after=LandingOverlap+.08f;
+     r.analyticRise=path.FloorAt(after)-path.FloorAt(before);
+     if(r.analyticRise<=0||r.analyticRise>StairMaxRise+.001f||r.analyticRise>HeroStep){Bad("invalid analytic first riser");return probe;}
+     if(!GroundRay(path,before,lane,out var low)||!LowerSupport(low.collider,probe)){Bad("lower landing floor mismatch");return probe;}
+     probe.lowerY=low.point.y;
+     if(!GroundRay(path,after,lane,out var high)||high.collider!=probe.route){Bad("first tread does not use exact route floor");return probe;}
+     r.actualRise=high.point.y-low.point.y;
+     if(r.actualRise<=0||r.actualRise>HeroStep||Mathf.Abs(r.actualRise-r.analyticRise)>.02f){Bad("actual first riser exceeds controller step or differs from profile");return probe;}
+     report.floorRays++;
+     var face=V(path.At(LandingOverlap-.18f,probe.lowerY+r.actualRise*.5f,lane));
+     if(!physics.Raycast(face,V(path.Direction),out var riser,.36f,~0,QueryTriggerInteraction.Ignore)){Bad("first actual riser face not found");return probe;}
+     r.riserCollider=Label(riser.collider);r.riserRun=LandingOverlap-.18f+riser.distance;
+     if(riser.collider!=probe.route||Mathf.Abs(r.riserRun-LandingOverlap)>.035f){Bad("riser belongs to another collider or different run");return probe;}
+     if(!GroundRay(path,r.initialRun,lane,out var initial)||!LowerSupport(initial.collider,probe)){Bad("initial floor mismatch");return probe;}
+     r.initialSupport=Label(initial.collider);
+     float count=Mathf.Ceil((path.End.Y-path.Start.Y)/StairMaxRise);
+     float tread=(path.Length-2*LandingOverlap)/count;
+     if(tread<StairMinTread-.001f){Bad("invalid tread");return probe;}
+     r.goalRun=LandingOverlap+3*tread+.04f;
+     if(r.goalRun>=path.Length-LandingOverlap){Bad("insufficient dynamic probe length");return probe;}
+     // Initial placement only. All subsequent position change is CC.Move.
+     go=new GameObject("QA isolated controller "+path.NodeA+"-"+path.NodeB);
+     SceneManager.MoveGameObjectToScene(go,root.gameObject.scene);
+     var spawn=V(path.At(r.initialRun,initial.point.y,lane));go.transform.position=spawn+Vector3.up*.08f;
+     record=go.AddComponent<RealmSkyStructuralProbeContact>();
+     var cc=go.AddComponent<CharacterController>();cc.height=Height;cc.radius=Radius;cc.center=new Vector3(0,HeroCenter,0);cc.stepOffset=HeroStep;cc.slopeLimit=50;cc.skinWidth=HeroSkin;cc.detectCollisions=true;
+     Physics.SyncTransforms();
+     record.Tick=0;var flags=cc.Move(Vector3.down*.16f);Physics.SyncTransforms();
+     if(!cc.isGrounded&&(flags&CollisionFlags.Below)==0){Bad("controller did not ground");return probe;}
+     float previousRun=r.initialRun,previousY=go.transform.position.y;
+     for(int tick=1;tick<=100;tick++){
+      if(!path.Project(go.transform.position.x,go.transform.position.z,out float run,out float side)){Bad("controller left route");return probe;}
+      if(run>=r.goalRun-.015f)break;
+      float amount=Mathf.Min(.055f,r.goalRun+.01f-run);record.Tick=tick;
+      flags=cc.Move(V(path.Direction)*amount+Vector3.down*.03f);Physics.SyncTransforms();
+      if(!path.Project(go.transform.position.x,go.transform.position.z,out float next,out float lateral)){Bad("controller left route while moving");return probe;}
+      traces.Add(new StepTrace{tick=tick,flags=(int)flags,run=next,lane=lateral,y=go.transform.position.y,grounded=cc.isGrounded});
+      if(next<previousRun-.015f||Mathf.Abs(lateral-lane)>.06f||go.transform.position.y-previousY>HeroStep+.035f){Bad("controller motion exceeded supported step or drifted");return probe;}
+      previousRun=next;previousY=go.transform.position.y;
+     }
+     record.Tick=101;flags=cc.Move(Vector3.down*.04f);Physics.SyncTransforms();
+     r.grounded=cc.isGrounded||(flags&CollisionFlags.Below)!=0;
+     if(!path.Project(go.transform.position.x,go.transform.position.z,out r.finalRun,out float finalLane)||r.finalRun<r.goalRun-.03f||Mathf.Abs(finalLane-lane)>.06f||!r.grounded){Bad("controller did not reach or ground beyond first stair");return probe;}
+     r.finalFootY=go.transform.position.y+HeroCenter-Height*.5f;
+     if(!GroundRay(path,r.finalRun,finalLane,out var last)||last.collider!=probe.route){Bad("final actual route support mismatch");return probe;}
+     r.finalFloorY=last.point.y;r.finalSupport=Label(last.collider);
+     if(r.finalFootY<r.finalFloorY-.06f||r.finalFootY>r.finalFloorY+StairMaxRise+.08f){Bad("controller feet not supported by measured tread");return probe;}
+     bool routeContact=false,finalContact=false;
+     foreach(var hit in record.Hits){
+      if(hit.colliderId!=r.routeColliderId&&hit.colliderId!=r.lowerDeckId){Bad("unexpected controller contact "+hit.collider);return probe;}
+      if(hit.colliderId==r.routeColliderId){routeContact=true;
+       if(hit.tick==101&&hit.normalY>=Mathf.Cos(50*Mathf.Deg2Rad)&&Mathf.Abs(hit.pointY-r.finalFootY)<=.10f){finalContact=true;r.finalGroundContactY=hit.pointY;}
+      }
+     }
+     if(!routeContact||!finalContact){Bad("missing actual route or final upward contact evidence");return probe;}
+     r.reason="passed actual CharacterController.Move";r.passed=true;
+     return probe;
+    }catch(Exception e){Bad("controller probe exception "+e.GetType().Name+": "+e.Message);return probe;}
+    finally{
+     if(record){r.contacts=record.Hits.ToArray();r.contactCount=r.contacts.Length;}
+     else r.contacts=new RealmSkyStructuralProbeContact.HitRecord[0];
+     r.moves=traces.ToArray();
+     if(go)UnityEngine.Object.DestroyImmediate(go);
+    }
+   }
+   public bool StandRoute(RealmSkyTravelLayout.Path path,float run,float lane,StepProbe step,out RouteDiagnostic diagnostic){
+    diagnostic=null;var hint=V(path.At(run,path.FloorAt(run),lane));
+    var d=new RouteDiagnostic{nodeA=path.NodeA,nodeB=path.NodeB,run=run,lane=lane,expectedY=hint.y,support="(no collider)",reason="floor ray missing",blockers=new string[0]};
+    report.floorRays++;
+    if(!physics.Raycast(hint+Vector3.up*.24f,Vector3.down,out var hit,.48f,~0,QueryTriggerInteraction.Ignore)){diagnostic=d;return false;}
+    d.support=Label(hit.collider);d.supportId=hit.collider?hit.collider.GetInstanceID():0;d.supportY=hit.point.y;
+    if(!hit.collider||!hit.collider.transform.IsChildOf(root)||Mathf.Abs(hit.point.y-hint.y)>.21f||hit.normal.y<Mathf.Cos(50*Mathf.Deg2Rad)||hit.collider.GetComponentInParent<RealmSkyStructuralProxy>()){
+     d.reason="invalid actual floor support";diagnostic=d;return false;
+    }
+    var at=new Vector3(hint.x,hit.point.y,hint.z);float radius=Radius+Margin;
+    report.capsuleTests++;
+    int n=physics.OverlapCapsule(at+Vector3.up*(radius+FootLift),at+Vector3.up*(Height-radius+FootLift),radius,hits,~0,QueryTriggerInteraction.Ignore);
+    if(n==hits.Length){d.reason="actual overlap result truncated";diagnostic=d;return false;}
+    var blockers=new List<string>();bool onlyRoute=true;
+    for(int i=0;i<n;i++){
+     var c=hits[i];if(!c)continue;
+     if(!c.transform.IsChildOf(root)||c.GetComponentInParent<RealmSkyStructuralProxy>()||c.name=="Protective handrail collision"||c.name=="Protective collision rails"){
+      blockers.Add(Label(c));onlyRoute=false;continue;
+     }
+     if(c==hit.collider||c.bounds.max.y<=hit.point.y+FootLift+.005f)continue;
+     blockers.Add(Label(c));if(step==null||c!=step.route)onlyRoute=false;
+    }
+    if(blockers.Count==0)return true;
+    d.blockers=blockers.ToArray();d.reason="non-support actual collider overlap"+(onlyRoute&&step!=null&&!step.result.passed?"; actual controller probe failed: "+step.result.reason:"");
+    // Only the exact first intended riser, ONLY after the real controller
+    // moved over that exact first riser in the same lane. Nothing else.
+    if(step!=null&&RealmSkyFirstRiserPolicy.Permit(step.result.passed,onlyRoute,LowerSupport(hit.collider,step),
+      run,radius,hit.point.y,step.lowerY,step.result.actualRise,HeroStep,step.result.riserRun,LandingOverlap)){
+     d.verifiedTransition=true;d.reason="verified intended riser contact; actual controller traversed same lane";diagnostic=d;return true;
+    }
+    diagnostic=d;return false;
+   }
   }
   static void Require(bool b,string s){if(!b)throw new InvalidOperationException("Structural QA: "+s);}
   static Transform Site(Transform city,int id){
@@ -84,7 +216,7 @@ namespace SealUnity.Editor {
   public static void Run(){
    string destination=ReportPath();if(File.Exists(destination))File.Delete(destination); // never trust a stale pass
    Require(!Application.isPlaying&&!RealmSkyTravelRuntime.StageCompileEnabled&&!RealmSkyNpcR2.Active,"never use live stage");
-   var report=new Report{cityProxyBoxes=new int[3]};var issues=new List<string>();var sites=new List<SiteResult>();var routes=new List<RouteResult>();
+   var report=new Report{cityProxyBoxes=new int[3]};var issues=new List<string>();var sites=new List<SiteResult>();var routes=new List<RouteResult>();var diagnostics=new List<RouteDiagnostic>();var steps=new List<StepResult>();
    void Fail(string detail){report.failures++;if(issues.Count<250)issues.Add(detail);}
    var layout=new RealmSkyTravelLayout(true);
    UnityEngine.SceneManagement.Scene scene=default;GameObject owner=null;RealmSkyTravelStage stage=null;
@@ -107,7 +239,7 @@ namespace SealUnity.Editor {
     stage.Causeways.gameObject.SetActive(true);stage.Root.gameObject.SetActive(true);
     Require(stage.Root.gameObject.scene==scene,"wrong physics scene");
     Physics.SyncTransforms();phy.Simulate(.02f);
-    var review=new Review(phy,stage.Root,report);
+    var review=new Review(phy,stage.Root,stage.Cities,report);
     var landing=new Dictionary<int,List<G.P>>();
     void AddLanding(int c,int id,Point at){
      if(!landing.TryGetValue(id,out var list)){list=new List<G.P>();landing.Add(id,list);}
@@ -127,11 +259,27 @@ namespace SealUnity.Editor {
      var runs=new SortedSet<float>();for(int i=0;i<=n;i++)runs.Add(last*i/n);
      foreach(var q in p.Profile){runs.Add(Mathf.Clamp(q.Run,0,last));runs.Add(Mathf.Clamp(q.Run-.02f,0,last));runs.Add(Mathf.Clamp(q.Run+.02f,0,last));}
      float inner=Math.Max(0,p.Width*.5f-.63f),outer=Math.Max(0,p.Width*.5f-.55f);
+     var lanes=new[]{-outer,-inner,0f,inner,outer};var laneSteps=new StepProbe[lanes.Length];
+     if(!p.Arrival&&!p.Rainbow&&p.End.Y>p.Start.Y+.001f){
+      report.ascendingRoutes++;
+      for(int lane=0;lane<lanes.Length;lane++){
+       var probe=review.ProbeFirstStep(p,lanes[lane]);laneSteps[lane]=probe;
+       steps.Add(probe.result);report.stepLaneTests++;rr.stepLaneTests++;
+       if(probe.result.passed){report.stepLaneClear++;rr.stepLaneClear++;}
+       else Fail("actual controller first-step "+p.NodeA+"-"+p.NodeB+" lane "+lanes[lane]+": "+probe.result.reason);
+      }
+     }
      foreach(float r in runs){
       var at=V(p.At(r,p.FloorAt(r)));
-      foreach(float lateral in new[]{-outer,-inner,0f,inner,outer}){
-       report.routeSamples++;rr.samples++;if(review.Stand(V(p.At(r,p.FloorAt(r),lateral)),Radius+Margin,false,true)){report.routeClear++;rr.clear++;}
-       else Fail("route "+p.NodeA+"-"+p.NodeB+" run "+r.ToString("F3",System.Globalization.CultureInfo.InvariantCulture)+" lane "+lateral);
+      for(int lane=0;lane<lanes.Length;lane++){
+       float lateral=lanes[lane];report.routeSamples++;rr.samples++;
+       bool clear=review.StandRoute(p,r,lateral,laneSteps[lane],out var diagnostic);
+       if(diagnostic!=null){
+        diagnostics.Add(diagnostic);
+        if(diagnostic.verifiedTransition){report.stepTransitionContacts++;rr.stepTransitionContacts++;}
+       }
+       if(clear){report.routeClear++;rr.clear++;}
+       else Fail("route "+p.NodeA+"-"+p.NodeB+" run "+r.ToString("F3",System.Globalization.CultureInfo.InvariantCulture)+" lane "+lateral+": "+diagnostic?.reason);
       }
       // Guard ray tests in the span between landing overlaps. Require the
       // actual protective mesh, not a random solid or decorative renderer.
@@ -203,10 +351,10 @@ namespace SealUnity.Editor {
      }
      sr.freeCells=grid.FreeCount;sr.reachedCells=grid.ReachedCount;sr.gridSamples=grid.Samples;report.gridSamples+=sr.gridSamples;
     }
-    Require(report.sites==76&&report.paths==94&&report.routeSamples>=94*201*5&&report.guardTests>=94*2&&report.arrivalCapTests==3&&report.arrivals==3&&report.landingTargets==185&&report.entryApproaches==76&&report.npc==22&&report.actions==34,"coverage counts");
+    Require(report.sites==76&&report.paths==94&&report.routeSamples==124030&&report.guardTests==41786&&report.ascendingRoutes==24&&report.stepLaneTests==120&&report.arrivalCapTests==3&&report.arrivals==3&&report.landingTargets==185&&report.entryApproaches==76&&report.npc==22&&report.actions==34,"coverage counts");
     int catalogBoxes=0;foreach(var e in catalog.entries)catalogBoxes+=e.boxes.Length;
     Require(report.structuralBoxes==catalogBoxes&&report.structuralBoxes>0,"exact structural count");
-    report.nativePhysicsPass=report.failures==0&&report.routeClear==report.routeSamples&&report.guardClear==report.guardTests&&report.arrivalCapClear==3&&report.arrivalClear==3&&report.landingConnected==185&&report.entryConnected==76&&report.npcClear==22&&report.actionClear==34;
+    report.nativePhysicsPass=report.failures==0&&report.routeClear==report.routeSamples&&report.stepLaneClear==120&&report.guardClear==report.guardTests&&report.arrivalCapClear==3&&report.arrivalClear==3&&report.landingConnected==185&&report.entryConnected==76&&report.npcClear==22&&report.actionClear==34;
    }catch(Exception e){report.nativePhysicsPass=false;report.error=e.GetType().Name+": "+e.Message;Fail(report.error);}
    finally{
     try{if(stage)stage.Clear();}catch(Exception e){report.nativePhysicsPass=false;Fail("stage cleanup "+e.Message);}
@@ -214,7 +362,7 @@ namespace SealUnity.Editor {
     try{if(scene.IsValid())EditorSceneManager.ClosePreviewScene(scene);}catch(Exception e){report.nativePhysicsPass=false;Fail("scene cleanup "+e.Message);}
     report.activation=RealmSkyTravelRuntime.StageCompileEnabled||RealmSkyNpcR2.Active;
     if(report.activation){report.nativePhysicsPass=false;Fail("stage activation changed during private fixture");}
-    report.releaseEligible=false;report.issues=issues.ToArray();report.siteReports=sites.ToArray();report.routeReports=routes.ToArray();
+    report.releaseEligible=false;report.issues=issues.ToArray();report.siteReports=sites.ToArray();report.routeReports=routes.ToArray();report.routeDiagnostics=diagnostics.ToArray();report.stepReports=steps.ToArray();
     string path=ReportPath();Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path));File.WriteAllText(path+".tmp",JsonUtility.ToJson(report,true));File.Move(path+".tmp",path);
    }
    Require(report.nativePhysicsPass,"expanded structural review FAILED; "+report.failures+" issues, report "+ReportPath());
