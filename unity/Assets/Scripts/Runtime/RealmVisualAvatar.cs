@@ -1055,10 +1055,44 @@ namespace SealUnity
         // Phase remains visual; the caller still passes actual measured travel.
         public float AdvanceLocomotion(float phase,float distance,RealmMotion.Gait gait)
             =>naturalMotion?RealmMotion.AdvanceNatural(phase,distance,new RealmMotion.Gait(gait.Speed,gait.InputWeight,gait.Sprint,true)):RealmMotion.Advance(phase,distance,gait);
-        public void PoseLocomotion(float time,float phase,float walk,bool running,float attack,bool guarding,bool flying,float speed=-1,float localYaw=0,float forwardSign=1)
+        readonly RealmFlightVisual.State flightVisual=new RealmFlightVisual.State();
+        void FlightAngles(B bone,RealmFlightVisual.Angles value)=>Set(bone,value.Pitch,value.Yaw,value.Roll);
+        void PoseFlight(float time,float attack,bool guarding,RealmFlightVisual.Input input)
+        {
+            // Preserve the established airborne pose and all its clearance/
+            // combat semantics, then layer a measured visual posture.
+            Pose(0,attack,guarding,true);
+            var f=flightVisual.Advance(input,time);
+            // Correct reverse knees even during the first takeoff frame.
+            // This branch is actual aerial flight only, not swimming.
+            FlightAngles(B.LHip,f.LeftHip);FlightAngles(B.RHip,f.RightHip);
+            FlightAngles(B.LKnee,f.LeftKnee);FlightAngles(B.RKnee,f.RightKnee);
+            FlightAngles(B.LFoot,f.LeftFoot);FlightAngles(B.RFoot,f.RightFoot);
+            if(f.Influence<=0)return;
+            FlightAngles(B.Pelvis,f.Pelvis);
+            if(f.Articulation>0)FlightAngles(B.Head,f.Head);
+            // Keep the accepted relative spine/neck exactly. Thigh/shank
+            // now flex anatomically backward, with relaxed compensated feet.
+            // Do not rewrite established arm/hand angles, guard or attack.
+            // Pose() also includes the existing campaign hand-clearance fit.
+            // Root lean/bank moves arms, body and wings together.
+        }
+        public void PoseLocomotion(float time,float phase,float walk,bool running,float attack,bool guarding,bool flying,float speed=-1,float localYaw=0,float forwardSign=1,RealmFlightVisual.Input? airVisual=null)
         {
             if(bones==null)return;
-            if(flying){Pose(0,attack,guarding,true);return;}
+            // The currently playable local/remote characters use the generic
+            // legacy meshes. Individual authored NPC wardrobes are ground-
+            // only until their flight fabric rigs are separately validated.
+            // Fail closed to a positive-knee grounded pose on an unexpected
+            // authored airborne request; never show the old reverse knee.
+            if(flying&&airVisual.HasValue&&UsesAuthoredHuman){flying=false;walk=0;speed=0;running=false;}
+            if(flying){
+                if(airVisual.HasValue)PoseFlight(time,attack,guarding,airVisual.Value);
+                else{flightVisual.Reset();Pose(0,attack,guarding,true);} // swimming/legacy callers
+                return;
+            }
+            // No residual flight lean is applied while the wings fold/land.
+            flightVisual.Reset();
             walk=Mathf.Clamp01(walk);WingGestureClearance=walk>.025f||guarding||attack>.02f?1:0;float cycle=Mathf.Sin(phase),turn=Mathf.Sin(phase+.42f)*walk;
             var gait=new RealmMotion.Gait(speed<0?(running?5.5f:1.5f):speed,walk,running,naturalMotion);
             var authored=naturalMotion?RealmMotion.AuthoredWalk(phase,gait,forwardSign):default;float authoredWeight=naturalMotion?RealmMotion.AuthoredWalkWeight(gait):0;

@@ -12,6 +12,10 @@ namespace SealUnity
     {
         public bool Flying { get; set; }
         public bool Powerful { get; private set; }
+        // Read-only visual gate: no change to spreading, flight or fit.
+        public bool FlightVisualFullyOpen=>Flying&&spread>=.98f&&(!embracing||embrace<=.001f);
+        public float FlightVisualSpread=>spread;
+        public float FlightVisualPhase=>phase;
 
         readonly Transform[] shoulders = new Transform[2];
         readonly Transform[] wrists = new Transform[2];

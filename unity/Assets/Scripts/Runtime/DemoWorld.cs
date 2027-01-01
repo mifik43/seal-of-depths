@@ -53,6 +53,69 @@ namespace SealUnity
                 if(renderer.gameObject.name=="Roof"||renderer.gameObject.name=="Rounded imperial crypt vault")renderer.enabled=!tactical;
 
         }
+        // Private real staged gameplay; legacy builders remain unchanged.
+        internal void BuildSkyGameplay(DemoBootstrap game,DemoPalette palette,Transform[] cities)
+        {
+            var claims=new[]{new RealmSkyNpcR2.ClaimSet(0),new RealmSkyNpcR2.ClaimSet(1),new RealmSkyNpcR2.ClaimSet(2)};
+            Transform stagedRoot(int c){foreach(Transform child in cities[c])if(child.name.StartsWith("PRIVATE Sky0596 staged ",System.StringComparison.Ordinal))return child;throw new System.InvalidOperationException("Missing staged city");}
+            Transform Claim(RealmSkyNpcR2.Row r,out Vector3 at){
+                if(RealmSkyNpcR2PlacementAdapter.Resolve(stagedRoot(r.City),r.City,claims[r.City],r.Id,out var root,out at)!=RealmSkyNpcR2PlacementAdapter.Result.Staged)
+                    throw new System.InvalidOperationException("Cannot claim staged NPC "+r.Id);
+                return root;
+            }
+            DemoInteractable Marker(int city,string id,DemoInteraction action,string caption){
+                var root=RealmSkyGameplayPlan.Place(cities[city],id,out var at);
+                var n=Geometry.Group("Sky gameplay "+id,root,at);
+                Geometry.Box("Action lectern",n.transform,V(0,.40f,0),V(.40f,.80f,.40f),p.ivory);
+                Geometry.Ball("Action light",n.transform,V(0,.90f,0),V(.30f,.30f,.30f),p.imperialGold);
+                return DemoInteractable.Bind(n,action,caption,V(0,.8f,0),V(.85f,1.8f,.85f));
+            }
+            foreach(var r in RealmSkyNpcR2.Rows){
+                if(r.Id=="sky_zarya"||r.Id=="sky_lyra"||r.Id=="sky_feofan"||r.Id=="sky_selena")continue;
+                var root=Claim(r,out var at);
+                if(r.Id=="sky_sirin"){Recruiter(root,at,Kingdom.Sky,skyCapital:true);continue;}
+                var resident=r.Town>=0?RealmTowns.Resident(r.Town,r.Slot):null;
+                var n=Geometry.Group("Sky role "+r.Id,root,at);
+                var rig=Geometry.Group("Resident rig",n.transform,Vector3.zero).transform;
+                var avatar=RealmVisualAvatar.Build(rig,p,false,r.Town>=0?RealmVisualAvatar.ResidentStyle(r.Town,r.Slot):RealmVisualAvatar.Style.Scholar,(RealmAuthoredHuman.Variant)r.Variant);
+                if(avatar.AuthoredRenderers==null||avatar.AuthoredRenderers.Length==0)throw new System.InvalidOperationException("Missing native actor "+r.Id);
+                RealmWings.Create(rig,p,r.Powerful);
+                var idle=n.AddComponent<GuideIdle>();idle.rig=rig;idle.avatar=avatar;
+                var item=DemoInteractable.Bind(n,r.Town>=0?DemoInteraction.TownErrand:DemoInteraction.CitizenTalk,r.Japanese+" · "+r.Role,V(0,1,0),V(.95f,2.1f,1.05f));
+                item.npcId=r.Id;if(r.Town>=0){item.townIndex=r.Town;item.npcIndex=r.Slot;}
+                var collider=n.AddComponent<CapsuleCollider>();collider.radius=.3f;collider.center=V(0,.9f,0);collider.height=1.8f;
+            }
+            foreach(var npc in game.Economy.Npcs){
+                if(npc.Home!=Kingdom.Sky&&npc.Profession!=RealmProfession.Caravan)continue;
+                string id=RealmSkyNpcR2.MarketId(npc.Id);Transform root;Vector3 at;
+                if(id!=null&&RealmSkyNpcR2.ById(id,out var row))root=Claim(row,out at);
+                else if(npc.Profession==RealmProfession.Caravan)root=RealmSkyGameplayPlan.Place(cities[0],npc.Id,out at);
+                else throw new System.InvalidOperationException("Unmapped economy NPC "+npc.Id);
+                RealmMarketActor.Build(game,palette,root,Kingdom.Sky,npc,at,fixedStall:true);
+            }
+            if(claims[0].Count!=9||claims[1].Count!=5||claims[2].Count!=8)throw new System.InvalidOperationException("Incomplete staged role claims");
+            Marker(0,"temple",DemoInteraction.Temple,"Храм царства · восстановление");
+            Marker(0,"dungeon",DemoInteraction.ToRealmDungeon,RealmLore.Dungeon(Kingdom.Sky)).targetRealm=Kingdom.Sky;
+            Marker(0,"region",DemoInteraction.ToRegion,RealmLore.Region(2)).regionIndex=2;
+            Marker(0,"crossroads",DemoInteraction.ToRegion,RealmLore.Region(0)).regionIndex=0;
+            Marker(0,"harbour",DemoInteraction.ToTown,"Путь в Речную Гавань");
+            Marker(0,"auction",DemoInteraction.AuctionHouse,RealmMarketClient.HouseNames[1]);
+            for(int i=1;i<=3;i++){var kind=(WingKind)i;Marker(0,"wing"+i,DemoInteraction.WingMerchant,RealmRules.WingName(kind)+" крылья · "+RealmRules.WingPrice(kind)+" монет").offeredWing=kind;}
+            foreach(int k in new[]{0,2,3})Marker(0,"capital"+k,DemoInteraction.ToCapital,RealmRules.Capital((Kingdom)k)).targetRealm=(Kingdom)k;
+            for(int town=2;town<=3;town++){
+                int c=town-1;string prefix=town==2?"wind":"cloud";
+                Marker(0,"town"+town,DemoInteraction.ToMinorTown,RealmTowns.Names[town]).townIndex=town;
+                Marker(c,prefix+"_region",DemoInteraction.ToRegion,RealmLore.Region(2)).regionIndex=2;
+                Marker(c,prefix+"_next",DemoInteraction.ToMinorTown,RealmTowns.Names[town^1]).townIndex=town^1;
+                Marker(c,prefix+"_cap",DemoInteraction.ToCapital,RealmRules.Capital(Kingdom.Sky)).targetRealm=Kingdom.Sky;
+                string[] resources={"feathers","herbs","web","wood","crystal","grain"};
+                for(int i=0;i<resources.Length;i++){
+                    string mat=resources[i];if(!PlayerCrafting.Gathering.ContainsKey(mat)||!RealmEconomy.Catalog.ContainsKey(mat))continue;
+                    var root=RealmSkyGameplayPlan.Place(cities[c],prefix+"_resource"+i,out var at);
+                    RealmResourceNode.Build(game,palette,root,at,((int)DemoArea.SaltFord+town)+"-"+i+"-"+mat,mat);
+                }
+            }
+        }
         public void EnsureCapital(Kingdom k)
         {
             if(Capitals[(int)k])return;
@@ -462,3 +525,4 @@ namespace SealUnity
     }
 
 }
+

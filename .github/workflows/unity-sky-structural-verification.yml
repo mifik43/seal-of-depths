@@ -1,0 +1,171 @@
+name: Unity native Sky 0.59.6 structural evidence (test only)
+on:
+  push:
+    branches: ['test/unity-0596-sky-structural-check']
+    paths:
+      - 'unity/**'
+      - '.github/workflows/unity-sky-structural-verification.yml'
+
+permissions:
+  contents: read
+
+# A Personal license may have only one available seat; never activate two
+# editors at once, and do not cancel the active editor mid-return.
+concurrency:
+  group: unity-demo-license
+  cancel-in-progress: false
+
+jobs:
+  license-preflight:
+    if: github.ref == 'refs/heads/test/unity-0596-sky-structural-check'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Confirm CI license credentials are configured
+        shell: bash
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          missing=0
+          for name in UNITY_LICENSE UNITY_EMAIL UNITY_PASSWORD; do
+            if [[ -z "${!name:-}" ]]; then
+              echo "::error::Missing Actions secret: $name"
+              missing=1
+            fi
+          done
+          if [[ "$missing" != 0 ]]; then
+            echo "Configure the license through the GitHub Settings UI and rerun all jobs."
+            exit 1
+          fi
+          echo "Required secret names are configured. Activation will be checked by Unity."
+
+  build:
+    needs: license-preflight
+    if: github.ref == 'refs/heads/test/unity-0596-sky-structural-check'
+    name: Expanded native structural checks (no player build)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    strategy:
+      max-parallel: 1
+      fail-fast: false
+      matrix:
+        include:
+          - target: Android
+            image: 'unityci/editor:ubuntu-6000.3.31f1-android-4.0.0@sha256:4b3b326db52e6dd414cc81f065df9b68b2b4fe04e36d4da1e4670692456c940f'
+
+    steps:
+      - name: Checkout isolated test branch
+        uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+
+      - name: Verify reviewed structural source tree
+        shell: bash
+        env:
+          EXPECTED_SOURCE_TREE: d62a4c3ea0a872316e4284ac89439b0b4274af88
+          EVENT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EVENT_SHA"
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          export GIT_INDEX_FILE="$scratch/index"
+          git read-tree HEAD
+          git update-index --force-remove .github/workflows/unity-sky-structural-verification.yml
+          test "$(git write-tree)" = "$EXPECTED_SOURCE_TREE"
+          echo "Reviewed source-only tree verified. Exact full tree: $(git rev-parse HEAD^{tree})"
+
+      - name: Recreate CC0 material and mesh assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Each large editor container includes its own platform toolchain.
+          # Reclaim only unused preinstalled SDKs on this ephemeral runner.
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/local/lib/android /opt/hostedtoolcache/CodeQL
+          sudo apt-get update -qq
+          # Ubuntu's Blender glTF importer uses system NumPy; --no-install-recommends would omit it.
+          sudo apt-get install -y --no-install-recommends blender python3-pil python3-numpy
+          blender -b --python-exit-code 1 --python-expr 'import numpy; print("Blender NumPy:", numpy.__version__)'
+          /usr/bin/python3 unity/Tools/prepare_textures.py godot/assets
+          sha256sum -c unity/SourceAssets/EarthPaving/SHA256SUMS
+          /usr/bin/python3 unity/Tools/build_earth_paving.py
+          /usr/bin/python3 unity/Tools/validate_inventory_art.py
+          blender -b --python-exit-code 1 --python unity/Tools/convert_models.py -- godot/assets
+          blender -b --python-exit-code 1 --python unity/Tools/build_realm_heads.py
+          blender -b --python-exit-code 1 --python unity/Tools/validate_realm_heads.py
+          blender -b --python-exit-code 1 --python unity/Tools/convert_fauna.py -- godot/assets
+          blender -b --python-exit-code 1 --python unity/Tools/build_imperial_architecture.py
+          sha256sum -c unity/SourceAssets/RussianArchitecture/SHA256SUMS
+          blender -b --python-exit-code 1 --python unity/Tools/convert_russian_architecture.py
+          blender -b --python-exit-code 1 --python unity/Tools/build_realm_selection_plates.py
+          blender -b --python-exit-code 1 --python unity/Tools/build_forge_equipment.py
+          blender -b --python-exit-code 1 --python unity/Tools/validate_forge_equipment.py
+          blender -b --python-exit-code 1 --python unity/Tools/build_realm_monsters.py
+          blender -b --python-exit-code 1 --python unity/Tools/validate_realm_monsters.py
+          blender -b --python-exit-code 1 --python unity/Tools/build_landscape_trees.py
+          blender -b --python-exit-code 1 --python unity/Tools/validate_landscape_trees.py
+          /usr/bin/python3 unity/Tools/validate_project.py
+          /usr/bin/python3 unity/Tools/validate_wing_wrap.py
+          df -h .
+
+      - name: Remove stale structural evidence
+        shell: bash
+        run: |
+          set -euo pipefail
+          evidence=unity/Builds/Sky0596-native-review
+          rm -f "$evidence/.native-scene.success" "$evidence/.structural-scene.success" \
+            "$evidence/structural-safety-report.json" "$evidence/structural-safety-report.json.tmp" \
+            "$evidence/structural-native-review.json" "$evidence/structural-native-review.json.tmp"
+
+      - name: Licensed Unity structural evidence verification (no player build)
+        id: unity_compile
+        # Fail closed: both wrapper process and actual editor completion marker must succeed.
+        uses: game-ci/unity-builder@0f5bb589bc44895b88a5ce023182e4271420cf54 # v6.0.1
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          cliVersion: v0.1.82
+          unityVersion: auto
+          projectPath: unity
+          targetPlatform: ${{ matrix.target }}
+          customImage: ${{ matrix.image }}
+          buildMethod: SealUnity.Editor.RealmSkyStructuralReviewCi.Run
+          buildName: Sky0596-structural-review
+          buildsPath: unity/Builds/Sky0596-native-review
+          versioning: None
+          allowDirtyBuild: false
+
+      - name: Verify actual expanded structural evidence
+        shell: bash
+        env:
+          EVENT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EVENT_SHA"
+          expected="$(git rev-parse "$EVENT_SHA^{tree}")"
+          /usr/bin/python3 unity/Tools/verify_sky_structural_native_review.py --repo . --expected-tree "$expected"
+          echo "Candidate physics evidence verified; private stage remains disabled and there is no release eligibility."
+
+      - name: Retain only structural evidence (diagnostic if run failed)
+        if: always() && steps.unity_compile.outcome != 'skipped' && steps.unity_compile.outcome != ''
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: Sky0596-structural-evidence
+          path: |
+            unity/Builds/Sky0596-native-review/.native-scene.success
+            unity/Builds/Sky0596-native-review/.structural-scene.success
+            unity/Builds/Sky0596-native-review/structural-safety-report.json
+            unity/Builds/Sky0596-native-review/structural-native-review.json
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: No player build or release
+        shell: bash
+        run: echo "Native verification only; no APK build/sign/upload, tag, update feed or release."

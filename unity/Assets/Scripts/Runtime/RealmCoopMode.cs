@@ -294,12 +294,21 @@ namespace SealUnity
             if(!joined)return;int area=AreaId();if(area!=shownArea){ClearActors();shownArea=area;}
             float dt=Mathf.Min(Time.unscaledDeltaTime,.12f);
             foreach(var pair in actors){var a=pair.Value;var old=a.root.transform.position;
-                var next=(a.target-old).sqrMagnitude>64? a.target:Vector3.Lerp(old,a.target,Mathf.Clamp01(dt*14));Vector3 delta=next-old;delta.y=0;
+                bool snap=(a.target-old).sqrMagnitude>64;
+                var next=snap? a.target:Vector3.Lerp(old,a.target,Mathf.Clamp01(dt*14));Vector3 delta=next-old;delta.y=0;
                 a.root.transform.position=next;a.root.transform.rotation=Quaternion.Slerp(a.root.transform.rotation,a.rotation,Mathf.Clamp01(dt*18));
+                var actualDelta=a.root.transform.position-old;
                 float speed=dt>0&&delta.sqrMagnitude<64?Mathf.Min(12,delta.magnitude/dt):0;
                 a.blend=Mathf.MoveTowards(a.blend,Mathf.Clamp01(speed/3.3f),dt*5);
                 a.phase=a.avatar.AdvanceLocomotion(a.phase,delta.sqrMagnitude<64?delta.magnitude:0,new RealmMotion.Gait(speed,a.blend,a.row.run));
-                a.avatar.PoseLocomotion(Time.time,a.phase,a.blend,a.row.run,0,false,a.row.fly||a.row.swim,speed,0,1);
+                RealmFlightVisual.Input? airVisual=null;
+                if(a.row.fly){
+                    bool discontinuity=snap||actualDelta.sqrMagnitude>64||(a.root.transform.position-next).sqrMagnitude>.0001f;
+                    var localAir=!discontinuity&&dt>.001f?a.root.transform.InverseTransformDirection(actualDelta)/dt:Vector3.zero;
+                    float visualUp=!discontinuity&&dt>.001f?actualDelta.y/dt:0;
+                    airVisual=new RealmFlightVisual.Input(localAir.x,localAir.z,visualUp,a.root.transform.eulerAngles.y,dt,discontinuity,!a.wings||a.wings.FlightVisualFullyOpen,a.wings?a.wings.FlightVisualPhase:float.NaN,a.wings?a.wings.FlightVisualSpread:1);
+                }
+                a.avatar.PoseLocomotion(Time.time,a.phase,a.blend,a.row.run,0,false,a.row.fly||a.row.swim,speed,0,1,airVisual);
             }
             if(Time.unscaledTime>=nextSend){nextSend=Time.unscaledTime+.12f;SendPresence();}
         }

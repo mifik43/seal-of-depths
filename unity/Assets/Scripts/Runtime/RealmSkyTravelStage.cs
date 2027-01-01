@@ -22,11 +22,16 @@ namespace SealUnity {
     rainbow=RealmSkyTravelGeometry.RainbowMaterials(deck);Causeways=RealmSkyTravelGeometry.BuildIntercity(Root,layout,rainbow,rail);Causeways.gameObject.SetActive(false);
    }catch{Clear();throw;}
   }
+  bool registered;
+  internal bool TryRegister(DemoBootstrap game){
+   if(!game||!RealmSkyGameplayGate.Verified()||!RealmCoopMode.SkyCapabilityReady(game))return false;
+   registered=game.TryRegisterSkyTravel(Cities,Causeways,Layout,RealmSkyGameplayGate.Verified(),RealmCoopMode.SkyCapabilityReady(game));return registered;
+  }
   public void Clear(){
    if(Root){if(Application.isPlaying)Destroy(Root.gameObject);else DestroyImmediate(Root.gameObject);Root=null;}
    if(rainbow!=null)foreach(var m in rainbow)if(m){if(Application.isPlaying)Destroy(m);else DestroyImmediate(m);}
    rainbow=null;Cities=null;Causeways=null;Layout=null;
   }
-  void OnDestroy()=>Clear();
+  void OnDestroy(){if(registered)RealmSkyNpcR2.Deactivate();Clear();}
  }
 }

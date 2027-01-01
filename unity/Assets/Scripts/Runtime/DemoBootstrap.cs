@@ -19,6 +19,7 @@ namespace SealUnity
         public string ActiveName {get;private set;}
         static int pendingSlot=-1;static bool pendingNew;
         bool loadingSlot, switchingAccount;string capturedAccount;
+        RealmCharacterSlotSave deferredSkyCheckpoint;
         float characterSaveElapsed;
         public bool IdentityScopeValid=>!switchingAccount&&RealmAccountScope.Owns(capturedAccount);
         public bool PrepareAccountSwitch(){
@@ -157,12 +158,17 @@ namespace SealUnity
         // No caller exists and SEAL_SKY_0596_STAGED is absent in signed builds.
         public bool TryRegisterSkyTravel(Transform[] roots,Transform routes,RealmSkyTravelLayout layout,bool nativeVerified,bool versionedOnlineWorldMatched)
         {
-            if(!RealmSkyTravelRuntime.StageCompileEnabled||!IdentityScopeValid||!RealmAccountSession.Ready||loadingSlot||switchingAccount||SkyTravel||SceneWorld==null||SceneWorld.Capitals[1]||SceneWorld.MinorTowns[2]||SceneWorld.MinorTowns[3]||
+            if(!RealmSkyTravelRuntime.StageCompileEnabled||!IdentityScopeValid||!RealmAccountSession.Ready||loadingSlot||switchingAccount||SkyTravel||SceneWorld==null||RealmSkyTravelLayout.Applies((int)Area)||
                 !nativeVerified||!versionedOnlineWorldMatched||!RealmCoopMode.SkyCapabilityReady(this)||!ValidateSkyGameplayRoots(roots))return false;
+            var old=new[]{SceneWorld.Capitals[1],SceneWorld.MinorTowns[2],SceneWorld.MinorTowns[3]};
+            foreach(var root in old)if(root&&root.activeInHierarchy)return false;
+            // Do not discard instantiated legacy corpses; wait until recovered or
+            // safely serialized and reloaded before replacing those legacy roots.
+            foreach(var pair in corpseAreas)if(pair.Key&&RealmSkyTravelLayout.Applies((int)pair.Value))return false;
             var stage=gameObject.AddComponent<RealmSkyTravelRuntime>();
             if(!stage.TryPrepare(roots,routes,layout,nativeVerified,versionedOnlineWorldMatched)){Destroy(stage);return false;}
             SceneWorld.Capitals[1]=roots[0].gameObject;SceneWorld.MinorTowns[2]=roots[1].gameObject;SceneWorld.MinorTowns[3]=roots[2].gameObject;
-            SkyTravel=stage;return true;
+            SkyTravel=stage;foreach(var root in old)if(root)Destroy(root);return true;
         }
         bool ValidateSkyGameplayRoots(Transform[] roots)
         {
@@ -468,6 +474,7 @@ namespace SealUnity
                     else Message=resident.Name+": "+resident.Story+" Принеси "+RealmEconomy.Catalog[resident.Material].Name+" ×"+resident.Amount+".";
                     break;
                 case DemoInteraction.CitizenTalk:
+                    if(SkyTravelActive&&ActiveRoot()&&item.transform.IsChildOf(ActiveRoot().transform)&&RealmSkyNpcR2.ById(item.npcId,out var skyResident)&&skyResident.City==0&&skyResident.Slot>=5){Message=skyResident.Japanese+": Добро пожаловать в Белогорье.";break;}
                     if(!RealmEarthNewResidents.KnownInArea(item.npcId,Area)||!RealmEarthNewResidents.Describe(item.npcId,out var citizenName,out var greeting))return;
                     Message=citizenName+": "+greeting;break;
                 case DemoInteraction.Craftsman:
@@ -683,6 +690,11 @@ namespace SealUnity
         }
         void Enter(DemoArea area)
         {
+            if(!loadingSlot&&area!=Area)deferredSkyCheckpoint=null;
+            // Only explicit transition from another area, not save-load,
+            // account switch or a mid-frame replacement of the current Sky.
+            if(!loadingSlot&&!switchingAccount&&!SkyTravel&&!RealmSkyTravelLayout.Applies((int)Area)&&RealmSkyTravelLayout.Applies((int)area))
+                RealmSkyGameplayAssembler.TryRegister(this,palette);
             var combatVisuals=GetComponent<RealmCombatVisuals>();if(combatVisuals)combatVisuals.Clear();
             if(Atmosphere)Atmosphere.Exit();else Atmosphere=gameObject.AddComponent<RealmLivingAtmosphere>();
             if(Stream)Stream.End();
@@ -785,12 +797,14 @@ namespace SealUnity
                     if(!SkyTravel.TryPersistence(Hero.Body,pos,out skyPose))return false;
                     legacySky=RealmSkyTravelLayout.LegacyFallback((int)Area);
                 }
+                bool defer=!sky&&deferredSkyCheckpoint!=null&&deferredSkyCheckpoint.slot==ActiveSlot&&deferredSkyCheckpoint.area==(int)Area&&
+                    RealmSkyTravelSave.Valid((int)Area,deferredSkyCheckpoint.skyLayout,deferredSkyCheckpoint.skyX,deferredSkyCheckpoint.skyY,deferredSkyCheckpoint.skyZ);
                 bool expanded=Area==DemoArea.EarthCapital;var earthSafe=RealmEarthCapitalLayout.RestorePoint(RealmEarthCapitalLayout.Version,pos.x-ZoneOffset,pos.z);
                 var data=new RealmCharacterSlotSave{slot=ActiveSlot,name=RealmCharacterSlots.CleanName(ActiveName,ActiveSlot),
                     area=(int)Area,realm=(int)character.Origin,heroClass=(int)character.Class,level=Progress.Level,
                     utc=DateTimeOffset.UtcNow.ToUnixTimeSeconds(),earthLayout=expanded?RealmEarthCapitalLayout.Version:0,
                     x=sky?legacySky.X:expanded?earthSafe.X:IsEarthWildland?pos.x-ZoneOffset:Mathf.Clamp(pos.x-ZoneOffset,-45,45),z=sky?legacySky.Z:expanded?earthSafe.Z:IsEarthWildland?pos.z:Mathf.Clamp(pos.z,-45,45),
-                    skyLayout=sky?RealmSkyTravelSave.Version(SkyTravel.Layout):0,skyX=sky?skyPose.X:0,skyY=sky?skyPose.Y:0,skyZ=sky?skyPose.Z:0,
+                    skyLayout=sky?RealmSkyTravelSave.Version(SkyTravel.Layout):defer?deferredSkyCheckpoint.skyLayout:0,skyX=sky?skyPose.X:defer?deferredSkyCheckpoint.skyX:0,skyY=sky?skyPose.Y:defer?deferredSkyCheckpoint.skyY:0,skyZ=sky?skyPose.Z:defer?deferredSkyCheckpoint.skyZ:0,
                     yaw=Hero.transform.eulerAngles.y,offlineRemainder=offlineRemainder,
                     progress=Progress.ExportState(),campaign=Campaign.ExportState(),errands=Errands.ExportState(),economy=Economy.ExportState(),
                     enemies=enemyRecords.ToArray(),corpses=bags.ToArray()};
@@ -825,6 +839,7 @@ namespace SealUnity
                         bagRecords.Add(bag);
                     }
                     if(invalid)continue;
+                    deferredSkyCheckpoint=null;
                     loadingSlot=true;switched=true;Progress=progress;Campaign=campaign;Errands=errands;Economy=economy;
                     ActiveSlot=slot;ActiveName=RealmCharacterSlots.CleanName(save.name,slot);offlineRemainder=Mathf.Clamp(save.offlineRemainder,0,999);
                     AdvanceIdle(DateTimeOffset.UtcNow.ToUnixTimeSeconds()-save.utc);
@@ -848,6 +863,7 @@ namespace SealUnity
                             TryRestorePosition(migrated.X,migrated.Z,save.yaw);
                         }else TryRestorePosition(save.x,save.z,save.yaw);
                     }
+                    if(!SkyTravelActive&&(int)area==save.area&&save.skyLayout>0&&RealmSkyTravelSave.Valid(save.area,save.skyLayout,save.skyX,save.skyY,save.skyZ))deferredSkyCheckpoint=save;
                     loadingSlot=false;SaveCharacter();Message=ActiveName+(save.recovered?" · восстановлена резервная копия.":" · игра продолжена.");return true;
                 }catch(Exception ex){
                     loadingSlot=false;Debug.LogWarning("Character load rejected: "+ex.GetType().Name);

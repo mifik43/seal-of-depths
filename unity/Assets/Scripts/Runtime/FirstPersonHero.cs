@@ -345,9 +345,14 @@ namespace SealUnity
             var motion=((Dodging?dodgeDirection*7.5f:horizontalVelocity)+Vector3.up*vertical)*dt;
             if(Game.SkyTravelActive){motion=Game.SkyTravel.LimitMotion(before,motion,out bool clipped);if(clipped)Game.SetMessage("Граница облачного архипелага. Вернитесь к островам.");}
             Body.Move(motion);
-            var travelled=transform.position-before;travelled.y=0;
+            // Preserve the actual post-controller displacement before any fall
+            // recovery/teleport. Horizontal gait and speed retain their old values.
+            var postMove=transform.position;
+            var actualTravel=postMove-before;
+            var travelled=actualTravel;travelled.y=0;
             speed=travelled.magnitude/Mathf.Max(.001f,dt);
-            if(transform.position.y<-9){if(Game.SkyTravelActive)Game.RecoverSkyFall();else Game.ResetLocation();}
+            bool visualRecovery=transform.position.y<-9;
+            if(visualRecovery){if(Game.SkyTravelActive)Game.RecoverSkyFall();else Game.ResetLocation();}
             TickBreathing();
             swing=Mathf.Max(0,swing-Time.deltaTime);float attack=swing>0?1-swing/swingDuration:0;
             var cls=Game.Progress.Character.Class;
@@ -362,7 +367,16 @@ namespace SealUnity
             visualGaitSign=Mathf.Lerp(visualGaitSign,forwardSign,1-Mathf.Exp(-dt*14));
             var wantedWeapon=new Vector3(.48f,-.57f+(Body.isGrounded?Mathf.Sin(gait)*.018f*walkBlend:0),.94f);
             weapon.localPosition=Vector3.Lerp(weapon.localPosition,wantedWeapon,1-Mathf.Exp(-dt*15));
-            avatar.PoseLocomotion(Time.time,gait,walkBlend,Running,attack,Guarding,Flying||Swimming,speed,visualGaitYaw,visualGaitSign);
+            RealmFlightVisual.Input? airVisual=null;
+            if(Flying){
+                // Recovery or another reposition after Body.Move is a visual
+                // discontinuity, never an apparent high-speed flight gesture.
+                bool discontinuity=visualRecovery||actualTravel.sqrMagnitude>64||(transform.position-postMove).sqrMagnitude>.0001f;
+                var localAir=!discontinuity&&dt>.001f?transform.InverseTransformDirection(actualTravel)/dt:Vector3.zero;
+                float visualUp=!discontinuity&&dt>.001f?actualTravel.y/dt:0;
+                airVisual=new RealmFlightVisual.Input(localAir.x,localAir.z,visualUp,transform.eulerAngles.y,dt,discontinuity,!wings||wings.FlightVisualFullyOpen,wings?wings.FlightVisualPhase:float.NaN,wings?wings.FlightVisualSpread:1);
+            }
+            avatar.PoseLocomotion(Time.time,gait,walkBlend,Running,attack,Guarding,Flying||Swimming,speed,visualGaitYaw,visualGaitSign,airVisual);
             avatar.PoseClassAttack(visualClass,attack,Guarding,Flying||Swimming);
             ApplyCamera();
             UpdateTarget();if(LockedEnemy&&(!LockedEnemy.gameObject.activeInHierarchy||LockedEnemy.Dead||Vector3.Distance(transform.position,LockedEnemy.transform.position)>12))LockedEnemy=null;NearEnemy=LockedEnemy?LockedEnemy:Game.FindEnemy(8f,false);
