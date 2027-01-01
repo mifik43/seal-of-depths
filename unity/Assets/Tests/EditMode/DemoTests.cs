@@ -43,7 +43,8 @@ namespace SealUnity.Tests
                 Assert.GreaterOrEqual(r.xMin,0);Assert.GreaterOrEqual(r.yMin,0);
                 Assert.LessOrEqual(r.xMax,w);Assert.LessOrEqual(r.yMax,h);
                 Assert.GreaterOrEqual(r.width*scale,43.99f);
-                Assert.AreEqual(expected[i-1],layout.Hit(r.center,false,true,true,true,true,true));
+                Assert.AreEqual(expected[i-1],layout.Hit(r.center,false,true,true,true,true,true,true));
+                Assert.AreEqual(i==2?HudAction.None:expected[i-1],layout.Hit(r.center,false,true,true,true,true,true,false));
                 for(int j=1;j<i;j++)Assert.IsFalse(r.Overlaps(layout.Action(j)));
             }
         }

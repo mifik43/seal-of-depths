@@ -119,7 +119,6 @@ namespace SealUnity
             switch(shortcut){
                 case RealmMenuShortcut.Characters:Refresh();Page(1);return;
                 case RealmMenuShortcut.Controls:Page(4);return;
-                case RealmMenuShortcut.Graphics:Game.CycleQuality();return;
                 case RealmMenuShortcut.Update:RealmMobileUpdater.CheckNow();return;
                 case RealmMenuShortcut.Exit:Page(2);return;
                 case RealmMenuShortcut.Coop:OpenCoop();return;
@@ -156,9 +155,8 @@ namespace SealUnity
                 Btn(l.Row(0),resume,Resume,true);
                 Btn(l.HalfRow(1,0),"Персонажи · 4 ячейки",()=>{Refresh();Page(1);});
                 Btn(l.HalfRow(1,1),"Настройки",()=>Page(4));
-                Btn(l.Row(2),"Графика · "+Game.QualityName,Game.CycleQuality);
-                Btn(l.HalfRow(3,0),"Обновление",RealmMobileUpdater.CheckNow);
-                Btn(l.HalfRow(3,1),"Выход",()=>Page(2));
+                Btn(l.HalfRow(2,0),"Обновление",RealmMobileUpdater.CheckNow);
+                Btn(l.HalfRow(2,1),"Выход",()=>Page(2));
                 GUI.Label(R(l.FullNote),string.IsNullOrEmpty(notice)?"Прогресс сохраняется автоматически на этом устройстве.":notice,text);
             }else if(page==1){
                 for(int i=0;i<slots.Length;i++){
@@ -184,7 +182,8 @@ namespace SealUnity
                 Btn(l.Setting(5),"Камера: "+RealmControlSettings.CameraCaption,()=>Change(RealmControlSettings.CycleZoom));
                 Btn(l.Setting(6),"Сброс управления",()=>Change(()=>{RealmControlSettings.Reset();Game.Hero.ResetRunMode();}));
                 Btn(l.Setting(7),"Подключение к миру\n"+RealmCoopMode.Caption(this),OpenCoop);
-                Btn(l.Setting(8),"Назад",()=>Page(0),true);
+                Btn(l.Setting(8),"Графика · "+Game.QualityName,Game.CycleQuality);
+                Btn(l.Setting(9),"Назад",()=>Page(0),true);
                 GUI.Label(R(l.FullNote),string.IsNullOrEmpty(notice)?"Коснись цели или кнопки «Цель», веди джойстик, поворачивай взгляд свободным пальцем.":notice,text);
             }else if(page==3){
                 string name=RealmCharacterSlots.ValidSlot(selected)?slots[selected].Caption:"";

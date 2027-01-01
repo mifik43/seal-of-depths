@@ -1,0 +1,380 @@
+{
+  "format": "WWP1 individual / WWP2 procedural with fitted relaxed base",
+  "source": "Approved snug under-arm feather volumes derived from production CPU body/wing captures, 22 individual identity models and 16 procedural style/armor/power fits. Upright idle-posed torso envelope and four curved unwrap stages.",
+  "vertex_counts": [
+    464,
+    608,
+    522,
+    576,
+    464,
+    608,
+    522,
+    576
+  ],
+  "entries": [
+    {
+      "id": "sky_sirin",
+      "bytes": 208342,
+      "sha256": "07a76c44951175ecc8548256f3d76bf8ab4e72913dc8e192d2e9ecaef3ef7801",
+      "type": "individual-sky-resident",
+      "fold_shape": "under arms, torso-hugging feathers",
+      "stages": 4,
+      "body_lod0_sha256": "7a7acaba301f7aac39d07a72d5bb779f09bdc360dab1848efd004f30c152dc95",
+      "format": "WWP1"
+    },
+    {
+      "id": "sky_zarya",
+      "bytes": 208342,
+      "sha256": "2f5d1e7f33d1669abc02fa02c082204e5c093821d2f51476f596e0247e9fcc75",
+      "type": "individual-sky-resident",
+      "fold_shape": "under arms, torso-hugging feathers",
+      "stages": 4,
+      "body_lod0_sha256": "fb91243cdc8dfead421c6af48ef8ae5ff1bec1ce24f22ce8abbd777701414271",
+      "format": "WWP1"
+    },
+    {
+      "id": "sky_lyra",
+      "bytes": 208342,
+      "sha256": "7d5e7b81045ae70c5cdfe22d317691b5a9514cf7d7b797b3a1f0e69c4ef63fdb",
+      "type": "individual-sky-resident",
+      "fold_shape": "under arms, torso-hugging feathers",
+      "stages": 4,
+      "body_lod0_sha256": "7fa457d499c95986fd2663cc836570a1aca4e163ee5909166086572eaeb2874d",
+      "format": "WWP1"
+    },
+    {
+      "id": "sky_feofan",
+      "bytes": 208342,
+      "sha256": "40500669c7937d069bcf1824053c8deee5f623752b28f87476c0c629ff905d3e",
+      "type": "individual-sky-resident",
+      "fold_shape": "under arms, torso-hugging feathers",
+      "stages": 4,
+      "body_lod0_sha256": "1d8f375451e6320a8ce58a9c475a764aeec778349682ba9120b05d01d80883e3",
+      "format": "WWP1"
+    },
+    {
+      "id": "sky_selena",
+      "bytes": 208342,
+      "sha256": "c0d15a00ff03e6c3b925c2e310e4e3b81081123557dfebf6ec417daf872a73f7",
+      "type": "individual-sky-resident",
+      "fold_shape": "under arms, torso-hugging feathers",
+      "stages": 4,
+      "body_lod0_sha256": "19c6f7edfdab92535de18194e57c9ebb0f70dc107ce5f02c87a66b42855f9327",
+      "format": "WWP1"
+    },
+    {
+      "id": "wind_0",
+      "bytes": 208342,
+      "sha256": "6fa0327eb7bfeeb56d70246c9b5af1961a0938a498b3d3c5232dec0ea5d3f2b6",
+      "type": "individual-sky-resident",
+      "fold_shape": "under arms, torso-hugging feathers",
+      "stages": 4,
+      "body_lod0_sha256": "651f9bec3af732c5257f0696b63b958e584e064e3060819d8c366191bccdceb3",
+      "format": "WWP1"
+    },
+    {
+      "id": "wind_1",
+      "bytes": 208342,
+      "sha256": "cde722ae30d40b6a77cc1d121684348f08e18e44ae1825a24452be1bd91e0095",
+      "type": "individual-sky-resident",
+      "fold_shape": "under arms, torso-hugging feathers",
+      "stages": 4,
+      "body_lod0_sha256": "50bb61aaf4757574308b32bd18dd12fa5261ac606424869e266cab24659bac32",
+      "format": "WWP1"
+    },
+    {
+      "id": "wind_2",
+      "bytes": 208342,
+      "sha256": "68fffb23ccfbb416d0266bffb458c6e4040ad01ebe1c060b6f12ce5d880d390f",
+      "type": "individual-sky-resident",
+      "fold_shape": "under arms, torso-hugging feathers",
+      "stages": 4,
+      "body_lod0_sha256": "9182d456ef0ca0eb132d0e05820d82b67ce80c7e2e6b01fcdf5e982768083853",
+      "format": "WWP1"
+    },
+    {
+      "id": "wind_3",
+      "bytes": 208342,
+      "sha256": "66d0d41eca4817c2879d11b455684dc969b2c234ac63cedb75f43be8affbf3d7",
+      "type": "individual-sky-resident",
+      "fold_shape": "under arms, torso-hugging feathers",
+      "stages": 4,
+      "body_lod0_sha256": "d475c49b2f450e0d056aaa20149e80710fbee63673b8616d9e3059d81343c880",
+      "format": "WWP1"
+    },
+    {
+      "id": "wind_4",
+      "bytes": 208342,
+      "sha256": "4768b4537353121bc1876ad3294232052a2563c3f1f2ea4e673a0732a9830569",
+      "type": "individual-sky-resident",
+      "fold_shape": "under arms, torso-hugging feathers",
+      "stages": 4,
+      "body_lod0_sha256": "7ab1add37b63f8273ecbdf1ee91c7c9c6b96e307a051320eb1bc01f72e48cd06",
+      "format": "WWP1"
+    },
+    {
+      "id": "cloud_0",
+      "bytes": 208342,
+      "sha256": "b2c3af823781183dbd06eccb28a28d5ab8e69190e13cc4bf37cdea1a7dd19881",
+      "type": "individual-sky-resident",
+      "fold_shape": "under arms, torso-hugging feathers",
+      "stages": 4,
+      "body_lod0_sha256": "69681e0c17321163d2802f58ea48f2cbdc03df4082031ca703c48126767d5246",
+      "format": "WWP1"
+    },
+    {
+      "id": "cloud_1",
+      "bytes": 208342,
+      "sha256": "5fedeba5a586d39ec5ced6ee64b19b06dd2757402689ba8d02946d463b7fca77",
+      "type": "individual-sky-resident",
+      "fold_shape": "under arms, torso-hugging feathers",
+      "stages": 4,
+      "body_lod0_sha256": "b06508b8acb9f890e1a9326bea72afe4aef4a385cd355023558b5a3a438186d4",
+      "format": "WWP1"
+    },
+    {
+      "id": "cloud_2",
+      "bytes": 208342,
+      "sha256": "9f7f3989ade9bcb182ed8abf4d9efb75f42e0942931e694ddc3a0fbd1ff4b49d",
+      "type": "individual-sky-resident",
+      "fold_shape": "under arms, torso-hugging feathers",
+      "stages": 4,
+      "body_lod0_sha256": "201d346ef1844ddee97a08f6ca02a83ee00708fd73f89c153081e677c771bb26",
+      "format": "WWP1"
+    },
+    {
+      "id": "cloud_3",
+      "bytes": 208342,
+      "sha256": "f12bb85c3fcaecd019ea9efce071396675468c1be38aba267a95a0fc73eb8ede",
+      "type": "individual-sky-resident",
+      "fold_shape": "under arms, torso-hugging feathers",
+      "stages": 4,
+      "body_lod0_sha256": "8a104ca1044b9022f76341e8d3975399e6a0d5ba10046dd920b12a8b45a6ca8d",
+      "format": "WWP1"
+    },
+    {
+      "id": "cloud_4",
+      "bytes": 208342,
+      "sha256": "d79552d1f4ca5621b000c341dfbb6bc33383f8ce32002cedc4a71819746f24b9",
+      "type": "individual-sky-resident",
+      "fold_shape": "under arms, torso-hugging feathers",
+      "stages": 4,
+      "body_lod0_sha256": "072964f5a0dd2ff2f7881857cb9ef94346638e96b74e2f5d6b215319a0636320",
+      "format": "WWP1"
+    },
+    {
+      "id": "cloud_5",
+      "bytes": 208342,
+      "sha256": "4f4d036a4db265a87bcc49db9f45cd2d4dc6d3b8e02cb0f73f0bf1f2c6a9ed13",
+      "type": "individual-sky-resident",
+      "fold_shape": "under arms, torso-hugging feathers",
+      "stages": 4,
+      "body_lod0_sha256": "e193d4b3a826ffb443411a0c518a9b47bd89b09ae2bd5779e7055a4c75fd29a2",
+      "format": "WWP1"
+    },
+    {
+      "id": "cloud_6",
+      "bytes": 208342,
+      "sha256": "4ab0f289ec0822c05787d42e5870c9e30f5aadeb74b63a7a7ad5d0787779a0b8",
+      "type": "individual-sky-resident",
+      "fold_shape": "under arms, torso-hugging feathers",
+      "stages": 4,
+      "body_lod0_sha256": "074c90cd579c93f6b9bd0555059adc37972b54bf3b02a6abe8523b9d83ae35e5",
+      "format": "WWP1"
+    },
+    {
+      "id": "cloud_7",
+      "bytes": 208342,
+      "sha256": "29f4e8213ebf2d1c1822db0eb8f5521433ce7304f7d05111d7c9005fe8a3d46c",
+      "type": "individual-sky-resident",
+      "fold_shape": "under arms, torso-hugging feathers",
+      "stages": 4,
+      "body_lod0_sha256": "09440595487539a4aa45758719c7ddf7d776130168529b82a880484aaa086b25",
+      "format": "WWP1"
+    },
+    {
+      "id": "sky_aurel",
+      "bytes": 208342,
+      "sha256": "eeed88b1ff0358bf3b91b2d270041d79fdb3fc9b7662a4e8b39940e7a3b31894",
+      "type": "individual-sky-resident",
+      "fold_shape": "under arms, torso-hugging feathers",
+      "stages": 4,
+      "body_lod0_sha256": "504a6b9e865685b14d2831318319f13c45b4053cfd68e4bc4a39ee5cb2a19dcb",
+      "format": "WWP1"
+    },
+    {
+      "id": "sky_nadezhda",
+      "bytes": 208342,
+      "sha256": "8396fbc06ae68c1a7578f1f33b09c9b2424f2ebb5790d22058ed8d3b7d5ff598",
+      "type": "individual-sky-resident",
+      "fold_shape": "under arms, torso-hugging feathers",
+      "stages": 4,
+      "body_lod0_sha256": "34528c455c2a474d0e82c666064b370f562cfe22c1f22862e2254bfea3896e4b",
+      "format": "WWP1"
+    },
+    {
+      "id": "sky_velimir",
+      "bytes": 208342,
+      "sha256": "8a796c4060b5d6115b8f033b964f5214644c06ebb92f3765bf6ae1096d652383",
+      "type": "individual-sky-resident",
+      "fold_shape": "under arms, torso-hugging feathers",
+      "stages": 4,
+      "body_lod0_sha256": "5747bfce294049ce04c29d767751353a11b0966230931ed8c306044c79b8a1e1",
+      "format": "WWP1"
+    },
+    {
+      "id": "sky_maryan",
+      "bytes": 208342,
+      "sha256": "b41e7383739a90dba3be29fe13bd3fb449dc02f597310d80c9e52f4525455f00",
+      "type": "individual-sky-resident",
+      "fold_shape": "under arms, torso-hugging feathers",
+      "stages": 4,
+      "body_lod0_sha256": "94ce5158bb38f2ae3ce64009bfa77da03469ce25f3ddff1a7a7b6dadab64ac01",
+      "format": "WWP1"
+    },
+    {
+      "id": "wing_generic_0_0_0",
+      "bytes": 260422,
+      "sha256": "2ddd560f5e39ac9ed9e18870e4066872400a0ed9d4032f3fb07f180c7300f671",
+      "type": "procedural-player-fit",
+      "fold_shape": "under arms, torso-hugging feathers",
+      "stages": 5,
+      "format": "WWP2"
+    },
+    {
+      "id": "wing_generic_0_0_1",
+      "bytes": 260422,
+      "sha256": "d9a1b4c6193af8b9b9087bb629e05d66412bca9b6f42023f6d40bd76ea4cfcd2",
+      "type": "procedural-player-fit",
+      "fold_shape": "under arms, torso-hugging feathers",
+      "stages": 5,
+      "format": "WWP2"
+    },
+    {
+      "id": "wing_generic_0_1_0",
+      "bytes": 260422,
+      "sha256": "3bcb6967daff74859ce7e34a7ecc0bedd9211128e989b86e23a05bd7c64d677c",
+      "type": "procedural-player-fit",
+      "fold_shape": "under arms, torso-hugging feathers",
+      "stages": 5,
+      "format": "WWP2"
+    },
+    {
+      "id": "wing_generic_0_1_1",
+      "bytes": 260422,
+      "sha256": "ba175eecdc03db379801a8a34e50f8a027bd3327513eef49915f7573173970d4",
+      "type": "procedural-player-fit",
+      "fold_shape": "under arms, torso-hugging feathers",
+      "stages": 5,
+      "format": "WWP2"
+    },
+    {
+      "id": "wing_generic_1_0_0",
+      "bytes": 260422,
+      "sha256": "6b57d5330f11d013c1f817feb340dfdaceccf704691c631c1c597cf9b7548598",
+      "type": "procedural-player-fit",
+      "fold_shape": "under arms, torso-hugging feathers",
+      "stages": 5,
+      "format": "WWP2"
+    },
+    {
+      "id": "wing_generic_1_0_1",
+      "bytes": 260422,
+      "sha256": "0a3743e87c275400f8f234eced4a55cc676e58b22d1888aa501bd5fc6959c772",
+      "type": "procedural-player-fit",
+      "fold_shape": "under arms, torso-hugging feathers",
+      "stages": 5,
+      "format": "WWP2"
+    },
+    {
+      "id": "wing_generic_1_1_0",
+      "bytes": 260422,
+      "sha256": "372f5eaaeac800ba9314b33d2d67886cd9b40ee1df3d1b3c6cc628f3e18cd66b",
+      "type": "procedural-player-fit",
+      "fold_shape": "under arms, torso-hugging feathers",
+      "stages": 5,
+      "format": "WWP2"
+    },
+    {
+      "id": "wing_generic_1_1_1",
+      "bytes": 260422,
+      "sha256": "85d2597d6ae280526804f6af0df90c4cf53b20c6c933941eefddbe0f7deca581",
+      "type": "procedural-player-fit",
+      "fold_shape": "under arms, torso-hugging feathers",
+      "stages": 5,
+      "format": "WWP2"
+    },
+    {
+      "id": "wing_generic_2_0_0",
+      "bytes": 260422,
+      "sha256": "badefb0460a1bc37ceb05d27597940198e78c274f9e3c6809a33faed1b0ff0b6",
+      "type": "procedural-player-fit",
+      "fold_shape": "under arms, torso-hugging feathers",
+      "stages": 5,
+      "format": "WWP2"
+    },
+    {
+      "id": "wing_generic_2_0_1",
+      "bytes": 260422,
+      "sha256": "b9ee9575c73333aac2e03bc71b4a41f5ac1bffa0535da31d042f386792941054",
+      "type": "procedural-player-fit",
+      "fold_shape": "under arms, torso-hugging feathers",
+      "stages": 5,
+      "format": "WWP2"
+    },
+    {
+      "id": "wing_generic_2_1_0",
+      "bytes": 260422,
+      "sha256": "ed8ce20024df886bd34ce1cbdf5fb521ee48772ef2ebf21696caf9df0f63e236",
+      "type": "procedural-player-fit",
+      "fold_shape": "under arms, torso-hugging feathers",
+      "stages": 5,
+      "format": "WWP2"
+    },
+    {
+      "id": "wing_generic_2_1_1",
+      "bytes": 260422,
+      "sha256": "9f52a3e4e52bf441388456f3d7b8c4a2d66cbf476446c3b8f4e6241a2354dcdc",
+      "type": "procedural-player-fit",
+      "fold_shape": "under arms, torso-hugging feathers",
+      "stages": 5,
+      "format": "WWP2"
+    },
+    {
+      "id": "wing_generic_3_0_0",
+      "bytes": 260422,
+      "sha256": "8ee248aabb0016d35b2f26e9c9bc509809d0d2255b764dc84bceea7bf7125cea",
+      "type": "procedural-player-fit",
+      "fold_shape": "under arms, torso-hugging feathers",
+      "stages": 5,
+      "format": "WWP2"
+    },
+    {
+      "id": "wing_generic_3_0_1",
+      "bytes": 260422,
+      "sha256": "a8e01db0bae6177522f940620e87cee4b3db680e9e4e41aa786ca1b96bb9bed3",
+      "type": "procedural-player-fit",
+      "fold_shape": "under arms, torso-hugging feathers",
+      "stages": 5,
+      "format": "WWP2"
+    },
+    {
+      "id": "wing_generic_3_1_0",
+      "bytes": 260422,
+      "sha256": "34872b66c0c8891108dfaeaa03b662c5ede5bfc7989b652a222765ab8379fbba",
+      "type": "procedural-player-fit",
+      "fold_shape": "under arms, torso-hugging feathers",
+      "stages": 5,
+      "format": "WWP2"
+    },
+    {
+      "id": "wing_generic_3_1_1",
+      "bytes": 260422,
+      "sha256": "327e051d95cd8ab0e541919d1130ce76c8d4a0c1ff6825f8f4161eebb4ea2983",
+      "type": "procedural-player-fit",
+      "fold_shape": "under arms, torso-hugging feathers",
+      "stages": 5,
+      "format": "WWP2"
+    }
+  ]
+}

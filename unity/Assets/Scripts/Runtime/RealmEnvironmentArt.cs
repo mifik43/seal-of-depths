@@ -44,7 +44,7 @@ namespace SealUnity
                 m.RecalculateNormals();m.RecalculateBounds();var b=m.bounds;b.Expand(.4f);m.bounds=b;return m;
             }
         }
-        static void BuildCover(Transform root,DemoPalette p,int realm,float width,float depth,int seed,bool capital,int density,bool extra)
+        static void BuildCover(Transform root,DemoPalette p,int realm,float width,float depth,int seed,bool capital,int density,bool extra,Func<float,float,bool> reserveGround=null)
         {
             var random=new System.Random(seed);var draft=new Draft();
             Color low=realm==2?new Color(.14f,.38f,.34f):realm==3?new Color(.29f,.19f,.15f):new Color(.13f,.26f,.13f);
@@ -57,7 +57,7 @@ namespace SealUnity
                 // Cluster near landscaped outer strips, not randomly over
                 // doorways, quest objects, resource markers or player routes.
                 float x=sign*R(random,width*.34f,width*.475f),z=R(random,-depth*.45f,depth*.45f);
-                if(!ClearAvenues(x,z,road,cross))continue;
+                if(!ClearAvenues(x,z,road,cross)||reserveGround!=null&&reserveGround(x,z))continue;
                 if(capital&&realm==0&&root.parent&&root.parent.Find(RealmRussianArchitecture.DistrictName)&&RealmRussianArchitecture.ReserveGround(x,z))continue;
                 bool hotel=hotelPresent&&RealmRussianArchitecture.ReserveHotelGround(x,z);
                 int blades=realm==3?3:6;
@@ -129,7 +129,7 @@ namespace SealUnity
                 }
             }
         }
-        public static void Decorate(Transform root,DemoPalette p,int realm,float width,float depth,int seed,bool capital,bool connected=false)
+        public static void Decorate(Transform root,DemoPalette p,int realm,float width,float depth,int seed,bool capital,bool connected=false,Func<float,float,bool> reserveGround=null)
         {
             if(p.natureDetail==null||p.cliffPrefab==null)return;
             var decor=Geometry.Group("Scenic environment",root,Vector3.zero).transform;
@@ -145,8 +145,8 @@ namespace SealUnity
                     Geometry.Terrain(width+86,depth+86,66,66,relief,.19f),realm==0?p.forest:realm==2?p.rockScan:p.slate);
             }
             if(realm==2)Caustics(decor,p,width,depth);
-            BuildCover(decor,p,realm,width,depth,seed,capital,capital?270:160,false);
-            BuildCover(decor,p,realm,width,depth,seed+21,capital,capital?350:200,true);
+            BuildCover(decor,p,realm,width,depth,seed,capital,capital?270:160,false,reserveGround);
+            BuildCover(decor,p,realm,width,depth,seed+21,capital,capital?350:200,true,reserveGround);
             var random=new System.Random(seed+173);
             // Real CC0 fern silhouettes and cliff sections replace ball-like
             // vegetation and angular horizon spikes. No physics added.
@@ -154,6 +154,7 @@ namespace SealUnity
                 for(int i=0;i<(capital?7:4);i++){
                     float z=-depth*.43f+i*depth*.86f/(capital?6:3);
                     float x=side*width*.43f;
+                    if(reserveGround!=null&&reserveGround(x,z))continue;
                     if(realm==0||realm==1){
                         var fern=Geometry.Scan("Detailed forest fern",p.fernPrefab,decor,V(x,0,z),R(random,.40f,.83f),p.fernScan);
                         fern.transform.localRotation=Quaternion.Euler(0,R(random,0,360),0);

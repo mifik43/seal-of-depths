@@ -93,6 +93,44 @@ namespace SealUnity
             bool atelierBuilt=RealmEarthAtelierArt.TryBuild(capital,p,out _);
             bool izbaBuilt=RealmEarthIzbaArt.TryBuild(capital,p,out var izba);
             bool tavernBuilt=RealmEarthTavernArt.TryBuild(capital,p,out var tavern);
+            bool merchantBayBuilt=RealmEarthMerchantBayArt.TryBuild(capital,p,out var merchantBay);
+            bool artisanBuilt=RealmEarthNewCivicsArt.TryBuildArtisan(capital,p,out var artisanShop);
+            bool pharmacyBuilt=RealmEarthNewCivicsArt.TryBuildPharmacy(capital,p,out var pharmacy);
+            bool millBuilt=RealmEarthWindmillArt.TryBuild(capital,p,out var millBody,out _);
+            bool bakeryBuilt=RealmEarthNewCivicsArt.TryBuildBakery(capital,p,out var bakery);
+            bool stableBuilt=RealmEarthNewCivicsArt.TryBuildStable(capital,p,out var stable);
+            bool bathBuilt=RealmEarthNewCivicsArt.TryBuildBath(capital,p,out var bath);
+            bool packhouseBuilt=RealmEarthNewCivicsArt.TryBuildPackhouse(capital,p,out var packhouse);
+            bool exchangeBuilt=RealmEarthNewCivicsArt.TryBuildFishExchange(capital,p,out var fishExchange);
+            bool townhouseBuilt=RealmEarthNewCivicsArt.TryBuildTownhouse(capital,p,out var townhouse);
+            bool towerBuilt=RealmEarthNewCivicsArt.TryBuildWaterTower(capital,p,out var waterTower);
+            bool insuranceBuilt=RealmEarthNewCivicsArt.TryBuildInsurance(capital,p,out var insurance);
+            bool creamMansionBuilt=RealmEarthNewCivicsArt.TryBuildCreamMansion(capital,p,out var creamMansion);
+            bool dryTimberBuilt=RealmEarthNewCivicsArt.TryBuildDryTimber(capital,p,out var dryTimber);
+            bool dryBrickBuilt=RealmEarthNewCivicsArt.TryBuildDryBrick(capital,p,out var dryBrick);
+            bool yardHouseBuilt=RealmEarthNewCivicsArt.TryBuildYardHouse(capital,p,out var yardHouse);
+            bool plasterHouseBuilt=RealmEarthNewCivicsArt.TryBuildPlasterHouse(capital,p,out var plasterHouse);
+            bool archiveBuilt=RealmEarthNewCivicsArt.TryBuildArchive(capital,p,out var archive);
+            bool treasuryBuilt=RealmEarthNewCivicsArt.TryBuildTreasury(capital,p,out var treasury);
+            bool waterEmbassyBuilt=RealmEarthNewCivicsArt.TryBuildWaterEmbassy(capital,p,out var waterEmbassy);
+            bool skyEmbassyBuilt=RealmEarthNewCivicsArt.TryBuildSkyEmbassy(capital,p,out var skyEmbassy);
+            bool westOfficeBuilt=RealmEarthNewCivicsArt.TryBuildWestOffice(capital,p,out var westOffice);
+            bool marketOfficeBuilt=RealmEarthNewCivicsArt.TryBuildMarketOffice(capital,p,out var marketOffice);
+            bool roadInnBuilt=RealmEarthNewCivicsArt.TryBuildRoadInn(capital,p,out var roadInn);
+            bool potterHomeBuilt=RealmEarthNewCivicsArt.TryBuildPotterHome(capital,p,out var potterHome);
+            bool weaverHomeBuilt=RealmEarthNewCivicsArt.TryBuildWeaverHome(capital,p,out var weaverHome);
+            bool carpenterHomeBuilt=RealmEarthNewCivicsArt.TryBuildCarpenterHome(capital,p,out var carpenterHome);
+            bool plainHomeBuilt=RealmEarthNewCivicsArt.TryBuildPlainHome(capital,p,out var plainHome);
+            bool brickMerchantBuilt=RealmEarthBrickMerchantArt.TryBuild(capital,p,out _);
+            bool referenceRedBuilt=RealmEarthNewCivicsArt.TryBuildReferenceRed(capital,p,out var refRed);
+            bool referenceLogBuilt=RealmEarthNewCivicsArt.TryBuildReferenceLog(capital,p,out var refLog);
+            bool referenceTealBuilt=RealmEarthNewCivicsArt.TryBuildReferenceTeal(capital,p,out var refTeal);
+            bool emeraldBuilt=RealmEarthNewCivicsArt.TryBuildEmerald(capital,p,out var emerald);
+            bool roundCarvedBuilt=RealmEarthNewCivicsArt.TryBuildRoundCarved(capital,p,out var roundCarved);
+            bool joinedLogBuilt=RealmEarthNewCivicsArt.TryBuildJoinedLog(capital,p,out var joinedLog);
+            bool darkChapelBuilt=RealmEarthNewCivicsArt.TryBuildDarkChapel(capital,p,out var darkChapel);
+            bool carvedCourtBuilt=RealmEarthNewCivicsArt.TryBuildCarvedCourt(capital,p,out var carvedCourt);
+            bool stoneGuestHallBuilt=RealmEarthNewCivicsArt.TryBuildStoneGuestHall(capital,p,out var stoneGuestHall);
             // Three shared flat batches, no thousands of primitive tiles.
             var streets=new FlatDraft();foreach(var patch in RealmEarthCapitalLayout.StreetSurface())streets.Rect(patch.X,patch.Z,patch.Width,patch.Depth,.022f);streets.Attach("Approved imperial street network",root,imperialPaving?imperialPaving:(p.trail?p.trail:p.cobble));
             // One modest real footpath from the source open gate to the
@@ -113,6 +151,161 @@ namespace SealUnity
                     link.Attach(RealmEarthTavernArt.FootpathName,root,imperialPaving?imperialPaving:p.cobble);
                 }
             }
+            if(merchantBayBuilt){
+                // Quiet pedestrian link from the existing south avenue,
+                // serving this house and future R1 residences without moving any roads.
+                var entry=RealmEarthMerchantBayArt.GateApproach(capital,merchantBay);float ax=RealmEarthMerchantBayArt.AlleyX,sz=RealmEarthMerchantBayArt.AlleySouth;
+                var link=new FlatDraft();link.Rect((ax-128)*.5f,sz,Math.Abs(ax+128),1.4f,.023f);
+                link.Rect(ax,(sz+entry.z)*.5f,1.4f,Math.Abs(entry.z-sz),.023f);
+                link.Rect((ax+entry.x)*.5f,entry.z,Math.Abs(ax-entry.x)+.05f,1.4f,.023f);
+                link.Attach(RealmEarthMerchantBayArt.FootpathName,root,imperialPaving?imperialPaving:p.cobble);
+            }
+            if(artisanBuilt){
+                var entry=RealmEarthNewCivicsArt.ArtisanApproach(capital,artisanShop);
+                if(entry.z>RealmEarthNewCivicsArt.ArtisanRoadEdge){
+                    var link=new FlatDraft();link.Rect(entry.x,(entry.z+RealmEarthNewCivicsArt.ArtisanRoadEdge)*.5f,1.4f,entry.z-RealmEarthNewCivicsArt.ArtisanRoadEdge,.023f);
+                    link.Attach(RealmEarthNewCivicsArt.ArtisanFootpath,root,imperialPaving?imperialPaving:p.cobble);
+                }
+            }
+            if(pharmacyBuilt){
+                var entry=RealmEarthNewCivicsArt.PharmacyApproach(capital,pharmacy);
+                if(entry.x<RealmEarthNewCivicsArt.PharmacyRoadEdge){
+                    var link=new FlatDraft();link.Rect((entry.x+RealmEarthNewCivicsArt.PharmacyRoadEdge)*.5f,entry.z,RealmEarthNewCivicsArt.PharmacyRoadEdge-entry.x,1.4f,.023f);
+                    link.Attach(RealmEarthNewCivicsArt.PharmacyFootpath,root,imperialPaving?imperialPaving:p.cobble);
+                }
+            }
+            if(millBuilt){
+                var entry=RealmEarthWindmillArt.RoadApproach(capital,millBody);
+                if(entry.z>RealmEarthWindmillArt.RoadEdge){
+                    var link=new FlatDraft();link.Rect(entry.x,(entry.z+RealmEarthWindmillArt.RoadEdge)*.5f,1.5f,entry.z-RealmEarthWindmillArt.RoadEdge,.023f);
+                    link.Attach(RealmEarthWindmillArt.FootpathName,root,imperialPaving?imperialPaving:p.cobble);
+                }
+            }
+            if(bakeryBuilt){
+                var entry=RealmEarthNewCivicsArt.BakeryApproach(capital,bakery);float edge=RealmEarthNewCivicsArt.BakeryRoadEdge;
+                if(entry.z<edge){var link=new FlatDraft();link.Rect(entry.x,(entry.z+edge)*.5f,1.4f,edge-entry.z,.023f);link.Attach(RealmEarthNewCivicsArt.BakeryFootpath,root,imperialPaving?imperialPaving:p.cobble);}
+            }
+            if(stableBuilt){
+                var entry=RealmEarthNewCivicsArt.StableApproach(capital,stable);float edge=RealmEarthNewCivicsArt.StableRoadEdge;
+                if(entry.z>edge){var link=new FlatDraft();link.Rect(entry.x,(entry.z+edge)*.5f,2.0f,entry.z-edge,.023f);link.Attach(RealmEarthNewCivicsArt.StableFootpath,root,imperialPaving?imperialPaving:p.cobble);}
+            }
+            if(bathBuilt){
+                var entry=RealmEarthNewCivicsArt.BathApproach(capital,bath);float edge=RealmEarthNewCivicsArt.BathRoadEdge;
+                if(entry.x>edge){var link=new FlatDraft();link.Rect((entry.x+edge)*.5f,entry.z,entry.x-edge,1.4f,.023f);link.Attach(RealmEarthNewCivicsArt.BathFootpath,root,imperialPaving?imperialPaving:p.cobble);}
+            }
+            if(packhouseBuilt){
+                var entry=RealmEarthNewCivicsArt.PackhouseApproach(capital,packhouse);float edge=RealmEarthNewCivicsArt.PackhouseRoadEdge;
+                if(entry.z<edge){var link=new FlatDraft();link.Rect(entry.x,(entry.z+edge)*.5f,1.8f,edge-entry.z,.023f);link.Attach(RealmEarthNewCivicsArt.PackhouseFootpath,root,imperialPaving?imperialPaving:p.cobble);}
+            }
+            if(exchangeBuilt){
+                var entry=RealmEarthNewCivicsArt.FishExchangeApproach(capital,fishExchange);float edge=RealmEarthNewCivicsArt.FishExchangeRoadEdge;
+                if(entry.x>edge){var link=new FlatDraft();link.Rect((entry.x+edge)*.5f,entry.z,entry.x-edge,1.4f,.023f);link.Attach(RealmEarthNewCivicsArt.FishExchangeFootpath,root,imperialPaving?imperialPaving:p.cobble);}
+            }
+            if(townhouseBuilt){
+                var entry=RealmEarthNewCivicsArt.TownhouseApproach(capital,townhouse);float edge=RealmEarthNewCivicsArt.TownhouseRoadEdge;
+                if(entry.x<edge){var link=new FlatDraft();link.Rect((entry.x+edge)*.5f,entry.z,edge-entry.x,1.4f,.023f);link.Attach(RealmEarthNewCivicsArt.TownhouseFootpath,root,imperialPaving?imperialPaving:p.cobble);}
+            }
+            if(towerBuilt){
+                var entry=RealmEarthNewCivicsArt.WaterTowerApproach(capital,waterTower);float edge=RealmEarthNewCivicsArt.WaterTowerRoadEdge;
+                if(entry.z<edge){var link=new FlatDraft();link.Rect(entry.x,(entry.z+edge)*.5f,1.4f,edge-entry.z,.023f);link.Attach(RealmEarthNewCivicsArt.WaterTowerFootpath,root,imperialPaving?imperialPaving:p.cobble);}
+            }
+            if(insuranceBuilt){
+                var entry=RealmEarthNewCivicsArt.InsuranceApproach(capital,insurance);float edge=RealmEarthNewCivicsArt.InsuranceRoadEdge;
+                if(entry.z>edge){var link=new FlatDraft();link.Rect(entry.x,(entry.z+edge)*.5f,1.4f,entry.z-edge,.023f);link.Attach(RealmEarthNewCivicsArt.InsuranceFootpath,root,imperialPaving?imperialPaving:p.cobble);}
+            }
+            if(creamMansionBuilt){
+                var entry=RealmEarthNewCivicsArt.CreamMansionApproach(capital,creamMansion);float edge=RealmEarthNewCivicsArt.CreamMansionRoadEdge;
+                if(entry.x<edge){var link=new FlatDraft();link.Rect((entry.x+edge)*.5f,entry.z,edge-entry.x,1.4f,.023f);link.Attach(RealmEarthNewCivicsArt.CreamMansionFootpath,root,imperialPaving?imperialPaving:p.cobble);}
+            }
+            if(dryTimberBuilt){
+                var entry=RealmEarthNewCivicsArt.DryTimberApproach(capital,dryTimber);float edge=RealmEarthNewCivicsArt.WarehouseRoadEdge;
+                if(entry.x<edge){var link=new FlatDraft();link.Rect((entry.x+edge)*.5f,entry.z,edge-entry.x,2.0f,.023f);link.Attach(RealmEarthNewCivicsArt.DryTimberFootpath,root,imperialPaving?imperialPaving:p.cobble);}
+            }
+            if(dryBrickBuilt){
+                var entry=RealmEarthNewCivicsArt.DryBrickApproach(capital,dryBrick);float edge=RealmEarthNewCivicsArt.WarehouseRoadEdge;
+                if(entry.x<edge){var link=new FlatDraft();link.Rect((entry.x+edge)*.5f,entry.z,edge-entry.x,2.0f,.023f);link.Attach(RealmEarthNewCivicsArt.DryBrickFootpath,root,imperialPaving?imperialPaving:p.cobble);}
+            }
+            if(yardHouseBuilt){
+                var entry=RealmEarthNewCivicsArt.YardHouseApproach(capital,yardHouse);float edge=RealmEarthNewCivicsArt.WestHomesRoadEdge;
+                if(entry.x>edge){var link=new FlatDraft();link.Rect((entry.x+edge)*.5f,entry.z,entry.x-edge,1.4f,.023f);link.Attach(RealmEarthNewCivicsArt.YardHouseFootpath,root,imperialPaving?imperialPaving:p.cobble);}
+            }
+            if(plasterHouseBuilt){
+                var entry=RealmEarthNewCivicsArt.PlasterHouseApproach(capital,plasterHouse);float edge=RealmEarthNewCivicsArt.WestHomesRoadEdge;
+                if(entry.x>edge){var link=new FlatDraft();link.Rect((entry.x+edge)*.5f,entry.z,entry.x-edge,1.4f,.023f);link.Attach(RealmEarthNewCivicsArt.PlasterHouseFootpath,root,imperialPaving?imperialPaving:p.cobble);}
+            }
+            if(archiveBuilt){
+                var entry=RealmEarthNewCivicsArt.ArchiveApproach(capital,archive);float edge=RealmEarthNewCivicsArt.ArchiveRoadEdge;
+                if(entry.x>edge){var link=new FlatDraft();link.Rect((entry.x+edge)*.5f,entry.z,entry.x-edge,1.6f,.023f);link.Attach(RealmEarthNewCivicsArt.ArchiveFootpath,root,imperialPaving?imperialPaving:p.cobble);}
+            }
+            if(treasuryBuilt){
+                var entry=RealmEarthNewCivicsArt.TreasuryApproach(capital,treasury);float edge=RealmEarthNewCivicsArt.TreasuryRoadEdge;
+                if(entry.z>edge){var link=new FlatDraft();link.Rect(entry.x,(entry.z+edge)*.5f,1.6f,entry.z-edge,.023f);link.Attach(RealmEarthNewCivicsArt.TreasuryFootpath,root,imperialPaving?imperialPaving:p.cobble);}
+            }
+            if(waterEmbassyBuilt){
+                var entry=RealmEarthNewCivicsArt.WaterEmbassyApproach(capital,waterEmbassy);float edge=RealmEarthNewCivicsArt.WaterEmbassyRoadEdge;
+                if(entry.x>edge){var link=new FlatDraft();link.Rect((entry.x+edge)*.5f,entry.z,entry.x-edge,1.6f,.023f);link.Attach(RealmEarthNewCivicsArt.WaterEmbassyFootpath,root,imperialPaving?imperialPaving:p.cobble);}
+            }
+            if(skyEmbassyBuilt){
+                var entry=RealmEarthNewCivicsArt.SkyEmbassyApproach(capital,skyEmbassy);float edge=RealmEarthNewCivicsArt.SkyEmbassyRoadEdge;
+                if(entry.z>edge){var link=new FlatDraft();link.Rect(entry.x,(entry.z+edge)*.5f,1.8f,entry.z-edge,.023f);link.Attach(RealmEarthNewCivicsArt.SkyEmbassyFootpath,root,imperialPaving?imperialPaving:p.cobble);}
+            }
+            if(westOfficeBuilt){
+                var entry=RealmEarthNewCivicsArt.WestOfficeApproach(capital,westOffice);float edge=RealmEarthNewCivicsArt.WestOfficeRoadEdge;
+                if(entry.z<edge){var link=new FlatDraft();link.Rect(entry.x,(entry.z+edge)*.5f,1.4f,edge-entry.z,.023f);link.Attach(RealmEarthNewCivicsArt.WestOfficeFootpath,root,imperialPaving?imperialPaving:p.cobble);}
+            }
+            if(marketOfficeBuilt){
+                var entry=RealmEarthNewCivicsArt.MarketOfficeApproach(capital,marketOffice);float edge=RealmEarthNewCivicsArt.MarketOfficeRoadEdge;
+                if(entry.x>edge){var link=new FlatDraft();link.Rect((entry.x+edge)*.5f,entry.z,entry.x-edge,1.4f,.023f);link.Attach(RealmEarthNewCivicsArt.MarketOfficeFootpath,root,imperialPaving?imperialPaving:p.cobble);}
+            }
+            if(roadInnBuilt){
+                var entry=RealmEarthNewCivicsArt.RoadInnApproach(capital,roadInn);float edge=RealmEarthNewCivicsArt.RoadInnRoadEdge;
+                if(entry.z<edge){var link=new FlatDraft();link.Rect(entry.x,(entry.z+edge)*.5f,1.4f,edge-entry.z,.023f);link.Attach(RealmEarthNewCivicsArt.RoadInnFootpath,root,imperialPaving?imperialPaving:p.cobble);}
+            }
+            if(potterHomeBuilt){
+                var entry=RealmEarthNewCivicsArt.PotterHomeApproach(capital,potterHome);float edge=RealmEarthNewCivicsArt.R3WestRoadEdge;
+                if(entry.x>edge){var link=new FlatDraft();link.Rect((entry.x+edge)*.5f,entry.z,entry.x-edge,1.4f,.023f);link.Attach(RealmEarthNewCivicsArt.PotterHomeFootpath,root,imperialPaving?imperialPaving:p.cobble);}
+            }
+            if(weaverHomeBuilt){
+                var entry=RealmEarthNewCivicsArt.WeaverHomeApproach(capital,weaverHome);float edge=RealmEarthNewCivicsArt.R3WestRoadEdge;
+                if(entry.x>edge){var link=new FlatDraft();link.Rect((entry.x+edge)*.5f,entry.z,entry.x-edge,1.4f,.023f);link.Attach(RealmEarthNewCivicsArt.WeaverHomeFootpath,root,imperialPaving?imperialPaving:p.cobble);}
+            }
+            if(carpenterHomeBuilt){
+                var entry=RealmEarthNewCivicsArt.CarpenterHomeApproach(capital,carpenterHome);float edge=RealmEarthNewCivicsArt.LowerPosadEastRoadEdge;
+                if(entry.x<edge){var link=new FlatDraft();link.Rect((entry.x+edge)*.5f,entry.z,edge-entry.x,1.4f,.023f);link.Attach(RealmEarthNewCivicsArt.CarpenterHomeFootpath,root,imperialPaving?imperialPaving:p.cobble);}
+            }
+            if(plainHomeBuilt){
+                var entry=RealmEarthNewCivicsArt.PlainHomeApproach(capital,plainHome);float edge=RealmEarthNewCivicsArt.LowerPosadEastRoadEdge;
+                if(entry.x<edge){var link=new FlatDraft();link.Rect((entry.x+edge)*.5f,entry.z,edge-entry.x,1.4f,.023f);link.Attach(RealmEarthNewCivicsArt.PlainHomeFootpath,root,imperialPaving?imperialPaving:p.cobble);}
+            }
+            if(referenceRedBuilt){
+                var entry=RealmEarthNewCivicsArt.ReferenceRedApproach(capital,refRed);float edge=RealmEarthNewCivicsArt.ReferenceRedRoadEdge;
+                if(entry.x<edge){var link=new FlatDraft();link.Rect((entry.x+edge)*.5f,entry.z,edge-entry.x,1.4f,.023f);link.Attach(RealmEarthNewCivicsArt.ReferenceRedFootpath,root,imperialPaving?imperialPaving:p.cobble);}
+            }
+            if(referenceLogBuilt){
+                var entry=RealmEarthNewCivicsArt.ReferenceLogApproach(capital,refLog);float edge=RealmEarthNewCivicsArt.ReferenceLogRoadEdge;
+                if(entry.x>edge){var link=new FlatDraft();link.Rect((entry.x+edge)*.5f,entry.z,entry.x-edge,1.4f,.023f);link.Attach(RealmEarthNewCivicsArt.ReferenceLogFootpath,root,imperialPaving?imperialPaving:p.cobble);}
+            }
+            if(referenceTealBuilt){
+                var entry=RealmEarthNewCivicsArt.ReferenceTealApproach(capital,refTeal);float edge=RealmEarthNewCivicsArt.ReferenceTealRoadEdge;
+                if(entry.x>edge){var link=new FlatDraft();link.Rect((entry.x+edge)*.5f,entry.z,entry.x-edge,1.4f,.023f);link.Attach(RealmEarthNewCivicsArt.ReferenceTealFootpath,root,imperialPaving?imperialPaving:p.cobble);}
+            }
+            if(emeraldBuilt){
+                var entry=RealmEarthNewCivicsArt.EmeraldApproach(capital,emerald);float edge=RealmEarthNewCivicsArt.EmeraldRoadEdge;
+                if(entry.z>edge){var link=new FlatDraft();link.Rect(entry.x,(entry.z+edge)*.5f,1.4f,entry.z-edge,.023f);link.Attach(RealmEarthNewCivicsArt.EmeraldFootpath,root,imperialPaving?imperialPaving:p.cobble);}
+            }
+            void EastHeritageLink(bool built,RealmRussianArchitecture.Building building,Func<Transform,RealmRussianArchitecture.Building,Vector3> approach,float edge,string name){
+                if(!built)return;
+                var e=approach(capital,building);
+                if(e.x<edge){var link=new FlatDraft();link.Rect((e.x+edge)*.5f,e.z,edge-e.x,1.4f,.023f);link.Attach(name,root,imperialPaving?imperialPaving:p.cobble);}
+            }
+            EastHeritageLink(roundCarvedBuilt,roundCarved,RealmEarthNewCivicsArt.RoundCarvedApproach,RealmEarthNewCivicsArt.RoundCarvedRoadEdge,RealmEarthNewCivicsArt.RoundCarvedFootpath);
+            EastHeritageLink(joinedLogBuilt,joinedLog,RealmEarthNewCivicsArt.JoinedLogApproach,RealmEarthNewCivicsArt.JoinedLogRoadEdge,RealmEarthNewCivicsArt.JoinedLogFootpath);
+            EastHeritageLink(darkChapelBuilt,darkChapel,RealmEarthNewCivicsArt.DarkChapelApproach,RealmEarthNewCivicsArt.DarkChapelRoadEdge,RealmEarthNewCivicsArt.DarkChapelFootpath);
+            EastHeritageLink(carvedCourtBuilt,carvedCourt,RealmEarthNewCivicsArt.CarvedCourtApproach,RealmEarthNewCivicsArt.CarvedCourtRoadEdge,RealmEarthNewCivicsArt.CarvedCourtFootpath);
+            if(stoneGuestHallBuilt){
+                var e=RealmEarthNewCivicsArt.StoneGuestHallApproach(capital,stoneGuestHall);float edge=RealmEarthNewCivicsArt.StoneGuestHallRoadEdge;
+                if(e.x>edge){var link=new FlatDraft();link.Rect((e.x+edge)*.5f,e.z,e.x-edge,2.6f,.023f);link.Attach(RealmEarthNewCivicsArt.StoneGuestHallFootpath,root,imperialPaving?imperialPaving:p.cobble);}
+            }
             var plaza=new FlatDraft();var pads=new FlatDraft();var garden=new FlatDraft();var upperGardenBed=new FlatDraft();var outlines=new FlatDraft();
             foreach(var plot in RealmEarthCapitalLayout.Plots){
                 switch(plot.Kind){
@@ -122,7 +315,7 @@ namespace SealUnity
                     case "dock":if(plot.Id!="МД-В"&&!plot.Id.StartsWith("Причал",StringComparison.Ordinal))outlines.Outline(plot,.041f);break;
                     case "existing":case "new":case "reserve":case "residential":case "stall":
                         if(izbaBuilt&&plot.Id=="Р3")outlines.OutlineWithEastGate(plot,.041f,RealmEarthIzbaArt.GateApproach(capital,izba).z);
-                        else if((!palaceBuilt||plot.Id!="Б1")&&(!templeBuilt||plot.Id!="Т")&&(!atelierBuilt||plot.Id!="Б12")&&(!tavernBuilt||plot.Id!="Б13"))outlines.Outline(plot,.041f);break;
+                        else if((!palaceBuilt||plot.Id!="Б1")&&(!templeBuilt||plot.Id!="Т")&&(!atelierBuilt||plot.Id!="Б12")&&(!tavernBuilt||plot.Id!="Б13")&&(!pharmacyBuilt||plot.Id!="Б11")&&(!bakeryBuilt||plot.Id!="ПК-1")&&(!stableBuilt||plot.Id!="Б7")&&(!bathBuilt||plot.Id!="Бн")&&(!packhouseBuilt||plot.Id!="ПАК")&&(!exchangeBuilt||plot.Id!="РБ")&&(!towerBuilt||plot.Id!="ВБ")&&(!insuranceBuilt||plot.Id!="СТРАХ")&&(!dryTimberBuilt||plot.Id!="СК-1")&&(!dryBrickBuilt||plot.Id!="СК-2")&&(!archiveBuilt||plot.Id!="АРХ")&&(!treasuryBuilt||plot.Id!="Каз")&&(!waterEmbassyBuilt||plot.Id!="ВОД-П")&&(!skyEmbassyBuilt||plot.Id!="Н")&&(!westOfficeBuilt||plot.Id!="РУ1")&&(!marketOfficeBuilt||plot.Id!="РУ2")&&(!roadInnBuilt||plot.Id!="Кр")&&(!brickMerchantBuilt||plot.Id!="Б5")&&(!joinedLogBuilt||plot.Id!="Б8")&&(!darkChapelBuilt||plot.Id!="Ус")&&(!carvedCourtBuilt||plot.Id!="Остр")&&(!stoneGuestHallBuilt||plot.Id!="ПЗ-1"))outlines.Outline(plot,.041f);break;
                 }
             }
             plaza.Attach("Two plazas and open trade rows",root,imperialPaving?imperialPaving:p.cobble);pads.Attach("Portal and landing foundations",root,p.plaster);garden.Attach("Approved garden beds",root,p.forest);upperGardenBed.Attach("Upper garden original surface",root,RealmEnvironmentArt.UpperGardenMeadow(p));outlines.Attach("Reserved plots awaiting authored structures",root,p.wall);
@@ -160,7 +353,6 @@ namespace SealUnity
             RealmEarthUrbanArt.TryBuildNorthPlaza(capital,p);
             RealmEarthUrbanArt.BuildBuildings(capital,p);
             RealmEarthOchreArt.TryBuild(capital,p,out _);
-            RealmEarthBrickMerchantArt.TryBuild(capital,p,out _);
             if(!RealmEarthUrbanArt.TryBuildSouthPark(capital,p))RealmWorldArt.Fountain(capital,At(RealmEarthCapitalLayout.SouthFountain),p,p.wall,p.roofTeal);
             if(RealmEarthUrbanArt.TryBuildUpperGarden(capital,p,out var upperGarden))RealmEnvironmentArt.UpperGardenFlowers(upperGarden,p);
             // Real shared vegetation only within garden sites, never near flight

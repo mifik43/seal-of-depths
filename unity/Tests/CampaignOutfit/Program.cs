@@ -12,6 +12,10 @@ class Program
     static void Main(string[] args)
     {
         var root=new GameObject("Campaign outfit host smoke");var p=new DemoPalette();
+        if(args.Length==1&&args[0]=="--wing-generic-verify"){SkyRosterHostSmoke.VerifyGeneric(p);return;}
+        if(args.Length==2&&args[0]=="--wing-generic-capture"){SkyRosterHostSmoke.ExportGeneric(p,args[1]);return;}
+        if(args.Length==2&&args[0]=="--earth-roster"){EarthRosterHostSmoke.Verify(p,args[1]);return;}
+        if(args.Length==2&&args[0]=="--sky-roster"){SkyRosterHostSmoke.Verify(p,args[1]);return;}
         if(args.Length==1&&args[0]=="--captured-fallback"){
             foreach(var variant in new[]{SealUnity.RealmAuthoredHuman.Variant.Smith,SealUnity.RealmAuthoredHuman.Variant.Guard}){
                 var style=variant==SealUnity.RealmAuthoredHuman.Variant.Smith?RealmVisualAvatar.Style.Artisan:RealmVisualAvatar.Style.Veteran;int expected=variant==SealUnity.RealmAuthoredHuman.Variant.Smith?4836:4884;
@@ -26,6 +30,7 @@ class Program
             int k=(int)style*2+(armored?1:0);
             Check(a.BodyTriangleCount==triangles[k]&&m.vertexCount==vertices[k],"exact compact outfit budget "+style+" "+armored);
             Check(a.BodyRenderer.bones.Length==18&&m.subMeshCount==9,"same skeleton and slots");
+            Check(a.UsesNaturalMotion,"every legacy body uses exact sole-contact motion");
             foreach(var w in m.boneWeights)Check(Mathf.Abs(w.weight0+w.weight1+w.weight2+w.weight3-1)<.0001f,"normalized actual bone weights");
             bool campaign=k==0,workshop=k==6;
             if(campaign){
@@ -43,10 +48,11 @@ class Program
                 Check(Material.Created==allocated&&ReferenceEquals(a.BodyRenderer.sharedMaterials[0],again.BodyRenderer.sharedMaterials[0]),"identical artisan reuses cached material instances");
             }
             RealmClothSmoke.Verify(a); // existing seam, weights and native intersection checks
-            if(campaign)RealmHumanMotionSmoke.Verify(a);
+            RealmHumanMotionSmoke.Verify(a,campaign);
         }
         AuthoredHumanHostSmoke.Verify(p);
         AuthoredNpcMotionHostSmoke.Verify(p);
+        NewResidentsHostSmoke.Verify(p);
         Console.WriteLine(RealmCapturedResidentMotionSmoke.Verify(p)+"; CPU Unity double only.");
         Console.WriteLine($"Campaign outfit: {checks} exact body/weight/style checks; all eight production cloth fixtures passed, campaign/workshop animated leg/garment intersection gates passed. CPU Unity double; native device unmeasured.");
     }

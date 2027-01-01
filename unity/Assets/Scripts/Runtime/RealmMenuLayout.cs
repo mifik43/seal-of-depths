@@ -16,7 +16,8 @@ namespace SealUnity
     // Safe-area relative geometry for right drawer and the existing full sheets.
     public readonly struct RealmMenuLayout
     {
-        public const int ShortcutCount=9;
+        public const int ShortcutCount=8, SettingCount=10;
+        public static RealmMenuShortcut ShortcutAction(int i)=>i<6?(RealmMenuShortcut)i:(RealmMenuShortcut)(i+1);
         public readonly MenuRect Screen,Drawer,DrawerHeading,DrawerClose,DrawerGrid,DrawerNote,Header,Subtitle,FullNote,FullRows,SlotGrid,SlotBack,SlotNote,ConfirmPrompt,ConfirmActions,SettingsGrid;
         public readonly float Scale,Touch,Gap;
         public readonly int DrawerColumns,DrawerRows,TitleFont,BodyFont,SmallFont,ButtonFont,SettingsColumns,SettingsRows;
@@ -54,12 +55,12 @@ namespace SealUnity
             float fullTop=Subtitle.Bottom+Gap;
             float rowH=Math.Min(Touch*1.30f,(FullNote.Y-Gap-fullTop-3*Gap)/4);
             FullRows=new MenuRect(x,fullTop,width,4*rowH+3*Gap);
-            // Seven controls + connection + back. On short landscape screens
+            // Seven controls + connection + graphics + back. On short landscape screens
             // three columns keep full physical touch height; tall views prefer
             // two columns with the familiar wider labels.
             SettingsGrid=FullRows;
             SettingsColumns=(SettingsGrid.H-4*Gap)/5>=Touch?2:3;
-            SettingsRows=(9+SettingsColumns-1)/SettingsColumns;
+            SettingsRows=(SettingCount+SettingsColumns-1)/SettingsColumns;
 
             SlotBack=new MenuRect(margin,h-margin-Touch,Math.Max(Touch*1.9f,130),Touch);
             SlotNote=new MenuRect(margin,SlotBack.Y-Gap-footerH,w-2*margin,footerH);

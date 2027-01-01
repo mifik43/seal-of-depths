@@ -7,7 +7,7 @@ namespace SealUnity
     // to the existing logical canvas. Modal/inventory scales are unchanged.
     public readonly struct RealmMobileHudLayout
     {
-        public readonly Rect Map,Level,Quest,Chat,ChatButton,Stats,Hp,Mp,Xp,Air,Enemy,Context,Run,Target,Joy,JoyZone,Travel,Ascend,Descend;
+        public readonly Rect Map,Level,Battery,Quest,Chat,ChatButton,Stats,Hp,Mp,Stamina,Xp,Air,Enemy,Context,Run,Target,Joy,JoyZone,Travel,Ascend,Descend;
         public readonly float Font,SmallFont,JoyRadius;
         readonly float width,height,scale,d,attack,gap,margin;
         public RealmMobileHudLayout(float w,float h,float s)
@@ -19,10 +19,12 @@ namespace SealUnity
             Font=Mathf.Max(11,Mathf.Min(20,shortSide*.019f))/scale;
             SmallFont=Mathf.Max(10,Mathf.Min(17,shortSide*.016f))/scale;
             float line=Mathf.Max(15,Font*scale+5),thin=Mathf.Max(3,shortSide*.004f);
+            float statH=3*line+thin+8;
             float mapD=Mathf.Max(48,shortSide*.155f);
             Rect R(float x,float y,float a,float b)=>new Rect(x/unit,y/unit,a/unit,b/unit);
             Map=R(margin,margin,mapD,mapD);
             Level=R(margin,margin+mapD+2,Mathf.Max(mapD,Font*scale*8),line);
+            Battery=R(Level.xMax*scale+gap,Level.y*scale,Mathf.Max(58,Font*scale*6),line);
             float navX=width-margin-4*d-3*gap;
             bool narrow=height>width*1.12f;
             float topEnd=Mathf.Max(margin+mapD+2+line,margin+d);
@@ -57,7 +59,7 @@ namespace SealUnity
             float sideX=JoyZone.xMax*scale+travelGap;
             bool side=!narrow&&sideX+rowW+gap<=right;
             float travelX=side?sideX:margin;
-            float travelY=side?Mathf.Min(height-margin-(2*line+thin+7)-gap-d,JoyZone.y*scale+joyD*.30f):JoyZone.y*scale-travelGap-d;
+            float travelY=side?Mathf.Min(height-margin-statH-gap-d,JoyZone.y*scale+joyD*.30f):JoyZone.y*scale-travelGap-d;
             Travel=R(travelX,travelY,travelW,d);
             Ascend=R(travelX+travelW+gap,travelY,d,d);
             Descend=R(travelX+travelW+d+2*gap,travelY,d,d);
@@ -68,7 +70,6 @@ namespace SealUnity
             float contextW=Mathf.Max(2*d+gap,shortSide*.26f);
             float contextH=Mathf.Max(d,2*line+6);
             Context=R(width-margin-contextW,runY-gap-contextH,contextW,contextH);
-            float statH=2*line+thin+7;
             float statusY;
             if(narrow){
                 float sy=Chat.yMax*scale+gap;
@@ -84,7 +85,8 @@ namespace SealUnity
             float sx=Stats.x*scale,sy2=Stats.y*scale,sw2=Stats.width*scale;
             Hp=R(sx+2,sy2+2,sw2-4,line);
             Mp=R(sx+2,sy2+line+3,sw2-4,line);
-            Xp=R(sx+2,sy2+2*line+4,sw2-4,thin);
+            Stamina=R(sx+2,sy2+2*line+4,sw2-4,line);
+            Xp=R(sx+2,sy2+3*line+5,sw2-4,thin);
             float statusW=Mathf.Max(112,shortSide*.23f);
             if(!narrow)statusW=Mathf.Min(statusW,Mathf.Max(60,width-margin-contextW-Chat.xMax*scale-2*gap));
             float statusX=narrow?(width-statusW)*.5f:Mathf.Clamp((width-statusW)*.5f,Chat.xMax*scale+gap,Mathf.Max(Chat.xMax*scale+gap,width-margin-contextW-statusW-gap));
@@ -122,7 +124,7 @@ namespace SealUnity
         bool ClearOfControls(Rect r,bool vertical,bool context)
         {
             if(r.xMin<0||r.yMin<0||r.xMax>width/scale||r.yMax>height/scale)return false;
-            if(r.Overlaps(Map)||r.Overlaps(Level)||r.Overlaps(Quest)||r.Overlaps(ChatButton)||r.Overlaps(Chat)||
+            if(r.Overlaps(Map)||r.Overlaps(Level)||r.Overlaps(Battery)||r.Overlaps(Quest)||r.Overlaps(ChatButton)||r.Overlaps(Chat)||
                r.Overlaps(Stats)||r.Overlaps(Air)||r.Overlaps(Enemy)||r.Overlaps(Run)||r.Overlaps(Target)||r.Overlaps(JoyZone)||
                context&&r.Overlaps(Context)||vertical&&(r.Overlaps(Travel)||r.Overlaps(Ascend)||r.Overlaps(Descend)))return false;
             for(int i=0;i<4;i++)if(r.Overlaps(Navigation(i)))return false;
@@ -156,6 +158,7 @@ namespace SealUnity
             }
             return new Rect(0,0,0,0);
         }
+        public static string BatteryCaption(float level)=>level>=0f&&level<=1f?"АКБ "+Mathf.FloorToInt(level*100f+.5f)+"%":"АКБ —";
         public static bool ShowStamina(float stamina,bool running,bool guarding,bool dodging,bool flying,bool innate)
             =>stamina<99.5f||guarding||dodging||running&&!flying||flying&&!innate;
         // Exact per-segment fill including partial last segment; no artificial
@@ -163,14 +166,14 @@ namespace SealUnity
         public static float StaminaSegment(float stamina,int index)
             =>Mathf.Clamp01(Mathf.Clamp01(stamina/100f)*12-index);
         static bool Circle(Rect r,Vector2 p)=>Vector2.Distance(p,r.center)<=r.width*.5f;
-        public HudAction Hit(Vector2 p,bool hidden,bool preview,bool context,bool vertical,bool zone,bool fighting)
+        public HudAction Hit(Vector2 p,bool hidden,bool preview,bool context,bool vertical,bool zone,bool fighting,bool magicAllowed)
         {
             if(Circle(Navigation(3),p))return HudAction.MainMenu;
             if(Circle(Navigation(2),p))return HudAction.Menu;
             if(Circle(Navigation(0),p))return HudAction.Camera;
             if(Circle(Navigation(1),p))return HudAction.Inventory;
             if(Circle(Map,p))return HudAction.Map;
-            if(Circle(ChatButton,p))return hidden?HudAction.ChatShow:HudAction.Chat;
+            if(Circle(ChatButton,p))return HudAction.OnlineChat;
             if(!hidden&&preview&&Chat.Contains(p))return HudAction.Chat;
             if(context&&Context.Contains(p))return HudAction.Use;
             if(Quest.Contains(p))return HudAction.ChatQuest;
@@ -182,7 +185,7 @@ namespace SealUnity
             if(Circle(Run,p))return HudAction.RunToggle;
             if(zone&&Circle(Target,p))return HudAction.CycleTarget;
             for(int i=1;i<=5;i++){
-                if((!fighting&&(i==3||i==4))||!Circle(Action(i),p))continue;
+                if((!fighting&&(i==3||i==4))||(i==2&&!magicAllowed)||!Circle(Action(i),p))continue;
                 switch(i){
                     case 1:return HudAction.Attack;
                     case 2:return HudAction.Magic;
@@ -191,7 +194,7 @@ namespace SealUnity
                     case 5:return HudAction.Potion;
                 }
             }
-            return Stats.Contains(p)?HudAction.Blocked:HudAction.None;
+            return Stats.Contains(p)||Battery.Contains(p)?HudAction.Blocked:HudAction.None;
         }
         // The raw interaction origin is the actual first touch in floating
         // mode. Clamping only the drawing keeps an edge tap neutral.

@@ -9,5 +9,5 @@
     <Compile Include="../../Assets/Editor/RealmCapturedResidentMotionSmoke.cs" Link="RealmCapturedResidentMotionSmoke.cs" />
     <Compile Include="../../Assets/Editor/RealmHumanMotionSmoke.cs" Link="RealmHumanMotionSmoke.cs" />
     <Compile Include="../../Assets/Editor/RealmClothSmoke.cs" Link="RealmClothSmoke.cs" />
-  </ItemGroup>
+  <Compile Include="../../Assets/Scripts/Runtime/RealmEarthNpcRoster.cs" Link="RealmEarthNpcRoster.cs" /><Compile Include="../../Assets/Scripts/Runtime/RealmSkyNpcRoster.cs" Link="RealmSkyNpcRoster.cs" /><Compile Include="../../Assets/Scripts/Runtime/RealmWings.cs" Link="RealmWings.cs" /></ItemGroup>
 </Project>

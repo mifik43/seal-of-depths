@@ -3,6 +3,22 @@ using System.Collections.Generic;
 
 namespace SealUnity
 {
+    // The approved east-only two-town expansion retains the historic local origin.
+    public static class RealmEarthMinorTownLayout
+    {
+        public const float West=-19f,East=35f,South=-21f,North=21f,Width=54f,Depth=42f;
+        public const float OldEast=19f,ExtensionWidth=16f,ExtensionCenter=27f,MapCenter=8f,MapSpan=68f;
+        public const float LaneCenter=21.7f,LaneWidth=3.2f,LaneEdge=23.3f,LaneHalfLength=18.1f,LinkWidth=1.8f;
+        public static bool Applies(DemoArea area)=>area==DemoArea.SaltFord||area==DemoArea.HoneyOutpost;
+        public static bool AppliesToTown(int town)=>town==0||town==1;
+        public static float LinkZ(int town)=>town==0?1f:6f;
+        public static bool SavePosition(float x,float z)=>x>=West+.5f&&x<=East-.5f&&z>=South+.5f&&z<=North-.5f;
+        public static bool OnExtensionRoad(int town,float x,float z)
+            =>AppliesToTown(town)&&((Math.Abs(x-LaneCenter)<=LaneWidth*.5f&&Math.Abs(z)<=LaneHalfLength)
+                ||x>=3.2f&&x<=LaneCenter&&Math.Abs(z-LinkZ(town))<=LinkWidth*.5f);
+        public static bool ReserveGround(int town,float x,float z)=>OnExtensionRoad(town,x,z);
+    }
+
     // Stable logical site IDs/centres. Existing save offsets and enemy IDs
     // are not moved. Earth is the first continuously traversable province.
     public static class RealmOpenWorldLayout
@@ -13,15 +29,19 @@ namespace SealUnity
         public readonly struct Site
         {
             public readonly DemoArea Area;
-            public readonly float X,HalfX,HalfZ;
-            public Site(DemoArea area,float x,float hx,float hz){Area=area;X=x;HalfX=hx;HalfZ=hz;}
-            public bool Contains(float x,float z,float padding=0)=>Math.Abs(x-X)<=HalfX+padding&&Math.Abs(z)<=HalfZ+padding;
+            public readonly float X,HalfX,HalfZ,EastExtent;
+            public Site(DemoArea area,float x,float hx,float hz,float eastExtent=0){Area=area;X=x;HalfX=hx;HalfZ=hz;EastExtent=eastExtent>0?eastExtent:hx;}
+            public bool Contains(float x,float z,float padding=0)=>x>=X-HalfX-padding&&x<=X+EastExtent+padding&&Math.Abs(z)<=HalfZ+padding;
+            public float DistanceOutside(float x,float z){
+                float dx=Math.Max(0,Math.Max(X-HalfX-x,x-X-EastExtent)),dz=Math.Max(0,Math.Abs(z)-HalfZ);
+                return (float)Math.Sqrt(dx*dx+dz*dz);
+            }
             public string Name=>Area==DemoArea.EarthCapital?"Ворота Златовенца":Area==DemoArea.AshSteppe?"Пепельная степь":Area==DemoArea.SaltFord?"Соляной брод":"Медовая застава";
             public float Distance(float x,float z)=>(float)Math.Sqrt((x-X)*(x-X)+z*z);
         }
         public static readonly IReadOnlyList<Site> Sites=Array.AsReadOnly(new[]{
             new Site(DemoArea.EarthCapital,400,33,31),new Site(DemoArea.AshSteppe,900,24,23),
-            new Site(DemoArea.SaltFord,1700,19,21),new Site(DemoArea.HoneyOutpost,1800,19,21)
+            new Site(DemoArea.SaltFord,1700,-RealmEarthMinorTownLayout.West,RealmEarthMinorTownLayout.North,RealmEarthMinorTownLayout.East),new Site(DemoArea.HoneyOutpost,1800,-RealmEarthMinorTownLayout.West,RealmEarthMinorTownLayout.North,RealmEarthMinorTownLayout.East)
         });
         static float Smooth(float value){float v=Math.Max(0,Math.Min(1,value));return v*v*(3-2*v);}
         public static bool Supports(DemoArea area)=>area==DemoArea.EarthWildlands||area==DemoArea.AshSteppe||area==DemoArea.SaltFord||area==DemoArea.HoneyOutpost;
@@ -49,8 +69,7 @@ namespace SealUnity
             // chunk border. Existing places remain flat underneath authored floors.
             float distance=float.MaxValue;
             foreach(var site in Sites){
-                float dx=Math.Max(0,Math.Abs(x-site.X)-site.HalfX),dz=Math.Max(0,Math.Abs(z)-site.HalfZ);
-                distance=Math.Min(distance,(float)Math.Sqrt(dx*dx+dz*dz));
+                distance=Math.Min(distance,site.DistanceOutside(x,z));
             }
             float outside=Smooth(distance/25);
             float roadside=Smooth((Math.Abs(z)-RoadHalf)/22);

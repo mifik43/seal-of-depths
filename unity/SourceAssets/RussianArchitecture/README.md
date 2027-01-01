@@ -116,3 +116,61 @@ former R3 reserve without partial colliders.
 
 ### B13 original red brick inn (#7 approved board)
 Source 3 GLBs, native FBX 3 LOD, 21,250 / 8,918 / 4,970 triangles, 12 material groups/tier, nine procedural textures <=512. 1 metre source scale, courtyard and house closed; public patio and real external treads. Placement B13 (-60,0,-36), yaw 180; no new resident. Packed editable original master: private source package SHA256 8e2142cbb3dca4626f77807dfd5f347beeb87c6c0edd7952cdfbe9ff6bb5b19c.
+
+- merchantbay: approved original two-storey sage merchant residence with asymmetrical bay and portico, real source geometry in three distinct LODs (53032 / 10052 / 7332 triangles). Exterior only.
+
+## Additional original Earth city buildings
+
+Two independent approved buildings: an offset brick and timber artisan shop with covered wood stack (R2), 35,892 / 4,872 / 4,204 triangles, and a mint classical apothecary with three arched storefront openings (B11), 38,416 / 7,300 / 3,788 triangles. All six native FBX format round-trips preserve measured bounds, UVs and triangle counts. Both are closed exterior models at original metre scale; the actual small pedestrian links do not replace streets, and no new service NPC, inventory or interaction has been fabricated.
+
+## Original animated farmland postmill outside the capital
+
+The mill is separated at its real hub into stationary body (11,188 / 1,748 / 1,188 triangles) and independent sails (1,060 / 412 / 268). Six native-format FBX round trips verify the exact original geometry; the rotor uses its own preserved centered metre pivot and bounded decorative runtime rotation. The stationary body's visible timber field fence encloses the swept plane; the rotating meshes have no moving collision and the rear approach to the bypass is outside the fence. No invented milling service, NPC or interior.
+
+## Bakery, carriage stable and bathhouse
+
+Original exterior models for PK-1, B7 and Bn: 25,964/2,700/1,988; 19,844/2,636/1,972; 37,114/4,258/2,806 triangles. All nine GLBs and native-format FBX round trips match geometry and provide UVs, no micro-degenerates. Each building remains at source metre scale with visible-object collision volumes and a short pedestrian route tied to the existing road. No new gameplay service or interior.
+
+## Original port packhouse, fish exchange and townhouse
+
+Independent exterior models for PAK, RB and R1: 36,400/3,624/2,696; 28,448/2,808/2,044; 34,460/4,952/4,212 triangles; fish materials merged to keep all tiers at the existing maximum of fifteen material groups. All nine GLBs and final native-format FBX round trips preserve measured geometry and UVs, no micro-degenerates. Measured visible collisions and footpaths join existing street and coastal landing; no new gameplay services or interiors.
+
+## Octagonal water tower, insurance office and cream mansard dwelling
+
+Independent closed exterior models at VB, STRAH and ZhS: 35,856/4,560/3,532; 21,928/3,016/2,660; 49,560/5,804/4,996 triangles. All nine GLBs and final native-format FBX round trips verify geometry and UVs, no micro-degenerates. Actual octagonal footprint, visible columned portico and elevated residential balcony use measured colliders, modest pedestrian connections to existing streets. No new gameplay service, water-system simulation or interior.
+
+## Dry caravan warehouses and two original residences
+
+Dry timber warehouse 34464/3280/2352 triangles; masonry warehouse 38852/3612/2780; log courtyard home 29756/3672/2920; painted veranda residence 19316/2396/2088. Three authored LODs each, actual Blender GLB and native-format FBX round trips passed. Closed exterior models only; no new gameplay services or interiors.
+
+## Original civic archive, treasury, maritime embassy
+
+Archive 50328/5776/4748 triangles, treasury 20732/2604/2344, embassy 40934/6046/5290. Three authored LODs each, Blender GLB and native-format FBX round trips passed. Closed exterior models only; no new gameplay services or interiors.
+
+## Original sky embassy, west reception, market office and wayside inn
+
+Sky embassy 47954/6370/6014 triangles; west reception 35612/3140/2448; market office 25308/2524/1916; roadside inn 29244/4404/3536. Three authored LODs each, Blender GLB and native-format FBX round trips passed. Closed exterior models only; no new gameplay services or interiors.
+
+## Original residential and artisan cottages
+
+Pottery cottage 30416/3596/2632 triangles; weaver dwelling 23552/3508/2800; carpenter cottage 16276/2492/2132; lower posad dwelling 12128/1584/1312. Three authored LODs each, Blender GLB and native-format FBX round trips passed. Exterior models only; no new gameplay services or interiors.
+
+## Historic reference-inspired manor houses
+
+Original game interpretations of user-provided architectural photographs: two-storey log manor with balcony 14268/9948/5648 triangles, carved red roof residence 27576/15040/7272, turquoise glazed pavilion 19740/12604/6788. Three authored LODs each, Blender GLB and native-format FBX round trips passed. Closed exterior models; backside and interiors not inferred from photos.
+
+## Historic emerald manor, tall balcony home and blue-trim izba
+
+Original game interpretations of user photo references: emerald manor 14916/7516/3668 triangles, tall gable balcony home 8020/4744/2876, blue-trim izba 4864/3000/1796. Three authored LODs, real Blender GLB and native-format FBX round trips. Closed exterior models; town and capital placements still need native playtesting.
+
+### Original historical timber references, R10 (art review pending)
+Original metre-scale close recreations from supplied reference photos 15, 12 and 13: roundcarvedhome (6968/4504/2504), joinedloghouse (12844/6492/3380), darkwoodchapel (18000/9568/4452). Three native FBX tiers each; no new gameplay services. Proposed R3, B8 and Us placements. Original source and previews in historical R10 archive.
+
+### Final two capital plots R11, art review pending
+Original historical-style carved timber court (25092/14900/7664) and fictional stone guest hall (8834/5642/2918) with measured native FBX tiers, ground-level approach and closed exterior volumes. No new gameplay service. Proposed Ostrog and PZ1 sites.
+
+### R12 small-city historical dwellings
+Photo 10 golden izba (6572/3460/2020), photo 7 glazed veranda (5864/3604/2200), photo 4 steep gabled dwelling (6508/3268/1856) and covered porch cottage (5412/3484/1864). Four distinct solid residences near existing avenue; no town extent, existing roads, NPCs or portals changed. Draft art, actual additional town-native smoke defined, editor verification pending.
+
+### Approved final seven Earth minor-town buildings (R13)
+Original Blender-derived source assets raisedgranary, saltshed, honeyhouse, postmill, villagepottery (distinct from the existing capital potterhouse), villagebakery and gildedoffice: 21 exact native FBX and GLB tiers, 0 microdegenerate triangles. The approved 54×42 m east-only extensions retain previous town anchors, roads, gateways and population. The mill rotor material meshes are parented at the source pivot; collisions are stationary actual steps and timber body.

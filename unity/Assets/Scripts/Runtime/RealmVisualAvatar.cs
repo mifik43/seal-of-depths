@@ -25,12 +25,17 @@ namespace SealUnity
         // Wing mounts belong to the same animated upper-torso bone as the
         // weighted coat and shoulders. They are visual, never physics joints.
         public Transform UpperBackBone=>bones[(int)B.Spine];
+        Vector3 skyWingMount;float skyWingShoulder,skyWingBackClearance,skyWingMovementBackClearance;bool fittedSkyWings;
         public Vector3 WingMountLocal(bool powerful)
         {
+            if(fittedSkyWings)return skyWingMount;
             float y=powerful?1.39f:1.35f;
             return V(0,y-1.007f,-.076f*Depth(y,bodyStyle));
         }
-        public float WingShoulderHalfWidth(bool powerful)=>.145f*Width(powerful?1.39f:1.35f,bodyStyle);
+        public float WingShoulderHalfWidth(bool powerful)=>fittedSkyWings?skyWingShoulder:.145f*Width(powerful?1.39f:1.35f,bodyStyle);
+        public float WingBackClearance=>fittedSkyWings?skyWingBackClearance:.035f;
+        public float WingMovementBackClearance=>fittedSkyWings?skyWingMovementBackClearance:.055f;
+        public float WingGestureClearance { get; private set; }
 
         public int BodyTriangleCount { get; private set; }
         public bool UsesAuthoredHuman { get; private set; }
@@ -61,15 +66,23 @@ namespace SealUnity
         }
         public enum Style { Adventurer, Veteran, Scholar, Artisan }
         static readonly Mesh[] cachedBodies = new Mesh[8];
-        Style bodyStyle;bool naturalCivilian;
-        static Vector3[][] campaignSoles;
-        static Vector3[] campaignRollPivots; // x=heel z, y=sole floor, z=toe z
+        Style bodyStyle;bool naturalCivilian,naturalMotion,bodyArmored,layeringResidentPose;
+        RealmWings wrappedWings;
+        public string WingGenericKey(bool powerful)=>"wing_generic_"+(int)bodyStyle+"_"+(bodyArmored?1:0)+"_"+(powerful?1:0);
+        public void BindWingArt(RealmWings wing){wrappedWings=wing;if(!fittedSkyWings)SpaceArmsOverFoldedWings();}
+        public void UnbindWingArt(RealmWings wing){if(wrappedWings==wing)wrappedWings=null;}
+        Vector3[][] campaignSoles;
+        Vector3[] campaignRollPivots; // x=heel z, y=sole floor, z=toe z
         readonly struct ClothPoint{
             public readonly Vector3 Tail,Pelvis;public readonly float Weight;
             public ClothPoint(Vector3 tail,Vector3 pelvis,float w){Tail=tail;Pelvis=pelvis;Weight=w;}
         }
-        static ClothPoint[][] campaignCloth;
-        static Vector3[] handMin,handMax;
+        ClothPoint[][] campaignCloth;
+        Vector3[] handMin,handMax;
+        sealed class GroundCache{
+            public Vector3[][] Soles;public Vector3[] Pivots,HandMin,HandMax;public ClothPoint[][] Cloth;
+        }
+        static readonly GroundCache[] groundCaches=new GroundCache[8];
         const float HeadHeight=.306f;
         public float PortraitHeight=>naturalCivilian?.270f:HeadHeight;
         static readonly Dictionary<int, Material[]> cachedMaterials = new Dictionary<int, Material[]>();
@@ -107,7 +120,7 @@ namespace SealUnity
             if(p==null)throw new ArgumentNullException(nameof(p));
             var obj=Geometry.Group("Tailored imperial avatar",parent,Vector3.zero);
             var avatar=obj.AddComponent<RealmVisualAvatar>();
-            avatar.bodyStyle=style;avatar.naturalCivilian=style==Style.Adventurer&&!armored;
+            avatar.bodyStyle=style;avatar.bodyArmored=armored;avatar.naturalCivilian=style==Style.Adventurer&&!armored;
             // Only explicitly named residents request authored human assets. A
             // missing/corrupt resource leaves their existing visual path intact.
             if((!armored||RealmAuthoredHuman.CapturedPilot(human))&&human!=RealmAuthoredHuman.Variant.Legacy&&RealmAuthoredHuman.TryGet(human,p,out var authored)){
@@ -129,7 +142,8 @@ namespace SealUnity
             renderer.shadowCastingMode=ShadowCastingMode.On;
             renderer.receiveShadows=true;
             avatar.BodyRenderer=renderer;
-            if(avatar.naturalCivilian&&campaignSoles==null)avatar.CacheCampaignSoles();
+            avatar.CacheCampaignSoles(slot);
+            avatar.naturalMotion=avatar.campaignSoles[0].Length>0&&avatar.campaignSoles[1].Length>0;
             int indexCount=0;
             for(int i=0;i<renderer.sharedMesh.subMeshCount;i++)indexCount+=(int)renderer.sharedMesh.GetIndexCount(i);
             avatar.BodyTriangleCount=indexCount/3;
@@ -167,7 +181,7 @@ namespace SealUnity
 
         void BuildAuthored(RealmAuthoredHuman.Asset asset,RealmAuthoredHuman.Variant variant)
         {
-            UsesAuthoredHuman=true;AuthoredVariant=variant;naturalCivilian=true;pelvisRest=asset.Joints[0];
+            UsesAuthoredHuman=true;AuthoredVariant=variant;naturalCivilian=true;naturalMotion=true;pelvisRest=asset.Joints[0];
             // Translation-only canonical bind skeleton: the production pose
             // math expects +Y up, +Z forward and identity rest rotations.
             bones=new Transform[18];
@@ -178,6 +192,23 @@ namespace SealUnity
             Head=bones[(int)B.Head];LeftArm=bones[(int)B.LArm];RightArm=bones[(int)B.RArm];LeftHand=bones[(int)B.LHand];RightHand=bones[(int)B.RHand];LeftLeg=bones[(int)B.LHip];RightLeg=bones[(int)B.RHip];
             AuthoredRenderers=asset.Attach(transform,bones);BodyRenderer=AuthoredRenderers[0];
             BodyTriangleCount=asset.Lods[0].Triangles;
+            if(RealmSkyNpcRoster.IsNew(variant)){
+                var l=asset.Joints[(int)B.LArm];var r=asset.Joints[(int)B.RArm];var spine=asset.Joints[(int)B.Spine];
+                float y=(l.y+r.y)*.5f-.065f,back=float.PositiveInfinity;
+                foreach(var v in asset.Lods[0].Mesh.vertices)if(Mathf.Abs(v.x)<.16f&&Mathf.Abs(v.y-y)<.065f)back=Mathf.Min(back,v.z);
+                if(float.IsInfinity(back))back=spine.z-.12f;
+                skyWingMount=V(0,y,back-.012f)-spine;
+                skyWingShoulder=Mathf.Clamp(Mathf.Abs(l.x-r.x)*.33f,.115f,.18f);
+                // A robe or coat may be fuller below the wing socket than
+                // at the shoulder. Fit the gathered feathers to the actual
+                // rear silhouette while leaving the attachment in place.
+                float coatBack=back;
+                foreach(var v in asset.Lods[0].Mesh.vertices)
+                    if(Mathf.Abs(v.x)<.29f&&Mathf.Abs(v.x)>.035f&&v.y>y-.78f&&v.y<y-.13f)coatBack=Mathf.Min(coatBack,v.z);
+                skyWingMovementBackClearance=Mathf.Clamp(.025f+back-coatBack,.025f,.13f);
+                skyWingBackClearance=RealmSkyNpcRoster.FoldedBackClearance(variant,skyWingMovementBackClearance);
+                fittedSkyWings=true;
+            }
             authoredSoles=asset.Soles;authoredRollPivots=asset.RollPivots;authoredLane=asset.Lane;
             // Near face uses actual skin/eyelash morph only if supplied and
             // verified; retain the existing deterministic blink timing.
@@ -827,11 +858,13 @@ namespace SealUnity
             }
         }
 
-        void CacheCampaignSoles()
+        void CacheCampaignSoles(int slot)
         {
+            var cached=groundCaches[slot];
+            if(cached!=null){campaignSoles=cached.Soles;campaignRollPivots=cached.Pivots;campaignCloth=cached.Cloth;handMin=cached.HandMin;handMax=cached.HandMax;return;}
             // Derive the support edge from actual authored boot geometry,
-            // not an approximate rectangular outsole. Shared by all campaign
-            // bodies; no allocations in a frame or new skeletal joints.
+            // not an approximate rectangular outsole. Cached independently for
+            // every style and armor mesh; no allocations in a frame or new skeletal joints.
             var mesh=BodyRenderer.sharedMesh;var v=mesh.vertices;var w=mesh.boneWeights;
             campaignSoles=new Vector3[2][];campaignRollPivots=new Vector3[2];campaignCloth=new ClothPoint[2][];handMin=new Vector3[2];handMax=new Vector3[2];var bind=mesh.bindposes;
             for(int i=0;i<2;i++){
@@ -853,6 +886,7 @@ namespace SealUnity
                 }
                 campaignCloth[i]=cloth.ToArray();handMin[i]=low;handMax[i]=high;
             }
+            groundCaches[slot]=new GroundCache{Soles=campaignSoles,Pivots=campaignRollPivots,Cloth=campaignCloth,HandMin=handMin,HandMax=handMax};
         }
         void ClearCampaignHands()
         {
@@ -985,6 +1019,7 @@ namespace SealUnity
             float s=Mathf.Clamp(stride,-42,42),a=Mathf.Clamp01(attack);
             float strike=Mathf.Sin(a*Mathf.PI);
             float walking=flying?0:Mathf.Abs(s)/42;
+            WingGestureClearance=flying||guarding||walking>.025f||a>.02f?1:0;
             bones[(int)B.Pelvis].localRotation=Quaternion.Euler(0,s*.035f,s*.025f);
             bones[(int)B.Spine].localRotation=Quaternion.Euler(flying?-11:guarding?6:-walking*3,-s*.10f,s*-.045f);
             bones[(int)B.Neck].localRotation=Quaternion.Euler(flying?8:0,s*.045f,0);
@@ -1004,26 +1039,36 @@ namespace SealUnity
             bones[(int)B.LTail].localRotation=Quaternion.Euler(flying?-18:Mathf.Min(0,-s)*.34f,0,s*.11f+(naturalCivilian&&!flying?5*(1-walking):0));
             bones[(int)B.RTail].localRotation=Quaternion.Euler(flying?-18:Mathf.Min(0,s)*.34f,0,s*-.11f-(naturalCivilian&&!flying?5*(1-walking):0));
             ClearCampaignHands();
+            SpaceArmsOverFoldedWings();
         }
-        public bool UsesNaturalMotion=>naturalCivilian;
+        // While a sky resident rests, the feathers lie between the arms and
+        // torso. A small visual outward roll makes the arms free, not bound
+        // inside the wing. Gait and gesture poses remain unchanged.
+        void SpaceArmsOverFoldedWings(){
+            if((!fittedSkyWings&&!wrappedWings)||WingGestureClearance>.001f)return;
+            float roll=!fittedSkyWings&&bodyStyle==Style.Scholar&&bodyArmored?9f:6f;
+            LeftArm.localRotation=LeftArm.localRotation*Quaternion.Euler(0,0,-roll);
+            RightArm.localRotation=RightArm.localRotation*Quaternion.Euler(0,0,roll);
+        }
+        public bool UsesNaturalMotion=>naturalMotion;
         // Phase remains visual; the caller still passes actual measured travel.
         public float AdvanceLocomotion(float phase,float distance,RealmMotion.Gait gait)
-            =>naturalCivilian?RealmMotion.AdvanceNatural(phase,distance,new RealmMotion.Gait(gait.Speed,gait.InputWeight,gait.Sprint,true)):RealmMotion.Advance(phase,distance,gait);
+            =>naturalMotion?RealmMotion.AdvanceNatural(phase,distance,new RealmMotion.Gait(gait.Speed,gait.InputWeight,gait.Sprint,true)):RealmMotion.Advance(phase,distance,gait);
         public void PoseLocomotion(float time,float phase,float walk,bool running,float attack,bool guarding,bool flying,float speed=-1,float localYaw=0,float forwardSign=1)
         {
             if(bones==null)return;
             if(flying){Pose(0,attack,guarding,true);return;}
-            walk=Mathf.Clamp01(walk);float cycle=Mathf.Sin(phase),turn=Mathf.Sin(phase+.42f)*walk;
-            var gait=new RealmMotion.Gait(speed<0?(running?5.5f:1.5f):speed,walk,running,naturalCivilian);
-            var authored=naturalCivilian?RealmMotion.AuthoredWalk(phase,gait,forwardSign):default;float authoredWeight=naturalCivilian?RealmMotion.AuthoredWalkWeight(gait):0;
+            walk=Mathf.Clamp01(walk);WingGestureClearance=walk>.025f||guarding||attack>.02f?1:0;float cycle=Mathf.Sin(phase),turn=Mathf.Sin(phase+.42f)*walk;
+            var gait=new RealmMotion.Gait(speed<0?(running?5.5f:1.5f):speed,walk,running,naturalMotion);
+            var authored=naturalMotion?RealmMotion.AuthoredWalk(phase,gait,forwardSign):default;float authoredWeight=naturalMotion?RealmMotion.AuthoredWalkWeight(gait):0;
             float bob=RealmMotion.GroundBob(phase,gait,time);
-            if(naturalCivilian)bob+=(authored.BodyRise-.009f*Mathf.Cos(phase*2)*gait.Weight)*authoredWeight;
+            if(naturalMotion)bob+=(authored.BodyRise-.009f*Mathf.Cos(phase*2)*gait.Weight)*authoredWeight;
             bones[(int)B.Pelvis].localPosition=pelvisRest+V(0,bob,0);
             bones[(int)B.Pelvis].localRotation=Quaternion.Euler(0,turn*4+localYaw,cycle*1.5f*walk);
             Set(B.Spine,guarding?6:-walk*(running?8:3)+Mathf.Sin(time*1.85f)*.9f,-turn*7-localYaw,-cycle*1.4f*walk);
             Set(B.Neck,-walk*1.5f,turn*2,0);Set(B.Head,Mathf.Sin(time*1.85f)*.8f,turn*.9f,0);
             var l=RealmMotion.GroundFoot(phase,gait,bob,forwardSign);var r=RealmMotion.GroundFoot(phase+Mathf.PI,gait,bob,forwardSign);
-            if(naturalCivilian){
+            if(naturalMotion){
                 // Small lateral transfer over the planted leg, countered by
                 // the rib cage and head. A relaxed pose is not a mirrored
                 // mannequin; foot placement remains fixed when standing.
@@ -1048,7 +1093,7 @@ namespace SealUnity
             Set(B.LElbow,guarding?-72:-13-walk*(running?30:14)-Mathf.Max(0,armSwing*.28f),0,0);
             Set(B.RElbow,guarding?-69:-13-walk*(running?30:14)-Mathf.Max(0,-armSwing*.28f)-30*strike,0,0);
             Set(B.LHand,guarding?14:cycle*4*walk,0,0);Set(B.RHand,14*strike-cycle*4*walk,0,0);
-            if(naturalCivilian&&!guarding){
+            if(naturalMotion&&!guarding){
                 // Soft opposing arm pendulum, elbow leads the wrist; no
                 // synchronized stiff stick arms or per-frame random sway.
                 float prior=Mathf.Lerp(walk,gait.Weight,.55f),amplitude=Mathf.Lerp(prior,gait.Weight,authoredWeight),relaxed=1-amplitude;
@@ -1070,6 +1115,7 @@ namespace SealUnity
             Set(B.LTail,Mathf.Min(0,l.Hip)*.80f-3*clothWeight+clothLag*5,-clothLag*3,clothLag*8+settle);
             Set(B.RTail,Mathf.Min(0,r.Hip)*.80f-3*clothWeight-clothLag*5,clothLag*3,-clothLag*8-settle);
             ClearCampaignHands();
+            if(!layeringResidentPose)SpaceArmsOverFoldedWings();
         }
         void Set(B b,float x,float y,float z)=>bones[(int)b].localRotation=Quaternion.Euler(x,y,z);
         void Layer(B b,float x,float y,float z,float weight)
@@ -1133,19 +1179,20 @@ namespace SealUnity
         }
         public void PoseResident(float time,uint identity,float phase,float walk,RealmMotion.Activity activity,float gesture,float speed=-1,float localYaw=0,float visualDt=0)
         {
-            PoseLocomotion(time,phase,walk,false,0,false,false,speed,localYaw);if(UsesCapturedWalk)CapturedBody(phase,walk,Mathf.Max(0,speed),localYaw,RealmAuthoredHuman.FemaleVariant(AuthoredVariant));UpdatePortrait(time,identity);
+            layeringResidentPose=true;PoseLocomotion(time,phase,walk,false,0,false,false,speed,localYaw);layeringResidentPose=false;if(UsesCapturedWalk)CapturedBody(phase,walk,Mathf.Max(0,speed),localYaw,RealmAuthoredHuman.FemaleVariant(AuthoredVariant));UpdatePortrait(time,identity);
             // The controller's normalized raw walk blend is only .45 at an
             // ordinary 1.5 m/s. Do not mix in 55% idle gestures while this
             // authored civilian is visibly walking at normal pace.
-            float visualWalk=naturalCivilian?new RealmMotion.Gait(speed<0?1.5f:speed,walk,false,true).Weight:walk;
+            float visualWalk=naturalMotion?new RealmMotion.Gait(speed<0?1.5f:speed,walk,false,true).Weight:walk;
+            WingGestureClearance=walk>.025f||(activity!=RealmMotion.Activity.Idle&&gesture>.02f)?1:0;
             var pose=RealmMotion.ResidentLayers(time,identity,visualWalk,activity,gesture);
             var ordinary=pose.BaseGesture;
-            if(naturalCivilian){
+            if(naturalMotion){
                 ordinary.LeftShoulder-=10;ordinary.RightShoulder-=10;
                 ordinary.LeftElbow-=6;ordinary.RightElbow-=6;
                 ordinary.LeftRoll+=1;ordinary.RightRoll-=1;
             }
-            if(!naturalCivilian||pose.BaseWeight>0)ApplyGesture(ordinary,pose.BaseWeight);
+            if(!naturalMotion||pose.BaseWeight>0)ApplyGesture(ordinary,pose.BaseWeight);
             if(pose.OverlayWeight>0){
                 var overlay=UsesAuthoredHuman&&(activity==RealmMotion.Activity.Talk||activity==RealmMotion.Activity.Trade)
                     ?RealmAuthoredNpcMotion.CalmTalk(time,identity,RealmAuthoredHuman.FemaleVariant(AuthoredVariant),ordinary):pose.OverlayGesture;
@@ -1153,10 +1200,11 @@ namespace SealUnity
             }
             if(pose.IdleFactor>0){
                 float shift=Mathf.Sin(time*.42f+RealmMotion.Offset(identity));Layer(B.Pelvis,0,shift*2.4f,shift*1.7f,pose.IdleFactor);
-                if(naturalCivilian){if(UsesCapturedWalk&&visualWalk>.00001f)CapturedLegs(phase,walk,Mathf.Max(0,speed),localYaw,RealmAuthoredHuman.FemaleVariant(AuthoredVariant),true);else NaturalLegs(phase,new RealmMotion.Gait(speed<0?1.5f:speed,walk,false,true),localYaw,1,false);}
+                if(naturalMotion){if(UsesCapturedWalk&&visualWalk>.00001f)CapturedLegs(phase,walk,Mathf.Max(0,speed),localYaw,RealmAuthoredHuman.FemaleVariant(AuthoredVariant),true);else NaturalLegs(phase,new RealmMotion.Gait(speed<0?1.5f:speed,walk,false,true),localYaw,1,false);}
             }
             // No second clearance correction on the same pure walk pose.
-            if(!naturalCivilian||pose.BaseWeight>0||pose.OverlayWeight>0||pose.IdleFactor>0)ClearCampaignHands();
+            if(!naturalMotion||pose.BaseWeight>0||pose.OverlayWeight>0||pose.IdleFactor>0)ClearCampaignHands();
+            SpaceArmsOverFoldedWings();
             if(UsesAuthoredHuman&&visualDt>0)SmoothAuthoredUpper(visualDt);
             AlignSmithHammerClearance();
         }

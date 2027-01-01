@@ -265,6 +265,423 @@ class Program {
   Check(!Occupied(izbaFixture,izba.SourcePoint(-3.35f,3.85f,.08f)),"rear doorway approach outside tread");
   var missIzba=new GameObject("Missing izba fixture");var savedIzba=Resources.Data["Models/ru_izba_2"];Resources.Data.Remove("Models/ru_izba_2");
   Check(!RealmEarthIzbaArt.TryBuild(missIzba.transform,pal,out _)&&!missIzba.transform.Find(RealmEarthIzbaArt.Name),"missing tier retains prior R3 reserve without hidden colliders");Resources.Data["Models/ru_izba_2"]=savedIzba;
+  var bayFixture=new GameObject("Approved R1 sage bay residence");
+  Check(RealmEarthMerchantBayArt.TryBuild(bayFixture.transform,pal,out var bay),"unique new R1 merchant bay mount");
+  Check(bay.Kind=="merchantbay"&&bay.Scale==1&&bay.Lod.GetLODs().Length==3,"source metres and 3 LODs");
+  Check(bay.Lod.GetLODs().Select(l=>l.renderers.Sum(rr=>(long)rr.GetComponent<MeshFilter>().sharedMesh.GetIndexCount(0)/3)).SequenceEqual(new long[]{53032,10052,7332}),"exact bay geometry budgets");
+  Check(bay.Lod.GetLODs().Select(l=>l.renderers.Length).SequenceEqual(new[]{12,12,10}),"exact bay material groups");
+  Check(Vector3.Distance(bay.SourcePoint(0,0,0),V(-205,0,-128))<.001f&&Vector3.Dot((bay.SourcePoint(0,-1,0)-bay.SourcePoint(0,0,0)).normalized,V(1,0,0))>.99f,"bay true front east and original pivot");
+  Check(Occupied(bayFixture,bay.SourcePoint(0,0,.08f))&&Occupied(bayFixture,bay.SourcePoint(4.80f,-1.85f,.08f)),"solid closed residence and polygon bay");
+  Check(Occupied(bayFixture,bay.SourcePoint(3,-4.65f,.08f))&&!Occupied(bayFixture,bay.SourcePoint(0,-5.10f,.08f)),"fence line and clear open pedestrian entrance");
+  var bayGate=RealmEarthMerchantBayArt.GateApproach(bayFixture.transform,bay);for(int nudge=0;nudge<=20;nudge++)Check(!Occupied(bayFixture,V(bayGate.x+(RealmEarthMerchantBayArt.AlleyX-bayGate.x)*nudge/20,.08f,bayGate.z)),"bay gate connects to pedestrian alley");
+  Check(RealmEarthOchreArt.TryBuild(bayFixture.transform,pal,out _),"earlier ochre home retained beside the new distinct residence");
+  for(int nudge=0;nudge<=112;nudge++)Check(!Occupied(bayFixture,V(RealmEarthMerchantBayArt.AlleyX,.08f,-184+56f*nudge/112)),"full alley clear of both R1 residences");
+  for(int nudge=0;nudge<=141;nudge++)Check(!Occupied(bayFixture,V(RealmEarthMerchantBayArt.AlleyX+(-128-RealmEarthMerchantBayArt.AlleyX)*nudge/141,.08f,-184)),"connection to existing south avenue clear of both R1 residences");
+  var missingBay=new GameObject("Missing bay fixture");var savedBay=Resources.Data["Models/ru_merchantbay_2"];Resources.Data.Remove("Models/ru_merchantbay_2");
+  Check(!RealmEarthMerchantBayArt.TryBuild(missingBay.transform,pal,out _)&&!missingBay.transform.Find(RealmEarthMerchantBayArt.Name),"missing tier leaves no hidden collider");Resources.Data["Models/ru_merchantbay_2"]=savedBay;
+  var civicFixture=new GameObject("New reviewed civic architecture");
+  Check(RealmEarthNewCivicsArt.TryBuildArtisan(civicFixture.transform,pal,out var artisan),"approved separate R2 artisan shop native mount");
+  Check(RealmEarthNewCivicsArt.TryBuildPharmacy(civicFixture.transform,pal,out var pharmacy),"approved B11 pharmacy native mount");
+  foreach(var pair in new[]{(building:artisan,triangles:new long[]{35892,4872,4204},groups:new[]{11,11,11}),(building:pharmacy,triangles:new long[]{38416,7300,3788},groups:new[]{12,12,11})}){
+    Check(pair.building.Scale==1&&pair.building.Lod.GetLODs().Length==3,"source metre scale and native triplet");
+    Check(pair.building.Lod.GetLODs().Select(l=>l.renderers.Sum(rr=>(long)rr.GetComponent<MeshFilter>().sharedMesh.GetIndexCount(0)/3)).SequenceEqual(pair.triangles),"exact measured new art geometry triangles");
+    Check(pair.building.Lod.GetLODs().Select(l=>l.renderers.Length).SequenceEqual(pair.groups),"exact new art material groups");
+    Check(Math.Abs(pair.building.LocalBounds.min.y)<.06f,"grounded new building");
+  }
+  Check(Vector3.Distance(artisan.SourcePoint(0,0,0),V(118,0,-105))<.001f&&Vector3.Distance(artisan.SourcePoint(0,-1,0),V(118,0,-106))<.001f,"artisan original metre pivot; front south");
+  Check(Vector3.Distance(pharmacy.SourcePoint(0,0,0),V(55,0,-108))<.001f&&Vector3.Dot((pharmacy.SourcePoint(0,-1,0)-pharmacy.SourcePoint(0,0,0)).normalized,V(1,0,0))>.99f,"pharmacy original pivot; front east");
+  Check(Occupied(civicFixture,artisan.SourcePoint(0,0,.08f))&&Occupied(civicFixture,artisan.SourcePoint(4.0f,-2.16f,.24f))&&Occupied(civicFixture,artisan.SourcePoint(4.92f,1.03f,.25f)),"closed workshop, real woodpile and real shed supports");
+  Check(!Occupied(civicFixture,artisan.SourcePoint(3.83f,.37f,.26f)),"covered woodshed remains open where no props");
+  Check(Occupied(civicFixture,pharmacy.SourcePoint(0,0,.08f))&&Occupied(civicFixture,pharmacy.SourcePoint(2.86f,-4.11f,.08f)),"closed pharmacy and real herb pots");
+  RealmEarthUrbanArt.BuildBuildings(civicFixture.transform,pal);
+  Check(civicFixture.transform.Find(RealmEarthUrbanArt.Shop)!=null,"formerly existing timber R2 shop retained");
+  var boundsA=artisan.LocalBounds;var bA0=artisan.Root.transform.TransformPoint(boundsA.min);var bA1=artisan.Root.transform.TransformPoint(boundsA.max);
+  Check(Math.Min(bA0.x,bA1.x)>92.5f&&Math.Max(bA0.x,bA1.x)<127.5f&&Math.Min(bA0.z,bA1.z)>-111&&Math.Max(bA0.z,bA1.z)<-71,"artisan visible near bounds fit original R2 reservation");
+  Check(126-Math.Max(bA0.x,bA1.x)>2.5f,"retain room for reserved R2 well");
+  var boundsP=pharmacy.LocalBounds;var bP0=pharmacy.Root.transform.TransformPoint(boundsP.min);var bP1=pharmacy.Root.transform.TransformPoint(boundsP.max);
+  Check(Math.Min(bP0.x,bP1.x)>45&&Math.Max(bP0.x,bP1.x)<65&&Math.Min(bP0.z,bP1.z)>-117&&Math.Max(bP0.z,bP1.z)<-99,"pharmacy visible bounds fit original B11 reservation");
+  var ae=RealmEarthNewCivicsArt.ArtisanApproach(civicFixture.transform,artisan);var pe=RealmEarthNewCivicsArt.PharmacyApproach(civicFixture.transform,pharmacy);
+  for(int m=0;m<=30;m++){
+    Check(!Occupied(civicFixture,V(ae.x,.08f,ae.z+(RealmEarthNewCivicsArt.ArtisanRoadEdge-ae.z)*m/30)),"artisan route to existing street clear");
+    Check(!Occupied(civicFixture,V(pe.x+(RealmEarthNewCivicsArt.PharmacyRoadEdge-pe.x)*m/30,.08f,pe.z)),"pharmacy route to existing street clear");
+  }
+  // Existing named models remain available; missing native LOD never leaves an invisible blocker.
+  var missingCivic=new GameObject("Missing civic models");
+  var oldArtisan=Resources.Data["Models/ru_artisanshop_2"];Resources.Data.Remove("Models/ru_artisanshop_2");
+  Check(!RealmEarthNewCivicsArt.TryBuildArtisan(missingCivic.transform,pal,out _)&&!missingCivic.transform.Find(RealmEarthNewCivicsArt.ArtisanName),"missing artisan tier leaves no hidden collider");
+  Resources.Data["Models/ru_artisanshop_2"]=oldArtisan;
+  var oldPharmacy=Resources.Data["Models/ru_apothecary_2"];Resources.Data.Remove("Models/ru_apothecary_2");
+  Check(!RealmEarthNewCivicsArt.TryBuildPharmacy(missingCivic.transform,pal,out _)&&!missingCivic.transform.Find(RealmEarthNewCivicsArt.PharmacyName),"missing pharmacy tier leaves no hidden collider");
+  Resources.Data["Models/ru_apothecary_2"]=oldPharmacy;
+  Check(RealmEarthNewCivicsArt.TryBuildBakery(civicFixture.transform,pal,out var bakery),"original bakery mounts");
+  Check(RealmEarthNewCivicsArt.TryBuildStable(civicFixture.transform,pal,out var stable),"original stable mounts");
+  Check(RealmEarthNewCivicsArt.TryBuildBath(civicFixture.transform,pal,out var bath),"original bathhouse mounts");
+  foreach(var (building,pos,dir,tri,groups,xlo,xhi,zlo,zhi) in new[]{
+   (bakery,RealmEarthNewCivicsArt.BakeryPosition,V(0,0,1),new long[]{25964,2700,1988},14,3f,23f,-117f,-101f),
+   (stable,RealmEarthNewCivicsArt.StablePosition,V(0,0,-1),new long[]{19844,2636,1972},10,-205f,-173f,46f,70f),
+   (bath,RealmEarthNewCivicsArt.BathPosition,V(-1,0,0),new long[]{37114,4258,2806},14,-120f,-100f,-118f,-104f)}){
+   Check(building.Scale==1&&building.Lod.GetLODs().Length==3,"source metre and actual three levels");
+   Check(building.Lod.GetLODs().Select(l=>l.renderers.Sum(rr=>(long)rr.GetComponent<MeshFilter>().sharedMesh.GetIndexCount(0)/3)).SequenceEqual(tri),"exact civic triangle budgets");
+   Check(building.Lod.GetLODs().All(l=>l.renderers.Length==groups),"exact civic material groups");
+   Check(Vector3.Distance(building.SourcePoint(0,0,0),pos)<.001f&&Vector3.Dot((building.SourcePoint(0,-1,0)-pos).normalized,dir)>.99f,"exact civic pivot and approach facing");
+   var bb=building.LocalBounds;var v0=building.Root.transform.TransformPoint(bb.min);var v1=building.Root.transform.TransformPoint(bb.max);
+   Check(Math.Min(v0.x,v1.x)>xlo&&Math.Max(v0.x,v1.x)<xhi&&Math.Min(v0.z,v1.z)>zlo&&Math.Max(v0.z,v1.z)<zhi,"all source model bounds within plot");
+   Check(Occupied(civicFixture,building.SourcePoint(0,0,.08f)),"closed building body collider");
+  }
+  var be=RealmEarthNewCivicsArt.BakeryApproach(civicFixture.transform,bakery);
+  var se=RealmEarthNewCivicsArt.StableApproach(civicFixture.transform,stable);
+  var bne=RealmEarthNewCivicsArt.BathApproach(civicFixture.transform,bath);
+  for(int m=0;m<=30;m++){
+   Check(!Occupied(civicFixture,V(be.x,.08f,be.z+(-98-be.z)*m/30)),"bakery approach unobstructed");
+   Check(!Occupied(civicFixture,V(se.x,.08f,se.z+(45.5f-se.z)*m/30)),"stable approach unobstructed");
+   Check(!Occupied(civicFixture,V(bne.x+(-125-bne.x)*m/30,.08f,bne.z)),"bath approach unobstructed");
+  }
+  foreach(var (name,kind) in new[]{(RealmEarthNewCivicsArt.BakeryName,"bakery"),(RealmEarthNewCivicsArt.StableName,"stable"),(RealmEarthNewCivicsArt.BathName,"bathhouse")}){
+   var key="Models/ru_"+kind+"_2";var old=Resources.Data[key];Resources.Data.Remove(key);
+   bool built=kind=="bakery"?RealmEarthNewCivicsArt.TryBuildBakery(missingCivic.transform,pal,out _):kind=="stable"?RealmEarthNewCivicsArt.TryBuildStable(missingCivic.transform,pal,out _):RealmEarthNewCivicsArt.TryBuildBath(missingCivic.transform,pal,out _);
+   Check(!built&&!missingCivic.transform.Find(name),"missing native model tier no invisible blocker");Resources.Data[key]=old;
+  }
+  Check(RealmEarthNewCivicsArt.TryBuildPackhouse(civicFixture.transform,pal,out var packhouse),"original packhouse mounts");
+  Check(RealmEarthNewCivicsArt.TryBuildFishExchange(civicFixture.transform,pal,out var exchange),"original fish exchange mounts");
+  Check(RealmEarthNewCivicsArt.TryBuildTownhouse(civicFixture.transform,pal,out var townhouse),"original townhouse mounts");
+  foreach(var (building,pos,dir,tri,groups,xlo,xhi,zlo,zhi) in new[]{
+   (packhouse,RealmEarthNewCivicsArt.PackhousePosition,V(0,0,1),new long[]{36400,3624,2696},12,189f,213f,-51f,-39f),
+   (exchange,RealmEarthNewCivicsArt.FishExchangePosition,V(-1,0,0),new long[]{28448,2808,2044},15,165f,187f,-64f,-50f),
+   (townhouse,RealmEarthNewCivicsArt.TownhousePosition,V(1,0,0),new long[]{34460,4952,4212},12,-215f,-179f,-180f,-118f)}){
+   Check(building.Scale==1&&building.Lod.GetLODs().Length==3,"source metre and actual three levels");
+   Check(building.Lod.GetLODs().Select(l=>l.renderers.Sum(rr=>(long)rr.GetComponent<MeshFilter>().sharedMesh.GetIndexCount(0)/3)).SequenceEqual(tri),"exact port/home triangle budgets");
+   Check(building.Lod.GetLODs().All(l=>l.renderers.Length==groups),"exact port/home material groups");
+   Check(Vector3.Distance(building.SourcePoint(0,0,0),pos)<.001f&&Vector3.Dot((building.SourcePoint(0,-1,0)-pos).normalized,dir)>.99f,"exact port/home pivot and approach facing");
+   var bb=building.LocalBounds;var v0=building.Root.transform.TransformPoint(bb.min);var v1=building.Root.transform.TransformPoint(bb.max);
+   Check(Math.Min(v0.x,v1.x)>xlo&&Math.Max(v0.x,v1.x)<xhi&&Math.Min(v0.z,v1.z)>zlo&&Math.Max(v0.z,v1.z)<zhi,"all port/home source model bounds within plot");
+   Check(Occupied(civicFixture,building.SourcePoint(0,0,.08f)),"closed building body collider");
+  }
+  var pke=RealmEarthNewCivicsArt.PackhouseApproach(civicFixture.transform,packhouse);
+  var fe=RealmEarthNewCivicsArt.FishExchangeApproach(civicFixture.transform,exchange);
+  var te=RealmEarthNewCivicsArt.TownhouseApproach(civicFixture.transform,townhouse);
+  for(int m=0;m<=30;m++){
+   Check(!Occupied(civicFixture,V(pke.x,.08f,pke.z+(-26-pke.z)*m/30)),"packhouse access unobstructed");
+   Check(!Occupied(civicFixture,V(fe.x+(163-fe.x)*m/30,.08f,fe.z)),"fish exchange access unobstructed");
+   Check(!Occupied(civicFixture,V(te.x+(-198.4f-te.x)*m/30,.08f,te.z)),"townhouse access unobstructed");
+  }
+  foreach(var (name,kind) in new[]{(RealmEarthNewCivicsArt.PackhouseName,"packhouse"),(RealmEarthNewCivicsArt.FishExchangeName,"fishexchange"),(RealmEarthNewCivicsArt.TownhouseName,"townhouse")}){
+   var key="Models/ru_"+kind+"_2";var old=Resources.Data[key];Resources.Data.Remove(key);
+   bool built=kind=="packhouse"?RealmEarthNewCivicsArt.TryBuildPackhouse(missingCivic.transform,pal,out _):kind=="fishexchange"?RealmEarthNewCivicsArt.TryBuildFishExchange(missingCivic.transform,pal,out _):RealmEarthNewCivicsArt.TryBuildTownhouse(missingCivic.transform,pal,out _);
+   Check(!built&&!missingCivic.transform.Find(name),"missing native model tier no invisible blocker");Resources.Data[key]=old;
+  }
+  Check(RealmEarthNewCivicsArt.TryBuildWaterTower(civicFixture.transform,pal,out var waterTower),"original water tower mounts");
+  Check(RealmEarthNewCivicsArt.TryBuildInsurance(civicFixture.transform,pal,out var insurance),"original insurance office mounts");
+  Check(RealmEarthNewCivicsArt.TryBuildCreamMansion(civicFixture.transform,pal,out var creamMansion),"original cream mansion mounts");
+  foreach(var (building,pos,dir,tri,groups,xlo,xhi,zlo,zhi) in new[]{
+   (waterTower,RealmEarthNewCivicsArt.WaterTowerPosition,V(0,0,1),new long[]{35856,4560,3532},new[]{12,12,11},-177f,-165f,28f,40f),
+   (insurance,RealmEarthNewCivicsArt.InsurancePosition,V(0,0,-1),new long[]{21928,3016,2660},new[]{13,13,12},-132f,-104f,26f,38f),
+   (creamMansion,RealmEarthNewCivicsArt.CreamMansionPosition,V(1,0,0),new long[]{49560,5804,4996},new[]{14,14,13},93f,129f,-179f,-149f)}){
+   Check(building.Scale==1&&building.Lod.GetLODs().Length==3,"source metre and actual three levels");
+   Check(building.Lod.GetLODs().Select(l=>l.renderers.Sum(rr=>(long)rr.GetComponent<MeshFilter>().sharedMesh.GetIndexCount(0)/3)).SequenceEqual(tri),"exact civic triangle budgets");
+   Check(building.Lod.GetLODs().Select(l=>l.renderers.Length).SequenceEqual(groups),"exact civic material groups");
+   Check(Vector3.Distance(building.SourcePoint(0,0,0),pos)<.001f&&Vector3.Dot((building.SourcePoint(0,-1,0)-pos).normalized,dir)>.99f,"exact source pivot and approach facing");
+   var bb=building.LocalBounds;var v0=building.Root.transform.TransformPoint(bb.min);var v1=building.Root.transform.TransformPoint(bb.max);
+   Check(Math.Min(v0.x,v1.x)>xlo&&Math.Max(v0.x,v1.x)<xhi&&Math.Min(v0.z,v1.z)>zlo&&Math.Max(v0.z,v1.z)<zhi,"all actual source model bounds within approved plot");
+   Check(Occupied(civicFixture,building.SourcePoint(0,0,.08f)),"closed building body collider");
+  }
+  var wte=RealmEarthNewCivicsArt.WaterTowerApproach(civicFixture.transform,waterTower);
+  var ie=RealmEarthNewCivicsArt.InsuranceApproach(civicFixture.transform,insurance);
+  var ce=RealmEarthNewCivicsArt.CreamMansionApproach(civicFixture.transform,creamMansion);
+  for(int m=0;m<=30;m++){
+   Check(!Occupied(civicFixture,V(wte.x,.08f,wte.z+(40.5f-wte.z)*m/30)),"water tower access unobstructed");
+   Check(!Occupied(civicFixture,V(ie.x,.08f,ie.z+(26-ie.z)*m/30)),"insurance access unobstructed");
+   Check(!Occupied(civicFixture,V(ce.x+(130-ce.x)*m/30,.08f,ce.z)),"mansion access unobstructed");
+  }
+  foreach(var (name,kind) in new[]{(RealmEarthNewCivicsArt.WaterTowerName,"watertower"),(RealmEarthNewCivicsArt.InsuranceName,"insurance"),(RealmEarthNewCivicsArt.CreamMansionName,"creammansion")}){
+   var key="Models/ru_"+kind+"_2";var old=Resources.Data[key];Resources.Data.Remove(key);
+   bool built=kind=="watertower"?RealmEarthNewCivicsArt.TryBuildWaterTower(missingCivic.transform,pal,out _):kind=="insurance"?RealmEarthNewCivicsArt.TryBuildInsurance(missingCivic.transform,pal,out _):RealmEarthNewCivicsArt.TryBuildCreamMansion(missingCivic.transform,pal,out _);
+   Check(!built&&!missingCivic.transform.Find(name),"missing native model tier no invisible blocker");Resources.Data[key]=old;
+  }
+  Check(RealmEarthNewCivicsArt.TryBuildDryTimber(civicFixture.transform,pal,out var dryTimber),"original dry timber warehouse mounts");
+  Check(RealmEarthNewCivicsArt.TryBuildDryBrick(civicFixture.transform,pal,out var dryBrick),"original dry brick warehouse mounts");
+  Check(RealmEarthNewCivicsArt.TryBuildYardHouse(civicFixture.transform,pal,out var yardHouse),"original courtyard residence mounts");
+  Check(RealmEarthNewCivicsArt.TryBuildPlasterHouse(civicFixture.transform,pal,out var plasterHouse),"original veranda residence mounts");
+  foreach(var (building,pos,dir,tri,groups,xlo,xhi,zlo,zhi) in new[]{
+   (dryTimber,RealmEarthNewCivicsArt.DryTimberPosition,V(1,0,0),new long[]{34464,3280,2352},new[]{12,12,12},175f,209f,-152f,-126f),
+   (dryBrick,RealmEarthNewCivicsArt.DryBrickPosition,V(1,0,0),new long[]{38852,3612,2780},new[]{12,12,12},174f,208f,-184f,-162f),
+   (yardHouse,RealmEarthNewCivicsArt.YardHousePosition,V(-1,0,0),new long[]{29756,3672,2920},new[]{14,14,13},-121f,-79f,-179f,-137f),
+   (plasterHouse,RealmEarthNewCivicsArt.PlasterHousePosition,V(-1,0,0),new long[]{19316,2396,2088},new[]{13,13,12},-121f,-79f,-179f,-137f)}){
+   Check(building.Scale==1&&building.Lod.GetLODs().Length==3,"source metre and actual three levels");
+   Check(building.Lod.GetLODs().Select(l=>l.renderers.Sum(rr=>(long)rr.GetComponent<MeshFilter>().sharedMesh.GetIndexCount(0)/3)).SequenceEqual(tri),"exact warehouse and home triangle budgets");
+   Check(building.Lod.GetLODs().Select(l=>l.renderers.Length).SequenceEqual(groups),"exact warehouse and home material groups");
+   Check(Vector3.Distance(building.SourcePoint(0,0,0),pos)<.001f&&Vector3.Dot((building.SourcePoint(0,-1,0)-pos).normalized,dir)>.99f,"exact source pivot and approach facing");
+   var bb=building.LocalBounds;var v0=building.Root.transform.TransformPoint(bb.min);var v1=building.Root.transform.TransformPoint(bb.max);
+   Check(Math.Min(v0.x,v1.x)>xlo&&Math.Max(v0.x,v1.x)<xhi&&Math.Min(v0.z,v1.z)>zlo&&Math.Max(v0.z,v1.z)<zhi,"all actual source model bounds within approved plot");
+   Check(Occupied(civicFixture,building.SourcePoint(0,0,.08f)),"closed building body collider");
+  }
+  var dte=RealmEarthNewCivicsArt.DryTimberApproach(civicFixture.transform,dryTimber);
+  var dbe=RealmEarthNewCivicsArt.DryBrickApproach(civicFixture.transform,dryBrick);
+  var ye=RealmEarthNewCivicsArt.YardHouseApproach(civicFixture.transform,yardHouse);
+  var ple=RealmEarthNewCivicsArt.PlasterHouseApproach(civicFixture.transform,plasterHouse);
+  for(int m=0;m<=30;m++){
+   Check(!Occupied(civicFixture,V(dte.x+(217-dte.x)*m/30,.08f,dte.z)),"timber warehouse access unobstructed");
+   Check(!Occupied(civicFixture,V(dbe.x+(217-dbe.x)*m/30,.08f,dbe.z)),"brick warehouse access unobstructed");
+   Check(!Occupied(civicFixture,V(ye.x+(-125-ye.x)*m/30,.08f,ye.z)),"courtyard access unobstructed");
+   Check(!Occupied(civicFixture,V(ple.x+(-125-ple.x)*m/30,.08f,ple.z)),"veranda home access unobstructed");
+  }
+  for(int m=0;m<=12;m++)Check(!Occupied(civicFixture,yardHouse.SourcePoint(-1.95f,-5f+.08f*m,.08f)),"real timber fence open gate to home");
+  Check(Occupied(civicFixture,yardHouse.SourcePoint(-1.95f,-3.42f,.08f)),"visible entrance tread remains solid");
+  Check(Occupied(civicFixture,yardHouse.SourcePoint(0,-4.32f,.5f)),"actual visible fence blocks outside gate");
+  var yb=yardHouse.LocalBounds;var yp0=yardHouse.Root.transform.TransformPoint(yb.min);var yp1=yardHouse.Root.transform.TransformPoint(yb.max);
+  var pb=plasterHouse.LocalBounds;var pp0=plasterHouse.Root.transform.TransformPoint(pb.min);var pp1=plasterHouse.Root.transform.TransformPoint(pb.max);
+  Check(Math.Min(yp0.z,yp1.z)-Math.Max(pp0.z,pp1.z)>2.0f,"two distinctive homes have genuine free courtyard spacing");
+  foreach(var (name,kind) in new[]{(RealmEarthNewCivicsArt.DryTimberName,"drytimber"),(RealmEarthNewCivicsArt.DryBrickName,"drybrick"),(RealmEarthNewCivicsArt.YardHouseName,"yardhouse"),(RealmEarthNewCivicsArt.PlasterHouseName,"plasterhouse")}){
+   var key="Models/ru_"+kind+"_2";var old=Resources.Data[key];Resources.Data.Remove(key);
+   bool built=kind=="drytimber"?RealmEarthNewCivicsArt.TryBuildDryTimber(missingCivic.transform,pal,out _):kind=="drybrick"?RealmEarthNewCivicsArt.TryBuildDryBrick(missingCivic.transform,pal,out _):kind=="yardhouse"?RealmEarthNewCivicsArt.TryBuildYardHouse(missingCivic.transform,pal,out _):RealmEarthNewCivicsArt.TryBuildPlasterHouse(missingCivic.transform,pal,out _);
+   Check(!built&&!missingCivic.transform.Find(name),"missing native model tier no invisible blocker");Resources.Data[key]=old;
+  }
+  Check(RealmEarthNewCivicsArt.TryBuildArchive(civicFixture.transform,pal,out var archive),"original archive mounted");
+  Check(RealmEarthNewCivicsArt.TryBuildTreasury(civicFixture.transform,pal,out var treasury),"original treasury mounted");
+  Check(RealmEarthNewCivicsArt.TryBuildWaterEmbassy(civicFixture.transform,pal,out var waterEmbassy),"original embassy mounted");
+  foreach(var (building,pos,dir,tri,groups,xlo,xhi,zlo,zhi) in new[]{
+   (archive,RealmEarthNewCivicsArt.ArchivePosition,V(-1,0,0),new long[]{50328,5776,4748},new[]{15,15,14},172f,196f,151f,169f),
+   (treasury,RealmEarthNewCivicsArt.TreasuryPosition,V(0,0,-1),new long[]{20732,2604,2344},new[]{11,11,10},-90f,-66f,28f,40f),
+   (waterEmbassy,RealmEarthNewCivicsArt.WaterEmbassyPosition,V(-1,0,0),new long[]{40934,6046,5290},new[]{13,13,12},167f,193f,55f,73f)}){
+   Check(building.Scale==1&&building.Lod.GetLODs().Length==3,"source metre and actual three civic tiers");
+   Check(building.Lod.GetLODs().Select(l=>l.renderers.Sum(rr=>(long)rr.GetComponent<MeshFilter>().sharedMesh.GetIndexCount(0)/3)).SequenceEqual(tri)&&tri[0]<=60000,"exact original civic triangle budgets");
+   Check(building.Lod.GetLODs().Select(l=>l.renderers.Length).SequenceEqual(groups),"exact civic material groups");
+   Check(Vector3.Distance(building.SourcePoint(0,0,0),pos)<.001f&&Vector3.Dot((building.SourcePoint(0,-1,0)-pos).normalized,dir)>.99f,"exact civic pivot and approach facing");
+   var bb=building.LocalBounds;var v0=building.Root.transform.TransformPoint(bb.min);var v1=building.Root.transform.TransformPoint(bb.max);
+   Check(Math.Min(v0.x,v1.x)>xlo&&Math.Max(v0.x,v1.x)<xhi&&Math.Min(v0.z,v1.z)>zlo&&Math.Max(v0.z,v1.z)<zhi,"all actual civic bounds within assigned plot");
+   Check(Occupied(civicFixture,building.SourcePoint(0,0,.08f)),"closed civic building body collider");
+  }
+  var ar=RealmEarthNewCivicsArt.ArchiveApproach(civicFixture.transform,archive);
+  var tr=RealmEarthNewCivicsArt.TreasuryApproach(civicFixture.transform,treasury);
+  var we=RealmEarthNewCivicsArt.WaterEmbassyApproach(civicFixture.transform,waterEmbassy);
+  for(int m=0;m<=30;m++){
+   Check(!Occupied(civicFixture,V(ar.x+(148-ar.x)*m/30,.08f,ar.z)),"archive pedestrian approach clear");
+   Check(!Occupied(civicFixture,V(tr.x,.08f,tr.z+(26-tr.z)*m/30)),"treasury pedestrian approach clear");
+   Check(!Occupied(civicFixture,V(we.x+(164-we.x)*m/30,.08f,we.z)),"maritime embassy approach clear");
+  }
+  Check(Occupied(civicFixture,waterEmbassy.SourcePoint(0,-5.7f,.08f)),"closed round maritime bay solid");
+  foreach(var (name,kind) in new[]{(RealmEarthNewCivicsArt.ArchiveName,"archivehouse"),(RealmEarthNewCivicsArt.TreasuryName,"treasuryhouse"),(RealmEarthNewCivicsArt.WaterEmbassyName,"waterembassy")}){
+   var key="Models/ru_"+kind+"_2";var old=Resources.Data[key];Resources.Data.Remove(key);
+   bool built=kind=="archivehouse"?RealmEarthNewCivicsArt.TryBuildArchive(missingCivic.transform,pal,out _):kind=="treasuryhouse"?RealmEarthNewCivicsArt.TryBuildTreasury(missingCivic.transform,pal,out _):RealmEarthNewCivicsArt.TryBuildWaterEmbassy(missingCivic.transform,pal,out _);
+   Check(!built&&!missingCivic.transform.Find(name),"missing original civic tier no invisible blocker");Resources.Data[key]=old;
+  }
+  // Authored new resident approaches: all nine samples around each exact
+  // pharmacy/bath home are clear of actual closed architecture.
+  foreach(var residentHome in new[]{V(62.1f,0,-111.7f),V(-118f,0,-114.5f)})
+   foreach(float dx in new[]{-1.1f,0f,1.1f})foreach(float dz in new[]{-1.1f,0f,1.1f})
+    Check(!Occupied(civicFixture,residentHome+V(dx,.08f,dz)),"individual pharmacy/bath resident local routine clear");
+  Check(RealmEarthNewCivicsArt.TryBuildSkyEmbassy(civicFixture.transform,pal,out var sky),"original sky embassy mounted");
+  Check(RealmEarthNewCivicsArt.TryBuildWestOffice(civicFixture.transform,pal,out var west),"original west office mounted");
+  Check(RealmEarthNewCivicsArt.TryBuildMarketOffice(civicFixture.transform,pal,out var marketOffice),"original market clerk office mounted");
+  Check(RealmEarthNewCivicsArt.TryBuildRoadInn(civicFixture.transform,pal,out var roadInn),"original road inn mounted");
+  foreach(var (building,pos,dir,tri,groups,xlo,xhi,zlo,zhi) in new[]{
+   (sky,RealmEarthNewCivicsArt.SkyEmbassyPosition,V(0,0,-1),new long[]{47954,6370,6014},new[]{10,10,9},-105f,-67f,222f,248f),
+   (west,RealmEarthNewCivicsArt.WestOfficePosition,V(0,0,1),new long[]{35612,3140,2448},new[]{14,14,13},-215f,-189f,28f,40f),
+   (marketOffice,RealmEarthNewCivicsArt.MarketOfficePosition,V(-1,0,0),new long[]{25308,2524,1916},new[]{13,13,12},-14f,6f,-131f,-119f),
+   (roadInn,RealmEarthNewCivicsArt.RoadInnPosition,V(0,0,1),new long[]{29244,4404,3536},new[]{13,13,12},-97f,-81f,-106f,-94f)}){
+   Check(building.Scale==1&&building.Lod.GetLODs().Length==3,"source metre and actual three civic tiers");
+   Check(building.Lod.GetLODs().Select(l=>l.renderers.Sum(rr=>(long)rr.GetComponent<MeshFilter>().sharedMesh.GetIndexCount(0)/3)).SequenceEqual(tri)&&tri[0]<=60000,"exact original civic triangle budgets");
+   Check(building.Lod.GetLODs().Select(l=>l.renderers.Length).SequenceEqual(groups),"exact civic material groups");
+   Check(Vector3.Distance(building.SourcePoint(0,0,0),pos)<.001f&&Vector3.Dot((building.SourcePoint(0,-1,0)-pos).normalized,dir)>.99f,"exact civic pivot and approach facing");
+   var bb=building.LocalBounds;var v0=building.Root.transform.TransformPoint(bb.min);var v1=building.Root.transform.TransformPoint(bb.max);
+   Check(Math.Min(v0.x,v1.x)>xlo&&Math.Max(v0.x,v1.x)<xhi&&Math.Min(v0.z,v1.z)>zlo&&Math.Max(v0.z,v1.z)<zhi,"all actual civic bounds within assigned plot");
+   Check(Occupied(civicFixture,building.SourcePoint(0,0,.08f)),"closed civic body solid");
+  }
+  var skyEntryR6=RealmEarthNewCivicsArt.SkyEmbassyApproach(civicFixture.transform,sky);
+  var westEntryR6=RealmEarthNewCivicsArt.WestOfficeApproach(civicFixture.transform,west);
+  var marketEntryR6=RealmEarthNewCivicsArt.MarketOfficeApproach(civicFixture.transform,marketOffice);
+  var innEntryR6=RealmEarthNewCivicsArt.RoadInnApproach(civicFixture.transform,roadInn);
+  for(int m=0;m<=30;m++){
+   Check(!Occupied(civicFixture,V(skyEntryR6.x,.08f,skyEntryR6.z+(211-skyEntryR6.z)*m/30)),"sky embassy walking approach clear");
+   Check(!Occupied(civicFixture,V(westEntryR6.x,.08f,westEntryR6.z+(40.5f-westEntryR6.z)*m/30)),"west civic reception approach clear");
+   Check(!Occupied(civicFixture,V(marketEntryR6.x+(-16-marketEntryR6.x)*m/30,.08f,marketEntryR6.z)),"market clerk pedestrian approach clear");
+   Check(!Occupied(civicFixture,V(innEntryR6.x,.08f,innEntryR6.z+(-93-innEntryR6.z)*m/30)),"roadside inn approach clear");
+  }
+  foreach(var (name,kind) in new[]{(RealmEarthNewCivicsArt.SkyEmbassyName,"skyembassy"),(RealmEarthNewCivicsArt.WestOfficeName,"westoffice"),(RealmEarthNewCivicsArt.MarketOfficeName,"marketoffice"),(RealmEarthNewCivicsArt.RoadInnName,"roadinn")}){
+   var key="Models/ru_"+kind+"_2";var old=Resources.Data[key];Resources.Data.Remove(key);
+   bool built=kind=="skyembassy"?RealmEarthNewCivicsArt.TryBuildSkyEmbassy(missingCivic.transform,pal,out _):kind=="westoffice"?RealmEarthNewCivicsArt.TryBuildWestOffice(missingCivic.transform,pal,out _):kind=="marketoffice"?RealmEarthNewCivicsArt.TryBuildMarketOffice(missingCivic.transform,pal,out _):RealmEarthNewCivicsArt.TryBuildRoadInn(missingCivic.transform,pal,out _);
+   Check(!built&&!missingCivic.transform.Find(name),"missing native model tier no invisible blocker");Resources.Data[key]=old;
+  }
+  Check(RealmEarthNewCivicsArt.TryBuildPotterHome(civicFixture.transform,pal,out var potterR7),"original potterhouse mounted");
+  Check(RealmEarthNewCivicsArt.TryBuildWeaverHome(civicFixture.transform,pal,out var weaverR7),"original weaverhouse mounted");
+  Check(RealmEarthNewCivicsArt.TryBuildCarpenterHome(civicFixture.transform,pal,out var carpenterR7),"original carpenterhouse mounted");
+  Check(RealmEarthNewCivicsArt.TryBuildPlainHome(civicFixture.transform,pal,out var plainR7),"original plainhouse mounted");
+  foreach(var (building,pos,dir,tri,groups,xlo,xhi,zlo,zhi) in new[]{
+   (potterR7,RealmEarthNewCivicsArt.PotterHomePosition,V(-1,0,0),new long[]{30416,3596,2632},new[]{14,14,13},19f,59f,-171.5f,-126.5f),
+   (weaverR7,RealmEarthNewCivicsArt.WeaverHomePosition,V(-1,0,0),new long[]{23552,3508,2800},new[]{14,14,13},19f,59f,-171.5f,-126.5f),
+   (carpenterR7,RealmEarthNewCivicsArt.CarpenterHomePosition,V(1,0,0),new long[]{16276,2492,2132},new[]{12,12,12},-77f,-53f,-144.5f,-119.5f),
+   (plainR7,RealmEarthNewCivicsArt.PlainHomePosition,V(1,0,0),new long[]{12128,1584,1312},new[]{13,13,12},-77f,-53f,-144.5f,-119.5f)}){
+   Check(building.Scale==1&&building.Lod.GetLODs().Length==3,"source metre and actual three civic tiers");
+   Check(building.Lod.GetLODs().Select(l=>l.renderers.Sum(rr=>(long)rr.GetComponent<MeshFilter>().sharedMesh.GetIndexCount(0)/3)).SequenceEqual(tri)&&tri[0]<=60000,"exact original civic triangle budgets");
+   Check(building.Lod.GetLODs().Select(l=>l.renderers.Length).SequenceEqual(groups),"exact civic material groups");
+   Check(Vector3.Distance(building.SourcePoint(0,0,0),pos)<.001f&&Vector3.Dot((building.SourcePoint(0,-1,0)-pos).normalized,dir)>.99f,"exact civic pivot and approach facing");
+   var bb=building.LocalBounds;var v0=building.Root.transform.TransformPoint(bb.min);var v1=building.Root.transform.TransformPoint(bb.max);
+   Check(Math.Min(v0.x,v1.x)>xlo&&Math.Max(v0.x,v1.x)<xhi&&Math.Min(v0.z,v1.z)>zlo&&Math.Max(v0.z,v1.z)<zhi,"all actual civic bounds within assigned plot");
+   Check(Occupied(civicFixture,building.SourcePoint(0,0,.08f)),"closed civic body solid");
+  }
+  var potterR7Entry=RealmEarthNewCivicsArt.PotterHomeApproach(civicFixture.transform,potterR7);
+  for(int m=0;m<=30;m++)Check(!Occupied(civicFixture,V(potterR7Entry.x+(RealmEarthNewCivicsArt.R3WestRoadEdge-potterR7Entry.x)*m/30,.08f,potterR7Entry.z)),"potterhouse pedestrian approach clear");
+  {var key="Models/ru_potterhouse_2";var old=Resources.Data[key];Resources.Data.Remove(key);Check(!RealmEarthNewCivicsArt.TryBuildPotterHome(missingCivic.transform,pal,out _)&&!missingCivic.transform.Find(RealmEarthNewCivicsArt.PotterHomeName),"missing home tier rollback");Resources.Data[key]=old;}
+  var weaverR7Entry=RealmEarthNewCivicsArt.WeaverHomeApproach(civicFixture.transform,weaverR7);
+  for(int m=0;m<=30;m++)Check(!Occupied(civicFixture,V(weaverR7Entry.x+(RealmEarthNewCivicsArt.R3WestRoadEdge-weaverR7Entry.x)*m/30,.08f,weaverR7Entry.z)),"weaverhouse pedestrian approach clear");
+  {var key="Models/ru_weaverhouse_2";var old=Resources.Data[key];Resources.Data.Remove(key);Check(!RealmEarthNewCivicsArt.TryBuildWeaverHome(missingCivic.transform,pal,out _)&&!missingCivic.transform.Find(RealmEarthNewCivicsArt.WeaverHomeName),"missing home tier rollback");Resources.Data[key]=old;}
+  var carpenterR7Entry=RealmEarthNewCivicsArt.CarpenterHomeApproach(civicFixture.transform,carpenterR7);
+  for(int m=0;m<=30;m++)Check(!Occupied(civicFixture,V(carpenterR7Entry.x+(RealmEarthNewCivicsArt.LowerPosadEastRoadEdge-carpenterR7Entry.x)*m/30,.08f,carpenterR7Entry.z)),"carpenterhouse pedestrian approach clear");
+  {var key="Models/ru_carpenterhouse_2";var old=Resources.Data[key];Resources.Data.Remove(key);Check(!RealmEarthNewCivicsArt.TryBuildCarpenterHome(missingCivic.transform,pal,out _)&&!missingCivic.transform.Find(RealmEarthNewCivicsArt.CarpenterHomeName),"missing home tier rollback");Resources.Data[key]=old;}
+  var plainR7Entry=RealmEarthNewCivicsArt.PlainHomeApproach(civicFixture.transform,plainR7);
+  for(int m=0;m<=30;m++)Check(!Occupied(civicFixture,V(plainR7Entry.x+(RealmEarthNewCivicsArt.LowerPosadEastRoadEdge-plainR7Entry.x)*m/30,.08f,plainR7Entry.z)),"plainhouse pedestrian approach clear");
+  {var key="Models/ru_plainhouse_2";var old=Resources.Data[key];Resources.Data.Remove(key);Check(!RealmEarthNewCivicsArt.TryBuildPlainHome(missingCivic.transform,pal,out _)&&!missingCivic.transform.Find(RealmEarthNewCivicsArt.PlainHomeName),"missing home tier rollback");Resources.Data[key]=old;}
+  Check(RealmEarthNewCivicsArt.TryBuildReferenceRed(civicFixture.transform,pal,out var redReference),"historic photo inspired refredmanor mounted");
+  Check(RealmEarthNewCivicsArt.TryBuildReferenceLog(civicFixture.transform,pal,out var logReference),"historic photo inspired reflogmanor mounted");
+  Check(RealmEarthNewCivicsArt.TryBuildReferenceTeal(civicFixture.transform,pal,out var tealReference),"historic photo inspired refturquoise mounted");
+  foreach(var (building,pos,dir,tri,groups,xlo,xhi,zlo,zhi) in new[]{
+   (redReference,RealmEarthNewCivicsArt.ReferenceRedPosition,V(1,0,0),new long[]{27576,15040,7272},new[]{13,13,12},19f,59f,-171.5f,-126.5f),
+   (logReference,RealmEarthNewCivicsArt.ReferenceLogPosition,V(-1,0,0),new long[]{14268,9948,5648},new[]{14,14,13},-215f,-179f,-180f,-118f),
+   (tealReference,RealmEarthNewCivicsArt.ReferenceTealPosition,V(-1,0,0),new long[]{19740,12604,6788},new[]{14,14,12},93f,129f,-179f,-149f)}){
+   Check(building.Scale==1&&building.Lod.GetLODs().Length==3,"source metre and actual three civic tiers");
+   Check(building.Lod.GetLODs().Select(l=>l.renderers.Sum(rr=>(long)rr.GetComponent<MeshFilter>().sharedMesh.GetIndexCount(0)/3)).SequenceEqual(tri)&&tri[0]<=60000,"exact original civic triangle budgets");
+   Check(building.Lod.GetLODs().Select(l=>l.renderers.Length).SequenceEqual(groups),"exact civic material groups");
+   Check(Vector3.Distance(building.SourcePoint(0,0,0),pos)<.001f&&Vector3.Dot((building.SourcePoint(0,-1,0)-pos).normalized,dir)>.99f,"exact civic pivot and approach facing");
+   var bb=building.LocalBounds;var v0=building.Root.transform.TransformPoint(bb.min);var v1=building.Root.transform.TransformPoint(bb.max);
+   Check(Math.Min(v0.x,v1.x)>xlo&&Math.Max(v0.x,v1.x)<xhi&&Math.Min(v0.z,v1.z)>zlo&&Math.Max(v0.z,v1.z)<zhi,"all actual civic bounds within assigned plot");
+   Check(Occupied(civicFixture,building.SourcePoint(0,0,.08f)),"closed civic body solid");
+  }
+  Check(RealmEarthBrickMerchantArt.TryBuild(civicFixture.transform,pal,out var combinedBrick),"combined city fixture includes earlier brick residence");
+  Check(RealmEarthOchreArt.TryBuild(civicFixture.transform,pal,out var combinedOchre),"combined city fixture includes earlier ochre courtyard");
+  Check(RealmEarthIzbaArt.TryBuild(civicFixture.transform,pal,out _),"combined city fixture includes earlier R3 izba");
+  Check(!Occupied(civicFixture,combinedBrick.SourcePoint(0,-5.55f,.12f))&&!Occupied(civicFixture,combinedBrick.SourcePoint(0,-6.5f,0)),"combined B5 front remains clear");
+  Check(!Occupied(civicFixture,combinedOchre.SourcePoint(3.54f,-5.7f,.12f))&&!Occupied(civicFixture,combinedOchre.SourcePoint(3.68f,1.65f,.27f)),"combined R1 yard remains clear");
+  var redReferenceEntry=RealmEarthNewCivicsArt.ReferenceRedApproach(civicFixture.transform,redReference);
+  for(int m=0;m<=30;m++)Check(!Occupied(civicFixture,V(redReferenceEntry.x+(RealmEarthNewCivicsArt.ReferenceRedRoadEdge-redReferenceEntry.x)*m/30,.08f,redReferenceEntry.z)),"refredmanor pedestrian approach clear");
+  {var key="Models/ru_refredmanor_2";var old=Resources.Data[key];Resources.Data.Remove(key);Check(!RealmEarthNewCivicsArt.TryBuildReferenceRed(missingCivic.transform,pal,out _)&&!missingCivic.transform.Find(RealmEarthNewCivicsArt.ReferenceRedName),"missing historic home tier rollback");Resources.Data[key]=old;}
+  var logReferenceEntry=RealmEarthNewCivicsArt.ReferenceLogApproach(civicFixture.transform,logReference);
+  for(int m=0;m<=30;m++)Check(!Occupied(civicFixture,V(logReferenceEntry.x+(RealmEarthNewCivicsArt.ReferenceLogRoadEdge-logReferenceEntry.x)*m/30,.08f,logReferenceEntry.z)),"reflogmanor pedestrian approach clear");
+  {var key="Models/ru_reflogmanor_2";var old=Resources.Data[key];Resources.Data.Remove(key);Check(!RealmEarthNewCivicsArt.TryBuildReferenceLog(missingCivic.transform,pal,out _)&&!missingCivic.transform.Find(RealmEarthNewCivicsArt.ReferenceLogName),"missing historic home tier rollback");Resources.Data[key]=old;}
+  var tealReferenceEntry=RealmEarthNewCivicsArt.ReferenceTealApproach(civicFixture.transform,tealReference);
+  for(int m=0;m<=30;m++)Check(!Occupied(civicFixture,V(tealReferenceEntry.x+(RealmEarthNewCivicsArt.ReferenceTealRoadEdge-tealReferenceEntry.x)*m/30,.08f,tealReferenceEntry.z)),"refturquoise pedestrian approach clear");
+  {var key="Models/ru_refturquoise_2";var old=Resources.Data[key];Resources.Data.Remove(key);Check(!RealmEarthNewCivicsArt.TryBuildReferenceTeal(missingCivic.transform,pal,out _)&&!missingCivic.transform.Find(RealmEarthNewCivicsArt.ReferenceTealName),"missing historic home tier rollback");Resources.Data[key]=old;}
+  Check(Occupied(civicFixture,redReference.SourcePoint(0,-7.66f,.08f)),"red manor actual first stone stair");
+  Check(Occupied(civicFixture,logReference.SourcePoint(3.1f,-6.65f,.08f)),"log manor actual first stone stair");
+  Check(Occupied(civicFixture,tealReference.SourcePoint(0,-5.65f,.08f)),"turquoise manor actual front step");
+  var saltHomeFixture=new GameObject("Salt Ford new vacant-lot dwelling");
+  var honeyHomeFixture=new GameObject("Honey Outpost new vacant-lot dwelling");
+  Check(RealmEarthNewCivicsArt.TryBuildEmerald(civicFixture.transform,pal,out var emeraldR9),"emerald reference mounted");
+  Check(RealmEarthNewCivicsArt.TryBuildSaltBalcony(saltHomeFixture.transform,pal,out var saltR9),"Salt Ford reference mounted");
+  Check(RealmEarthNewCivicsArt.TryBuildHoneyBlue(honeyHomeFixture.transform,pal,out var honeyR9),"Honey Outpost reference mounted");
+  foreach(var (building,pos,tri,groups,xlo,xhi,zlo,zhi) in new[]{
+   (emeraldR9,RealmEarthNewCivicsArt.EmeraldPosition,new long[]{14916,7516,3668},new[]{13,13,12},-121f,-79f,-179f,-137f),
+   (saltR9,RealmEarthNewCivicsArt.SaltBalconyPosition,new long[]{8020,4744,2876},new[]{12,12,11},-19f,-3.2f,-21f,21f),
+   (honeyR9,RealmEarthNewCivicsArt.HoneyBluePosition,new long[]{4864,3000,1796},new[]{9,9,9},3.2f,19f,-21f,21f)}){
+   Check(building.Scale==1&&building.Lod.GetLODs().Length==3,"exact source scale and three authored tiers");
+   Check(building.Lod.GetLODs().Select(l=>l.renderers.Sum(rr=>(long)rr.GetComponent<MeshFilter>().sharedMesh.GetIndexCount(0)/3)).SequenceEqual(tri),"exact new photo home triangle budget");
+   Check(building.Lod.GetLODs().Select(l=>l.renderers.Length).SequenceEqual(groups),"exact material groups");
+   Check(Vector3.Distance(building.SourcePoint(0,0,0),pos)<.001f,"real source pivot");
+   var bb=building.LocalBounds;var v0=building.Root.transform.TransformPoint(bb.min);var v1=building.Root.transform.TransformPoint(bb.max);
+   Check(Math.Min(v0.x,v1.x)>xlo&&Math.Max(v0.x,v1.x)<xhi&&Math.Min(v0.z,v1.z)>zlo&&Math.Max(v0.z,v1.z)<zhi,"all actual geometry fits assigned lot and existing street width");
+  }
+  var ed=RealmEarthNewCivicsArt.EmeraldApproach(civicFixture.transform,emeraldR9);
+  var sd=RealmEarthNewCivicsArt.SaltBalconyApproach(saltHomeFixture.transform,saltR9);
+  var hd=RealmEarthNewCivicsArt.HoneyBlueApproach(honeyHomeFixture.transform,honeyR9);
+  for(int m=0;m<=30;m++){
+   Check(!Occupied(civicFixture,V(ed.x,.08f,ed.z+(-181.5f-ed.z)*m/30)),"emerald home south pedestrian link clear");
+   Check(!Occupied(saltHomeFixture,V(sd.x+(-3.2f-sd.x)*m/30,.08f,sd.z)),"salt home approach clear of own structure");
+   Check(!Occupied(honeyHomeFixture,V(hd.x+(3.2f-hd.x)*m/30,.08f,hd.z)),"honey home approach clear of own structure");
+  }
+  Check(RealmEarthNewCivicsArt.TryBuildRoundCarved(civicFixture.transform,pal,out var roundR10),"round carved residence mounted");
+  Check(RealmEarthNewCivicsArt.TryBuildJoinedLog(civicFixture.transform,pal,out var joinedR10),"linked wooden courtyard mounted");
+  Check(RealmEarthNewCivicsArt.TryBuildDarkChapel(civicFixture.transform,pal,out var chapelR10),"wooden chapel mounted");
+  foreach(var (heritage,pos,tri,groups,xlo,xhi,zlo,zhi,e,edge) in new[]{
+   (roundR10,RealmEarthNewCivicsArt.RoundCarvedPosition,new long[]{6968,4504,2504},new[]{13,13,11},19f,59f,-171.5f,-126.5f,RealmEarthNewCivicsArt.RoundCarvedApproach(civicFixture.transform,roundR10),67f),
+   (joinedR10,RealmEarthNewCivicsArt.JoinedLogPosition,new long[]{12844,6492,3380},new[]{11,11,10},-207f,-173f,84f,104f,RealmEarthNewCivicsArt.JoinedLogApproach(civicFixture.transform,joinedR10),-159f),
+   (chapelR10,RealmEarthNewCivicsArt.DarkChapelPosition,new long[]{18000,9568,4452},new[]{13,13,11},-98f,-82f,52f,76f,RealmEarthNewCivicsArt.DarkChapelApproach(civicFixture.transform,chapelR10),-74f)}){
+   Check(heritage.Scale==1&&heritage.Lod.GetLODs().Length==3,"heritage source scale and tiers");
+   Check(heritage.Lod.GetLODs().Select(l=>l.renderers.Sum(rr=>(long)rr.GetComponent<MeshFilter>().sharedMesh.GetIndexCount(0)/3)).SequenceEqual(tri),"heritage triangle counts");
+   Check(heritage.Lod.GetLODs().Select(l=>l.renderers.Length).SequenceEqual(groups),"heritage material groups");
+   Check(Vector3.Distance(heritage.SourcePoint(0,0,0),pos)<.001f,"heritage original pivot");
+   var bb=heritage.LocalBounds;var v0=heritage.Root.transform.TransformPoint(bb.min);var v1=heritage.Root.transform.TransformPoint(bb.max);
+   Check(Math.Min(v0.x,v1.x)>xlo&&Math.Max(v0.x,v1.x)<xhi&&Math.Min(v0.z,v1.z)>zlo&&Math.Max(v0.z,v1.z)<zhi,"heritage building fits approved lot");
+   Check(Occupied(civicFixture,heritage.SourcePoint(0,0,.15f)),"heritage closed body");
+   for(int m=0;m<=30;m++)Check(!Occupied(civicFixture,V(e.x+(edge-e.x)*m/30,.08f,e.z)),"heritage pedestrian route clear");
+  }
+  Check(RealmEarthNewCivicsArt.TryBuildCarvedCourt(civicFixture.transform,pal,out var courtR11),"carved timber court mounted");
+  Check(RealmEarthNewCivicsArt.TryBuildStoneGuestHall(civicFixture.transform,pal,out var guestR11),"stone guest hall mounted");
+  foreach(var (heritage,pos,tri,groups,xlo,xhi,zlo,zhi,e,edge) in new[]{
+   (courtR11,RealmEarthNewCivicsArt.CarvedCourtPosition,new long[]{25092,14900,7664},new[]{14,14,12},-214f,-174f,146f,174f,RealmEarthNewCivicsArt.CarvedCourtApproach(civicFixture.transform,courtR11),-159f),
+   (guestR11,RealmEarthNewCivicsArt.StoneGuestHallPosition,new long[]{8834,5642,2918},new[]{14,14,13},5f,47f,-238f,-202f,RealmEarthNewCivicsArt.StoneGuestHallApproach(civicFixture.transform,guestR11),2f)}){
+   Check(heritage.Scale==1&&heritage.Lod.GetLODs().Length==3,"last capital building source scale and tiers");
+   Check(heritage.Lod.GetLODs().Select(l=>l.renderers.Sum(rr=>(long)rr.GetComponent<MeshFilter>().sharedMesh.GetIndexCount(0)/3)).SequenceEqual(tri),"last capital building triangle counts");
+   Check(heritage.Lod.GetLODs().Select(l=>l.renderers.Length).SequenceEqual(groups),"last capital building material groups");
+   Check(Vector3.Distance(heritage.SourcePoint(0,0,0),pos)<.001f,"last capital building original pivot");
+   var bb=heritage.LocalBounds;var v0=heritage.Root.transform.TransformPoint(bb.min);var v1=heritage.Root.transform.TransformPoint(bb.max);
+   Check(Math.Min(v0.x,v1.x)>xlo&&Math.Max(v0.x,v1.x)<xhi&&Math.Min(v0.z,v1.z)>zlo&&Math.Max(v0.z,v1.z)<zhi,"last capital building fits approved lot");
+   Check(Occupied(civicFixture,heritage.SourcePoint(0,0,.15f)),"last capital building closed body");
+   for(int m=0;m<=30;m++)Check(!Occupied(civicFixture,V(e.x+(edge-e.x)*m/30,.08f,e.z)),"last capital building pedestrian route clear");
+  }
+  Check(RealmEarthNewCivicsArt.TryBuildGoldIzba(saltHomeFixture.transform,pal,out var goldR12),"golden izba mounted");
+  Check(RealmEarthNewCivicsArt.TryBuildGlazedVeranda(honeyHomeFixture.transform,pal,out var glazedR12),"glazed veranda mounted");
+  Check(RealmEarthNewCivicsArt.TryBuildSteepGable(saltHomeFixture.transform,pal,out var steepR12),"gabled dwelling mounted");
+  Check(RealmEarthNewCivicsArt.TryBuildPorchCottage(saltHomeFixture.transform,pal,out var porchR12),"porch cottage mounted");
+  foreach(var (heritage,pos,tri,groups,xlo,xhi,zlo,zhi,e,edge,fixture) in new[]{
+   (goldR12,RealmEarthNewCivicsArt.GoldIzbaPosition,new long[]{6572,3460,2020},new[]{14,14,13},3.2f,19f,-21f,-13f,RealmEarthNewCivicsArt.GoldIzbaApproach(saltHomeFixture.transform,goldR12),3.2f,saltHomeFixture),
+   (glazedR12,RealmEarthNewCivicsArt.GlazedVerandaPosition,new long[]{5864,3604,2200},new[]{14,14,13},-19f,-3.2f,-21f,-13.1f,RealmEarthNewCivicsArt.GlazedVerandaApproach(honeyHomeFixture.transform,glazedR12),-3.2f,honeyHomeFixture),
+   (steepR12,RealmEarthNewCivicsArt.SteepGablePosition,new long[]{6508,3268,1856},new[]{11,11,10},-19f,-3.2f,-21f,-13.1f,RealmEarthNewCivicsArt.SteepGableApproach(saltHomeFixture.transform,steepR12),-3.2f,saltHomeFixture),
+   (porchR12,RealmEarthNewCivicsArt.PorchCottagePosition,new long[]{5412,3484,1864},new[]{12,12,10},3.2f,19f,13.5f,21f,RealmEarthNewCivicsArt.PorchCottageApproach(saltHomeFixture.transform,porchR12),3.2f,saltHomeFixture)}){
+   Check(heritage.Scale==1&&heritage.Lod.GetLODs().Length==3,"small city historic source scale and tiers");
+   Check(heritage.Lod.GetLODs().Select(l=>l.renderers.Sum(rr=>(long)rr.GetComponent<MeshFilter>().sharedMesh.GetIndexCount(0)/3)).SequenceEqual(tri),"small city triangle counts");
+   Check(heritage.Lod.GetLODs().Select(l=>l.renderers.Length).SequenceEqual(groups),"small city material groups");
+   Check(Vector3.Distance(heritage.SourcePoint(0,0,0),pos)<.001f,"small city original pivot");
+   var bb=heritage.LocalBounds;var v0=heritage.Root.transform.TransformPoint(bb.min);var v1=heritage.Root.transform.TransformPoint(bb.max);
+   Check(Math.Min(v0.x,v1.x)>xlo&&Math.Max(v0.x,v1.x)<xhi&&Math.Min(v0.z,v1.z)>zlo&&Math.Max(v0.z,v1.z)<zhi,"small city model fits vacant lot");
+   Check(Occupied(fixture,heritage.SourcePoint(0,0,.15f)),"small city closed body");
+   for(int m=0;m<=30;m++)Check(!Occupied(fixture,V(e.x+(edge-e.x)*m/30,.08f,e.z)),"small city pedestrian route clear of authored homes");
+  }
+  var finalTownFixtures=new[]{new GameObject("Salt Ford approved east street"),new GameObject("Honey Outpost approved east street")};
+  var finalTownBounds=new List<(int town,float x0,float x1,float z0,float z1)>();
+  foreach(var plot in RealmEarthMinorTownAssets.Plots){
+   var fixture=finalTownFixtures[plot.Town];
+   Check(RealmEarthMinorTownAssets.TryBuild(fixture.transform,plot,pal,out var b13),"verified final town model "+plot.Kind);
+   Check(Vector3.Distance(b13.SourcePoint(0,0,0),plot.Position)<.001f&&b13.Lod.GetLODs().Length==3,"approved source pivot and 3 LOD");
+   var box=b13.LocalBounds;var boundA13=b13.Root.transform.TransformPoint(box.min);var boundB13=b13.Root.transform.TransformPoint(box.max);
+   float x0=Math.Min(boundA13.x,boundB13.x),x1=Math.Max(boundA13.x,boundB13.x),z0=Math.Min(boundA13.z,boundB13.z),z1=Math.Max(boundA13.z,boundB13.z);
+   Check(x0>RealmEarthMinorTownLayout.LaneEdge+.4f&&x1<RealmEarthMinorTownLayout.East-.5f&&z0>RealmEarthMinorTownLayout.South+.5f&&z1<RealmEarthMinorTownLayout.North-.5f,"new model within eastern plot");
+   foreach(var old in finalTownBounds.Where(x=>x.town==plot.Town))
+    Check(x0>old.x1+.8f||x1<old.x0-.8f||z0>old.z1+.8f||z1<old.z0-.8f,"approved lots separated");
+   finalTownBounds.Add((plot.Town,x0,x1,z0,z1));
+   var e=RealmEarthMinorTownAssets.Approach(fixture.transform,plot,b13);
+   Check(e.x>RealmEarthMinorTownLayout.LaneEdge,"approach faces service road");
+   for(int m=0;m<=32;m++)Check(!Occupied(fixture,V(e.x+(RealmEarthMinorTownLayout.LaneEdge-e.x)*m/32,.08f,e.z)),"new lot approach clear");
+   if(plot.Kind=="postmill"){
+    var rotorPivot=b13.Root.transform.Find("Honey mill independent sail pivot");
+    Check(rotorPivot&&rotorPivot.gameObject.GetComponentsInChildren<MeshRenderer>(true).Length==12&&rotorPivot.gameObject.GetComponentsInChildren<Collider>(true).Length==0,"four independent moving materials per tier");
+    var rotorMotion=rotorPivot.GetComponent<RealmWindmillRotorMotion>();Check(rotorMotion!=null,"real rotor motion");var hub13=rotorPivot.position;
+    for(int i=0;i<60;i++)rotorMotion.Advance(1f/60);
+    Check(Math.Abs(rotorMotion.Phase-7)<.001f&&Vector3.Distance(hub13,rotorPivot.position)<.001f,"real fixed rotor axis");
+   }
+  }
+  for(int t=0;t<2;t++)for(float z=-18;z<=18;z+=.5f)
+   Check(!Occupied(finalTownFixtures[t],V(RealmEarthMinorTownLayout.LaneCenter,.08f,z)),"unblocked eastern street");
+  Check(RealmEarthMinorTownLayout.SavePosition(34,20)&&!RealmEarthMinorTownLayout.SavePosition(35,0)&&!RealmEarthMinorTownLayout.SavePosition(-19,0),"asymmetric local save limits");
+  var millFixture=new GameObject("Approved farmland mill");
+  Check(RealmEarthWindmillArt.TryBuild(millFixture.transform,pal,out var mill,out var rotor),"atomic stationary mill and independent real rotor mounts");
+  Check(mill.Lod.GetLODs().Select(l=>l.renderers.Sum(rr=>(long)rr.GetComponent<MeshFilter>().sharedMesh.GetIndexCount(0)/3)).SequenceEqual(new long[]{11188,1748,1188}),"mill real body triangle budgets");
+  Check(rotor.Lod.GetLODs().Select(l=>l.renderers.Sum(rr=>(long)rr.GetComponent<MeshFilter>().sharedMesh.GetIndexCount(0)/3)).SequenceEqual(new long[]{1060,412,268}),"independent sail geometry budgets");
+  Check(rotor.Root.GetComponentsInChildren<Collider>(true).Length==0,"rotor has no moving hidden collider");
+  var origin=mill.SourcePoint(0,0,0);var hub=mill.SourcePoint(0,-2.0f,4.13f);
+  Check(Vector3.Distance(origin,RealmEarthWindmillArt.Position)<.001f&&Vector3.Distance(rotor.SourcePoint(0,0,0),hub)<.001f,"real centered rotor on actual body hub");
+  Check(Vector3.Dot((mill.SourcePoint(0,-1,0)-origin).normalized,V(0,0,1))>.99f,"sails face farmland north, rear approach faces bypass");
+  var motion=rotor.Root.GetComponent<RealmWindmillRotorMotion>();Check(motion!=null,"real motion on independent rotor holder");
+  var originalX=rotor.SourcePoint(1,0,0)-hub;
+  for(int i=0;i<60;i++)motion.Advance(1f/60);
+  Check(Math.Abs(motion.Phase-7)<.001f&&Vector3.Distance(rotor.SourcePoint(0,0,0),hub)<.001f&&Vector3.Distance(mill.SourcePoint(0,0,0),origin)<.001f,"measured natural 7 degree per second rotation with hub and body fixed");
+  Check(Vector3.Dot(originalX.normalized,(rotor.SourcePoint(1,0,0)-hub).normalized)<.999f,"independent sail geometry truly changes orientation");
+  var phase=motion.Phase;motion.Advance(float.NaN);motion.Advance(-1);Check(motion.Phase==phase,"invalid time cannot move rotor");
+  motion.Advance(99);Check(Math.Abs(motion.Phase-phase-1.75f)<.001f,"bounded resume frame");
+  for(int n=0;n<10000;n++)motion.Advance(.1f);
+  Check(motion.Phase>=0&&motion.Phase<360,"continuous bounded phase over long play");
+  Check(Occupied(millFixture,mill.SourcePoint(0,0,.08f))&&Occupied(millFixture,mill.SourcePoint(1.7f,-3.1f,.08f)),"stationary mill base and visible field fence solid");
+  var millEntry=RealmEarthWindmillArt.RoadApproach(millFixture.transform,mill);
+  for(int n=0;n<=40;n++)Check(!Occupied(millFixture,V(millEntry.x,.08f,millEntry.z+(RealmEarthWindmillArt.RoadEdge-millEntry.z)*n/40f)),"open rear viewing path to existing bypass");
+  var missingMill=new GameObject("Missing rotor fixture");var missingRotor=Resources.Data["Models/ru_millrotor_2"];Resources.Data.Remove("Models/ru_millrotor_2");
+  Check(!RealmEarthWindmillArt.TryBuild(missingMill.transform,pal,out _,out _)&&!missingMill.transform.Find(RealmEarthWindmillArt.Name),"missing rotor tier atomically removes stationary mill and colliders");Resources.Data["Models/ru_millrotor_2"]=missingRotor;
   var tavernFixture=new GameObject("Approved B13 original red brick courtyard inn");
   Check(RealmEarthTavernArt.TryBuild(tavernFixture.transform,pal,out var tavern),"one unique authored B13 inn mount");
   Check(tavern.Kind=="tavern"&&tavern.Scale==1&&tavern.Lod.GetLODs().Length==3,"source metre scale and all 3 tiers");

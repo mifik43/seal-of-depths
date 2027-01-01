@@ -90,6 +90,14 @@ namespace SealUnity.Editor
                 near.transform.localPosition=new Vector3(20,0,20);wolf.transform.localPosition=new Vector3(-20,0,20);
                 var rangedTarget=DemoEnemy.Create(game,p,world.transform,new Vector3(0,0,6),true);list.Add(rangedTarget);
                 Set(hero,"LockedEnemy",rangedTarget);Set(hero,"Tactical",true);Physics.SyncTransforms();
+                foreach(var cls in new[]{RealmClass.Warrior,RealmClass.Archer,RealmClass.Tank,RealmClass.Duelist}){
+                    var physical=new DemoProgress();Check(physical.Choose(new RealmCharacter(Kingdom.Earth,cls,new[]{0,0,0,RealmRules.Bonus(Kingdom.Earth,cls)})),"physical hero fixture");Set(game,"Progress",physical);
+                    typeof(FirstPersonHero).GetField("attackCooldown",BindingFlags.Instance|BindingFlags.NonPublic).SetValue(hero,0f);
+                    int enemyHp=rangedTarget.Hp,beforeMana=physical.Mana,beforeHeroHp=physical.Hp;float beforeStamina=hero.Stamina;
+                    var beforeApproach=typeof(FirstPersonHero).GetField("approachTarget",BindingFlags.Instance|BindingFlags.NonPublic).GetValue(hero);
+                    hero.Attack(true);game.Attack(true,rangedTarget);hud.Dispatch(HudAction.Magic);
+                    Check(rangedTarget.Hp==enemyHp&&physical.Mana==beforeMana&&physical.Hp==beforeHeroHp&&hero.Stamina==beforeStamina&&hero.AttackCooldown==0&&beforeApproach==typeof(FirstPersonHero).GetField("approachTarget",BindingFlags.Instance|BindingFlags.NonPublic).GetValue(hero),"physical class cannot cast through any attack entry or start approach");
+                }
                 foreach(var cls in new[]{RealmClass.Archer,RealmClass.Mage}){
                     var progress=new DemoProgress();Check(progress.Choose(new RealmCharacter(Kingdom.Earth,cls,new[]{0,0,0,RealmRules.Bonus(Kingdom.Earth,cls)})),"ranged hero fixture");Set(game,"Progress",progress);
                     typeof(FirstPersonHero).GetField("attackCooldown",BindingFlags.Instance|BindingFlags.NonPublic).SetValue(hero,0f);

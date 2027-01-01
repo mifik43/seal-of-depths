@@ -102,8 +102,9 @@ def verify(root):
  mapping=[('earth_market','Male'),('marfa','Female'),('gurt','Smith'),('ivor','Ivor'),('yaromir','Yaromir'),('ruta','Ruta'),('marta','Marta')]
  chk(expr is not None,'market selector exists')
  chk(re.sub(r'\s+','',expr.group(1))==''.join(f'id=="{identifier}"?Variant.{value}:' for identifier,value in mapping)+'Variant.Legacy' and 'RealmAuthoredHuman.MarketPilot(npc.Id)' in market,'exact seven named market NPC mappings and Legacy fallback')
- loader=[('Male','male'),('Female','female'),('Smith','smith'),('Guard','guard'),('Fisherwoman','fisherwoman'),('Ivor','ivor'),('Yaromir','yaromir'),('Ruta','ruta'),('Marta','marta')]
- chk('var gender='+''.join(f'variant==Variant.{variant}?"{stem}":' for variant,stem in loader)+'null;' in runtime and 'ResourceRoot+gender+"_lod"+i' in runtime and 'ResourceRoot+gender+"_blink"' in runtime,'exact runtime resource selection for every authored resident')
+ loader=[('Male','male'),('Female','female'),('Smith','smith'),('Guard','guard'),('Fisherwoman','fisherwoman'),('Ivor','ivor'),('Yaromir','yaromir'),('Ruta','ruta'),('Marta','marta'),('PortWorker','port'),('Stablekeeper','stable'),('Pharmacist','aglaya'),('Bathkeeper','evdokia')]
+ chk('var gender='+''.join(f'variant==Variant.{variant}?"{stem}":' for variant,stem in loader)+'null;' in runtime and 'RealmEarthNpcRoster.Stem(variant)' in runtime and 'ResourceRoot+gender+"_lod"+i' in runtime and 'ResourceRoot+gender+"_blink"' in runtime,'exact legacy and additive Earth runtime resource selection')
+ if (p/'sky-roster-manifest.json').is_file():chk('RealmSkyNpcRoster.Stem(variant)' in runtime and 'RealmSkyNpcRoster.MarketVariant(npc.Id)' in market,'exact additive sky registry selection')
  fish=(root/'Assets/Scripts/Runtime/RealmEarthFishmonger.cs').read_text();world=(root/'Assets/Scripts/Runtime/DemoBootstrap.cs').read_text()
  chk('Id="earth_fishmonger_aksinya"' in fish and 'RealmVisualAvatar.Style.Artisan,RealmAuthoredHuman.Variant.Fisherwoman' in fish and 'RealmEarthFishmonger.Build(' in world,'exact named fisherwoman integration')
  chk('ReadBlink(loaded[0].Mesh' in runtime and 'RealmMotion.Blink' in avatar and 'LODGroup' in runtime,'actual runtime facial timing and LOD path')
@@ -112,3 +113,8 @@ def verify(root):
 
 if __name__=='__main__':
  root=Path(__file__).resolve().parents[1];print(f'AUTHORED HUMAN DATA CHECKS: {verify(root)} passed (native Unity not executed).')
+ from validate_earth_roster import verify as verify_earth
+ verify_earth(root)
+ if (root/'Assets/Resources/AuthoredHumans/sky-roster-manifest.json').is_file():
+  from validate_sky_roster import verify as verify_sky
+  verify_sky(root)

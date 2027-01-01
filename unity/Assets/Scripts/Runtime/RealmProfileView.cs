@@ -7,9 +7,8 @@ namespace SealUnity
     /// The view never mutates progression or unlocks rewards.
     public sealed class RealmProfileView : IDisposable
     {
-        static readonly Color Night=new Color(.025f,.055f,.095f),Blue=new Color(.075f,.15f,.25f),Ink=new Color(.045f,.095f,.16f),
-            Border=new Color(.34f,.39f,.43f),Gold=new Color(.83f,.65f,.34f),Bright=new Color(1,.87f,.59f),
-            Ivory=new Color(.91f,.94f,.99f),Muted=new Color(.61f,.72f,.83f),Teal=new Color(.18f,.61f,.60f);
+        static readonly Color Ink=new Color(.026f,.075f,.096f),Gold=new Color(.83f,.65f,.34f),
+            Bright=RealmImperialUiArt.Bright,Ivory=RealmImperialUiArt.Ivory,Muted=RealmImperialUiArt.Muted,Teal=new Color(.18f,.61f,.60f);
         GUIStyle left,center,right,heading;
         RealmInventoryPreview preview;
         DemoPalette palette;
@@ -62,19 +61,11 @@ namespace SealUnity
         static GUIStyle Style(TextAnchor align,FontStyle weight)=>new GUIStyle(GUI.skin.label){alignment=align,fontStyle=weight,
             wordWrap=false,richText=false,clipping=TextClipping.Clip,padding=new RectOffset(0,0,0,0)};
         void Init(){left=Style(TextAnchor.MiddleLeft,FontStyle.Normal);right=Style(TextAnchor.MiddleRight,FontStyle.Bold);
-            center=Style(TextAnchor.MiddleCenter,FontStyle.Bold);heading=Style(TextAnchor.MiddleLeft,FontStyle.Bold);}
+            center=Style(TextAnchor.MiddleCenter,FontStyle.Bold);heading=Style(TextAnchor.MiddleLeft,FontStyle.Bold);
+            RealmImperialUiArt.Serif(center);RealmImperialUiArt.Serif(heading);RealmImperialUiArt.Serif(right);}
         static Rect R(ProfileRect r)=>new Rect(r.X,r.Y,r.W,r.H);
         static Rect Inset(Rect r,float n)=>new Rect(r.x+n,r.y+n,r.width-2*n,r.height-2*n);
         static void Paint(Rect r,Color color){if(r.width<=0||r.height<=0)return;var old=GUI.color;GUI.color=color;GUI.DrawTexture(r,Texture2D.whiteTexture);GUI.color=old;}
-        static void Frame(Rect r,Color edge,Color fill,float width=1.5f){Paint(r,edge);Paint(Inset(r,width),fill);}
-        static void Ornament(Rect r,Color color)
-        {
-            float n=Mathf.Min(13,Mathf.Min(r.width,r.height)*.13f);
-            Paint(new Rect(r.x+3,r.y+3,n,2),color);Paint(new Rect(r.x+3,r.y+3,2,n),color);
-            Paint(new Rect(r.xMax-n-3,r.y+3,n,2),color);Paint(new Rect(r.xMax-5,r.y+3,2,n),color);
-            Paint(new Rect(r.x+3,r.yMax-5,n,2),color);Paint(new Rect(r.x+3,r.yMax-n-3,2,n),color);
-            Paint(new Rect(r.xMax-n-3,r.yMax-5,n,2),color);Paint(new Rect(r.xMax-5,r.yMax-n-3,2,n),color);
-        }
         static void Label(Rect r,string value,GUIStyle style,int font,Color color)
         {
             if(r.width<=0||r.height<=0)return;
@@ -90,26 +81,27 @@ namespace SealUnity
         }
         void Control(ProfileRect box,string title,bool selected,bool touch,int font,HudAction action,Action<HudAction> dispatch)
         {
-            var r=R(box);Frame(r,selected?Bright:Gold,selected?new Color(.19f,.32f,.45f):Ink,selected?2:1.2f);
-            if(selected)Paint(new Rect(r.x+3,r.y+3,r.width-6,2),Bright);
-            Label(Inset(r,3),title,center,font,selected?Bright:Ivory);
+            var r=R(box);RealmImperialUiArt.Plate(r,selected);
+            Label(Inset(r,6),title,center,font,selected?Bright:Ivory);
             if(!touch&&GUI.Button(r,GUIContent.none,GUIStyle.none))dispatch(action);
         }
         void Metric(ProfileRect box,string title,string value,RealmProfileLayout layout)
         {
-            var r=R(box);Frame(r,Border,Blue,1);float number=Mathf.Min(r.width*.35f,Mathf.Max(layout.BodyFont*3.1f,layout.Touch*.5f));
+            var r=R(box);RealmImperialUiArt.Plate(r);float number=Mathf.Min(r.width*.35f,Mathf.Max(layout.BodyFont*3.1f,layout.Touch*.5f));
             Label(new Rect(r.x+4,r.y+1,r.width-number-9,r.height-2),title,left,layout.SmallFont,Muted);
             Label(new Rect(r.xMax-number-4,r.y+1,number,r.height-2),value,right,layout.BodyFont,Bright);
         }
         void Gauge(ProfileRect box,string name,int current,int max,Color tint,RealmProfileLayout l)
         {
-            var r=R(box);Frame(r,Border,Ink,1);Paint(new Rect(r.x+2,r.y+2,(r.width-4)*Mathf.Clamp01(current/(float)Math.Max(1,max)),r.height-4),tint);
-            Paint(new Rect(r.x+2,r.y+2,(r.width-4)*Mathf.Clamp01(current/(float)Math.Max(1,max)),1.5f),new Color(1,1,1,.28f));
+            var r=R(box);RealmImperialUiArt.Plate(r);float edge=Mathf.Min(4,r.height*.20f);var track=Inset(r,edge);Paint(track,Ink);
+            float filled=track.width*Mathf.Clamp01(current/(float)Math.Max(1,max));
+            Paint(new Rect(track.x,track.y,filled,track.height),tint);
+            Paint(new Rect(track.x,track.y,filled,Mathf.Min(1.5f,track.height)),new Color(1,1,1,.28f));
             Label(Inset(r,2),name+"  "+current+" / "+max,center,l.SmallFont,Ivory);
         }
         void Milestone(ProfileRect box,HeroMilestone milestone,RealmProfileLayout l)
         {
-            var r=R(box);Frame(r,milestone.Complete?Gold:Border,milestone.Complete?new Color(.095f,.23f,.27f):Blue,milestone.Complete?1.7f:1);
+            var r=R(box);RealmImperialUiArt.Plate(r,milestone.Complete);
             float pad=Mathf.Max(4,l.Gap*.45f),track=Mathf.Max(4,Mathf.Min(9,r.height*.09f));
             var label=new Rect(r.x+pad,r.y+2,r.width*.65f-pad,r.height*.45f);
             var count=new Rect(label.xMax,r.y+2,r.xMax-label.xMax-pad,r.height*.45f);
@@ -125,7 +117,7 @@ namespace SealUnity
             if(snapshotSource!=game.Progress||snapshot==null)ReadSnapshot(game);
             var p=snapshot;if(p==null)return;
             if(heading==null)Init();
-            var l=layout;Paint(R(l.Screen),Night);Frame(R(l.Screen.Inset(3)),Border,Night,1);Ornament(R(l.Screen.Inset(3)),Gold);
+            var l=layout;RealmImperialUiArt.Backdrop(R(l.Screen));
             Label(R(l.HeaderTitle),p.Name,heading,l.TitleFont,Bright);
             Label(R(l.HeaderSubtitle),p.ClassName+" · "+p.KingdomName,left,l.SmallFont,Muted);
             Control(l.Close,"Закрыть",false,touch,l.ButtonFont,HudAction.Menu,dispatch);
@@ -134,7 +126,7 @@ namespace SealUnity
             Control(l.Tab(2),"Путь героя",Page==HeroProfilePage.Journey,touch,l.ButtonFont,HudAction.ProfileJourney,dispatch);
             if(Page==HeroProfilePage.Journey){for(int i=0;i<p.Journey.Length;i++)Milestone(l.Milestone(i),p.Journey[i],l);}
             else if(Page==HeroProfilePage.Overview){
-                Frame(R(l.Portrait),Gold,Ink,1.8f);Ornament(R(l.Portrait),Gold);
+                RealmImperialUiArt.Panel(R(l.Portrait));
                 Label(R(l.PortraitTitle),"Ур. "+p.Level+"  ·  "+p.Gold+" монет",center,l.BodyFont,Bright);
                 if(preview!=null&&preview.Texture)GUI.DrawTexture(R(l.PortraitArt),preview.Texture,ScaleMode.ScaleToFit,false);
                 else Label(R(l.PortraitArt),"Облик недоступен",center,l.SmallFont,Muted);
@@ -143,7 +135,7 @@ namespace SealUnity
                 Label(R(l.GearLine(0)),"Оружие: "+p.Weapon,left,l.SmallFont,Ivory);
                 Label(R(l.GearLine(1)),"Доспех: "+p.Armor,left,l.SmallFont,Ivory);
                 Label(R(l.GearLine(2)),"Крылья: "+p.Wings,left,l.SmallFont,Ivory);
-                Frame(R(l.Stats),Gold,Ink,1.8f);Ornament(R(l.Stats),Gold);
+                RealmImperialUiArt.Panel(R(l.Stats));
                 Gauge(l.Bar(0),"Здоровье",p.Hp,p.MaxHp,new Color(.53f,.16f,.24f),l);
                 Gauge(l.Bar(1),"Мана",p.Mana,p.MaxMana,new Color(.12f,.40f,.66f),l);
                 Gauge(l.Bar(2),"Опыт",p.Xp,p.XpGoal,new Color(.47f,.36f,.15f),l);

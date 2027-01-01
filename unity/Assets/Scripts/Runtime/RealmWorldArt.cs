@@ -196,16 +196,18 @@ namespace SealUnity
                         new Vector2(.27f,.73f),new Vector2(.46f,.95f));
                     Geometry.Ball("Glowing sky beacon",r,pos+V(0,1.18f,0),V(.47f,.62f,.47f),p.glow);
                 }
-                WingedCitizen(r,V(side*6.2f,0,-4),p,side==1);
-                WingedCitizen(r,V(side*7.1f,0,12.7f),p,false);
+                WingedCitizen(r,V(side*6.2f,0,-4),p,side==1,side==1?7:5);
+                WingedCitizen(r,V(side*7.1f,0,12.7f),p,false,side==1?8:6);
             }
         }
 
-        static void WingedCitizen(Transform r,Vector3 at,DemoPalette p,bool noble)
+        static void WingedCitizen(Transform r,Vector3 at,DemoPalette p,bool noble,int residentSlot)
         {
-            var rig=Geometry.Group("Winged inhabitant of the celestial capital",r,at).transform;
+            var human=RealmSkyNpcRoster.TownVariant(-1,residentSlot);
+            var name=RealmSkyNpcRoster.Find(human,out var entry)?entry.Name:"Winged inhabitant of the celestial capital";
+            var rig=Geometry.Group(name,r,at).transform;
             rig.localRotation=Quaternion.Euler(0,at.x>0?-90:90,0);
-            var avatar=RealmVisualAvatar.Build(rig,p,noble,noble?RealmVisualAvatar.Style.Veteran:RealmVisualAvatar.Style.Scholar);
+            var avatar=RealmVisualAvatar.Build(rig,p,noble,noble?RealmVisualAvatar.Style.Veteran:RealmVisualAvatar.Style.Scholar,human);
             var idle=rig.gameObject.AddComponent<GuideIdle>();idle.avatar=avatar;
             RealmWings.Create(rig,p,noble);
             var c=rig.gameObject.AddComponent<CapsuleCollider>();c.center=V(0,.91f,0);c.radius=.32f;c.height=1.82f;

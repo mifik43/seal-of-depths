@@ -40,7 +40,7 @@ namespace SealUnity
             var text=Resources.Load<TextAsset>("Models/ru_building_materials");
             Require(text,"native material manifest");
             var read=JsonUtility.FromJson<Manifest>(text.text);
-            Require(read!=null&&read.materials!=null&&read.levels!=null&&((read.materials.Length==40&&read.levels.Length==9)||(read.materials.Length==53&&read.levels.Length==12)||(read.materials.Length==66&&read.levels.Length==15)||(read.materials.Length==102&&read.levels.Length==30)||(read.materials.Length==113&&read.levels.Length==48)||(read.materials.Length==128&&read.levels.Length==51)||(read.materials.Length==142&&read.levels.Length==54)||(read.materials.Length==155&&read.levels.Length==57)||(read.materials.Length==170&&read.levels.Length==60)||(read.materials.Length==184&&read.levels.Length==63)||(read.materials.Length==196&&read.levels.Length==66)),"complete original or extended native tier manifest");
+            Require(read!=null&&read.materials!=null&&read.levels!=null&&((read.materials.Length==40&&read.levels.Length==9)||(read.materials.Length==53&&read.levels.Length==12)||(read.materials.Length==66&&read.levels.Length==15)||(read.materials.Length==102&&read.levels.Length==30)||(read.materials.Length==113&&read.levels.Length==48)||(read.materials.Length==128&&read.levels.Length==51)||(read.materials.Length==142&&read.levels.Length==54)||(read.materials.Length==155&&read.levels.Length==57)||(read.materials.Length==170&&read.levels.Length==60)||(read.materials.Length==184&&read.levels.Length==63)||(read.materials.Length==196&&read.levels.Length==66)||(read.materials.Length==208&&read.levels.Length==69)||(read.materials.Length==231&&read.levels.Length==75)||(read.materials.Length==243&&read.levels.Length==81)||(read.materials.Length==281&&read.levels.Length==90)||(read.materials.Length==320&&read.levels.Length==99)||(read.materials.Length==359&&read.levels.Length==108)||(read.materials.Length==410&&read.levels.Length==120)||(read.materials.Length==449&&read.levels.Length==129)||(read.materials.Length==499&&read.levels.Length==141)||(read.materials.Length==552&&read.levels.Length==153)||(read.materials.Length==593&&read.levels.Length==162)||(read.materials.Length==627&&read.levels.Length==171)||(read.materials.Length==664&&read.levels.Length==180)||(read.materials.Length==692&&read.levels.Length==186)||(read.materials.Length==743&&read.levels.Length==198)||(read.materials.Length==842&&read.levels.Length==219)),"complete original or extended native tier manifest");
             manifest=read;
         }
         static Material MaterialOf(string key,DemoPalette palette)
@@ -181,7 +181,8 @@ namespace SealUnity
                 model.transform.localPosition+=centerShift;
                 f=ReadFrame(holder.transform,model);if(tier==0)first=f;
                 var renderers=model.GetComponentsInChildren<MeshRenderer>(true);var expected=FindLevel(kind+"_"+tier);
-                Require(renderers.Length==expected.materialGroups&&renderers.Length<=15,"native material groups "+kind);
+                int groupBudget=kind=="postmill"?17:kind=="saltshed"||kind=="villagebakery"?16:15;
+                Require(renderers.Length==expected.materialGroups&&renderers.Length<=groupBudget,"native material groups "+kind);
                 long tris=0;
                 foreach(var r in renderers){
                     var mf=r.GetComponent<MeshFilter>();Require(mf&&mf.sharedMesh,"native renderer mesh");

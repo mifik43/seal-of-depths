@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace SealUnity
 {
-    public enum HudAction { None, Blocked, Use, Attack, Magic, Dodge, Guard, Potion, Menu, Train, Buy, Quality, Camera, Travel, Map, Inventory, Ascend, Descend, MainMenu, LearnTalent, AtlasMode, RunToggle, CycleTarget, Chat, ChatOlder, ChatNewer, ChatHide, ChatShow, ChatDialogue, ChatEvents, ChatQuest, DialogueNext, DialogueBack, DialogueClose, GatherFirst, GatherSecond, AtlasZoomIn, AtlasZoomOut, AtlasCenter, ProfileOverview, ProfileTalents, ProfileJourney, ProfileRotateLeft, ProfileRotateRight, Talent0=100 }
+    public enum HudAction { None, Blocked, Use, Attack, Magic, Dodge, Guard, Potion, Menu, Train, Buy, Quality, Camera, Travel, Map, Inventory, Ascend, Descend, MainMenu, LearnTalent, AtlasMode, RunToggle, CycleTarget, Chat, ChatOlder, ChatNewer, ChatHide, ChatShow, ChatDialogue, ChatEvents, ChatQuest, DialogueNext, DialogueBack, DialogueClose, GatherFirst, GatherSecond, AtlasZoomIn, AtlasZoomOut, AtlasCenter, ProfileOverview, ProfileTalents, ProfileJourney, ProfileRotateLeft, ProfileRotateRight, OnlineChat, Talent0=100 }
     public sealed class DemoHud : MonoBehaviour
     {
         public DemoBootstrap Game;
@@ -12,6 +12,7 @@ namespace SealUnity
         readonly RealmGatherTapMap<DemoInteractable> gatherMap=new RealmGatherTapMap<DemoInteractable>();
         GUIStyle playSmall,playMicro,playContext,playPreview;
         string previewMessage;float previewUntil,dialogueUntil;
+        string batteryText="АКБ —";float nextBatterySample;
         Rect previousSafe;bool safeObserved;
         readonly RealmDialogueJournal journal=new RealmDialogueJournal();
         readonly RealmDialogueHud dialogue=new RealmDialogueHud();
@@ -23,6 +24,7 @@ namespace SealUnity
         const string ChatHiddenKey="seal_control_chat_hidden";
         void Awake(){chatHidden=PlayerPrefs.GetInt(ChatHiddenKey,0)!=0;}
         void Update(){
+            if(Time.unscaledTime>=nextBatterySample){batteryText=RealmMobileHudLayout.BatteryCaption(SystemInfo.batteryLevel);nextBatterySample=Time.unscaledTime+5f;}
             if(!Game||Game.Progress==null)return;
             if(dialogue.Open&&!dialogue.Validate(Game)){InvalidateGatherChoices();dialogue.Close();if(Game.Hero)Game.Hero.ClearInput();}
             var safe=Safe;if(safeObserved&&!previousSafe.Equals(safe)&&TouchPlay){InvalidateGatherChoices();Game.Hero.ClearInput();worldAtlas.ResetContacts();heroProfile.Invalidate();}previousSafe=safe;safeObserved=true;
@@ -126,7 +128,7 @@ namespace SealUnity
             }
         }
         Rect Stats=>TouchPlay?Play.Stats:StatsRect(W,H);
-        public static Rect StatsRect(float width,float height)=>new Rect(width*.5f-92,height>width?height-232:height-53,184,47);
+        public static Rect StatsRect(float width,float height)=>new Rect(width*.5f-92,height>width?height-232:height-102,184,56);
         Rect MiniMap=>TouchPlay?Play.Map:new Rect(8,8,90,90);
         public static Rect NavigationRect(float w,float h,int index){
             float d=h>w?70:48,gap=h>w?5:3;
@@ -343,7 +345,8 @@ namespace SealUnity
             }
             GUI.color=old;if(!touch&&GUI.Button(r,GUIContent.none,GUIStyle.none))Dispatch(action);
         }
-        public static bool ShowAction(int index,bool fighting)=>index!=0&&(fighting||index!=3&&index!=4);
+        bool MagicAllowed=>Game?.Progress?.Character!=null&&RealmRules.CanCastMagic(Game.Progress.Character.Class);
+        public static bool ShowAction(int index,bool fighting,bool magicAllowed)=>index!=0&&(index!=2||magicAllowed)&&(fighting||index!=3&&index!=4);
         bool Fighting(){
             if(combatFrame!=Time.frameCount){combatFrame=Time.frameCount;combatActive=Game.HasActiveCombat;}
             return combatActive;
@@ -515,13 +518,23 @@ namespace SealUnity
         void DrawMiniMap(){
             if(Game.IsEarthWildland){DrawWildernessMap();return;}
             CacheMap();var r=MiniMap;GUI.DrawTexture(r,mapDisk);
-            float offset=Game.ZoneOffset;
-            float span=Game.Area==DemoArea.EarthCapital?Mathf.Max(RealmEarthCapitalLayout.OuterHalfX*2,RealmEarthCapitalLayout.OuterNorth-RealmEarthCapitalLayout.OuterSouth)*1.15f:Game.IsMinorTown?42:Game.IsCapital?66:Game.IsRegion?48:Game.IsRealmDungeon?RealmDungeonLayout.Depth:Game.Area==DemoArea.Town?70:Game.Area==DemoArea.Forest?44:Game.Area==DemoArea.Vault?36:24;
+            bool expandedTown=RealmEarthMinorTownLayout.Applies(Game.Area);
+            float offset=Game.ZoneOffset+(expandedTown?RealmEarthMinorTownLayout.MapCenter:0);
+            float span=expandedTown?RealmEarthMinorTownLayout.MapSpan:Game.Area==DemoArea.EarthCapital?Mathf.Max(RealmEarthCapitalLayout.OuterHalfX*2,RealmEarthCapitalLayout.OuterNorth-RealmEarthCapitalLayout.OuterSouth)*1.15f:Game.IsMinorTown?42:Game.IsCapital?66:Game.IsRegion?48:Game.IsRealmDungeon?RealmDungeonLayout.Depth:Game.Area==DemoArea.Town?70:Game.Area==DemoArea.Forest?44:Game.Area==DemoArea.Vault?36:24;
             float inner=r.width*.79f;
             Vector2 Point(Vector3 at)=>new Vector2(r.center.x+(at.x-offset)/span*inner,r.center.y-at.z/span*inner);
             if(!mapBase){
                 const int n=128;mapBase=new Texture2D(n,n,TextureFormat.RGBA32,false){name="Circular map geometry",filterMode=FilterMode.Bilinear,wrapMode=TextureWrapMode.Clamp};
                 var data=new Color32[n*n];
+                if(expandedTown){
+                    for(int y=0;y<n;y++)for(int x=0;x<n;x++){
+                        float dx=(x+.5f)/n-.5f,dy=(y+.5f)/n-.5f;
+                        if(dx*dx+dy*dy>=.425f*.425f)continue;
+                        float wx=RealmEarthMinorTownLayout.MapCenter+dx*span/.79f,wz=-dy*span/.79f;
+                        if(wx<RealmEarthMinorTownLayout.West||wx>RealmEarthMinorTownLayout.East||Mathf.Abs(wz)>RealmEarthMinorTownLayout.North)continue;
+                        data[y*n+x]=RealmAtlasRaster.LocalPixel(Game.Area,Game.LocalRealm,wx,wz);
+                    }
+                }
                 if(Game.Area==DemoArea.EarthCapital){
                     for(int y=0;y<n;y++)for(int x=0;x<n;x++){
                         float dx=(x+.5f)/n-.5f,dy=(y+.5f)/n-.5f;
@@ -600,17 +613,18 @@ namespace SealUnity
                 if(gatherMap.Count>0&&!gatherMap.Matches(Safe))return HudAction.Blocked;
                 for(int i=0;i<gatherMap.Count;i++)if(Play.Gather(i).Contains(p))
                     return gatherMap.Item(i)?(i==0?HudAction.GatherFirst:HudAction.GatherSecond):HudAction.Blocked;
-                return Play.Hit(p,chatHidden,ChatPreviewVisible,gatherMap.Count==0&&Game.Hero.Target!=null,Game.Hero.CanAdjustHeight,Game.InCombatZone,Fighting());
+                return Play.Hit(p,chatHidden,ChatPreviewVisible,gatherMap.Count==0&&Game.Hero.Target!=null,Game.Hero.CanAdjustHeight,Game.InCombatZone,Fighting(),MagicAllowed);
             }
             if(CircleContains(MenuButton,p))return HudAction.MainMenu;
             if(CircleContains(HeroButton,p))return HudAction.Menu;
             if(CircleContains(CameraButton,p))return HudAction.Camera;
             if(CircleContains(BagButton,p))return HudAction.Inventory;
             if(CircleContains(MiniMap,p))return HudAction.Map;
-            if(chatHidden){if(CircleContains(ChatShow,p))return HudAction.ChatShow;}
+            if(chatHidden){if(CircleContains(ChatShow,p))return HudAction.OnlineChat;}
             else{
                 if(CircleContains(ChatHide,p))return HudAction.ChatHide;
-                if(CircleContains(ChatExpand,p)||ChatBox.Contains(p))return HudAction.Chat;
+                if(CircleContains(ChatExpand,p))return HudAction.OnlineChat;
+                if(ChatBox.Contains(p))return HudAction.Chat;
             }
             if(Game.Hero.Target&&ContextButton.Contains(p))return HudAction.Use;
             if(Quest.Contains(p))return HudAction.ChatQuest;
@@ -618,7 +632,7 @@ namespace SealUnity
             if(Game.Hero.TouchMode){
                 if(CircleContains(RunButton,p))return HudAction.RunToggle;
                 if(Game.InCombatZone&&CircleContains(CycleButton,p))return HudAction.CycleTarget;
-                for(int i=0;i<6;i++)if(ShowAction(i,Fighting())&&CircleContains(Action(i),p))return new[]{HudAction.Use,HudAction.Attack,HudAction.Magic,HudAction.Guard,HudAction.Dodge,HudAction.Potion}[i];
+                for(int i=0;i<6;i++)if(ShowAction(i,Fighting(),MagicAllowed)&&CircleContains(Action(i),p))return new[]{HudAction.Use,HudAction.Attack,HudAction.Magic,HudAction.Guard,HudAction.Dodge,HudAction.Potion}[i];
             }
             if(Stats.Contains(p))return HudAction.Blocked;
             return HudAction.None;
@@ -643,6 +657,7 @@ namespace SealUnity
             if((int)a>=(int)HudAction.Talent0&&(int)a<(int)HudAction.Talent0+DemoProgress.TalentCount){if(menu&&heroProfile.Page==HeroProfilePage.Talents)selectedTalent=(int)a-(int)HudAction.Talent0;return;}
             if(a==HudAction.LearnTalent){if(menu&&heroProfile.Page==HeroProfilePage.Talents&&Game.Progress.CanLearnTalent(selectedTalent))Game.LearnTalent(selectedTalent);return;}
             if(menu&&a!=HudAction.Menu)return;
+            if(a==HudAction.OnlineChat){InvalidateGatherChoices();chatExpanded=false;RealmCoopMode.OpenChat(Game.MainMenu);return;}
             if(a==HudAction.Chat){if(chatExpanded)chatExpanded=false;else OpenChat(journal.Dialogue.Count>0?0:1);return;}
             if(a==HudAction.ChatHide){SetChatHidden(true);return;}
             if(a==HudAction.ChatShow){SetChatHidden(false);return;}
@@ -675,7 +690,7 @@ namespace SealUnity
             switch(a){
                 case HudAction.Use: Game.Hero.UseTarget();break;
                 case HudAction.Attack:Game.Hero.Attack(false);break;
-                case HudAction.Magic:Game.Hero.Attack(true);break;
+                case HudAction.Magic:if(MagicAllowed)Game.Hero.Attack(true);break;
                 case HudAction.Guard:if(!Game.Hero.TouchMode||Fighting())Game.Hero.Guard();break;
                 case HudAction.Dodge:if(!Game.Hero.TouchMode||Fighting())Game.Hero.Dodge();break;
                 case HudAction.Potion:Game.Drink();break;
@@ -716,8 +731,8 @@ namespace SealUnity
             Fill(r,new Color(.03f,.055f,.08f,touch ? .26f : .57f));
             CompactBar(touch?Play.Hp:new Rect(r.x+3,r.y+2,r.width-6,14),p.Hp,p.MaxHp,new Color(.80f,.17f,.26f,.96f),"HP "+p.Hp+"/"+p.MaxHp);
             CompactBar(touch?Play.Mp:new Rect(r.x+3,r.y+17,r.width-6,14),p.Mana,p.MaxMana,new Color(.12f,.59f,.88f,.94f),"MP "+p.Mana+"/"+p.MaxMana);
-            if(!touch)CompactBar(new Rect(r.x+3,r.y+32,r.width-6,6),Game.Hero.Stamina,100,new Color(.26f,.82f,.47f,.94f),"");
-            CompactBar(touch?Play.Xp:new Rect(r.x+3,r.y+39,r.width-6,5),p.Xp,p.XpGoal,new Color(.98f,.66f,.22f,.96f),"");
+            CompactBar(touch?Play.Stamina:new Rect(r.x+3,r.y+32,r.width-6,14),Game.Hero.Stamina,100,new Color(.26f,.82f,.47f,.94f),(touch&&Play.Stamina.width*Scale<80?"В ":"Вын. ")+Mathf.RoundToInt(Game.Hero.Stamina)+"%");
+            CompactBar(touch?Play.Xp:new Rect(r.x+3,r.y+47,r.width-6,5),p.Xp,p.XpGoal,new Color(.98f,.66f,.22f,.96f),"");
             r=Quest;
             string area=Game.AreaName+(Game.Atmosphere?" · "+Game.Atmosphere.ClockText+(Game.Atmosphere.IsNight?" · ночь":""):"");
             if(touch){
@@ -728,12 +743,14 @@ namespace SealUnity
                 GUI.Label(task,FitLabel(Game.QuestText,playSmall,task),playSmall);
                 float e=Play.SmallFont;GUI.DrawTexture(new Rect(r.xMax-e,task.y+(task.height-e)*.5f,e,e),icons[14]);
                 GUI.Label(Play.Level,FitLabel("Ур. "+p.Level+" · "+p.Gold+" м.",playSmall,Play.Level),playSmall);
+                GUI.Label(Play.Battery,FitLabel(batteryText,playSmall,Play.Battery),playSmall);
             }else{
                 GUI.Label(new Rect(r.x,r.y,r.width,20),area,small);
                 GUI.Label(new Rect(r.x,r.y+20,r.width-20,22),Game.QuestText,small);
                 GUI.DrawTexture(new Rect(r.xMax-18,r.y+20,18,18),icons[14]);
                 if(GUI.Button(r,GUIContent.none,GUIStyle.none))Dispatch(HudAction.ChatQuest);
                 GUI.Label(new Rect(8,99,112,22),"Ур. "+p.Level+"  · "+p.Gold+" м.",small);
+                GUI.Label(new Rect(124,99,100,22),batteryText,small);
                 GUI.Label(new Rect(104,51,Mathf.Max(70,Quest.width),20),Game.InCombatZone?"ОПАСНАЯ ЗОНА · PvE":"МИРНАЯ ЗОНА",small);
             }
             RoundNav(MenuButton,9,new Color(.36f,.56f,.76f),HudAction.MainMenu,touch);
@@ -773,13 +790,13 @@ namespace SealUnity
                 }
                 Color[] colors={new Color(.17f,.72f,.53f),new Color(.96f,.32f,.16f),new Color(.59f,.27f,.95f),new Color(.16f,.60f,.93f),new Color(.27f,.81f,.49f),new Color(.88f,.24f,.48f)};
                 for(int i=0;i<6;i++){
-                    if(!ShowAction(i,Fighting()))continue;
+                    if(!ShowAction(i,Fighting(),MagicAllowed))continue;
                     float ready=(i==1||i==2)?1-Mathf.Clamp01(Game.Hero.CooldownFraction):1;
                     if(i==1&&Game.Hero.Stamina<(p.Character.Class==RealmClass.Duelist?7:10)||i==2&&p.Mana<12||i==3&&Game.Hero.Stamina<8||i==4&&(Game.Hero.Dodging||Game.Hero.Stamina<Mathf.Max(2,RealmCombatRules.DodgeCost(p.Character.Agility)-p.TalentDodgeDiscount))||i==5&&p.Potions==0)ready=0;
                     string label=i==1?p.Character.Class==RealmClass.Archer?"Выстрел":"Удар":i==2?p.Character.Class==RealmClass.Healer?"Лечение":"Магия":i==3?"Щит":i==4?"Уворот":"Зелье "+p.Potions;
                     DrawOrb(i,colors[i],label,ready);
                 }
-            }else GUI.Label(new Rect(12,h-40,w-24,31),"WASD · Shift бег · ЛКМ удар · E действие · Q магия · PageUp/PageDown высота · Esc меню",body);
+            }else GUI.Label(new Rect(12,h-40,w-24,31),"WASD · Shift бег · ЛКМ удар · E действие"+(MagicAllowed?" · Q магия":"")+" · PageUp/PageDown высота · Esc меню",body);
             if(Game.Hero.Guarding)GUI.Label(new Rect(w*.5f-90,h*.5f-28,180,25),"ЗАЩИТА",hint);
             if(chatExpanded)DrawChatHistory(touch);
             GUI.matrix=old;
@@ -789,6 +806,14 @@ namespace SealUnity
                 RoundNav(r,12,new Color(.25f,.72f,.81f),action,touch);return;
             }
             if(!touch&&GUI.Button(r,GUIContent.none,GUIStyle.none))Dispatch(action);
+        }
+        void DrawOnlineChatNav(Rect r,bool touch){
+            int unread=RealmCoopMode.ChatUnread(Game.MainMenu);string badge=unread>0?unread.ToString():null;
+            if(!RealmImperialUiArt.Dialogue(r,dialogueMedalStyle,Scale,false,"Чат")){
+                RoundNav(r,12,new Color(.25f,.72f,.81f),HudAction.OnlineChat,touch,badge);return;
+            }
+            if(unread>0){float d=Mathf.Max(10,r.width*.28f);var b=new Rect(r.xMax-d,r.y,d,d);Fill(b,new Color(.62f,.22f,.13f,.98f));GUI.Label(b,badge,micro);}
+            if(!touch&&GUI.Button(r,GUIContent.none,GUIStyle.none))Dispatch(HudAction.OnlineChat);
         }
         void ChatArtBtn(Rect r,string label,HudAction action,bool selected,bool touch){
             RealmImperialUiArt.Plate(r,selected);chatArtButton.fontSize=Mathf.Max(10,(int)Mathf.Min(17,r.height*.38f));
@@ -800,16 +825,16 @@ namespace SealUnity
         }
         void DrawChat(bool touch){
             if(touch){
-                DrawDialogueNav(ChatExpand,chatHidden?HudAction.ChatShow:HudAction.Chat,touch);
+                DrawOnlineChatNav(ChatExpand,touch);
                 if(ChatPreviewVisible){var box=ChatBox;Fill(box,new Color(.025f,.055f,.09f,.48f));var pad=new Rect(box.x+3,box.y+2,box.width-6,box.height-4);GUI.Label(pad,FitLabel(previewMessage,playPreview,pad),playPreview);}
                 return;
             }
-            if(chatHidden){DrawDialogueNav(ChatShow,HudAction.ChatShow,touch);return;}
+            if(chatHidden){DrawOnlineChatNav(ChatShow,touch);return;}
             var r=ChatBox;Fill(r,new Color(.025f,.055f,.09f,.75f));
             Fill(new Rect(r.x,r.y,2,r.height),new Color(.36f,.78f,.84f));
             // No separate title consuming a line: the latest text occupies the full box.
             GUI.Label(new Rect(r.x+6,r.y+3,r.width-12,r.height-6),journal.Latest??"Диалоги и события",chatPreview);
-            DrawDialogueNav(ChatExpand,HudAction.Chat,touch);
+            DrawOnlineChatNav(ChatExpand,touch);
             RoundNav(ChatHide,15,new Color(.53f,.45f,.68f),HudAction.ChatHide,touch);
             if(!touch&&GUI.Button(r,GUIContent.none,GUIStyle.none))Dispatch(HudAction.Chat);
         }

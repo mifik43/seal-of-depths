@@ -165,6 +165,36 @@ namespace SealUnity.Editor
                 var booth=fishCapital.transform.Find(RealmEarthFishmonger.StallRoot);
                 var display=booth.GetComponentsInChildren<Transform>(true).Where(t=>t.name=="Market fish display (decoration)").ToArray();
                 Check(display.Length==6&&display.All(t=>t.GetComponentsInChildren<Collider>(true).Length==0&&t.GetComponentsInChildren<MeshFilter>(true).Count(m=>m.sharedMesh&&m.sharedMesh.vertexCount>0)>=4),"six real noninteractive fish meshes");
+                var residentsCapital=Geometry.Group("Two new civilian residences",root.transform,Vector3.zero);
+                RealmEarthNewResidents.Build(game,palette,residentsCapital.transform);
+                Check(!residentsCapital.GetComponentsInChildren<RealmTownActor>(true).Any(),"no detached civilian when intended building absent");
+                Check(RealmEarthNewCivicsArt.TryBuildPackhouse(residentsCapital.transform,palette,out _)&&RealmEarthNewCivicsArt.TryBuildStable(residentsCapital.transform,palette,out _)&&RealmEarthNewCivicsArt.TryBuildPharmacy(residentsCapital.transform,palette,out _)&&RealmEarthNewCivicsArt.TryBuildBath(residentsCapital.transform,palette,out _),"actual four native buildings for resident fixture");
+                RealmEarthNewResidents.Build(game,palette,residentsCapital.transform);
+                RealmEarthNewResidents.Build(game,palette,residentsCapital.transform);
+                var people=residentsCapital.GetComponentsInChildren<RealmTownActor>(true);
+                Check(people.Length==4&&economy.Npcs.Count==roster,"four unique civilian actors and unchanged economy roster");
+                foreach(var (id,variant,residentHome,name,greeting) in new[]{
+                    (RealmEarthNewResidents.PortId,RealmAuthoredHuman.Variant.PortWorker,RealmEarthNewResidents.PortHome,RealmEarthNewResidents.PortName,RealmEarthNewResidents.PortGreeting),
+                    (RealmEarthNewResidents.StableId,RealmAuthoredHuman.Variant.Stablekeeper,RealmEarthNewResidents.StableHome,RealmEarthNewResidents.StableName,RealmEarthNewResidents.StableGreeting),
+                    (RealmEarthNewResidents.PharmacyId,RealmAuthoredHuman.Variant.Pharmacist,RealmEarthNewResidents.PharmacyHome,RealmEarthNewResidents.PharmacyName,RealmEarthNewResidents.PharmacyGreeting),
+                    (RealmEarthNewResidents.BathId,RealmAuthoredHuman.Variant.Bathkeeper,RealmEarthNewResidents.BathHome,RealmEarthNewResidents.BathName,RealmEarthNewResidents.BathGreeting)})
+                {
+                    var person=residentsCapital.transform.Find(id);Check(person&&Vector3.Distance(person.localPosition,residentHome)<.001f&&person.GetComponent<CapsuleCollider>(),"named native citizen exact clear home and capsule");
+                    var a=person.GetComponentInChildren<RealmVisualAvatar>(true);Check(a&&a.AuthoredVariant==variant&&a.UsesCapturedWalk&&a.AuthoredRenderers.Length==3,"distinct new actual native geometry and captured movement");
+                    VerifyNativeMaterials(a,2);
+                    var talk=person.GetComponent<DemoInteractable>();Check(talk&&talk.action==DemoInteraction.CitizenTalk&&talk.npcId==id&&economy.GetNpc(id)==null,"no phantom economy action");
+                    RealmDialogueHud.Describe(new DemoProgress(),new RealmCampaign(),new TownErrands(),DemoArea.EarthCapital,talk,out string who,out string what,out string _);
+                    Check(who==name&&what==greeting,"distinct truthful dialogue");
+                    foreach(float dx in new[]{-1.10f,0f,1.10f})foreach(float dz in new[]{-1.10f,0f,1.10f}){
+                        var at=residentHome+new Vector3(dx,0,dz);Check(!RealmEarthCapitalLayout.OnRoad(at.x,at.z),"resident short walk avoids road");
+                        foreach(var box in residentsCapital.GetComponentsInChildren<BoxCollider>(true)){
+                            if(box.isTrigger||box.transform.IsChildOf(person))continue;
+                            var pos=box.transform.InverseTransformPoint(residentsCapital.transform.TransformPoint(at+Vector3.up*.90f))-box.center;var half=box.size*.5f;
+                            Check(Mathf.Abs(pos.x)>half.x+.37f||Mathf.Abs(pos.z)>half.z+.37f||Mathf.Abs(pos.y)>half.y+.40f,"resident routine clears actual building collider");
+                        }
+                    }
+                }
+
 
 
             }finally{UnityEngine.Object.DestroyImmediate(root);}

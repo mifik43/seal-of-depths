@@ -186,7 +186,12 @@ namespace SealUnity.Editor
                     var actor=RealmVisualAvatar.Build(root.transform,palette,style==RealmVisualAvatar.Style.Veteran,style);
                     if(actor.BodyRenderer.bones.Length!=18||!actor.RightHand||!actor.LeftHand||!actor.Head)
                         throw new InvalidOperationException("Portrait/rig mounting broken "+style);
-                    if(actor.UsesNaturalMotion){
+                    if(!actor.UsesNaturalMotion)
+                        throw new InvalidOperationException("Natural motion missing for portrait style "+style);
+                    // Locomotion is now natural for every style; the special
+                    // .270m campaign head/complexion still belongs to the
+                    // unarmored Adventurer model (naturalCivilian).
+                    if(style==RealmVisualAvatar.Style.Adventurer){
                         actor.Pose(0,0,false,false);
                         var complexion=Resources.Load<Texture2D>("Textures/portrait_campaign_complexion");
                         if(!complexion||complexion.width!=1024||complexion.height!=1024||!actor.PortraitBlinkRenderer||
@@ -211,6 +216,8 @@ namespace SealUnity.Editor
                         }
                         if(skinRoles!=3||hairNormals!=2||brows!=1)throw new InvalidOperationException("Natural skin, lip, lid and strand material slots");
                     }
+                    else if(Mathf.Abs(actor.PortraitHeight-.306f)>.0001f)
+                        throw new InvalidOperationException("Legacy portrait height changed "+style);
                     actor.Pose(28,.4f,true,false);
                     if(!actor.PortraitBlinkRenderer||actor.PortraitBlinkIndex<0)throw new InvalidOperationException("Missing portrait eyelid blendshape "+style);
                     int hairRoles=0,irisRoles=0;
@@ -317,7 +324,7 @@ namespace SealUnity.Editor
             foreach(var dim in new[]{new Vector2(344,786),new Vector2(760,352),new Vector2(620,730),new Vector2(390,640),new Vector2(400,400),new Vector2(1920,1080)}){
                 float scale=DemoHud.LayoutScale(dim.x,dim.y,true);VerifyTalentCards(dim.x/scale,dim.y/scale,scale);
             }
-            if(DemoHud.ShowAction(4,false)||DemoHud.ShowAction(3,false)||!DemoHud.ShowAction(4,true)||!DemoHud.ShowAction(1,false)||DemoHud.ShowAction(0,true))
+            if(DemoHud.ShowAction(4,false,true)||DemoHud.ShowAction(3,false,true)||!DemoHud.ShowAction(4,true,true)||!DemoHud.ShowAction(1,false,false)||DemoHud.ShowAction(0,true,true)||DemoHud.ShowAction(2,true,false)||!DemoHud.ShowAction(2,false,true))
                 throw new InvalidOperationException("Combat-only action visibility failed.");
             if(DemoHud.InteractionTitle(DemoInteraction.Resource,"","Серая руда")!="Собрать: Серая руда"||
                 DemoHud.InteractionTitle(DemoInteraction.Guide,"Арина",null)!="Диалог"||DemoHud.InteractionTitle(DemoInteraction.Chest,"",null)!="Открыть сундук")
@@ -568,6 +575,8 @@ namespace SealUnity.Editor
             RealmAuthoredHumanImporter.Configure();
             RealmAuthoredHumanSmoke.Verify();
             RealmCapturedResidentSmoke.Verify();
+            RealmEarthNpcRosterSmoke.Verify();
+            RealmSkyNpcRosterSmoke.Verify();
             VerifySaveAndCreation();
             VerifyMobileWorldAndTalents();
             RealmInventorySmoke.Verify();
@@ -594,7 +603,7 @@ namespace SealUnity.Editor
 
             string output;
             BuildOptions options = BuildOptions.None;
-            PlayerSettings.bundleVersion = "0.59.4";
+            PlayerSettings.bundleVersion = "0.59.5";
             if (target == BuildTarget.Android)
             {
                 // Unique demo app ID: installing this must not overwrite
@@ -604,7 +613,7 @@ namespace SealUnity.Editor
                 PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
                 PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
                 PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevelAuto;
-                PlayerSettings.Android.bundleVersionCode = 63;
+                PlayerSettings.Android.bundleVersionCode = 64;
                 PlayerSettings.Android.useCustomKeystore = false;
                 EditorUserBuildSettings.buildAppBundle = false;
                 PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
