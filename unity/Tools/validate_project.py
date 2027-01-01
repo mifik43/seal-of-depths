@@ -139,6 +139,7 @@ for width,height in [(640,360),(844,390),(390,844),(1920,1080),(2048,942),(360,6
 rules=(root/"Assets/Scripts/Runtime/RealmRules.cs").read_text()
 for symbol in ["Earth","Sky","Water","Underground","Warrior","Mage","Archer","Healer","Tank","Shaman","Duelist","Bonus(","Breath(","CanSwim(","Weight(","CanFly(","ClassStatBonus(","RealmCharacter"]:
     check(symbol in rules,f"kingdom rule {symbol}")
+check("publicstaticboolCanCastMagic(RealmClassc)=>c==RealmClass.Mage||c==RealmClass.Healer||c==RealmClass.Shaman;" in re.sub(r"\s+","",rules),"only Mage, Healer and Shaman can cast magic")
 for name in ["RealmCreationHud.cs","RealmWings.cs","RealmWorldArt.cs"]:
     check((root/"Assets/Scripts/Runtime"/name).exists(),f"integrated realm asset {name}")
 for symbol in ["CreationOpen","CreateCharacter","CapitalArea","Drown","DemoInteraction.Recruit","DemoInteraction.WingMerchant"]:
@@ -149,13 +150,15 @@ for symbol in ["CreationOpen","CreateCharacter","CapitalArea","Drown","DemoInter
 # not reduce this gate to the existence of an unused class or cosmetic symbol.
 attack=re.sub(r"\s+","",boot.split("public void Attack(bool magic",1)[1].split("public void EnemyStrike(",1)[0])
 for expression,label in [
-    ("bool ranged=magic||ch?.Class==RealmClass.Archer", "existing ranged class/magic rule"),
+    ("var ch=Progress.Character;if(ch==null||magic&&!RealmRules.CanCastMagic(ch.Class))return;", "class gate before attack side effects"),
+    ("bool ranged=magic||ch.Class==RealmClass.Archer;", "allowed magic or archer ranged rule"),
     ("var visualStart=Hero.AimOrigin+Hero.transform.forward*.45f;", "actual hero aim origin"),
     ("var visualTarget=e.CombatPoint(ranged?visualStart:Hero.AimOrigin);", "actual selected enemy endpoint"),
     ("var visualWeapon=RealmWeaponLook.Key(ch.Class,Progress.EquippedWeapon);", "actual equipped weapon shape"),
     ("if((ranged||dealt>0)&&Application.isPlaying&&isActiveAndEnabled)RealmCombatVisuals.For(transform).Strike(Hero.transform.position+Vector3.up*1.05f,visualStart,visualTarget,element,ranged,magic,critical,visualWeapon,dealt>0);", "guarded real strike with all visual arguments and impact result"),
     ("if(Application.isPlaying&&isActiveAndEnabled)RealmCombatVisuals.For(transform).Heal(Hero.transform.position);", "guarded real heal effect")]:
     check(re.sub(r"\s+","",expression) in attack,f"combat visual integration {label}")
+check(attack.index("if(ch==null||magic&&!RealmRules.CanCastMagic(ch.Class))return;")<attack.index("boolranged=")<attack.index("intdealt=e.Hit(damage)"),"physical class guard precedes ranged selection and damage")
 check(attack.index("varvisualTarget=")<attack.index("intdealt=e.Hit(damage)")<attack.index("RealmCombatVisuals.For(transform).Strike("),"visual endpoint captured before hit; impact invoked only after actual damage result")
 enter=re.sub(r"\s+","",boot.split("void Enter(DemoArea area)",1)[1])
 check("varcombatVisuals=GetComponent<RealmCombatVisuals>();if(combatVisuals)combatVisuals.Clear();" in enter,"real area transition clears previously pooled effects")
