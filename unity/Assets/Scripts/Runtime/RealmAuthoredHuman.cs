@@ -58,6 +58,12 @@ namespace SealUnity
                 lodGroup.fadeMode=LODFadeMode.None;lodGroup.SetLODs(lods);lodGroup.RecalculateBounds();return skins;
             }
         }
+        static void DisposeFailedObject(UnityEngine.Object item){
+#if UNITY_EDITOR
+            if(!Application.isPlaying){UnityEngine.Object.DestroyImmediate(item);return;}
+#endif
+            UnityEngine.Object.Destroy(item);
+        }
         static void Require(bool ok,string why){if(!ok)throw new InvalidDataException("Authored human: "+why);}
         static string ReadString(BinaryReader r){int n=r.ReadUInt16();Require(n<256,"short text field");var bytes=r.ReadBytes(n);Require(bytes.Length==n,"complete text");return System.Text.Encoding.UTF8.GetString(bytes);}
         static Vector3 V(BinaryReader r)=>new Vector3(r.ReadSingle(),r.ReadSingle(),r.ReadSingle());
@@ -177,7 +183,7 @@ namespace SealUnity
                 if(variant==Variant.Smith)for(int i=0;i<3;i++){var grip=Resources.Load<TextAsset>(ResourceRoot+"smith_grip"+i);Require(grip!=null,"missing anatomical hammer grip "+i);ReadHammerGrip(loaded[i].Mesh,grip.bytes);}
                 asset=new Asset(joints,parents,loaded.ToArray(),root);assets.Add(key,asset);return true;
             }catch(Exception e){
-                foreach(var level in loaded)UnityEngine.Object.Destroy(level.Mesh);foreach(var mat in materials.Values)UnityEngine.Object.Destroy(mat);
+                foreach(var level in loaded)DisposeFailedObject(level.Mesh);foreach(var mat in materials.Values)DisposeFailedObject(mat);
                 failed.Add(key);Debug.LogWarning(e.Message+" — keeping legacy NPC visual");asset=null;return false;
             }
         }
