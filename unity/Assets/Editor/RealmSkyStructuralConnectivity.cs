@@ -61,6 +61,14 @@ namespace SealUnity.Editor {
     var points=new List<P>();for(int i=0;i<free.Length;i++)if(free[i]&&(!reachedOnly||reach[i]))points.Add(At(i));
     return points.ToArray();
    }
+   // The existing grid constructor tested these cells and marked them not free.
+   // Return only its in-radius tested points: no new predicate evaluations.
+   public P[] BlockedCoordinates(){
+    var points=new List<P>();for(int i=0;i<free.Length;i++){
+     var p=At(i);if(!free[i]&&P.Distance(p,new P(0,0))<=radius)points.Add(p);
+    }
+    return points.ToArray();
+   }
   }
  }
 }

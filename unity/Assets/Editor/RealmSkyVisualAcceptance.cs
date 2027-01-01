@@ -18,6 +18,10 @@ namespace SealUnity.Editor {
   const int Width=1024,Height=768,Count=130;
   const string Pending="PENDING_MANUAL";
   const string RuntimePending="PENDING_REAL_GAMEPLAY_STAGE_OFF";
+  [Serializable] public sealed class GridPixelWitness {
+   public string classification;public Vector3 local;
+   public int pixelX,pixelY,matchingPixels;
+  }
   [Serializable] public sealed class Frame {
    public string file,sha256,kind,status,reason,renderMethod;
    public int site,other,sourceMirrorCase,nativeMirror,width,height,colors,changedPixels,visibleSiteRenderers;
@@ -25,6 +29,8 @@ namespace SealUnity.Editor {
    public float fieldOfView,orthographicSize,lane;
    public Vector3 position,target;
    public string[] npcFrustum;
+   public GridPixelWitness[] gridPixelWitnesses;
+   public int goldOutlinePixels;
   }
   [Serializable] public sealed class ProxyBounds {
    public Vector3 localCenter,localSize,worldCenter,worldSize;
@@ -41,10 +47,10 @@ namespace SealUnity.Editor {
    public bool approved;
   }
   [Serializable] public sealed class Pocket {
-   public int site,free,reached,disconnected,nativeMirror;
-   public float gridStep=.4f;
+   public int site,free,reached,disconnected,nativeMirror,blocked,sampled;
+   public float gridStep=.4f,gridRadius;
    public Vector3 center,entry;
-   public Vector3[] landings,freeLocal,reachedLocal,disconnectedLocal,npcAnchors;
+   public Vector3[] landings,freeLocal,reachedLocal,disconnectedLocal,blockedLocal,npcAnchors;
    public string status=Pending;
   }
   [Serializable] public sealed class Report {
@@ -113,7 +119,7 @@ namespace SealUnity.Editor {
    var shader=Shader.Find("Universal Render Pipeline/Unlit");Require(shader,"URP diagnostic line shader");
    var m=new Material(shader){name="QA evidence overlay only"};m.SetColor("_BaseColor",vapor);return m;
   }
-  static GameObject Overlay(Scene scene,BoxCollider[] boxes,Material line,Vector3[] reached=null,Vector3[] disconnected=null,Vector3 center=default,Material good=null,Material isolated=null){
+  static GameObject Overlay(Scene scene,BoxCollider[] boxes,Material line,Vector3[] reached=null,Vector3[] disconnected=null,Vector3 center=default,Material good=null,Material isolated=null,Vector3[] blocked=null,Material obstructed=null){
    var go=InScene(scene,"VISUAL QA overlay only");
    foreach(var box in boxes){
     var points=new Vector3[8];for(int i=0;i<8;i++)points[i]=box.transform.TransformPoint(box.center+Vector3.Scale(box.size*.5f,new Vector3((i&1)==0?-1:1,(i&2)==0?-1:1,(i&4)==0?-1:1)));
@@ -124,6 +130,7 @@ namespace SealUnity.Editor {
    }
    if(reached!=null)Dots(reached,good);
    if(disconnected!=null)Dots(disconnected,isolated);
+   if(blocked!=null)Dots(blocked,obstructed);
    void Dots(Vector3[] local,Material mat){
     var vertices=new List<Vector3>();var indices=new List<int>();const float d=.077f;
     foreach(var q in local){
@@ -142,7 +149,49 @@ namespace SealUnity.Editor {
    foreach(var f in go.GetComponentsInChildren<MeshFilter>(true))if(f.sharedMesh)UnityEngine.Object.DestroyImmediate(f.sharedMesh);
    UnityEngine.Object.DestroyImmediate(go);
   }
-  static Frame Capture(Camera camera,Transform site,Dictionary<string,Renderer> bodies,Report report,string kind,string basename,int id,int other,int sourceMirror,int nativeMirror,Vector3 pos,Vector3 target,bool ortho,float size,float lane=0,bool overlay=false,bool cutaway=false){
+  // The cutaway is intentionally flat-coded. Instead of weakening the generic
+  // image diversity test, prove every semantic marker against actual RGB readback.
+  static bool GridColor(string kind,Color32 c){
+   int r=c.r,g=c.g,b=c.b;
+   switch(kind){
+    case "reached":return g>=100&&g>=r+35&&g>=b+25;
+    case "disconnected":return r>=120&&r>=g+40&&r>=b+35;
+    case "blocked":return b>=100&&b>=g+35&&r>=g+25&&b>=r-20;
+    case "deck":return Math.Min(r,Math.Min(g,b))>=180&&Math.Max(r,Math.Max(g,b))-Math.Min(r,Math.Min(g,b))<=60;
+    case "sky":return b>=r+20&&g>=r+10&&b>=g+15;
+    case "gold-outline":return r>=150&&g>=110&&g>=b+55&&r>=g-20;
+    default:return false;
+   }
+  }
+  static int GridNeighborhood(Color32[] pixels,int x,int y,string kind){
+   Require(x>=3&&x<Width-3&&y>=3&&y<Height-3,"grid projected marker outside image");
+   int count=0;for(int yy=y-3;yy<=y+3;yy++)for(int xx=x-3;xx<=x+3;xx++)if(GridColor(kind,pixels[yy*Width+xx]))count++;
+   return count;
+  }
+  static void ValidateGridPixels(Camera camera,Color32[] pixels,Pocket pocket,Frame frame){
+   Require(pocket!=null&&frame.cutaway&&frame.orthographic&&frame.site==48&&frame.kind=="native-grid-cutaway","exact diagnostic identity");
+   Require(pocket.sampled==717&&pocket.free==599&&pocket.reached==578&&pocket.disconnected==21&&pocket.blocked==118,"exact native lattice partition");
+   var witnesses=new List<GridPixelWitness>();var occupied=new HashSet<Vector2Int>();
+   void Sample(string kind,Vector3 local){
+    var uv=camera.WorldToViewportPoint(pocket.center+local+Vector3.up*.075f);
+    Require(uv.z>0&&uv.x>=0&&uv.x<1&&uv.y>=0&&uv.y<1,"native diagnostic projection");
+    int x=Mathf.FloorToInt(uv.x*Width),y=Mathf.FloorToInt(uv.y*Height);
+    Require(occupied.Add(new Vector2Int(x,y)),"duplicate projected grid witness");
+    witnesses.Add(new GridPixelWitness{classification=kind,local=local,pixelX=x,pixelY=y,matchingPixels=GridNeighborhood(pixels,x,y,kind)});
+   }
+   foreach(var q in pocket.reachedLocal)Sample("reached",q);
+   foreach(var q in pocket.disconnectedLocal)Sample("disconnected",q);
+   foreach(var q in pocket.blockedLocal)Sample("blocked",q);
+   // North is the unbridged exterior at #48, beyond the tested grid and
+   // inside the actual radius6.5 deck; further north is the clear sky.
+   Sample("deck",new Vector3(0,0,6.25f));Sample("sky",new Vector3(0,0,7.2f));
+   frame.gridPixelWitnesses=witnesses.ToArray();
+   frame.goldOutlinePixels=pixels.Count(c=>GridColor("gold-outline",c));
+   Require(witnesses.Count==719&&occupied.Count==719&&frame.goldOutlinePixels>=20,"actual grid or proxy outlines missing");
+   var failures=witnesses.Where(w=>w.matchingPixels<6).ToArray();
+   Require(failures.Length==0,"actual semantic marker mismatch "+failures.Length+" of 719");
+  }
+  static Frame Capture(Camera camera,Transform site,Dictionary<string,Renderer> bodies,Report report,string kind,string basename,int id,int other,int sourceMirror,int nativeMirror,Vector3 pos,Vector3 target,bool ortho,float size,float lane=0,bool overlay=false,bool cutaway=false,Pocket pocket=null){
    var frame=new Frame{site=id,other=other,sourceMirrorCase=sourceMirror,nativeMirror=nativeMirror,kind=kind,file="frames/"+basename+".png",status="PENDING",reason="",renderMethod="Unity URP SingleCameraRequest",position=pos,target=target,orthographic=ortho,orthographicSize=size,fieldOfView=64f,width=Width,height=Height,lane=lane,proxyOverlay=overlay,cutaway=cutaway,npcFrustum=new string[0]};
    RenderTexture rt=null;Texture2D tex=null;var previous=RenderTexture.active;
    try{
@@ -163,7 +212,9 @@ namespace SealUnity.Editor {
     var colors=new HashSet<int>();int changed=0;var basePixel=px[0];
     foreach(var c in px){colors.Add(c.r<<16|c.g<<8|c.b);if(Math.Abs(c.r-basePixel.r)+Math.Abs(c.g-basePixel.g)+Math.Abs(c.b-basePixel.b)>18)changed++;}
     frame.colors=colors.Count;frame.changedPixels=changed;
-    Require(frame.colors>=64&&changed>=Width*Height/100,"blank/flat native image rejected");
+    Require(changed>=Width*Height/100,"blank native image rejected");
+    if(cutaway)ValidateGridPixels(camera,px,pocket,frame);
+    else Require(frame.colors>=64,"flat native image rejected");
     var png=tex.EncodeToPNG();Require(png!=null&&png.Length>1024,"native PNG encoding");
     var path=Path.Combine(Output,frame.file);File.WriteAllBytes(path+".tmp",png);File.Move(path+".tmp",path);
     frame.sha256=Sha(png);frame.status="CAPTURED_MANUAL_PENDING";report.capturedFrames++;
@@ -208,7 +259,7 @@ namespace SealUnity.Editor {
    if(Directory.Exists(Output))Directory.Delete(Output,true);Directory.CreateDirectory(Path.Combine(Output,"frames"));
    var report=new Report{graphicsDevice=SystemInfo.graphicsDeviceName,graphicsType=SystemInfo.graphicsDeviceType.ToString(),pipeline=GraphicsSettings.currentRenderPipeline?GraphicsSettings.currentRenderPipeline.name:"none"};
    var sites=new List<Site>();var frames=new List<Frame>();Scene scene=default;GameObject owner=null;RealmSkyTravelStage stage=null;DemoPalette palette=null;
-   Material border=null,good=null,isolated=null;GameObject overlay=null;
+   Material border=null,good=null,isolated=null,obstructed=null;GameObject overlay=null;
    var priorGraphics=GraphicsSettings.defaultRenderPipeline;var priorQuality=QualitySettings.renderPipeline;
    UniversalRendererData transientRenderer=null;UniversalRenderPipelineAsset transientPipeline=null;
    try{
@@ -234,7 +285,7 @@ namespace SealUnity.Editor {
     var camera=InScene(scene,"Actual URP evidence camera").AddComponent<Camera>();camera.scene=scene;camera.enabled=false;camera.clearFlags=CameraClearFlags.SolidColor;camera.backgroundColor=new Color(.55f,.70f,.83f,1);camera.nearClipPlane=.08f;camera.farClipPlane=650;camera.allowHDR=false;camera.allowMSAA=false;
     var light=InScene(scene,"Visual QA daylight").AddComponent<Light>();light.type=LightType.Directional;light.color=new Color(1,.93f,.83f);light.intensity=2.2f;light.transform.rotation=Quaternion.Euler(43,-35,0);
     var fill=InScene(scene,"Visual QA fill").AddComponent<Light>();fill.type=LightType.Directional;fill.color=new Color(.82f,.9f,1);fill.intensity=.8f;fill.transform.rotation=Quaternion.Euler(30,145,0);
-    border=DiagnosticMaterial(new Color(1,.75f,.08f));good=DiagnosticMaterial(new Color(.1f,.9f,.3f));isolated=DiagnosticMaterial(new Color(1,.12f,.1f));
+    border=DiagnosticMaterial(new Color(1,.75f,.08f));good=DiagnosticMaterial(new Color(.1f,.9f,.3f));isolated=DiagnosticMaterial(new Color(1,.12f,.1f));obstructed=DiagnosticMaterial(new Color(.60f,.18f,.85f));
     foreach(var f in flags){
      StageOff();int id=f.id;var old=Array.Find(structural.siteReports,x=>x.id==id);Require(old!=null&&old.hostReviewRequired&&old.hostFlags.SequenceEqual(f.hostBlockers),"same site flags "+id);
      var city=layout.Cities[old.city];var node=city.Get(id);var site=FindSite(stage.Cities[old.city],id);var center=V(city.World(node));
@@ -264,14 +315,16 @@ namespace SealUnity.Editor {
      if(id==48){
       var free=grid.FreeCoordinates(false).Select(V).ToArray();var reached=grid.FreeCoordinates(true).Select(V).ToArray();
       var set=new HashSet<Vector3>(reached);var disconnected=free.Where(x=>!set.Contains(x)).ToArray();
-      Require(free.Length==599&&reached.Length==578&&disconnected.Length==21,"native site48 exact grid; never infer coordinates");
-      var pocket=new Pocket{site=id,free=free.Length,reached=reached.Length,disconnected=disconnected.Length,nativeMirror=mirror,center=center,entry=entry,landings=landings,freeLocal=free,reachedLocal=reached,disconnectedLocal=disconnected,npcAnchors=sr.npcAnchors};
+      var blocked=grid.BlockedCoordinates().Select(V).ToArray();
+      Require(free.Length==599&&reached.Length==578&&disconnected.Length==21&&blocked.Length==118&&free.Length+blocked.Length==717,"native site48 exact grid; never infer coordinates");
+      Require(!new HashSet<Vector3>(free).Overlaps(blocked)&&new HashSet<Vector3>(blocked).Count==blocked.Length,"native sampled blocked partition");
+      var pocket=new Pocket{site=id,free=free.Length,reached=reached.Length,disconnected=disconnected.Length,blocked=blocked.Length,sampled=free.Length+blocked.Length,gridRadius=node.Radius-.45f,nativeMirror=mirror,center=center,entry=entry,landings=landings,freeLocal=free,reachedLocal=reached,disconnectedLocal=disconnected,blockedLocal=blocked,npcAnchors=sr.npcAnchors};
       Write("site48-grid.json",pocket);report.pocketSha256=Sha(File.ReadAllBytes(Path.Combine(Output,"site48-grid.json")));
       // Diagnostic cutaway ONLY: temporarily hide physical site's decorative
       // renderers, not colliders; show native sampled ground and box outlines.
       var hidden=site.GetComponentsInChildren<Renderer>(true).Where(x=>x.enabled&&x.name!="Island ground collision/visible deck").ToArray();
       foreach(var rr in hidden)rr.enabled=false;
-      try{overlay=Overlay(scene,box,border,reached,disconnected,center,good,isolated);Add(Capture(camera,site,bodies,report,"native-grid-cutaway",key+"-grid",id,0,0,mirror,top,center,true,node.Radius*1.15f,overlay:true,cutaway:true));report.pocketViews++;}
+      try{overlay=Overlay(scene,box,border,reached,disconnected,center,good,isolated,blocked,obstructed);Add(Capture(camera,site,bodies,report,"native-grid-cutaway",key+"-grid",id,0,0,mirror,top,center,true,node.Radius*1.15f,overlay:true,cutaway:true,pocket:pocket));report.pocketViews++;}
       finally{DestroyOverlay(overlay);overlay=null;foreach(var rr in hidden)rr.enabled=true;}
      }
      sr.frames=sf.ToArray();
@@ -283,7 +336,7 @@ namespace SealUnity.Editor {
    }catch(Exception e){report.error=e.GetType().Name+": "+e.Message;report.captureEvidenceComplete=false;}
    finally{
     try{DestroyOverlay(overlay);if(stage)stage.Clear();if(owner)UnityEngine.Object.DestroyImmediate(owner);if(scene.IsValid())EditorSceneManager.ClosePreviewScene(scene);
-     foreach(var m in new[]{border,good,isolated})if(m)UnityEngine.Object.DestroyImmediate(m);if(palette)UnityEngine.Object.DestroyImmediate(palette);
+     foreach(var m in new[]{border,good,isolated,obstructed})if(m)UnityEngine.Object.DestroyImmediate(m);if(palette)UnityEngine.Object.DestroyImmediate(palette);
      StageOff();
     }catch(Exception e){report.error+=" cleanup: "+e.Message;report.captureEvidenceComplete=false;}
     try{

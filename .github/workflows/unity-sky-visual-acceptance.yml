@@ -66,7 +66,7 @@ jobs:
       - name: Verify reviewed visual acceptance source tree
         shell: bash
         env:
-          EXPECTED_SOURCE_TREE: 73676475b170b0d65e1efa378141cfda86cb5ac6
+          EXPECTED_SOURCE_TREE: f804fdb7c12b586a8220d96d17542c26fcb2b39a
           EVENT_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
