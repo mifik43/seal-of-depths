@@ -7,7 +7,7 @@ namespace SealUnity
     public sealed class RealmTownActor: MonoBehaviour
     {
         DemoBootstrap game;RealmVisualAvatar avatar;Transform rig;Vector3 home;Quaternion homeRotation;
-        DemoInteractable interaction;string caption;uint identity;float radius;bool artisan,townTerrain,woodSpecialist,bakerSchedule;
+        DemoInteractable interaction;string caption;uint identity;float radius;bool artisan,townTerrain,woodSpecialist,bakerSchedule,keepServiceHeading;
         readonly RaycastHit[] hits=new RaycastHit[20];readonly Collider[] overlaps=new Collider[20];
         float phase,gait,walkBlend,gestureBlend;int lastClock=-1;TownRoutineStep plan;
         RealmProfession? profession;RealmMotion.Activity gestureMode;RealmAuthoredNpcMotion authoredMotion;Vector3 rigHome;Quaternion rigHomeRotation;
@@ -33,10 +33,10 @@ namespace SealUnity
                 Bind(n,game,avatar,rig,root.name+"/road/"+i,false,false,2.1f);
             }
         }
-        public static RealmTownActor Bind(GameObject n,DemoBootstrap game,RealmVisualAvatar avatar,Transform rig,string id,bool artisan,bool terrain=false,float radius=1.35f,RealmProfession? profession=null)
+        public static RealmTownActor Bind(GameObject n,DemoBootstrap game,RealmVisualAvatar avatar,Transform rig,string id,bool artisan,bool terrain=false,float radius=1.35f,RealmProfession? profession=null,bool keepServiceHeading=false)
         {
             var actor=n.AddComponent<RealmTownActor>();actor.game=game;actor.avatar=avatar;actor.rig=rig;actor.home=n.transform.localPosition;actor.homeRotation=n.transform.localRotation;
-            actor.identity=RealmTownRoutine.StableId(id);actor.radius=radius;actor.artisan=artisan;actor.townTerrain=terrain;actor.profession=profession;actor.woodSpecialist=id=="ivor";actor.bakerSchedule=id=="marta";actor.phase=RealmMotion.Offset(actor.identity)*2;
+            actor.identity=RealmTownRoutine.StableId(id);actor.radius=radius;actor.artisan=artisan;actor.townTerrain=terrain;actor.profession=profession;actor.keepServiceHeading=keepServiceHeading;actor.woodSpecialist=id=="ivor";actor.bakerSchedule=id=="marta";actor.phase=RealmMotion.Offset(actor.identity)*2;
             actor.rigHome=rig.localPosition;actor.rigHomeRotation=rig.localRotation;if(avatar.UsesNaturalMotion)actor.authoredMotion.Reset(rig.position,rig.rotation);
             actor.interaction=n.GetComponent<DemoInteractable>();actor.caption=actor.interaction?actor.interaction.caption:null;
             return actor;
@@ -78,7 +78,7 @@ namespace SealUnity
             float dt=Mathf.Min(Time.deltaTime,.06f);if(dt<=0)return;phase+=dt;
             Vector3 target=home+new Vector3(artisan?0:plan.Side*radius,0,plan.Forward*radius);
             Vector3 delta=target-transform.localPosition;delta.y=0;bool talking=false;
-            if(game.Hero){var toward=game.Hero.transform.position-transform.position;toward.y=0;talking=toward.sqrMagnitude<2.8f*2.8f;if(talking&&toward.sqrMagnitude>.04f)transform.rotation=Quaternion.RotateTowards(transform.rotation,Quaternion.LookRotation(toward),180*dt);}
+            if(game.Hero){var toward=game.Hero.transform.position-transform.position;toward.y=0;talking=toward.sqrMagnitude<2.8f*2.8f;if(talking&&!keepServiceHeading&&toward.sqrMagnitude>.04f)transform.rotation=Quaternion.RotateTowards(transform.rotation,Quaternion.LookRotation(toward),180*dt);}
             bool walking=false;float travelled=0;
             if(!talking&&delta.sqrMagnitude>.0144f){
                 Vector3 move=Vector3.ClampMagnitude(delta,.85f*dt);Vector3 worldMove=transform.parent.TransformVector(move);
@@ -96,7 +96,7 @@ namespace SealUnity
                     if(townTerrain)pos.y=home.y+DemoWorld.Height(pos.x,pos.z)-DemoWorld.Height(home.x,home.z);
                     travelled=worldMove.magnitude;transform.localPosition=pos;transform.rotation=Quaternion.RotateTowards(transform.rotation,Quaternion.LookRotation(worldMove),240*dt);walking=true;
                 }
-            }else if(!talking)transform.localRotation=Quaternion.RotateTowards(transform.localRotation,homeRotation,100*dt);
+            }else if(!talking||keepServiceHeading)transform.localRotation=Quaternion.RotateTowards(transform.localRotation,homeRotation,100*dt);
             // Visual-only gait amplitude, deceleration and gesture crossfade.
             // No movement/route change: these reflect actual successful steps.
             walkBlend=RealmMotion.Blend(walkBlend,walking?1:0,dt,7f);

@@ -66,7 +66,13 @@ namespace SealUnity
                 if(grip)RealmForgeArt.Build("hammer",grip,Vector3.zero,p,.48f);
                 else RealmForgeArt.Build("hammer",actor.tool,Vector3.zero,p,.48f,Quaternion.Euler(90,0,0));
             }else if(npc.Profession==RealmProfession.Healer||npc.Profession==RealmProfession.Alchemist){
-                var jar=Geometry.MeshObject("Apothecary flask",actor.tool,new Vector3(0,0,.08f),Geometry.Lathe("Curved flask",new[]{new Vector2(.07f,0),new Vector2(.13f,.06f),new Vector2(.14f,.19f),new Vector2(.06f,.30f),new Vector2(.07f,.36f)},24),p.glow);
+                // The flask is stock on the counter, not a glowing hand prop.
+                // Keep the central resident/visitor lane clear.
+                Geometry.Box("Apothecary counter",station,new Vector3(.94f,.91f,0),new Vector3(.72f,.12f,.54f),p.oak,true);
+                foreach(float x in new[]{.68f,1.20f})foreach(float z in new[]{-.18f,.18f})
+                    Geometry.Box("Apothecary counter leg",station,new Vector3(x,.43f,z),new Vector3(.09f,.86f,.09f),p.oak,true);
+                Geometry.MeshObject("Apothecary flask",station,new Vector3(.94f,.97f,0),Geometry.Lathe("Curved flask",new[]{new Vector2(.035f,0),new Vector2(.068f,.035f),new Vector2(.070f,.095f),new Vector2(.030f,.15f),new Vector2(.035f,.18f)},24),p.windowBlue);
+                Geometry.Cylinder("Apothecary cork",station,new Vector3(.94f,1.16f,0),.026f,.04f,p.oak);
             }else if(npc.Profession==RealmProfession.Caravan||npc.Profession==RealmProfession.Trader){
                 // This stall already has physical goods/counter/awning. Do
                 // not add duplicate containers into its narrow circulation.
@@ -80,7 +86,10 @@ namespace SealUnity
             }
             var item=DemoInteractable.Bind(n,DemoInteraction.Craftsman,npc.Name+" · ремесло и торговля",new Vector3(0,1,0),new Vector3(1.0f,2.1f,1.1f));item.npcId=npc.Id;
             var col=n.AddComponent<CapsuleCollider>();col.radius=.30f;col.center=new Vector3(0,.9f,0);col.height=1.8f;
-            RealmTownActor.Bind(n,game,actor.avatar,rig,npc.Id,true,false,fixedStall?0:npc.Id=="yaromir"?2.4f:npc.Id=="ruta"?2.0f:npc.Id=="marta"?1.8f:1.35f,npc.Profession);
+            // Vendors remain facing the customer side of the stall. Craftspeople
+            // keep their approved short errands and return to the service heading.
+            bool stationaryVendor=fixedStall||npc.Profession==RealmProfession.Trader||npc.Profession==RealmProfession.Caravan;
+            RealmTownActor.Bind(n,game,actor.avatar,rig,npc.Id,true,false,stationaryVendor?0:npc.Id=="yaromir"?2.4f:npc.Id=="ruta"?2.0f:npc.Id=="marta"?1.8f:1.35f,npc.Profession,true);
             // The empty workstation remains visible and its notice is
             // independently interactable while an apprentice-less master
             // is away. It cannot authorize purchases.

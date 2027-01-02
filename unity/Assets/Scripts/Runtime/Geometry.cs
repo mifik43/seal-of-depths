@@ -25,7 +25,10 @@ namespace SealUnity
             obj.transform.localScale = scale;
             if (euler.HasValue) obj.transform.localRotation = Quaternion.Euler(euler.Value);
             obj.GetComponent<Renderer>().sharedMaterial = mat;
-            var col = obj.GetComponent<Collider>();
+            // CreatePrimitive creates its matching native collider dynamically.
+            // Keep a real runtime reference to SphereCollider in IL2CPP players.
+            // Unity documents that these component types can otherwise be stripped.
+            Collider col = type==PrimitiveType.Sphere ? (Collider)obj.GetComponent<SphereCollider>() : obj.GetComponent<Collider>();
             if (!solid && col) { col.enabled = false; if (Application.isPlaying) UnityEngine.Object.Destroy(col); else UnityEngine.Object.DestroyImmediate(col); }
             return obj;
         }

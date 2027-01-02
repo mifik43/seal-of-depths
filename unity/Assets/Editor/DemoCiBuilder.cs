@@ -60,6 +60,19 @@ namespace SealUnity.Editor
             return fallback;
         }
 
+        static void VerifyRuntimePrimitiveReferences()
+        {
+            var palette=Resources.Load<DemoPalette>("Generated/DemoPalette");
+            var root=new GameObject("CI primitive collider probe");
+            try{
+                var solid=Geometry.Part("Sphere collider",PrimitiveType.Sphere,root.transform,Vector3.zero,Vector3.one,palette.ivory,true);
+                if(!solid.GetComponent<SphereCollider>()||!solid.GetComponent<MeshRenderer>()||!solid.GetComponent<MeshFilter>())
+                    throw new InvalidOperationException("Runtime primitive sphere components missing.");
+                var decoration=Geometry.Ball("Decoration",root.transform,Vector3.right,Vector3.one,palette.ivory);
+                if(decoration.GetComponent<Collider>())throw new InvalidOperationException("Decorative sphere gained collision.");
+            }finally{UnityEngine.Object.DestroyImmediate(root);}
+        }
+
         static void VerifyEnvironmentAssets()
         {
             var palette=Resources.Load<DemoPalette>("Generated/DemoPalette");
@@ -581,6 +594,7 @@ namespace SealUnity.Editor
             string projectRoot = Directory.GetParent(Application.dataPath).FullName;
             Directory.SetCurrentDirectory(projectRoot);
             DemoProjectBuilder.GenerateDemo();
+            VerifyRuntimePrimitiveReferences();
             VerifyEnvironmentAssets();
             VerifyArchitectureAssets();
             RealmRussianArchitectureSmoke.Verify();
