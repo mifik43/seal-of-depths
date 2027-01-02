@@ -17,7 +17,7 @@ namespace SealUnity.Editor {
   }
   [Serializable] sealed class Evidence {
    public string schema="sky0596-native-flight-pose-draft-v1",activeFlightControls="PENDING_REAL_GAMEPLAY_STAGE_OFF",activeRecoveryRespawn="PENDING_REAL_GAMEPLAY_STAGE_OFF",onlineAndSaves="PENDING_ISOLATED_GAMEPLAY_QA",visualScreenshots="PENDING_NATIVE_RENDER";
-   public bool activation=false,productionEligible=false,receiptGenerated=false;public int fixtures,paired,airTicks;public VariantResult[] variants;
+   public bool activation=false,productionEligible=false,receiptGenerated=false;public int fixtures,paired,airTicks,phaseSweepFixtures,phaseSweepPaired,phaseSweepAirTicks;public VariantResult[] variants,phaseSweepVariants;
   }
   static readonly System.Collections.Generic.Dictionary<string,string> WingBlobs=new System.Collections.Generic.Dictionary<string,string>(StringComparer.Ordinal){
    {"AuthoredHumans/wing_generic_0_0_0_wingwrap","213dda4d3c1eb4ae9272ef0b22eade20f9479746"},
@@ -79,8 +79,8 @@ namespace SealUnity.Editor {
     return physics.Raycast(at+Vector3.up*.25f,Vector3.down,out var hit,.8f,~0,QueryTriggerInteraction.Ignore)&&hit.collider==floor&&Mathf.Abs(hit.point.y)<.01f&&physics.OverlapCapsule(at+Vector3.up*.39f,at+Vector3.up*1.41f,.29f,new Collider[32],~0,QueryTriggerInteraction.Ignore)==0;
    }finally{body.enabled=enabled;Physics.SyncTransforms();}
   }
-  static VariantResult Verify(Scene scene,PhysicsScene physics,BoxCollider floor,DemoPalette palette,RealmVisualAvatar.Style style,bool armored,bool powerful,int hz,string output){
-   var id="generic_"+(int)style+"_"+(armored?1:0)+"_"+(powerful?1:0)+"__"+hz+"Hz";
+  static VariantResult Verify(Scene scene,PhysicsScene physics,BoxCollider floor,DemoPalette palette,RealmVisualAvatar.Style style,bool armored,bool powerful,int hz,string output,int phaseIndex=-1){
+   var id="generic_"+(int)style+"_"+(armored?1:0)+"_"+(powerful?1:0)+"__"+hz+"Hz"+(phaseIndex<0?"":"__phase_"+phaseIndex);
    var row=new VariantResult{id=id,hz=hz};GameObject root=null;
    try{
     root=new GameObject(id);SceneManager.MoveGameObjectToScene(root,scene);root.transform.position=new Vector3(0,.15f,0);
@@ -94,8 +94,11 @@ namespace SealUnity.Editor {
     var rs=new[]{a.BodyRenderer}.Concat(feathers).ToArray();
     for(int i=0;i<80;i++){a.PoseLocomotion(i*.02f,0,0,false,0,false,false,0);w.AdvancePose(.02f);}
     // Vary 60Hz starting phase through real grounded AdvancePose, not reflection.
-    if(hz==60)w.AdvancePose(.13f*((int)style+1));row.initialPhase=w.FlightVisualPhase;
-    var samples=hz==30?Enumerable.Range(11,99).Concat(new[]{0,110,114,132}).ToArray():Enumerable.Range(21,198).Concat(new[]{0,219,228,264}).ToArray();
+    if(hz==60)w.AdvancePose(.13f*((int)style+1));
+    // Eight actual grounded public-wing phase seeds, spread still zero.
+    if(phaseIndex>=0){float cycle=2*Mathf.PI;float target=phaseIndex*cycle/8;float current=Mathf.Repeat(w.FlightVisualPhase,cycle);w.AdvancePose(Mathf.Repeat(target-current,cycle)/1.7f);Require(Mathf.Abs(Mathf.DeltaAngle(w.FlightVisualPhase*Mathf.Rad2Deg,target*Mathf.Rad2Deg))<.1f&&w.FlightVisualSpread<.001f,"actual phase sweep seed "+id);}
+    row.initialPhase=w.FlightVisualPhase;
+    var samples=phaseIndex>=0?(hz==30?Enumerable.Range(33,77).ToArray():Enumerable.Range(195,24).ToArray()):(hz==30?Enumerable.Range(11,99).Concat(new[]{0,110,114,132}).ToArray():Enumerable.Range(21,198).Concat(new[]{0,219,228,264}).ToArray());
     float dt=1f/hz;int ticks=hz==30?132:264;
     for(int tick=0;tick<=ticks;tick++){
      float t=tick*dt,yaw=Yaw(t);bool flying=t>=.35f&&t<3.65f;
@@ -149,7 +152,7 @@ namespace SealUnity.Editor {
    // Do not create real bootstrap, persist project settings or synthesize palette here.
    var palette=Resources.Load<DemoPalette>("Generated/DemoPalette");Require(palette&&AssetDatabase.LoadAssetAtPath<DemoPalette>("Assets/Resources/Generated/DemoPalette.asset")==palette,"actual generated project palette resource identity");
    string dir=Path.Combine(Directory.GetParent(Application.dataPath).FullName,"Builds","Sky0596-flight-pose-draft");Require(!Directory.Exists(dir),"fresh isolated flight evidence directory required");Directory.CreateDirectory(dir);
-   string captures=Path.Combine(dir,"paired");Directory.CreateDirectory(captures);var scene=EditorSceneManager.NewPreviewScene();GameObject platform=null;
+   string captures=Path.Combine(dir,"paired");Directory.CreateDirectory(captures);string phaseCaptures=Path.Combine(dir,"phase-sweep-paired");Directory.CreateDirectory(phaseCaptures);var scene=EditorSceneManager.NewPreviewScene();GameObject platform=null;
    var e=new Evidence();var rows=new System.Collections.Generic.List<VariantResult>();
    try{
     var physics=RealmSkyArchitectureSmoke.RequireIsolatedPreview(scene);
@@ -161,6 +164,13 @@ namespace SealUnity.Editor {
     }
     e.variants=rows.ToArray();e.fixtures=rows.Count;e.paired=rows.Sum(x=>x.paired);e.airTicks=rows.Sum(x=>x.airTicks);
     Require(e.fixtures==20&&e.paired==2456&&e.airTicks==2376,"exact native coverage");
+    var phaseRows=new System.Collections.Generic.List<VariantResult>();
+    for(int phase=0;phase<8;phase++){
+     phaseRows.Add(Verify(scene,physics,floor,palette,(RealmVisualAvatar.Style)0,false,true,30,phaseCaptures,phase));
+     foreach(RealmVisualAvatar.Style style in Enum.GetValues(typeof(RealmVisualAvatar.Style)))phaseRows.Add(Verify(scene,physics,floor,palette,style,true,true,60,phaseCaptures,phase));
+    }
+    e.phaseSweepVariants=phaseRows.ToArray();e.phaseSweepFixtures=phaseRows.Count;e.phaseSweepPaired=phaseRows.Sum(x=>x.paired);e.phaseSweepAirTicks=phaseRows.Sum(x=>x.airTicks);
+    Require(e.phaseSweepFixtures==40&&e.phaseSweepPaired==1384&&e.phaseSweepAirTicks==7128,"exact eight-seed phase sweep coverage");
     Require(!RealmSkyTravelRuntime.StageCompileEnabled&&!RealmSkyNpcR2.Active,"still stage off");
    }finally{try{if(platform)UnityEngine.Object.DestroyImmediate(platform);}finally{EditorSceneManager.ClosePreviewScene(scene);}}
    // No success marker or gameplay receipt. Independent Blender BVH must verify

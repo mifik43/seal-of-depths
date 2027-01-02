@@ -27,7 +27,7 @@ jobs:
       - name: Verify reviewed source projection and clean stage-off inputs
         shell: bash
         env:
-          EXPECTED_SOURCE_TREE: fc5212f3e3f0a48186d4b29afc2a2a8e0b603ba1
+          EXPECTED_SOURCE_TREE: 0df661a85b6f7ae46303697622e4b2e53bde4657
           EVENT_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
@@ -38,6 +38,10 @@ jobs:
           git read-tree HEAD
           git update-index --force-remove .github/workflows/unity-closed-qa-script-check.yml
           test "$(git write-tree)" = "$EXPECTED_SOURCE_TREE"
+          test "$(git hash-object unity/Assets/Scripts/Runtime/RealmFlightVisual.cs)" = d9f90414df19f1178e6c3fb4e4c7e9976fb6a6d4
+          test "$(git hash-object unity/Assets/Editor/RealmSkyFlightPoseDraftCi.cs)" = 4584e44db2f1d9e8d0b63fe00989978fe1e2eff2
+          test "$(git hash-object unity/Tools/verify_native_flight_phase_sweep.py)" = e0d20ad8d7850642705eba3eb7538d9ba25cf936
+          python3 -c 'import ast; ast.parse(open("unity/Tools/verify_closed_qa_build.py").read())'
           test ! -e unity/Assets/csc.rsp
           test ! -e unity/Assets/Resources/Sky0596/closed-qa-native-permit.json
           test ! -e unity/Assets/Resources/Sky0596/gameplay-native-receipt.json

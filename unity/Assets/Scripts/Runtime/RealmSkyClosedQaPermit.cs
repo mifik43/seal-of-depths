@@ -8,6 +8,8 @@ namespace SealUnity {
   public const string Version="0.59.6-qa1";
   public const int VersionCode=59601;
   public const string ReviewTree="e486772b3c75c2cf05df08052bc4d01e6dbc262c";
+  public const string FlightTree="0f11401588f31e24db10503bd16fd83fbe360d4a";
+  public const string FlightArtifactSha256="4b44d192845387562c72bea1fbebeadb1b7df45a84b2da5f537d4cdc229b7c5d";
   public const string ManifestSha256="561ad6d6a89f7c04dff06d22e4b95538fcf89d4302517ca5c2d945d3ed383043";
   public const string ProxySha256="5fb202ad5c80abe9e88a61f1bcc6dee3b52f070b7cd4272df5e36dccb0c0e8fe";
   public const string StructuralReportSha256="c0e81ea32baefe8b55839114e35a650b0391f34729aa327aeced40ead80417cf";
@@ -54,8 +56,8 @@ namespace SealUnity {
  public static class RealmSkyClosedQaPermit {
   [Serializable] public sealed class Data {
    public string schema,package,version,origin,instance,reviewTree,manifestSha256,structuralProxySha256,structuralReportSha256,visualReportSha256;
-   public string flightTree,flightReportSha256,flightComparisonSha256,buildTree,freshStructuralReportSha256;
-   public int sites,structuralBoxes,paths,standing,guards,landings,entries,npcBodies,actions,stepLanes,visualFrames,manualFlags;
+   public string flightTree,flightArtifactSha256,flightReportSha256,flightComparisonSha256,flightPhaseSha256,buildTree,freshStructuralReportSha256;
+   public int sites,structuralBoxes,paths,standing,guards,landings,entries,npcBodies,actions,stepLanes,visualFrames,manualFlags,flightFixtures,flightPairs,flightAirTicks,phaseFixtures,phasePairs,phaseAirTicks;
    public bool structuralNativePass,visualNativePass,flightStageOffPass,syntheticOnly,activeQaOnly,productionEligible,manualApproved,receiptGenerated;
   }
   static Data data;static bool ready;
@@ -75,8 +77,8 @@ namespace SealUnity {
   public static bool ValidData(Data d)=>d!=null&&d.schema==RealmSkyClosedQaPolicy.Schema&&d.package==RealmSkyClosedQaPolicy.Package&&d.version==RealmSkyClosedQaPolicy.Version&&
    RealmSkyClosedQaPolicy.OriginValid(d.origin)&&RealmSkyClosedQaPolicy.Hex(d.instance,32)&&
    d.reviewTree==RealmSkyClosedQaPolicy.ReviewTree&&d.manifestSha256==RealmSkyClosedQaPolicy.ManifestSha256&&d.structuralProxySha256==RealmSkyClosedQaPolicy.ProxySha256&&d.structuralReportSha256==RealmSkyClosedQaPolicy.StructuralReportSha256&&d.visualReportSha256==RealmSkyClosedQaPolicy.VisualReportSha256&&
-   RealmSkyClosedQaPolicy.Hex(d.flightTree,40)&&RealmSkyClosedQaPolicy.Hex(d.flightReportSha256,64)&&RealmSkyClosedQaPolicy.Hex(d.flightComparisonSha256,64)&&RealmSkyClosedQaPolicy.Hex(d.buildTree,40)&&RealmSkyClosedQaPolicy.Hex(d.freshStructuralReportSha256,64)&&
-   d.sites==76&&d.structuralBoxes==1608&&d.paths==94&&d.standing==124030&&d.guards==41786&&d.landings==185&&d.entries==76&&d.npcBodies==22&&d.actions==34&&d.stepLanes==120&&d.visualFrames==130&&d.manualFlags==RealmSkyClosedQaPolicy.ReviewSites&&
+   d.flightTree==RealmSkyClosedQaPolicy.FlightTree&&d.flightArtifactSha256==RealmSkyClosedQaPolicy.FlightArtifactSha256&&RealmSkyClosedQaPolicy.Hex(d.flightReportSha256,64)&&RealmSkyClosedQaPolicy.Hex(d.flightComparisonSha256,64)&&RealmSkyClosedQaPolicy.Hex(d.flightPhaseSha256,64)&&RealmSkyClosedQaPolicy.Hex(d.buildTree,40)&&RealmSkyClosedQaPolicy.Hex(d.freshStructuralReportSha256,64)&&
+   d.sites==76&&d.structuralBoxes==1608&&d.paths==94&&d.standing==124030&&d.guards==41786&&d.landings==185&&d.entries==76&&d.npcBodies==22&&d.actions==34&&d.stepLanes==120&&d.visualFrames==130&&d.manualFlags==RealmSkyClosedQaPolicy.ReviewSites&&d.flightFixtures==20&&d.flightPairs==2456&&d.flightAirTicks==2376&&d.phaseFixtures==40&&d.phasePairs==1384&&d.phaseAirTicks==7128&&
    d.structuralNativePass&&d.visualNativePass&&d.flightStageOffPass&&d.syntheticOnly&&d.activeQaOnly&&!d.productionEligible&&!d.manualApproved&&!d.receiptGenerated;
   public static bool SessionReady=>ready&&RealmAccountSession.Mode==RealmAccountSession.Entry.Email&&RealmIdentityClient.TokenValid(RealmAccountSession.Token)&&RealmIdentityClient.TokenValid(RealmAccountScope.Active);
 #if SEAL_SKY_0596_CLOSED_QA

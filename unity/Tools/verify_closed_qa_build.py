@@ -20,7 +20,8 @@ def main():
  require(data.get("schema")=="sky0596-closed-qa-android-candidate-v1" and data.get("package")==PACKAGE and data.get("version")==VERSION and data.get("versionCode")==int(CODE) and data.get("buildTree")==a.expected_tree,"QA build identity")
  require(all(data.get(k) is False for k in ("productionEligible","receiptGenerated","deviceGameplayPassed","realEmailTestersReady")) and data.get("syntheticOnly") is True,"no production or device proof")
  require(data.get("deviceStatus")=="PENDING_ACTUAL_ANDROID_GAMEPLAY" and data.get("saveRestoreStatus")=="PENDING_ACTUAL_FRESH_PROCESS_QA","explicit actual device pending")
- for k in ("manifestSha256","structuralProxySha256","structuralReportSha256","visualReportSha256","flightReportSha256","flightComparisonSha256","freshStructuralReportSha256"):
+ require(data.get("flightTree")=="0f11401588f31e24db10503bd16fd83fbe360d4a" and data.get("flightArtifactSha256")=="4b44d192845387562c72bea1fbebeadb1b7df45a84b2da5f537d4cdc229b7c5d","exact green R6 official flight archive")
+ for k in ("manifestSha256","structuralProxySha256","structuralReportSha256","visualReportSha256","flightReportSha256","flightComparisonSha256","flightPhaseSha256","freshStructuralReportSha256"):
   require(re.fullmatch(r"[a-f0-9]{64}",data.get(k,"")),"evidence hash "+k)
  h=hashlib.sha256()
  with apk.open("rb") as f:
