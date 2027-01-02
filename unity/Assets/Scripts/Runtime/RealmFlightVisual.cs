@@ -88,14 +88,19 @@ namespace SealUnity
                 float pelvisRoll=totalRoll;
                 // Preserve the production neck/shoulder relationship;
                 // aim through the Head bone only, above the wing socket.
-                // Native flight diagnostics: neutral relative head preserves the\n                // accepted upper rig while the entire visual trunk still banks.
+                // Native flight diagnostics: neutral relative head preserves the
+                // accepted upper rig while the entire visual trunk still banks.
                 // In the signed +Z-forward, +Y-up skeleton the negative
                 // flying knee pitch (-26/-30) was reverse flex. Positive X
                 // makes the shank trail behind the knee; preserve moderate
                 // asymmetry and compensate the ankle. Only actual air pose
                 // uses these angles; existing swimming/ground stays intact.
                 float legClearance=Smooth(Clamp(spread/.70f,0,1));
-                // Actual native 173-frame comparative diagnostics found no new\n                // contacts at this conservative forward thigh stance. Blend in\n                // only as the wing clears the body; avoid a backward shin near\n                // the long primaries during slow descent.\n                const float hipL=-12,hipR=-10;
+                // Actual native 173-frame comparative diagnostics found no new
+                // contacts at this conservative forward thigh stance. Blend in
+                // only as the wing clears the body; avoid a backward shin near
+                // the long primaries during slow descent.
+                const float hipL=-12,hipR=-10;
                 float kneeL=Lerp(7-1*motion+.3f*stroke*(1-motion),5,landing);
                 float kneeR=Lerp(9-1*motion-.3f*stroke*(1-motion),6,landing);
                 float ankleL=Lerp(-5-.5f*motion+.3f*stroke,-3,landing);
