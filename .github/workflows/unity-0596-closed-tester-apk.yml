@@ -17,8 +17,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     env:
-      CANDIDATE_COMMIT: fe93cf362db329c3065ee672ad98ab1d61b0a1ba
-      CANDIDATE_TREE: 1e5f054f06d07928c0e57eb36195b4cf2cbcc278
+      CANDIDATE_COMMIT: a2ee6beb9a7339aa34b73587765bc1dc367f2a99
+      CANDIDATE_TREE: 6884cd793cfa271d7289b937c70a798651a74d86
       TEST_ORIGIN: https://coop-test.sssmall75.ru
       FLIGHT_TREE: 0f11401588f31e24db10503bd16fd83fbe360d4a
     steps:
@@ -26,7 +26,7 @@ jobs:
         uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
         with:
           persist-credentials: false
-          ref: fe93cf362db329c3065ee672ad98ab1d61b0a1ba
+          ref: a2ee6beb9a7339aa34b73587765bc1dc367f2a99
       - name: Verify source and stage-off state
         shell: bash
         run: |
@@ -36,6 +36,7 @@ jobs:
           test -z "$(git status --porcelain --untracked-files=normal)"
           test "$(git hash-object unity/Assets/Scripts/Runtime/RealmFlightVisual.cs)" = d9f90414df19f1178e6c3fb4e4c7e9976fb6a6d4
           test "$(git hash-object unity/Tools/validate_authored_humans.py)" = 3199d095342bf3d17965fdf0304bec7e2a083ed6
+          test "$(git hash-object unity/Assets/Editor/RealmMenuSmoke.cs)" = 3780ed3613a72fffda642b1edeec3c2b1468f8db
           test ! -e unity/Assets/csc.rsp
           test ! -e unity/Assets/Resources/Sky0596/closed-qa-native-permit.json
           test ! -e unity/Assets/Resources/Sky0596/closed-tester-native-permit.json
@@ -262,7 +263,7 @@ jobs:
                 test "$SEAL_CLOSED_TESTER_BUILD" = 1
                 test "$SEAL_TESTER_STAGE_CONFIRMED" = 1
                 test "$SEAL_TESTER_ORIGIN" = https://coop-test.sssmall75.ru
-                test "$SEAL_TESTER_BUILD_TREE" = 1e5f054f06d07928c0e57eb36195b4cf2cbcc278
+                test "$SEAL_TESTER_BUILD_TREE" = 6884cd793cfa271d7289b937c70a798651a74d86
                 test "$SEAL_QA_FLIGHT_TREE" = 0f11401588f31e24db10503bd16fd83fbe360d4a
                 [[ "$SEAL_QA_FLIGHT_REPORT_SHA256" =~ ^[0-9a-f]{64}$ ]]
                 [[ "$SEAL_QA_FLIGHT_COMPARISON_SHA256" =~ ^[0-9a-f]{64}$ ]]
