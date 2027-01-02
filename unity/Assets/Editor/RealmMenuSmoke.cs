@@ -34,9 +34,35 @@ namespace SealUnity.Editor
             var game=host.AddComponent<DemoBootstrap>();var hud=host.AddComponent<DemoHud>();hud.Game=game;Set(game,"Hud",hud);
             var menu=host.AddComponent<RealmMainMenu>();menu.Game=game;Set(game,"MainMenu",menu);
             var trade=host.AddComponent<RealmTradeHud>();trade.Game=game;Set(game,"TradeHud",trade);
+            // This edit-mode fixture has no Awake/Update, network or PlayerPrefs.
+            // Emulate account state only in this test and restore the exact prior
+            // static values even when any native assertion fails.
+            var modeProperty=typeof(RealmAccountSession).GetProperty("Mode",BindingFlags.Static|BindingFlags.Public);
+            var tokenProperty=typeof(RealmAccountSession).GetProperty("Token",BindingFlags.Static|BindingFlags.Public);
+            var scopeField=typeof(RealmAccountScope).GetField("active",BindingFlags.Static|BindingFlags.NonPublic);
+            var modeSetter=modeProperty.GetSetMethod(true);
+            var tokenSetter=tokenProperty.GetSetMethod(true);
+            var oldMode=RealmAccountSession.Mode;var oldToken=RealmAccountSession.Token;var oldScope=RealmAccountScope.Active;
+            string fixtureAccount=new string('a',64),fixtureToken=new string('b',64);
             try{
                 var hero=player.AddComponent<FirstPersonHero>();Set(game,"Hero",hero);Set(hero,"Game",game);
+                modeSetter.Invoke(null,new object[]{RealmAccountSession.Entry.Pending});
+                tokenSetter.Invoke(null,new object[]{null});scopeField.SetValue(null,null);
+                Field(game,"capturedAccount",null);
                 Set(menu,"Open",true);Check(!menu.DrawerOpen,"no gameplay drawer at title");
+                Check(!RealmAccountSession.Ready&&game.IdentityScopeValid,"pending fixture has no account session");
+                Prepare(menu,hud);menu.Continue();
+                Check(menu.Open&&menu.InputBlocked&&Time.timeScale==0,"pending account cannot continue");
+                // No real identity verification or credentials are simulated on
+                // the server. These process-local values only exercise menu routes.
+                Check(RealmAccountScope.TrySetVerified(fixtureAccount),"synthetic verified account format");
+                modeSetter.Invoke(null,new object[]{RealmAccountSession.Entry.Email});
+                tokenSetter.Invoke(null,new object[]{fixtureToken});
+                Check(RealmAccountSession.Ready&&!game.IdentityScopeValid,"mismatched synthetic account scope");
+                Prepare(menu,hud);menu.Continue();
+                Check(menu.Open&&menu.InputBlocked&&Time.timeScale==0,"wrong account cannot continue");
+                Field(game,"capturedAccount",fixtureAccount);
+                Check(RealmAccountSession.Ready&&game.IdentityScopeValid,"matching synthetic session and scope");
                 var p=game.Progress;Check(p.Choose(new RealmCharacter(Kingdom.Sky,RealmClass.Archer,new[]{0,5,0,5})),"synthetic existing hero");
                 Set(game,"ActiveName","Пробный герой");int gold=p.Gold,xp=p.Xp;
                 Prepare(menu,hud);Check(menu.DrawerOpen&&menu.InputBlocked,"drawer owns gameplay input");
@@ -48,7 +74,10 @@ namespace SealUnity.Editor
                 Prepare(menu,hud);Call(menu,"Shortcut",RealmMenuShortcut.Exit);Check(menu.Open&&!menu.DrawerOpen&&(int)Get(menu,"page")==2,"exit remains confirmation");Call(menu,"Page",0);Check(menu.DrawerOpen,"cancel confirmation");
                 menu.Continue();Check(!menu.Open&&menu.InputBlocked&&Time.timeScale==1,"continue unpauses with input cooldown");
                 Check(p.Gold==gold&&p.Xp==xp,"all native menu navigation is read-only");
-            }finally{trade.Close();hud.ClosePanels();Set(menu,"Open",false);UnityEngine.Object.DestroyImmediate(player);UnityEngine.Object.DestroyImmediate(host);Time.timeScale=oldScale;}
+            }finally{
+                try{trade.Close();hud.ClosePanels();Set(menu,"Open",false);UnityEngine.Object.DestroyImmediate(player);UnityEngine.Object.DestroyImmediate(host);}
+                finally{Time.timeScale=oldScale;scopeField.SetValue(null,oldScope);tokenSetter.Invoke(null,new object[]{oldToken});modeSetter.Invoke(null,new object[]{oldMode});}
+            }
             Debug.Log("Native quick menu smoke: right pane geometry, 44px touch targets, actual HUD route entry, old title/control/exit sheets, input cooldown, no player save access.");
         }
     }
