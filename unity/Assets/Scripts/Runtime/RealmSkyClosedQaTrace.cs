@@ -23,8 +23,8 @@ namespace SealUnity {
    var root=new GameObject("CLOSED TESTER — real-email closed test");UnityEngine.Object.DontDestroyOnLoad(root);root.AddComponent<RealmSkyClosedQaTrace>();
   }
   void OnGUI(){
-   string status=!RealmSkyClosedQaPermit.Ready?"approved stage required":lastStage?"active closed Sky test":"stage not active; sign in using approved email";
-   GUI.Box(new Rect(8,8,Mathf.Min(Screen.width-16,560),28),"CLOSED TESTER 0.59.6 • "+status);
+   string status=!RealmSkyClosedQaPermit.Ready?"закрытый тест недоступен":lastStage?"Небо: новый мир активен":"Небо: новый мир не активирован";
+   GUI.Box(new Rect(8,8,Mathf.Min(Screen.width-16,420),28),"ТЕСТ 0.59.6 · "+status);
   }
   static Row Snapshot(string kind,DemoBootstrap game,bool success,Vector3? point){
    var r=new Row{kind=kind,time=Time.unscaledTime,success=success,hasPoint=point.HasValue,point=point.GetValueOrDefault()};

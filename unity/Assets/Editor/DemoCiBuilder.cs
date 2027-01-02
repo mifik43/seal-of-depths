@@ -60,6 +60,21 @@ namespace SealUnity.Editor
             return fallback;
         }
 
+        static void VerifyChatAppearanceAndOnlineBadge()
+        {
+            if(RealmCoopMode.ClampChatFont(-1)!=14||RealmCoopMode.ClampChatFont(18)!=18||RealmCoopMode.ClampChatFont(200)!=26||
+                RealmCoopMode.ClampChatBackdrop(-1)!=0||RealmCoopMode.ClampChatBackdrop(20)!=2)
+                throw new InvalidOperationException("Chat appearance preference bounds.");
+            if(RealmCoopMode.FormatWorldBadge(true,true,false,false,1,8)!="Онлайн · 1/8"||
+                RealmCoopMode.FormatWorldBadge(true,true,false,false,0,8)!="Онлайн · ожидание состава"||
+                RealmCoopMode.FormatWorldBadge(true,true,false,false,9,8)!="Онлайн · ожидание состава"||
+                RealmCoopMode.FormatWorldBadge(true,false,false,false,2,8)!="Переключение мира…"||
+                RealmCoopMode.FormatWorldBadge(false,false,false,false,8,8)!="Офлайн"||
+                RealmCoopMode.FormatWorldBadge(false,false,true,false,0,8)!="Подключение…"||
+                RealmCoopMode.FormatWorldBadge(false,false,false,true,0,8)!="Офлайн · переподключение")
+                throw new InvalidOperationException("Online badge must not invent a joined world or player count.");
+        }
+
         static void VerifyRuntimePrimitiveReferences()
         {
             var palette=Resources.Load<DemoPalette>("Generated/DemoPalette");
@@ -594,6 +609,7 @@ namespace SealUnity.Editor
             string projectRoot = Directory.GetParent(Application.dataPath).FullName;
             Directory.SetCurrentDirectory(projectRoot);
             DemoProjectBuilder.GenerateDemo();
+            VerifyChatAppearanceAndOnlineBadge();
             VerifyRuntimePrimitiveReferences();
             VerifyEnvironmentAssets();
             VerifyArchitectureAssets();

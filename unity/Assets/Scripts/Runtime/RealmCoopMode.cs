@@ -49,7 +49,7 @@ namespace SealUnity
         public static void OpenChat(RealmMainMenu menu){
             var mode=Bind(menu);if(!mode)return;
             mode.chatResumeWorld=!menu.Open;if(mode.chatResumeWorld)menu.Show();
-            mode.chatUnread=0;mode.chatOpen=true;mode.feedbackOpen=false;mode.lobby=true;mode.chatDetail="";mode.chatBlocks=false;mode.chatReport=false;
+            mode.chatUnread=0;mode.chatOpen=true;mode.chatSettingsOpen=false;mode.feedbackOpen=false;mode.lobby=true;mode.chatDetail="";mode.chatBlocks=false;mode.chatReport=false;
         }
         public static int ChatUnread(RealmMainMenu menu)=>active&&active.menu==menu?active.chatUnread:0;
         public static bool LobbyOpen(RealmMainMenu menu)=>active&&active.menu==menu&&active.lobby;
@@ -78,6 +78,18 @@ namespace SealUnity
         readonly RealmChatModel chat=new RealmChatModel();
         int chatVersion,chatAttempt,chatUnread;float chatDeadline;bool chatOpen,chatResumeWorld,chatBlocks,chatReport;
         string chatDetail="";Vector2 chatScroll;
+        const string ChatFontPref="seal_chat_font_v1",ChatBackdropPref="seal_chat_backdrop_v1";
+        int chatFontSize=18,chatBackdrop=1;bool chatSettingsOpen;
+        GUIStyle chatText,chatInput,chatField,badgeText;
+        public static int ClampChatFont(int value)=>Mathf.Clamp(value,14,26);
+        public static int ClampChatBackdrop(int value)=>Mathf.Clamp(value,0,2);
+        // Presentation only; count is supplied exclusively by validated world snapshots.
+        public static string FormatWorldBadge(bool joined,bool currentWorld,bool busy,bool retry,int count,int capacity)
+        {
+            if(joined&&!currentWorld)return "Переключение мира…";
+            if(joined)return count>0&&capacity>0&&count<=capacity?"Онлайн · "+count+"/"+capacity:"Онлайн · ожидание состава";
+            return busy?"Подключение…":retry?"Офлайн · переподключение":"Офлайн";
+        }
         TouchScreenKeyboard chatKeyboard;string notice="Подключение аккаунта…";
         bool lobby,savedInvite,busy,joined,sendBusy,returning,authenticated,feedbackOpen,feedbackOnly,paused;float nextSend,feedbackDeadline;int feedbackAttempt;TouchScreenKeyboard feedbackKeyboard;GUIStyle heading,body,button;
         public static bool HasStoredInvite(){
@@ -303,7 +315,7 @@ namespace SealUnity
             chatKeyboard.active=false;chatKeyboard=null;
         }
         void CloseChat(){
-            CloseChatKeyboard();chatOpen=false;lobby=false;chatDetail="";chatReport=false;chatBlocks=false;
+            CloseChatKeyboard();chatOpen=false;chatSettingsOpen=false;lobby=false;chatDetail="";chatReport=false;chatBlocks=false;
             if(chatResumeWorld)menu.Continue();chatResumeWorld=false;
         }
         void Update(){
@@ -320,7 +332,7 @@ namespace SealUnity
                 if(!scope.Capable||!SkyTravelServerAllowed||!RealmSkyTravelRuntime.StageCompileEnabled){Disconnect();retry.Lost(Time.unscaledTime,true);notice="Сервер не поддерживает новый мир.";return;}
                 SendScopeSwitch();return;
             }
-            if(lobby&&Input.GetKeyDown(KeyCode.Escape)){if(chatOpen)CloseChat();else if(feedbackOpen)CloseFeedback();else{lobby=false;if(chatResumeWorld){chatResumeWorld=false;menu.Continue();}}return;}
+            if(lobby&&Input.GetKeyDown(KeyCode.Escape)){if(chatOpen&&chatSettingsOpen)chatSettingsOpen=false;else if(chatOpen)CloseChat();else if(feedbackOpen)CloseFeedback();else{lobby=false;if(chatResumeWorld){chatResumeWorld=false;menu.Continue();}}return;}
             if(!paused&&!feedbackOpen&&!feedbackOnly&&!busy&&transport==null&&retry.Due(Time.unscaledTime)){Login(CurrentCredential(),true);}
             if(!joined)return;int area=AreaId();if(area!=shownArea){ClearActors();shownArea=area;}
             float dt=Mathf.Min(Time.unscaledDeltaTime,.12f);
@@ -343,7 +355,44 @@ namespace SealUnity
             }
             if(Time.unscaledTime>=nextSend){nextSend=Time.unscaledTime+.12f;SendPresence();}
         }
-        void Style(){heading=new GUIStyle(GUI.skin.label){fontStyle=FontStyle.Bold,alignment=TextAnchor.MiddleCenter,wordWrap=true,richText=false,fontSize=24};body=new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleLeft,wordWrap=true,richText=false,fontSize=18};button=new GUIStyle(GUI.skin.button){wordWrap=true,richText=false,fontSize=17};}
+        void Style(){
+            heading=new GUIStyle(GUI.skin.label){fontStyle=FontStyle.Bold,alignment=TextAnchor.MiddleCenter,wordWrap=true,richText=false,fontSize=24};
+            body=new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleLeft,wordWrap=true,richText=false,fontSize=18};
+            button=new GUIStyle(GUI.skin.button){wordWrap=true,richText=false,fontSize=17};
+            chatText=new GUIStyle(body);chatInput=new GUIStyle(button);
+            chatField=new GUIStyle(GUI.skin.textField){richText=false};
+            badgeText=new GUIStyle(body){wordWrap=false,alignment=TextAnchor.MiddleCenter,fontStyle=FontStyle.Bold,fontSize=17};
+            chatFontSize=ClampChatFont(PlayerPrefs.GetInt(ChatFontPref,18));
+            chatBackdrop=ClampChatBackdrop(PlayerPrefs.GetInt(ChatBackdropPref,1));
+            ApplyChatAppearance();
+        }
+        void ApplyChatAppearance(){chatText.fontSize=chatFontSize;chatInput.fontSize=chatFontSize;chatField.fontSize=chatFontSize;}
+        void SaveChatAppearance(int font,int backdrop){
+            chatFontSize=ClampChatFont(font);chatBackdrop=ClampChatBackdrop(backdrop);ApplyChatAppearance();
+            PlayerPrefs.SetInt(ChatFontPref,chatFontSize);PlayerPrefs.SetInt(ChatBackdropPref,chatBackdrop);PlayerPrefs.Save();
+            chatScroll=Vector2.zero;
+        }
+        void ChatBackdrop(float w,float h){
+            var old=GUI.color;GUI.color=new Color(.025f,.075f,.10f,chatBackdrop==0 ? .82f : chatBackdrop==1 ? .92f : 1f);
+            GUI.DrawTexture(new Rect(0,0,w,h),Texture2D.whiteTexture);GUI.color=old;
+        }
+        void ChatAppearance(float left,float y,float width,float touch){
+            float gap=6,half=(width-gap)*.5f;
+            GUI.Label(new Rect(left,y,width,40),"Размер текста: "+chatFontSize,heading);y+=44;
+            if(GUI.Button(new Rect(left,y,half,touch),"А −",button))SaveChatAppearance(chatFontSize-2,chatBackdrop);
+            if(GUI.Button(new Rect(left+half+gap,y,half,touch),"А +",button))SaveChatAppearance(chatFontSize+2,chatBackdrop);
+            y+=touch+gap;
+            if(GUI.Button(new Rect(left,y,width,touch),"Фон: "+(chatBackdrop==0?"82%":chatBackdrop==1?"92%":"100%"),button))SaveChatAppearance(chatFontSize,(chatBackdrop+1)%3);
+            y+=touch+gap;
+            GUI.Label(new Rect(left,y,width,touch*1.6f),"Пример: Добро пожаловать в общий чат!",chatText);y+=touch*1.6f+gap;
+            if(GUI.Button(new Rect(left,y,width,touch),"По умолчанию",button))SaveChatAppearance(18,1);
+        }
+        void WorldBadge(float w){
+            string label=FormatWorldBadge(joined,scope.CanSend(DesiredWorld()),busy,retry.Scheduled,partyCount,PresenceLimit);
+            float width=Mathf.Min(310,w*.40f);var rect=new Rect((w-width)*.5f,6,width,32);
+            var old=GUI.color;GUI.color=new Color(.015f,.055f,.08f,.90f);GUI.DrawTexture(rect,Texture2D.whiteTexture);GUI.color=old;
+            GUI.Label(rect,label,badgeText);
+        }
         void FeedbackForm(float w,float h,float touch){
             float left=20,width=w-40,top=18+touch,editorTop=top+68;
             GUI.Label(new Rect(left,top,width,64),"Будут переданы только текст и версия игры "+Application.version+". Не указывайте пароли, адрес, телефон или другие личные данные.",body);
@@ -363,9 +412,11 @@ namespace SealUnity
         }
         void ChatPanel(float w,float h,float touch){
             float left=20,width=w-40,gap=6,half=(width-gap)*.5f,y=10;
-            GUI.Box(new Rect(0,0,w,h),"");
-            GUI.Label(new Rect(left,y,width-touch*2-gap,touch),"ЧАТ ИГРОКОВ",heading);
-            if(GUI.Button(new Rect(w-left-touch*2,y,touch*2,touch),"Назад",button)){CloseChat();return;}y+=touch+gap;
+            ChatBackdrop(w,h);
+            GUI.Label(new Rect(left,y,width-touch*4-gap*2,touch),chatSettingsOpen?"НАСТРОЙКИ ЧАТА":"ЧАТ ИГРОКОВ",heading);
+            if(GUI.Button(new Rect(w-left-touch*4-gap,y,touch*2,touch),"Аа / фон",button)){CloseChatKeyboard();chatSettingsOpen=!chatSettingsOpen;}
+            if(GUI.Button(new Rect(w-left-touch*2,y,touch*2,touch),"Назад",button)){if(chatSettingsOpen)chatSettingsOpen=false;else CloseChat();return;}y+=touch+gap;
+            if(chatSettingsOpen){ChatAppearance(left,y,width,touch);return;}
             if(!chat.Ready||!joined){
                 string state=joined&&chatVersion!=1?"На сервере нет поддержки чата.":joined?"Подключаем чат…":ConnectionCaption;
                 GUI.Label(new Rect(left,y,width,80),state+". Чат доступен после входа в аккаунт. История не сохраняется.",body);
@@ -394,14 +445,14 @@ namespace SealUnity
                 GUI.EndScrollView();
             }else if(selected!=null){
                 string info=selected.label+": "+selected.text+(chatReport?"\n\nЖалоба отправит разработчику этот текст, номер отправителя и причину.":"");
-                float height=Mathf.Max(viewH,body.CalcHeight(new GUIContent(info),inner)+12);
-                chatScroll=GUI.BeginScrollView(new Rect(left,y,width,viewH),chatScroll,new Rect(0,0,inner,height));GUI.Label(new Rect(0,0,inner,height),info,body);GUI.EndScrollView();
+                float height=Mathf.Max(viewH,chatText.CalcHeight(new GUIContent(info),inner)+12);
+                chatScroll=GUI.BeginScrollView(new Rect(left,y,width,viewH),chatScroll,new Rect(0,0,inner,height));GUI.Label(new Rect(0,0,inner,height),info,chatText);GUI.EndScrollView();
             }else{
                 var visible=chat.Visible().ToArray();float total=0;var heights=new float[visible.Length];
-                for(int i=0;i<visible.Length;i++){var r=visible[i];heights[i]=Mathf.Max(touch,body.CalcHeight(new GUIContent(r.label+": "+r.text),inner-8)+12);total+=heights[i]+gap;}
+                for(int i=0;i<visible.Length;i++){var r=visible[i];heights[i]=Mathf.Max(touch,chatText.CalcHeight(new GUIContent(r.label+": "+r.text),inner-8)+12);total+=heights[i]+gap;}
                 chatScroll=GUI.BeginScrollView(new Rect(left,y,width,viewH),chatScroll,new Rect(0,0,inner,Mathf.Max(viewH,total)));
                 if(visible.Length==0)GUI.Label(new Rect(0,0,inner,Mathf.Max(40,viewH)),"Нет сообщений. Не сообщайте пароли, адрес или телефон.",body);
-                float at=0;for(int i=0;i<visible.Length;i++){var r=visible[i];if(GUI.Button(new Rect(0,at,inner,heights[i]),r.label+": "+r.text,body)){chatDetail=r.id;chatScroll=Vector2.zero;chatReport=false;}at+=heights[i]+gap;}
+                float at=0;for(int i=0;i<visible.Length;i++){var r=visible[i];if(GUI.Button(new Rect(0,at,inner,heights[i]),r.label+": "+r.text,chatText)){chatDetail=r.id;chatScroll=Vector2.zero;chatReport=false;}at+=heights[i]+gap;}
                 GUI.EndScrollView();
             }
             GUI.Label(new Rect(left,statusY,width,44),chat.Status,body);
@@ -421,10 +472,10 @@ namespace SealUnity
             }else if(!chatBlocks){
                 float sendWidth=Mathf.Max(touch*1.6f,width*.30f);
                 if(Application.isMobilePlatform){
-                    if(!chat.Pending&&chatKeyboard==null&&GUI.Button(new Rect(left,inputY,width-sendWidth-gap,touch),chat.Draft.Length==0?"Ввести текст…":chat.Draft,button))
+                    if(!chat.Pending&&chatKeyboard==null&&GUI.Button(new Rect(left,inputY,width-sendWidth-gap,touch),chat.Draft.Length==0?"Ввести текст…":chat.Draft,chatInput))
                         chatKeyboard=TouchScreenKeyboard.Open(chat.Draft,TouchScreenKeyboardType.Default,false,false,false,false,"Текст чата",RealmChatModel.MaximumChars);
-                }else if(!chat.Pending)chat.Edit(GUI.TextField(new Rect(left,inputY,width-sendWidth-gap,touch),chat.Draft,RealmChatModel.MaximumChars));
-                else GUI.Label(new Rect(left,inputY,width-sendWidth-gap,touch),chat.Draft,body);
+                }else if(!chat.Pending)chat.Edit(GUI.TextField(new Rect(left,inputY,width-sendWidth-gap,touch),chat.Draft,RealmChatModel.MaximumChars,chatField));
+                else GUI.Label(new Rect(left,inputY,width-sendWidth-gap,touch),chat.Draft,chatText);
                 if(chat.CanSend&&chatKeyboard==null){if(GUI.Button(new Rect(w-left-sendWidth,inputY,sendWidth,touch),"Отправить",button))SendChat();}
                 else GUI.Label(new Rect(w-left-sendWidth,inputY,sendWidth,touch),chat.Pending?"Ожидание":chat.Personal&&(!chat.Peers.Any(p=>p.id==chat.Target)||chat.IsBlocked(chat.Target))?"Недоступно":"Введите текст",body);
             }
@@ -458,6 +509,7 @@ namespace SealUnity
                     if((cam.transform.position-head).sqrMagnitude>625||Physics.Linecast(cam.transform.position,head,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))continue;
                     Vector3 pixel=cam.WorldToScreenPoint(head);if(pixel.z<=0)continue;float x=(pixel.x-safe.x)/scale,y=(safe.yMax-pixel.y)/scale;GUI.Label(new Rect(x-70,y-22,140,28),a.row.name,heading);}
             }
+            if(!lobby&&!menu.Open&&game.Hero)WorldBadge(w);
             GUI.matrix=old;
         }
         void ReturnToSolo(){if(returning)return;CloseFeedbackKeyboard();returning=true;lobby=false;retry.Pause();Disconnect();if(active==this)active=null;Destroy(gameObject);}
