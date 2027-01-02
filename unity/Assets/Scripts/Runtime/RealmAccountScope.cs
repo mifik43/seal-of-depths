@@ -12,7 +12,7 @@ namespace SealUnity {
         public static void SetOffline(){active=null;}
         public static string SaveRoot(string persistentRoot,string accountId){
 #if SEAL_SKY_0596_CLOSED_QA
-            persistentRoot=Path.Combine(persistentRoot,"closed-qa-0596-v1");
+            persistentRoot=Path.Combine(persistentRoot,"closed-tester-0596-v1");
 #endif
             if(accountId==null)return persistentRoot;
             if(!RealmIdentityClient.TokenValid(accountId))throw new ArgumentException("invalid verified account scope");

@@ -26,9 +26,9 @@ namespace SealUnity.Editor
             }
         }
 
-        // Separate explicit batch-only closed synthetic QA package. The normal
+        // Separate explicit batch-only real-email closed tester package. The normal
         // Build entrypoint remains unchanged and cannot emit this QA permit.
-        public static void BuildClosedQa()
+        public static void BuildClosedTester()
         {
             bool success=false;
             try{
@@ -38,7 +38,7 @@ namespace SealUnity.Editor
             finally{
                 try{RealmSkyClosedQaBuild.Cleanup();}catch(Exception ex){Debug.LogException(ex);success=false;}
                 if(Application.isBatchMode)EditorApplication.Exit(success?0:1);
-                else if(!success)throw new InvalidOperationException("Closed QA build failed.");
+                else if(!success)throw new InvalidOperationException("Closed tester build failed.");
             }
         }
 
@@ -640,8 +640,8 @@ namespace SealUnity.Editor
                 PlayerSettings.allowedAutorotateToLandscapeRight=true;
                 PlayerSettings.Android.buildApkPerCpuArchitecture = false;
                 PlayerSettings.Android.splitApplicationBinary = false;
-                output = closedQa?Path.Combine(projectRoot,"Builds","ClosedQA","SealOfDepths-Unity-0.59.6-closed-qa.apk"):Path.Combine(projectRoot, "Builds", "SealOfDepths-Unity-demo.apk");
-                options = closedQa?BuildOptions.Development:BuildOptions.None; // development only in distinct synthetic QA app
+                output = closedQa?Path.Combine(projectRoot,"Builds","ClosedTester","SealOfDepths-Unity-0.59.6-closed-tester.apk"):Path.Combine(projectRoot, "Builds", "SealOfDepths-Unity-demo.apk");
+                options = closedQa?BuildOptions.Development:BuildOptions.None; // development only in distinct real-email closed tester app
             }
             else
             {

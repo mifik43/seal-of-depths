@@ -8,7 +8,7 @@ namespace SealUnity {
  // email, player name, save contents, network telemetry or approval receipts.
  internal sealed class RealmSkyClosedQaTrace:MonoBehaviour {
   [Serializable] sealed class Row {
-   public string schema="sky0596-closed-qa-observation-v1",kind;
+   public string schema="sky0596-closed-tester-observation-v1",kind;
    public float time,stamina;
    public int area,site,sitesObserved,pathA,pathB;
    public float pathRun,pathLateral;
@@ -20,11 +20,11 @@ namespace SealUnity {
   const long Limit=4*1024*1024;
   [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
   static void Install(){
-   var root=new GameObject("CLOSED QA — synthetic test only");UnityEngine.Object.DontDestroyOnLoad(root);root.AddComponent<RealmSkyClosedQaTrace>();
+   var root=new GameObject("CLOSED TESTER — real-email closed test");UnityEngine.Object.DontDestroyOnLoad(root);root.AddComponent<RealmSkyClosedQaTrace>();
   }
   void OnGUI(){
-   string status=!RealmSkyClosedQaPermit.Ready?"permit/isolated instance required":lastStage?"active synthetic Sky QA":"stage not active; authenticate synthetic QA";
-   GUI.Box(new Rect(8,8,Mathf.Min(Screen.width-16,560),28),"CLOSED QA 0.59.6 • "+status);
+   string status=!RealmSkyClosedQaPermit.Ready?"approved stage required":lastStage?"active closed Sky test":"stage not active; sign in using approved email";
+   GUI.Box(new Rect(8,8,Mathf.Min(Screen.width-16,560),28),"CLOSED TESTER 0.59.6 • "+status);
   }
   static Row Snapshot(string kind,DemoBootstrap game,bool success,Vector3? point){
    var r=new Row{kind=kind,time=Time.unscaledTime,success=success,hasPoint=point.HasValue,point=point.GetValueOrDefault()};
@@ -48,11 +48,11 @@ namespace SealUnity {
   static void Write(Row row,bool eventLog){
    if(stopped||!RealmSkyClosedQaPermit.Ready)return;
    try{
-    string dir=Path.Combine(Application.persistentDataPath,"closed-qa-0596-v1");Directory.CreateDirectory(dir);
+    string dir=Path.Combine(Application.persistentDataPath,"closed-tester-0596-v1");Directory.CreateDirectory(dir);
     string file=Path.Combine(dir,"actual-player-observations.jsonl");
     if(File.Exists(file)&&new FileInfo(file).Length>=Limit){stopped=true;Debug.LogWarning("Closed QA trace cap reached; no further samples.");return;}
     string line=JsonUtility.ToJson(row);File.AppendAllText(file,line+"\n");
-    if(eventLog)Debug.Log("CLOSED_QA_OBS "+line);
+    if(eventLog)Debug.Log("CLOSED_TESTER_OBS "+line);
    }catch(Exception e){stopped=true;Debug.LogWarning("Closed QA trace unavailable: "+e.GetType().Name);}
   }
   internal static void Event(string kind,DemoBootstrap game,bool success=true,Vector3? point=null)=>Write(Snapshot(kind,game,success,point),true);

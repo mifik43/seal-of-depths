@@ -20,7 +20,7 @@ namespace SealUnity
         readonly UTF8Encoding utf8=new UTF8Encoding(false,true);
         bool disposed;
 #if SEAL_SKY_0596_CLOSED_QA
-        bool qaHello;
+        bool stageConnected;
 #endif
         public WebSocketState State=>socket.State;
 
@@ -37,18 +37,18 @@ namespace SealUnity
         }
 #if SEAL_SKY_0596_CLOSED_QA
         public async Task ConnectAsync(string endpoint,bool confirmedRemote,CancellationToken cancel,bool allowLoopback=false){
-            qaHello=false;
+            stageConnected=false;
             if(allowLoopback||!confirmedRemote||!ValidEndpoint(endpoint,false)||endpoint!=RealmSkyClosedQaPermit.PresenceEndpoint)
-                throw new InvalidOperationException("Closed QA exact reserved TLS endpoint required.");
+                throw new InvalidOperationException("Closed tester exact approved TLS endpoint required.");
             using(var budget=CancellationTokenSource.CreateLinkedTokenSource(cancel)){
                 budget.CancelAfter(TimeSpan.FromSeconds(15));var ct=budget.Token;
                 try{
-                    await RealmSkyClosedQaNetwork.VerifyBeforeWssAsync(endpoint,ct).ConfigureAwait(false);
+                    RealmSkyClosedQaNetwork.RequireRealStageConnection(endpoint);
+                    socket.Options.SetRequestHeader("Origin",RealmSkyClosedQaPermit.Origin);
                     await socket.ConnectAsync(new Uri(endpoint),ct).ConfigureAwait(false);
-                    await SendAsync(RealmSkyClosedQaNetwork.HelloPacket(),ct,MaximumOutgoing,true).ConfigureAwait(false);
-                    RealmSkyClosedQaNetwork.VerifyWssHello(await ReceiveAsync(ct).ConfigureAwait(false));
-                    qaHello=true;
-                }catch{qaHello=false;socket.Abort();throw;}
+                    if(socket.State!=WebSocketState.Open)throw new InvalidOperationException("Closed tester TLS connection not open.");
+                    stageConnected=true;
+                }catch{stageConnected=false;socket.Abort();throw;}
             }
         }
 #else
@@ -63,7 +63,7 @@ namespace SealUnity
         static string Quote(string s)=>"\""+s.Replace("\\","\\\\").Replace("\"","\\\"")+"\"";
         public Task LoginAsync(string key,CancellationToken cancel){
 #if SEAL_SKY_0596_CLOSED_QA
-            throw new InvalidOperationException("Closed QA uses isolated synthetic email session only.");
+            throw new InvalidOperationException("Closed tester uses approved real-email sessions only.");
 #else
             if(!Key(key))throw new ArgumentException("Invalid invitation key.");return SendAsync("{\"type\":\"login\",\"version\":6,\"key\":"+Quote(key)+"}",cancel);
 #endif
@@ -123,7 +123,7 @@ namespace SealUnity
         }
         public Task FeedbackAsync(string id,string version,string text,CancellationToken cancel){
 #if SEAL_SKY_0596_CLOSED_QA
-            throw new InvalidOperationException("External developer mail is disabled in synthetic QA.");
+            throw new InvalidOperationException("External developer mail is disabled in the closed tester stage.");
 #else
             return SendAsync(RealmFeedbackDraft.Packet(id,version,text),cancel,RealmFeedbackDraft.MaximumPacket);
 #endif
@@ -133,16 +133,16 @@ namespace SealUnity
         public Task ChatBlockAsync(string target,bool value,CancellationToken cancel)=>SendAsync(RealmChatModel.BlockPacket(target,value),cancel);
         public Task ChatReportAsync(string id,string reason,string version,CancellationToken cancel){
 #if SEAL_SKY_0596_CLOSED_QA
-            throw new InvalidOperationException("External report delivery is disabled in synthetic QA.");
+            throw new InvalidOperationException("External report delivery is disabled in the closed tester stage.");
 #else
             return SendAsync(RealmChatModel.ReportPacket(id,reason,version),cancel);
 #endif
         }
-        async Task SendAsync(string text,CancellationToken cancel,int maximum=MaximumOutgoing,bool qaPreAuth=false)
+        async Task SendAsync(string text,CancellationToken cancel,int maximum=MaximumOutgoing)
         {
 #if SEAL_SKY_0596_CLOSED_QA
-            if(qaPreAuth?(qaHello||text!=RealmSkyClosedQaNetwork.HelloPacket()):!qaHello)
-                throw new InvalidOperationException("Closed QA WSS instance not verified; no credential or message sent.");
+            if(!stageConnected||!RealmSkyClosedQaPermit.Ready)
+                throw new InvalidOperationException("Closed tester WSS not connected to the approved stage; no credential or message sent.");
 #endif
             if(disposed||socket.State!=WebSocketState.Open)throw new InvalidOperationException("Expedition is disconnected.");
             byte[] data=utf8.GetBytes(text);

@@ -50,11 +50,11 @@ namespace SealUnity {
             using(var budget=CancellationTokenSource.CreateLinkedTokenSource(cancel)){
                 budget.CancelAfter(TimeSpan.FromSeconds(15));cancel=budget.Token;
 #if SEAL_SKY_0596_CLOSED_QA
-                await RealmSkyClosedQaNetwork.VerifyHttpAsync(http,cancel).ConfigureAwait(false);
+                if(!RealmSkyClosedQaPermit.Ready)throw new InvalidOperationException("Closed tester stage unavailable.");
 #endif
                 using(var message=new HttpRequestMessage(HttpMethod.Post,new Uri(Server+path))){
 #if SEAL_SKY_0596_CLOSED_QA
-                    RealmSkyClosedQaNetwork.AddInstance(message);
+                    RealmSkyClosedQaNetwork.RequireHttp(message);
 #endif
                     message.Content=new StringContent(json,Encoding.UTF8,"application/json");
                     using(var reply=await http.SendAsync(message,HttpCompletionOption.ResponseHeadersRead,cancel).ConfigureAwait(false)){
@@ -80,7 +80,7 @@ namespace SealUnity {
         public async Task<string> StartAsync(string email,CancellationToken cancel){
             if(!EmailInputValid(email))throw new ArgumentException("invalid email");
 #if SEAL_SKY_0596_CLOSED_QA
-            if(!RealmSkyClosedQaPolicy.SyntheticEmail(email))throw new ArgumentException("Closed QA accepts only synthetic .invalid email.");
+            if(!RealmSkyClosedQaPolicy.RealEmail(email))throw new ArgumentException("Enter a real email approved for this closed test.");
 #endif
             var r=await Ask("v1/email/start",JsonUtility.ToJson(new EmailRequest{email=email}),HttpStatusCode.Accepted,cancel).ConfigureAwait(false);
             return r?.status=="requested"&&ChallengeValid(r.challenge)?r.challenge:null;

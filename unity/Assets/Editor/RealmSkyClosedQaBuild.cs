@@ -8,11 +8,11 @@ using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
 using UnityEngine;
 namespace SealUnity.Editor {
- // Separate closed synthetic QA Android builder. No production receipt, no
+ // Separate real-email closed tester Android builder. No production receipt, no
  // production signer, no feed publishing, no server deployment.
  internal static class RealmSkyClosedQaBuild {
-  const string Resource="Assets/Resources/Sky0596/closed-qa-native-permit.json";
-  internal static readonly string[] PlayerDefines={"SEAL_SKY_0596_CLOSED_QA","SEAL_SKY_0596_STAGED","SEAL_SKY_0596_NPC_STAGE","SEAL_CLOSED_PRESENCE_R3"};
+  const string Resource="Assets/Resources/Sky0596/closed-tester-native-permit.json";
+  internal static readonly string[] PlayerDefines={"SEAL_SKY_0596_CLOSED_QA","SEAL_SKY_0596_CLOSED_TESTER","SEAL_SKY_0596_STAGED","SEAL_SKY_0596_NPC_STAGE","SEAL_CLOSED_PRESENCE_R3"};
   static bool ownsPermit;
   static string prevId,prevVersion,prevName;
   static int prevCode;
@@ -37,12 +37,12 @@ namespace SealUnity.Editor {
    public string activeFlightControls,activeRecoveryRespawn;
   }
   [Serializable] sealed class BuildEvidence {
-   public string schema="sky0596-closed-qa-android-candidate-v1",package,version,apkSha256,buildTree,manifestSha256,structuralProxySha256,structuralReportSha256,visualReportSha256,flightTree,flightArtifactSha256,flightReportSha256,flightComparisonSha256,flightPhaseSha256,freshStructuralReportSha256;
+   public string schema="sky0596-closed-real-tester-android-candidate-v1",package,version,apkSha256,buildTree,manifestSha256,structuralProxySha256,structuralReportSha256,visualReportSha256,flightTree,flightArtifactSha256,flightReportSha256,flightComparisonSha256,flightPhaseSha256,freshStructuralReportSha256;
    public long apkBytes;public int versionCode;
-   public bool productionEligible,receiptGenerated,deviceGameplayPassed,realEmailTestersReady,syntheticOnly=true;
+   public bool productionEligible,receiptGenerated,deviceGameplayPassed,realEmailTestersReady,syntheticOnly=false,realEmailMode=true;
    public string deviceStatus="PENDING_ACTUAL_ANDROID_GAMEPLAY",saveRestoreStatus="PENDING_ACTUAL_FRESH_PROCESS_QA";
   }
-  static void Require(bool ok,string detail){if(!ok)throw new InvalidOperationException("Closed QA build: "+detail);}
+  static void Require(bool ok,string detail){if(!ok)throw new InvalidOperationException("Closed tester build: "+detail);}
   static string Hash(byte[] bytes){using(var h=SHA256.Create())return BitConverter.ToString(h.ComputeHash(bytes)).Replace("-","").ToLowerInvariant();}
   static string Env(string key)=>Environment.GetEnvironmentVariable(key)??"";
   static byte[] Read(string path){Require(File.Exists(path),"missing approved evidence file "+Path.GetFileName(path));return File.ReadAllBytes(path);}
@@ -58,11 +58,11 @@ namespace SealUnity.Editor {
   }
   static T Parse<T>(byte[] bytes)=>JsonUtility.FromJson<T>(System.Text.Encoding.UTF8.GetString(bytes));
   static string EvidenceDir(string projectRoot,string name)=>Path.Combine(projectRoot,"Builds","ClosedQA-input",name);
-  static void StageOff(){Require(!Application.isPlaying&&!RealmSkyTravelRuntime.StageCompileEnabled&&!RealmSkyNpcR2.Active&&!Resources.Load<TextAsset>("Sky0596/gameplay-native-receipt"),"editor proof must remain stage-off; no production receipt");}
+  static void StageOff(){Require(!Application.isPlaying&&!RealmSkyTravelRuntime.StageCompileEnabled&&!RealmSkyNpcR2.Active&&!Resources.Load<TextAsset>("Sky0596/gameplay-native-receipt")&&!Resources.Load<TextAsset>("Sky0596/closed-qa-native-permit")&&!Resources.Load<TextAsset>(RealmSkyClosedQaPolicy.PermitPath),"editor proof must remain stage-off; no production or other tester permit");}
   internal static void ValidateEnvironment(){
-   Require(Application.isBatchMode&&Env("SEAL_CLOSED_QA_BUILD")=="1"&&EditorUserBuildSettings.activeBuildTarget==BuildTarget.Android,"explicit isolated batch Android build only");
+   Require(Application.isBatchMode&&Env("SEAL_CLOSED_TESTER_BUILD")=="1"&&EditorUserBuildSettings.activeBuildTarget==BuildTarget.Android,"explicit isolated batch Android build only");
    StageOff();
-   Require(RealmSkyClosedQaPolicy.OriginValid(Env("SEAL_QA_ORIGIN"))&&RealmSkyClosedQaPolicy.Hex(Env("SEAL_QA_INSTANCE"),32)&&RealmSkyClosedQaPolicy.Hex(Env("SEAL_QA_BUILD_TREE"),40),"explicit reserved synthetic TLS origin, public isolated instance, reviewed source tree required");
+   Require(RealmSkyClosedQaPolicy.OriginValid(Env("SEAL_TESTER_ORIGIN"))&&RealmSkyClosedQaPolicy.Hex(Env("SEAL_TESTER_BUILD_TREE"),40)&&Env("SEAL_TESTER_STAGE_CONFIRMED")=="1","owner-confirmed isolated real-email stage origin, configured server allowlist and reviewed source tree required; no synthetic or production endpoint");
    Require(Env("SEAL_QA_FLIGHT_TREE")==RealmSkyClosedQaPolicy.FlightTree&&RealmSkyClosedQaPolicy.Hex(Env("SEAL_QA_FLIGHT_REPORT_SHA256"),64)&&RealmSkyClosedQaPolicy.Hex(Env("SEAL_QA_FLIGHT_COMPARISON_SHA256"),64)&&RealmSkyClosedQaPolicy.Hex(Env("SEAL_QA_FLIGHT_PHASE_SHA256"),64),"exact R6 three native flight report digests required");
   }
   static void VerifyBuildTree(string projectRoot,string expected){
@@ -76,7 +76,7 @@ namespace SealUnity.Editor {
   }
   internal static void Prepare(string projectRoot){
    ValidateEnvironment();
-   string origin=Env("SEAL_QA_ORIGIN"),instance=Env("SEAL_QA_INSTANCE"),tree=Env("SEAL_QA_BUILD_TREE");
+   string origin=Env("SEAL_TESTER_ORIGIN"),tree=Env("SEAL_TESTER_BUILD_TREE");
    VerifyBuildTree(projectRoot,tree);
    var existing=PlayerSettings.GetScriptingDefineSymbols(NamedBuildTarget.Android).Split(';');
    Require(!existing.Any(x=>PlayerDefines.Contains(x)||x=="SEAL_SKY_0596_GAMEPLAY_RECEIPT"),"no persistent QA/stage/receipt compile symbols");
@@ -124,28 +124,28 @@ namespace SealUnity.Editor {
    var manifest=Resources.Load<TextAsset>(RealmSkyAssetPlacement.ManifestPath);var proxy=Resources.Load<TextAsset>(RealmSkyStructuralProxy.CatalogPath);
    Require(manifest&&proxy&&Hash(manifest.bytes)==RealmSkyClosedQaPolicy.ManifestSha256&&Hash(proxy.bytes)==RealmSkyClosedQaPolicy.ProxySha256,"exact unchanged candidate assets");
    Require(!File.Exists(Resource)&&!File.Exists(Resource+".meta"),"never overwrite an existing permit/resource");
-   permit=new RealmSkyClosedQaPermit.Data{schema=RealmSkyClosedQaPolicy.Schema,package=RealmSkyClosedQaPolicy.Package,version=RealmSkyClosedQaPolicy.Version,origin=origin,instance=instance,reviewTree=RealmSkyClosedQaPolicy.ReviewTree,
+   permit=new RealmSkyClosedQaPermit.Data{schema=RealmSkyClosedQaPolicy.Schema,package=RealmSkyClosedQaPolicy.Package,version=RealmSkyClosedQaPolicy.Version,origin=origin,reviewTree=RealmSkyClosedQaPolicy.ReviewTree,
     manifestSha256=RealmSkyClosedQaPolicy.ManifestSha256,structuralProxySha256=RealmSkyClosedQaPolicy.ProxySha256,structuralReportSha256=RealmSkyClosedQaPolicy.StructuralReportSha256,visualReportSha256=RealmSkyClosedQaPolicy.VisualReportSha256,
     flightTree=flightTree,flightArtifactSha256=RealmSkyClosedQaPolicy.FlightArtifactSha256,flightReportSha256=flightHash,flightComparisonSha256=comparisonHash,flightPhaseSha256=phaseHash,flightFixtures=20,flightPairs=2456,flightAirTicks=2376,phaseFixtures=40,phasePairs=1384,phaseAirTicks=7128,buildTree=tree,freshStructuralReportSha256=freshHash,sites=76,structuralBoxes=1608,paths=94,standing=124030,guards=41786,landings=185,entries=76,npcBodies=22,actions=34,stepLanes=120,visualFrames=130,manualFlags=58,
-    structuralNativePass=true,visualNativePass=true,flightStageOffPass=true,syntheticOnly=true,activeQaOnly=true,productionEligible=false,manualApproved=false,receiptGenerated=false};
+    structuralNativePass=true,visualNativePass=true,flightStageOffPass=true,syntheticOnly=false,realEmailMode=true,activeQaOnly=true,productionEligible=false,manualApproved=false,receiptGenerated=false};
    Require(RealmSkyClosedQaPermit.ValidData(permit),"QA-only permit schema");
    ownsPermit=true;File.WriteAllText(Resource,JsonUtility.ToJson(permit,true));AssetDatabase.ImportAsset(Resource,ImportAssetOptions.ForceSynchronousImport);
    Require(Resources.Load<TextAsset>(RealmSkyClosedQaPolicy.PermitPath),"imported QA-only permit");
    prevId=PlayerSettings.GetApplicationIdentifier(NamedBuildTarget.Android);prevVersion=PlayerSettings.bundleVersion;prevCode=PlayerSettings.Android.bundleVersionCode;prevName=PlayerSettings.productName;prevKeystore=PlayerSettings.Android.useCustomKeystore;prevBundle=EditorUserBuildSettings.buildAppBundle;ownsSettings=true;
    PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android,RealmSkyClosedQaPolicy.Package);
-   PlayerSettings.bundleVersion=RealmSkyClosedQaPolicy.Version;PlayerSettings.Android.bundleVersionCode=RealmSkyClosedQaPolicy.VersionCode;PlayerSettings.productName="Seal of Depths — CLOSED QA 0.59.6";
+   PlayerSettings.bundleVersion=RealmSkyClosedQaPolicy.Version;PlayerSettings.Android.bundleVersionCode=RealmSkyClosedQaPolicy.VersionCode;PlayerSettings.productName="Seal of Depths — CLOSED TESTER 0.59.6";
    PlayerSettings.Android.useCustomKeystore=false;EditorUserBuildSettings.buildAppBundle=false;
   }
   internal static string ExactOutput(string projectRoot,string requested){
-   string expected=Path.GetFullPath(Path.Combine(projectRoot,"Builds","ClosedQA","SealOfDepths-Unity-0.59.6-closed-qa.apk"));
+   string expected=Path.GetFullPath(Path.Combine(projectRoot,"Builds","ClosedTester","SealOfDepths-Unity-0.59.6-closed-tester.apk"));
    Require(Path.GetFullPath(requested)==expected,"QA output must use distinct exact artifact path");return expected;
   }
   internal static void Complete(string projectRoot,string output,BuildReport report){
    Require(ownsSettings&&permit!=null&&report.summary.result==BuildResult.Succeeded&&File.Exists(output)&&PlayerSettings.GetApplicationIdentifier(NamedBuildTarget.Android)==RealmSkyClosedQaPolicy.Package&&PlayerSettings.bundleVersion==RealmSkyClosedQaPolicy.Version&&PlayerSettings.Android.bundleVersionCode==RealmSkyClosedQaPolicy.VersionCode&&!PlayerSettings.Android.useCustomKeystore,"isolated Android build identity");
-   string dir=Path.Combine(projectRoot,"Builds","ClosedQA");Directory.CreateDirectory(dir);
+   string dir=Path.Combine(projectRoot,"Builds","ClosedTester");Directory.CreateDirectory(dir);
    string sha;using(var stream=File.OpenRead(output))using(var h=SHA256.Create())sha=BitConverter.ToString(h.ComputeHash(stream)).Replace("-","").ToLowerInvariant();
    var e=new BuildEvidence{package=RealmSkyClosedQaPolicy.Package,version=RealmSkyClosedQaPolicy.Version,versionCode=RealmSkyClosedQaPolicy.VersionCode,apkBytes=new FileInfo(output).Length,apkSha256=sha,buildTree=permit.buildTree,manifestSha256=permit.manifestSha256,structuralProxySha256=permit.structuralProxySha256,structuralReportSha256=permit.structuralReportSha256,visualReportSha256=permit.visualReportSha256,flightTree=permit.flightTree,flightArtifactSha256=permit.flightArtifactSha256,flightReportSha256=permit.flightReportSha256,flightComparisonSha256=permit.flightComparisonSha256,flightPhaseSha256=permit.flightPhaseSha256,freshStructuralReportSha256=permit.freshStructuralReportSha256};
-   File.WriteAllText(Path.Combine(dir,"closed-qa-build-candidate.json"),JsonUtility.ToJson(e,true));
+   File.WriteAllText(Path.Combine(dir,"closed-tester-build-candidate.json"),JsonUtility.ToJson(e,true));
    // No production build marker, no release/signing/feed action.
   }
   internal static void Cleanup(){

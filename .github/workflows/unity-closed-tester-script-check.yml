@@ -1,0 +1,93 @@
+name: Unity real-email closed tester Android script compile (test only)
+on:
+  push:
+    branches: ['test/unity-0596-closed-tester-check']
+    paths:
+      - 'unity/**'
+      - '.github/workflows/unity-closed-tester-script-check.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: unity-demo-license
+  cancel-in-progress: false
+
+jobs:
+  compile:
+    if: github.ref == 'refs/heads/test/unity-0596-closed-tester-check'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Checkout exact isolated candidate
+        uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - name: Verify reviewed source projection and clean stage-off inputs
+        shell: bash
+        env:
+          EXPECTED_SOURCE_TREE: d582054a5e5ef35506621bc5f44a69455cdb5ae9
+          EVENT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EVENT_SHA"
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          export GIT_INDEX_FILE="$scratch/index"
+          git read-tree HEAD
+          git update-index --force-remove .github/workflows/unity-closed-tester-script-check.yml
+          test "$(git write-tree)" = "$EXPECTED_SOURCE_TREE"
+          test "$(git hash-object unity/Assets/Scripts/Runtime/RealmFlightVisual.cs)" = d9f90414df19f1178e6c3fb4e4c7e9976fb6a6d4
+          test "$(git hash-object unity/Assets/Editor/RealmSkyFlightPoseDraftCi.cs)" = 4584e44db2f1d9e8d0b63fe00989978fe1e2eff2
+          test "$(git hash-object unity/Tools/verify_native_flight_phase_sweep.py)" = e0d20ad8d7850642705eba3eb7538d9ba25cf936
+          python3 -c 'import ast; ast.parse(open("unity/Tools/verify_closed_qa_build.py").read())'
+          test ! -e unity/Assets/csc.rsp
+          test ! -e unity/Assets/Resources/Sky0596/closed-qa-native-permit.json
+          test ! -e unity/Assets/Resources/Sky0596/closed-tester-native-permit.json
+          test ! -e unity/Assets/Resources/Sky0596/gameplay-native-receipt.json
+          test ! -e unity/Builds/ClosedTester-script-check/script-compile-report.json
+          echo "Exact source projection; no global defines, no QA permit or production receipt."
+      - name: Licensed Unity Android script compilation only
+        id: unity_compile
+        uses: game-ci/unity-builder@0f5bb589bc44895b88a5ce023182e4271420cf54
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          cliVersion: v0.1.82
+          unityVersion: auto
+          projectPath: unity
+          targetPlatform: Android
+          customImage: unityci/editor:ubuntu-6000.3.31f1-android-4.0.0@sha256:4b3b326db52e6dd414cc81f065df9b68b2b4fe04e36d4da1e4670692456c940f
+          buildMethod: SealUnity.Editor.RealmSkyClosedQaCompileCi.Run
+          buildName: Sky0596-closed-tester-script-check
+          buildsPath: unity/Builds/ClosedTester-script-check
+          versioning: None
+          allowDirtyBuild: false
+      - name: Verify actual compiler marker; no APK, endpoint or activation
+        shell: bash
+        run: |
+          set -euo pipefail
+          test ! -e unity/Assets/Resources/Sky0596/closed-qa-native-permit.json
+          test ! -e unity/Assets/Resources/Sky0596/closed-tester-native-permit.json
+          test ! -e unity/Assets/Resources/Sky0596/gameplay-native-receipt.json
+          test -z "$(find unity/Builds -type f -name '*.apk' -print -quit)"
+          python3 - <<'PY'
+          import json,re
+          from pathlib import Path
+          d=json.loads(Path('unity/Builds/ClosedTester-script-check/script-compile-report.json').read_text())
+          assert d['schema']=='sky0596-closed-tester-script-compile-v1'
+          assert all(d[k] is True for k in ('actualAndroidScriptCompile','editorStageOff','permitAbsent'))
+          assert all(d[k] is False for k in ('apkCreated','activation','productionEligible'))
+          assert d['assemblyName']=='SealUnity.Runtime.dll' and d['assemblyCount']>0 and d['conditionalMethods']==5 and d['policyChecks']==21 and re.fullmatch('[a-f0-9]{64}',d['assemblySha256'])
+          print('Verified actual Android script-compile only; no APK, activation, real endpoint or device proof.')
+          PY
+      - name: Retain compile-only evidence (no DLLs)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Sky0596-closed-tester-script-evidence
+          path: unity/Builds/ClosedTester-script-check/script-compile-report.json
+          if-no-files-found: error
+          retention-days: 7
