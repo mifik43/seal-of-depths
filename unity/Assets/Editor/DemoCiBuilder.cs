@@ -217,6 +217,31 @@ namespace SealUnity.Editor
             }finally{UnityEngine.Object.DestroyImmediate(root);}
         }
 
+        static void VerifyPortraitNeckAlignment()
+        {
+            var palette=Resources.Load<DemoPalette>("Generated/DemoPalette");
+            var root=new GameObject("CI local and remote portrait alignment");
+            try{
+                foreach(RealmVisualAvatar.Style style in System.Enum.GetValues(typeof(RealmVisualAvatar.Style)))
+                foreach(bool armored in new[]{false,true})
+                foreach(float yaw in new[]{0f,90f,180f,270f}){
+                    var fixture=Geometry.Group("Portrait heading",root.transform,new Vector3(3,0,-2));
+                    fixture.transform.localRotation=Quaternion.Euler(0,yaw,0);
+                    var avatar=RealmVisualAvatar.Build(fixture.transform,palette,armored,style);
+                    var holder=avatar.Head.Find("Detailed imperial portrait");
+                    if(!holder)throw new InvalidOperationException("Missing actual portrait "+style);
+                    foreach(float phase in new[]{0f,1.3f}){
+                        avatar.PoseLocomotion(phase,phase,phase>0?1:0,false,0,false,false,phase>0?2:0);
+                        if(!RealmVisualAvatar.TryMeasurePortraitNeck(holder,out var seam,out float height)||
+                            seam.magnitude>.005f||Mathf.Abs(height-avatar.PortraitHeight)>.005f)
+                            throw new InvalidOperationException("Anatomical neck anchor "+style+" armor="+armored+" yaw="+yaw+" phase="+phase+" seam="+seam+" height="+height);
+                    }
+                    UnityEngine.Object.DestroyImmediate(fixture);
+                }
+                Debug.Log("Native portrait neck alignment: 64 actual style/armor/heading/pose cases.");
+            }finally{UnityEngine.Object.DestroyImmediate(root);}
+        }
+
         static void VerifyPortraitAssets()
         {
             var palette=Resources.Load<DemoPalette>("Generated/DemoPalette");
@@ -628,6 +653,7 @@ namespace SealUnity.Editor
             RealmEarthCapitalSmoke.Verify();
             VerifyLandmarkAssets();
             VerifyPortraitAssets();
+            VerifyPortraitNeckAlignment();
             RealmLivingMotionSmoke.Verify();
             RealmAuthoredHumanImporter.Configure();
             RealmAuthoredHumanSmoke.Verify();

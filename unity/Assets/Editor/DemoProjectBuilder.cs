@@ -125,7 +125,12 @@ namespace SealUnity.Editor
                     ModelImporterMaterialImportMode.ImportStandard:ModelImporterMaterialImportMode.None;
                 if(imp!=null){
                     bool changed=imp.materialImportMode!=mode;imp.materialImportMode=mode;
-                    if(filename.StartsWith("realm_portrait_")&&!imp.importBlendShapes){imp.importBlendShapes=true;changed=true;}
+                    if(filename.StartsWith("realm_portrait_")){
+                        if(!imp.importBlendShapes){imp.importBlendShapes=true;changed=true;}
+                        // Only the five small heads need CPU-readable geometry
+                        // for the cached anatomical neck reference.
+                        if(!imp.isReadable){imp.isReadable=true;changed=true;}
+                    }
                     if(changed)imp.SaveAndReimport();
                 }
             }

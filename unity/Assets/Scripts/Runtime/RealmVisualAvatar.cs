@@ -286,14 +286,64 @@ namespace SealUnity
             }
             portraits[key]=m;return m;
         }
+        readonly struct PortraitFit {
+            public readonly Vector3 Neck;public readonly float Height;
+            public PortraitFit(Vector3 neck,float height){Neck=neck;Height=height;}
+        }
+        static readonly Dictionary<int,PortraitFit> portraitFits=new Dictionary<int,PortraitFit>();
+        // Analyze the actual imported skin in head-local space, not the
+        // world AABB of hair, nose and ears. The lowest 5.5% of the CC0
+        // head's skin is the cut neck ring (source boundary measurement);
+        // sampling it avoids centering the whole silhouette on the joint.
+        // Called once per small portrait prefab, and by native QA.
+        public static bool TryMeasurePortraitNeck(Transform holder,out Vector3 anchor,out float height)
+        {
+            anchor=Vector3.zero;height=0;if(!holder)return false;
+            var skin=new List<Vector3>();float low=float.PositiveInfinity,high=float.NegativeInfinity;
+            foreach(var r in holder.GetComponentsInChildren<Renderer>(true)){
+                Mesh mesh=null;
+                if(r is SkinnedMeshRenderer sm)mesh=sm.sharedMesh;
+                else if(r.GetComponent<MeshFilter>() is MeshFilter mf)mesh=mf.sharedMesh;
+                if(!mesh||!mesh.isReadable)return false;
+                var vertices=mesh.vertices;
+                var local=holder.worldToLocalMatrix*r.transform.localToWorldMatrix;
+                for(int i=0;i<vertices.Length;i++){
+                    vertices[i]=local.MultiplyPoint3x4(vertices[i]);
+                    low=Mathf.Min(low,vertices[i].y);high=Mathf.Max(high,vertices[i].y);
+                }
+                var materials=r.sharedMaterials;
+                for(int sub=0;sub<mesh.subMeshCount&&sub<materials.Length;sub++){
+                    if(!materials[sub]||!materials[sub].name.Contains("PortraitSkin"))continue;
+                    foreach(int index in mesh.GetIndices(sub))skin.Add(vertices[index]);
+                }
+            }
+            height=high-low;if(skin.Count<4||height<.001f||float.IsInfinity(height)||float.IsNaN(height))return false;
+            float skinLow=float.PositiveInfinity,skinHigh=float.NegativeInfinity;
+            foreach(var point in skin){skinLow=Mathf.Min(skinLow,point.y);skinHigh=Mathf.Max(skinHigh,point.y);}
+            float cut=skinLow+(skinHigh-skinLow)*.055f;
+            float minX=float.PositiveInfinity,maxX=float.NegativeInfinity,minZ=float.PositiveInfinity,maxZ=float.NegativeInfinity;
+            int samples=0;foreach(var point in skin)if(point.y<=cut){
+                samples++;minX=Mathf.Min(minX,point.x);maxX=Mathf.Max(maxX,point.x);
+                minZ=Mathf.Min(minZ,point.z);maxZ=Mathf.Max(maxZ,point.z);
+            }
+            if(samples<4||maxX-minX<.001f||maxZ-minZ<.001f)return false;
+            anchor=V((minX+maxX)*.5f,skinLow,(minZ+maxZ)*.5f);
+            return true;
+        }
+
         void AttachPortrait(GameObject prefab,DemoPalette p,Style style,bool complexion)
         {
             var holder=Geometry.Group("Detailed imperial portrait",Head,Vector3.zero);
             var model=Instantiate(prefab,holder.transform,false);
             var renderers=model.GetComponentsInChildren<Renderer>();
             if(renderers.Length==0){Destroy(holder);return;}
-            // Same orientation as original MakeHuman fixture. Anchor sole of
-            // neck, preserving head height and weapon mounting transforms.
+            // The fitted local anchor is shared by this prefab across avatar
+            // yaw, position and pose. No world-space bounding-box recentering.
+            int key=prefab.GetInstanceID();
+            bool measured=portraitFits.TryGetValue(key,out var fit);
+            if(!measured&&TryMeasurePortraitNeck(holder.transform,out var anchor,out float height)){
+                fit=new PortraitFit(anchor,height);portraitFits[key]=fit;measured=true;
+            }
             var b=renderers[0].bounds;
             foreach(var r in renderers){b.Encapsulate(r.bounds);var mats=r.sharedMaterials;
                 for(int j=0;j<mats.Length;j++){
@@ -308,9 +358,20 @@ namespace SealUnity
                     }
                 }
             }
-            model.transform.localScale*=PortraitHeight/Mathf.Max(.001f,b.size.y);
-            b=renderers[0].bounds;foreach(var r in renderers)b.Encapsulate(r.bounds);
-            model.transform.position+=new Vector3(holder.transform.position.x-b.center.x,holder.transform.position.y-b.min.y,holder.transform.position.z-b.center.z);
+            if(measured){
+                float scale=PortraitHeight/fit.Height;
+                // Scale relative to the imported root pivot, then bring the
+                // measured lower-neck center to the existing Head bone.
+                Vector3 pivot=model.transform.localPosition;
+                model.transform.localScale*=scale;
+                model.transform.localPosition-=pivot+(fit.Neck-pivot)*scale;
+            }else{
+                // Compatibility fallback for custom older unreadable portraits;
+                // current five official portrait imports must pass native fit QA.
+                model.transform.localScale*=PortraitHeight/Mathf.Max(.001f,b.size.y);
+                b=renderers[0].bounds;foreach(var r in renderers)b.Encapsulate(r.bounds);
+                model.transform.position+=new Vector3(holder.transform.position.x-b.center.x,holder.transform.position.y-b.min.y,holder.transform.position.z-b.center.z);
+            }
             holder.transform.localRotation=Quaternion.Euler(0,180,0);
         }
 
