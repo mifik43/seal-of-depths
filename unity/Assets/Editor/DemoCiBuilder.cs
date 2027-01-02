@@ -60,7 +60,7 @@ namespace SealUnity.Editor
             return fallback;
         }
 
-        static void VerifyChatAppearanceAndOnlineBadge()
+        internal static void VerifyChatAppearanceAndOnlineBadge()
         {
             if(RealmCoopMode.ClampChatFont(-1)!=14||RealmCoopMode.ClampChatFont(18)!=18||RealmCoopMode.ClampChatFont(200)!=26||
                 RealmCoopMode.ClampChatBackdrop(-1)!=0||RealmCoopMode.ClampChatBackdrop(20)!=2)
@@ -86,7 +86,7 @@ namespace SealUnity.Editor
             if(chat.ApplyMessage(forged))throw new InvalidOperationException("Chat identity validation weakened.");
         }
 
-        static void VerifyRuntimePrimitiveReferences()
+        internal static void VerifyRuntimePrimitiveReferences()
         {
             var palette=Resources.Load<DemoPalette>("Generated/DemoPalette");
             var root=new GameObject("CI primitive collider probe");
@@ -217,7 +217,7 @@ namespace SealUnity.Editor
             }finally{UnityEngine.Object.DestroyImmediate(root);}
         }
 
-        static void VerifyPortraitNeckAlignment()
+        internal static void VerifyPortraitNeckAlignment()
         {
             var palette=Resources.Load<DemoPalette>("Generated/DemoPalette");
             var root=new GameObject("CI local and remote portrait alignment");
@@ -242,7 +242,7 @@ namespace SealUnity.Editor
             }finally{UnityEngine.Object.DestroyImmediate(root);}
         }
 
-        static void VerifyPortraitAssets()
+        internal static void VerifyPortraitAssets()
         {
             var palette=Resources.Load<DemoPalette>("Generated/DemoPalette");
             var hairDetail=Resources.Load<Texture2D>("Textures/portrait_hair_detail_albedo");

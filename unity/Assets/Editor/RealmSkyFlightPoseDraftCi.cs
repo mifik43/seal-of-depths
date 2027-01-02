@@ -142,7 +142,12 @@ namespace SealUnity.Editor {
     Require(!File.Exists("Assets/Resources/Generated/DemoPalette.asset")&&!File.Exists(DemoProjectBuilder.ScenePath),"fresh disposable checkout without generated scene/palette");
     DemoProjectBuilder.GenerateDemo();
     Require(!Application.isPlaying&&!EditorApplication.isPlayingOrWillChangePlaymode,"never run generated gameplay scene");
+    DemoCiBuilder.VerifyRuntimePrimitiveReferences();
+    DemoCiBuilder.VerifyChatAppearanceAndOnlineBadge();
+    DemoCiBuilder.VerifyPortraitAssets();
+    DemoCiBuilder.VerifyPortraitNeckAlignment();
     Run();
+    File.WriteAllText(Path.Combine(project,"Builds","Sky0596-flight-pose-draft","phone-feedback-native.ok"),"portrait-neck=64;portrait-assets=pass;primitive=pass;chat=pass\n");
    }finally{Directory.SetCurrentDirectory(previous);}
   }
   public static void Run(){

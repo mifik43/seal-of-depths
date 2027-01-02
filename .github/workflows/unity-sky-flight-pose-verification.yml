@@ -1,7 +1,7 @@
-name: Unity native Sky 0.59.6 flight pose evidence (test only)
+name: Unity native 0.59.6 phone portrait and flight evidence (test only)
 on:
   push:
-    branches: ['test/unity-0596-sky-flight-pose-check']
+    branches: ['test/unity-0596-phone-portrait-native-check']
     paths:
       - 'unity/**'
       - '.github/workflows/unity-sky-flight-pose-verification.yml'
@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   license-preflight:
-    if: github.ref == 'refs/heads/test/unity-0596-sky-flight-pose-check'
+    if: github.ref == 'refs/heads/test/unity-0596-phone-portrait-native-check'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -44,7 +44,7 @@ jobs:
 
   build:
     needs: license-preflight
-    if: github.ref == 'refs/heads/test/unity-0596-sky-flight-pose-check'
+    if: github.ref == 'refs/heads/test/unity-0596-phone-portrait-native-check'
     name: Native Sky flight pose evidence (no player build)
     runs-on: ubuntu-24.04
     timeout-minutes: 150
@@ -66,7 +66,7 @@ jobs:
       - name: Verify reviewed flight pose source tree
         shell: bash
         env:
-          EXPECTED_SOURCE_TREE: f1198b04378af4190466c9c0154e0373fcfaa0ff
+          EXPECTED_SOURCE_TREE: b8e335c84617d15e1ba25c31c7b438742243ffed
           EVENT_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
@@ -146,6 +146,7 @@ jobs:
           test "$(git rev-parse HEAD)" = "$EVENT_SHA"
           evidence=unity/Builds/Sky0596-flight-pose-draft
           test -f "$evidence/native-flight-pose-report.json"
+          grep -Fxq "portrait-neck=64;portrait-assets=pass;primitive=pass;chat=pass" "$evidence/phone-feedback-native.ok"
           report_dir=sky0596-flight-verification
           mkdir -m 700 -- "$report_dir"
           test ! -e "$report_dir/comparative-bvh-report.json"
@@ -166,6 +167,7 @@ jobs:
           name: Sky0596-native-flight-pose-evidence
           path: |
             unity/Builds/Sky0596-flight-pose-draft/native-flight-pose-report.json
+            unity/Builds/Sky0596-flight-pose-draft/phone-feedback-native.ok
             sky0596-flight-verification/comparative-bvh-report.json
             sky0596-flight-verification/phase-sweep-bvh-report.json
           if-no-files-found: warn
