@@ -10,7 +10,7 @@ using UnityEngine;
 namespace SealUnity.Editor {
  public static class RealmSkyClosedQaCompileCi {
   [Serializable] sealed class Evidence {
-   public string schema="sky0596-closed-qa-script-compile-v1",assemblySha256;
+   public string schema="sky0596-closed-qa-script-compile-v1",assemblySha256,assemblyName;
    public int assemblyCount,conditionalMethods;
    public bool actualAndroidScriptCompile,editorStageOff,permitAbsent,apkCreated,activation,productionEligible;
   }
@@ -33,14 +33,16 @@ namespace SealUnity.Editor {
     var settings=new ScriptCompilationSettings{target=BuildTarget.Android,group=BuildTargetGroup.Android,extraScriptingDefines=RealmSkyClosedQaBuild.PlayerDefines};
     var result=PlayerBuildInterface.CompilePlayerScripts(settings,output);
     Require(result.assemblies!=null&&result.assemblies.Count>0,"actual player compiler output");
-    string[] dll=Directory.GetFiles(output,"Assembly-CSharp.dll",SearchOption.AllDirectories);
-    Require(dll.Length==1&&new FileInfo(dll[0]).Length>1024,"actual player Assembly-CSharp");
+    const string runtime="SealUnity.Runtime.dll"; // exact project runtime asmdef and actual Bee player output
+    Require(result.assemblies.Count(x=>Path.GetFileName(x)==runtime)==1,"actual compiler result contains exact runtime assembly once");
+    string[] dll=Directory.GetFiles(output,runtime,SearchOption.AllDirectories);
+    Require(dll.Length==1&&new FileInfo(dll[0]).Length>1024,"actual player SealUnity.Runtime");
     byte[] raw=File.ReadAllBytes(dll[0]);string strings=Encoding.UTF8.GetString(raw);
     string[] methods={"TryResumeClosedQaCheckpoint","TryRegisterClosedQaResume","BuildClosedQaCity","TryActivateClosedQa"};
     foreach(string method in methods)Require(strings.Contains("\0"+method+"\0"),"actual QA conditional method "+method);
     Require(StageOff(),"editor still stage off and no QA permit");VerifyNoApk(root);
     string sha;using(var h=SHA256.Create())sha=BitConverter.ToString(h.ComputeHash(raw)).Replace("-","").ToLowerInvariant();
-    var report=new Evidence{assemblySha256=sha,assemblyCount=result.assemblies.Count,conditionalMethods=methods.Length,actualAndroidScriptCompile=true,editorStageOff=true,permitAbsent=true,apkCreated=false,activation=false,productionEligible=false};
+    var report=new Evidence{assemblySha256=sha,assemblyName=runtime,assemblyCount=result.assemblies.Count,conditionalMethods=methods.Length,actualAndroidScriptCompile=true,editorStageOff=true,permitAbsent=true,apkCreated=false,activation=false,productionEligible=false};
     File.WriteAllText(Path.Combine(evidence,"script-compile-report.json"),JsonUtility.ToJson(report,true));
     Debug.Log("Closed QA actual Android scripts compiled; stage off; no permit, APK, endpoint, activation or release.");
    }finally{if(Directory.Exists(output))Directory.Delete(output,true);}

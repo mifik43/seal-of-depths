@@ -27,7 +27,7 @@ jobs:
       - name: Verify reviewed source projection and clean stage-off inputs
         shell: bash
         env:
-          EXPECTED_SOURCE_TREE: 5dccd81ac4b65f9aed90bbefb5bcac6a0f492f9c
+          EXPECTED_SOURCE_TREE: fc5212f3e3f0a48186d4b29afc2a2a8e0b603ba1
           EVENT_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
@@ -75,7 +75,7 @@ jobs:
           assert d['schema']=='sky0596-closed-qa-script-compile-v1'
           assert all(d[k] is True for k in ('actualAndroidScriptCompile','editorStageOff','permitAbsent'))
           assert all(d[k] is False for k in ('apkCreated','activation','productionEligible'))
-          assert d['assemblyCount']>0 and d['conditionalMethods']==4 and re.fullmatch('[a-f0-9]{64}',d['assemblySha256'])
+          assert d['assemblyName']=='SealUnity.Runtime.dll' and d['assemblyCount']>0 and d['conditionalMethods']==4 and re.fullmatch('[a-f0-9]{64}',d['assemblySha256'])
           print('Verified actual Android script-compile only; no APK, activation, real endpoint or device proof.')
           PY
       - name: Retain compile-only evidence (no DLLs)
