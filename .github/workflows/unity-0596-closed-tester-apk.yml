@@ -90,9 +90,16 @@ jobs:
           a, b = json.loads(reviewed), json.loads(generated)
           assert set(a) == set(b) == {'materials', 'levels'}
           assert len(a['levels']) == len(b['levels']) == 219
+          # Records are keyed by identity, not serialization order: R6 showed
+          # 18 reordered entries but all 219 native name/count checks matched.
+          reviewed_levels = {entry['name']: entry for entry in a['levels']}
+          generated_levels = {entry['name']: entry for entry in b['levels']}
+          assert len(reviewed_levels) == len(generated_levels) == 219
+          assert set(reviewed_levels) == set(generated_levels), (sorted(set(reviewed_levels)-set(generated_levels)),sorted(set(generated_levels)-set(reviewed_levels)))
           seen = set()
           models = {}
-          for old, new in zip(a['levels'], b['levels']):
+          for name, old in reviewed_levels.items():
+              new = generated_levels[name]
               assert set(old) == set(new) == {'name','sha256','triangles','materialGroups','bounds','microDegenerates'}
               for key in ('name','sha256','triangles','materialGroups','microDegenerates'):
                   assert old[key] == new[key], (old['name'], key)
