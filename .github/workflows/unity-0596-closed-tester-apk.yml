@@ -73,6 +73,47 @@ jobs:
           /usr/bin/python3 unity/Tools/validate_project.py
           /usr/bin/python3 unity/Tools/validate_wing_wrap.py
           df -h .
+      - name: Reconcile the verified generated architecture report with reviewed source
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The approved converter writes this tracked measurement report in addition
+          # to ignored FBX/PNG outputs. Keep the reviewed resource byte-for-byte.
+          # Native round-trip checks already ran; verify the regenerated report before
+          # restoring only this exact report, never blanket-reset generated changes.
+          git status --porcelain --untracked-files=all
+          python3 - <<'PY'
+          import json, math, os, subprocess
+          from pathlib import Path
+          path = 'unity/Assets/Resources/Models/ru_building_materials.json'
+          reviewed = subprocess.check_output(['git', 'show', 'HEAD:' + path])
+          assert subprocess.check_output(['git', 'hash-object', '--stdin'], input=reviewed).decode().strip() == '72c911bf36a9c60f92b3ad3de5647f518bec62d5'
+          generated = Path(path).read_bytes()
+          a, b = json.loads(reviewed), json.loads(generated)
+          assert set(a) == set(b) == {'materials', 'levels'}
+          assert a['materials'] == b['materials'], 'regenerated material definitions changed'
+          assert len(a['levels']) == len(b['levels']) == 219
+          seen = set()
+          for old, new in zip(a['levels'], b['levels']):
+              assert set(old) == set(new) == {'name','sha256','triangles','materialGroups','bounds','microDegenerates'}
+              for key in ('name','sha256','triangles','materialGroups','microDegenerates'):
+                  assert old[key] == new[key], (old['name'], key)
+              assert old['name'] not in seen
+              seen.add(old['name'])
+              assert len(old['bounds']) == len(new['bounds']) == 2
+              for left, right in zip(old['bounds'], new['bounds']):
+                  assert len(left) == len(right) == 3
+                  for x, y in zip(left, right):
+                      assert math.isfinite(x) and math.isfinite(y) and abs(x-y) < 0.012, (old['name'], 'bounds')
+          # Preserve the measured report for this runner and the exact reviewed
+          # material resource for the actual APK. Leave all other source untouched.
+          (Path(os.environ['RUNNER_TEMP']) / 'ru-building-measured.json').write_bytes(generated)
+          Path(path).write_bytes(reviewed)
+          print('219 regenerated reports match reviewed material/source/geometry invariants.')
+          PY
+          test "$(git hash-object unity/Assets/Resources/Models/ru_building_materials.json)" = 72c911bf36a9c60f92b3ad3de5647f518bec62d5
+          git status --porcelain --untracked-files=all
+          test -z "$(git status --porcelain --untracked-files=normal)"
 
       - name: Fetch and verify official native evidence archives
         shell: bash
@@ -127,6 +168,9 @@ jobs:
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         run: |
           set -euo pipefail
+          git status --porcelain --untracked-files=all
+          test "$(git rev-parse HEAD)" = "$CANDIDATE_COMMIT"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$CANDIDATE_TREE"
           test -z "$(git status --porcelain --untracked-files=normal)"
           # The CLI accepted --dockerEnv but did not propagate it into Unity in R1.
           # Reuse its exact verified archive and unmodified official container
