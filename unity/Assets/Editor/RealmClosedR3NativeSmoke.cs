@@ -70,9 +70,23 @@ namespace SealUnity.Editor {
                 }
             }finally{if(actors!=null)actors.Clear();UnityEngine.Object.DestroyImmediate(fixture);}
         }
+        static void Presentation(){
+            Check(RealmCoopMode.ClampChatFont(-1)==14&&RealmCoopMode.ClampChatFont(18)==18&&RealmCoopMode.ClampChatFont(999)==26,"chat font bounded");
+            Check(RealmCoopMode.ClampChatBackdrop(-1)==0&&RealmCoopMode.ClampChatBackdrop(5)==2,"chat backdrop bounded");
+            Check(RealmCoopMode.FormatWorldBadge(true,true,false,false,1,8)=="Онлайн · 1/8","badge actual joined count");
+            Check(RealmCoopMode.FormatWorldBadge(false,false,false,false,8,8)=="Офлайн"&&RealmCoopMode.FormatWorldBadge(true,false,false,false,2,8)=="Переключение мира…","badge never presents stale count");
+            Check(RealmCoopMode.FormatWorldBadge(true,true,false,false,0,8)=="Онлайн · ожидание состава"&&RealmCoopMode.FormatWorldBadge(true,true,false,false,9,8)=="Онлайн · ожидание состава","no fabricated count");
+            const string self="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",peer="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",mid="cccccccccccccccccccccccccccccccc";
+            var chat=new RealmChatModel();
+            Check(chat.ApplyRoster(new RealmChatModel.Roster{self=self,players=new[]{new RealmChatModel.Peer{id=self,label=RealmChatModel.Label(self),name="Первый",player=1},new RealmChatModel.Peer{id=peer,label=RealmChatModel.Label(peer),name="Северный ветер",player=2}},blocked=Array.Empty<string>()}),"valid nickname roster");
+            var row=new RealmChatModel.Row{id=mid,sender=peer,label=RealmChatModel.Label(peer),channel="common",target="",text="Привет"};
+            Check(chat.ApplyMessage(row)&&RealmChatModel.DisplayNick(row)=="Северный ветер"&&row.label==RealmChatModel.Label(peer),"nickname uses validated roster while ID label remains authoritative");
+            var forged=new RealmChatModel.Row{id="dddddddddddddddddddddddddddddddd",sender=peer,label="Другой игрок",channel="common",target="",text="Привет"};
+            Check(!chat.ApplyMessage(forged),"forged sender label rejected");
+        }
         public static void Run(){
             string marker=Path.Combine(Directory.GetParent(Application.dataPath).FullName,"Builds","ClosedR3-native-review",".closed-r3.success");
-            if(File.Exists(marker))File.Delete(marker);checks=0;Protocol();SaveScope();Actors();
+            if(File.Exists(marker))File.Delete(marker);checks=0;Protocol();SaveScope();Actors();Presentation();
             Directory.CreateDirectory(Path.GetDirectoryName(marker));File.WriteAllText(marker,"ClosedR3 native-review completed; checks="+checks+"; remote-roots=7; sky-stage=off; network=none\n");Debug.Log("ClosedR3 native-review completed; checks="+checks);
         }
     }

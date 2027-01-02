@@ -1,7 +1,7 @@
-name: Unity native closed R3 presence 0.59.6 (test only)
+name: Unity native R3 plus phone UI checks (test only)
 on:
   push:
-    branches: ['test/unity-0596-closed-r3-check']
+    branches: ['test/unity-0596-phone-ui-native-check']
     paths:
       - 'unity/**'
       - '.github/workflows/unity-closed-r3-presence.yml'
@@ -12,7 +12,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   source-host:
-    if: github.ref == 'refs/heads/test/unity-0596-closed-r3-check'
+    if: github.ref == 'refs/heads/test/unity-0596-phone-ui-native-check'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -23,7 +23,7 @@ jobs:
       - name: Exact source-only tree and pure host runtime tests
         shell: bash
         env:
-          EXPECTED_SOURCE_TREE: 3ed0956f15eb0f579b31537ad36d9ec73f963cdc
+          EXPECTED_SOURCE_TREE: 9ab94082e4058a7995867aa9af120527770b95b6
           EVENT_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
@@ -40,7 +40,7 @@ jobs:
           dotnet clean unity/Tests/ClosedR3Presence/ClosedR3Presence.csproj
           dotnet run --project unity/Tests/ClosedR3Presence/ClosedR3Presence.csproj -p:DefineConstants=SEAL_CLOSED_PRESENCE_R3
   license-preflight:
-    if: github.ref == 'refs/heads/test/unity-0596-closed-r3-check'
+    if: github.ref == 'refs/heads/test/unity-0596-phone-ui-native-check'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -67,7 +67,7 @@ jobs:
 
   build:
     needs: [source-host, license-preflight]
-    if: github.ref == 'refs/heads/test/unity-0596-closed-r3-check'
+    if: github.ref == 'refs/heads/test/unity-0596-phone-ui-native-check'
     name: Native R3 assembly and seven real remote actor roots (no player build)
     runs-on: ubuntu-24.04
     timeout-minutes: 120
@@ -144,6 +144,6 @@ jobs:
           set -euo pipefail
           marker=unity/Builds/ClosedR3-native-review/.closed-r3.success
           test -f "$marker"
-          test "$(cat "$marker")" = "ClosedR3 native-review completed; checks=36; remote-roots=7; sky-stage=off; network=none"
+          test "$(cat "$marker")" = "ClosedR3 native-review completed; checks=44; remote-roots=7; sky-stage=off; network=none"
           cat "$marker"
           echo "Native editor only; no APK, native device connection, mail, deploy or release."
