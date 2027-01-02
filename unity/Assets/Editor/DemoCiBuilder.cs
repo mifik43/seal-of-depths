@@ -73,6 +73,17 @@ namespace SealUnity.Editor
                 RealmCoopMode.FormatWorldBadge(false,false,true,false,0,8)!="Подключение…"||
                 RealmCoopMode.FormatWorldBadge(false,false,false,true,0,8)!="Офлайн · переподключение")
                 throw new InvalidOperationException("Online badge must not invent a joined world or player count.");
+            const string self="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",peer="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",mid="cccccccccccccccccccccccccccccccc";
+            var chat=new RealmChatModel();
+            if(!chat.ApplyRoster(new RealmChatModel.Roster{self=self,players=new[]{
+                new RealmChatModel.Peer{id=self,label=RealmChatModel.Label(self),name="Первый",player=1},
+                new RealmChatModel.Peer{id=peer,label=RealmChatModel.Label(peer),name="Северный ветер",player=2}},blocked=Array.Empty<string>()}))
+                throw new InvalidOperationException("Chat display roster fixture failed.");
+            var row=new RealmChatModel.Row{id=mid,sender=peer,label=RealmChatModel.Label(peer),channel="common",target="",text="Привет"};
+            if(!chat.ApplyMessage(row)||RealmChatModel.DisplayNick(row)!="Северный ветер"||row.label!=RealmChatModel.Label(peer))
+                throw new InvalidOperationException("Chat nickname must derive from validated roster; identity remains unchanged.");
+            var forged=new RealmChatModel.Row{id="dddddddddddddddddddddddddddddddd",sender=peer,label="Другой игрок",channel="common",target="",text="Привет"};
+            if(chat.ApplyMessage(forged))throw new InvalidOperationException("Chat identity validation weakened.");
         }
 
         static void VerifyRuntimePrimitiveReferences()

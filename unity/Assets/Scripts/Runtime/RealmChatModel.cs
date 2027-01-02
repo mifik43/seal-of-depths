@@ -14,7 +14,7 @@ namespace SealUnity
         static readonly UTF8Encoding Utf8=new UTF8Encoding(false,true);
         [Serializable] public sealed class Peer {public string id,label,name;public int player;}
         [Serializable] public sealed class Roster {public string type,self;public Peer[] players;public string[] blocked;}
-        [Serializable] public sealed class Row {public string type,id,channel,sender,label,target,text;}
+        [Serializable] public sealed class Row {public string type,id,channel,sender,label,target,text;[NonSerialized] public string displayNick;}
         [Serializable] public sealed class Receipt {public string type,nonce,status;}
         readonly List<Row> rows=new List<Row>();
         readonly HashSet<string> blocked=new HashSet<string>();
@@ -76,9 +76,14 @@ namespace SealUnity
             if(!Ready||row==null||!Id(row.id)||!Id(row.sender)||row.label!=Label(row.sender)||!ValidText(row.text)||!peers.Any(p=>p.id==row.sender)||rows.Any(r=>r.id==row.id))return false;
             if(!(row.channel=="common"&&row.target==""||row.channel=="direct"&&Id(row.target)&&row.target!=row.sender&&(row.target==Self||row.sender==Self)))return false;
             if(blocked.Contains(row.sender)||blocked.Contains(row.target)||Muted&&row.sender!=Self)return false;
+            // Use the authenticated roster's character nickname for display;
+            // sender IDs and server labels remain authoritative for actions.
+            var peer=peers.First(p=>p.id==row.sender);
+            row.displayNick=peers.Count(p=>string.Equals(p.name,peer.name,StringComparison.OrdinalIgnoreCase))>1?peer.name+" · "+peer.label:peer.name;
             rows.Add(row);if(rows.Count>MaximumRows)rows.RemoveAt(0);return true;
         }
         public IEnumerable<Row> Visible()=>rows.Where(r=>Personal?r.channel=="direct"&&(r.sender==Target||r.target==Target):r.channel=="common");
+        public static string DisplayNick(Row row)=>row==null?"Игрок":string.IsNullOrEmpty(row.displayNick)?Label(row.sender):row.displayNick;
         public bool IsBlocked(string id)=>blocked.Contains(id);
         public string PeerName(string id){var p=peers.FirstOrDefault(x=>x.id==id);return p==null?Label(id):p.name+" · "+p.label;}
         public bool Select(bool personal,string target="")

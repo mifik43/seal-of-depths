@@ -444,15 +444,15 @@ namespace SealUnity
                 for(int i=0;i<ids.Length;i++)if(GUI.Button(new Rect(0,44+i*(touch+gap),inner,touch),"Разблокировать "+RealmChatModel.Label(ids[i]),button))ChangeChatBlock(ids[i]);
                 GUI.EndScrollView();
             }else if(selected!=null){
-                string info=selected.label+": "+selected.text+(chatReport?"\n\nЖалоба отправит разработчику этот текст, номер отправителя и причину.":"");
+                string info=RealmChatModel.DisplayNick(selected)+": "+selected.text+(chatReport?"\n\nЖалоба отправит разработчику этот текст, номер отправителя и причину.":"");
                 float height=Mathf.Max(viewH,chatText.CalcHeight(new GUIContent(info),inner)+12);
                 chatScroll=GUI.BeginScrollView(new Rect(left,y,width,viewH),chatScroll,new Rect(0,0,inner,height));GUI.Label(new Rect(0,0,inner,height),info,chatText);GUI.EndScrollView();
             }else{
                 var visible=chat.Visible().ToArray();float total=0;var heights=new float[visible.Length];
-                for(int i=0;i<visible.Length;i++){var r=visible[i];heights[i]=Mathf.Max(touch,chatText.CalcHeight(new GUIContent(r.label+": "+r.text),inner-8)+12);total+=heights[i]+gap;}
+                for(int i=0;i<visible.Length;i++){var r=visible[i];heights[i]=Mathf.Max(touch,chatText.CalcHeight(new GUIContent(RealmChatModel.DisplayNick(r)+": "+r.text),inner-8)+12);total+=heights[i]+gap;}
                 chatScroll=GUI.BeginScrollView(new Rect(left,y,width,viewH),chatScroll,new Rect(0,0,inner,Mathf.Max(viewH,total)));
                 if(visible.Length==0)GUI.Label(new Rect(0,0,inner,Mathf.Max(40,viewH)),"Нет сообщений. Не сообщайте пароли, адрес или телефон.",body);
-                float at=0;for(int i=0;i<visible.Length;i++){var r=visible[i];if(GUI.Button(new Rect(0,at,inner,heights[i]),r.label+": "+r.text,chatText)){chatDetail=r.id;chatScroll=Vector2.zero;chatReport=false;}at+=heights[i]+gap;}
+                float at=0;for(int i=0;i<visible.Length;i++){var r=visible[i];if(GUI.Button(new Rect(0,at,inner,heights[i]),RealmChatModel.DisplayNick(r)+": "+r.text,chatText)){chatDetail=r.id;chatScroll=Vector2.zero;chatReport=false;}at+=heights[i]+gap;}
                 GUI.EndScrollView();
             }
             GUI.Label(new Rect(left,statusY,width,44),chat.Status,body);
