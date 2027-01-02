@@ -8,6 +8,10 @@ namespace SealUnity
     public static class RealmRules
     {
         public const int BaseStat=5;
+        public const float MaxStamina=150f;
+        // Same per-second running cost and recovery; only the total capacity changes.
+        public static float AdvanceGroundStamina(float value,float seconds,bool running)
+            =>Math.Max(0f,Math.Min(MaxStamina,value+seconds*(running?-19f:13f)));
         public static bool CanCastMagic(RealmClass c)=>c==RealmClass.Mage||c==RealmClass.Healer||c==RealmClass.Shaman;
         public static string Name(Kingdom k)=>k==Kingdom.Sky?"Небесное":k==Kingdom.Water?"Водное":k==Kingdom.Underground?"Подземное":"Земное";
         public static string Capital(Kingdom k)=>k==Kingdom.Sky?"Белогорье":k==Kingdom.Water?"Лазуреград":k==Kingdom.Underground?"Глубинный Кронштадт":"Златовенец";

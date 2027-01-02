@@ -389,6 +389,17 @@ namespace SealUnity.Editor
             }
         }
 
+        internal static void VerifyStaminaCapacity()
+        {
+            if(RealmRules.MaxStamina!=150f||RealmRules.AdvanceGroundStamina(150,1,true)!=131||RealmRules.AdvanceGroundStamina(131,1,false)!=144||RealmRules.AdvanceGroundStamina(144,1,false)!=150||RealmRules.AdvanceGroundStamina(1,1,true)!=0)throw new InvalidOperationException("Ground stamina capacity and rates.");
+            var flight=new PlayerCrafting();flight.SyncWing(WingKind.Light);float stamina=100,wear=0;
+            if(!flight.AdvanceFlight(Kingdom.Sky,WingKind.Light,4,ref stamina,ref wear)||stamina!=150||wear!=0)throw new InvalidOperationException("Innate flight recovers to raised stamina cap.");
+            flight.SyncWing(WingKind.Heavy);stamina=150;wear=0;
+            if(!flight.AdvanceFlight(Kingdom.Underground,WingKind.Heavy,10,ref stamina,ref wear)||Mathf.Abs(stamina-70)>0.001f||flight.AdvanceFlight(Kingdom.Underground,WingKind.Heavy,9,ref stamina,ref wear)||stamina!=0||flight.WingGear(WingKind.Heavy).Durability!=99)throw new InvalidOperationException("Equipped artificial flight drains at original rate and exhausts.");
+            RealmMobileHudSmoke.VerifyAll();
+            Debug.Log("Native stamina capacity=150, ground, flight, level and HUD checked.");
+        }
+
         static void VerifyMobileWorldAndTalents()
         {
             RealmMobileHudSmoke.VerifyAll();
@@ -421,11 +432,11 @@ namespace SealUnity.Editor
             for(int frame=0;frame<216000;frame++)
                 if(!flight.AdvanceFlight(Kingdom.Sky,WingKind.Light,1f/60,ref flightStamina,ref flightWear))
                     throw new InvalidOperationException("Natural flight prematurely landed.");
-            if(flightStamina!=100||flightWear!=0||flight.WingGear(WingKind.Light).Durability!=0)
+            if(flightStamina!=RealmRules.MaxStamina||flightWear!=0||flight.WingGear(WingKind.Light).Durability!=0)
                 throw new InvalidOperationException("Natural flight drained stamina or changed saved equipment.");
-            flight.SyncWing(WingKind.Heavy);flightStamina=100;flightWear=0;
+            flight.SyncWing(WingKind.Heavy);flightStamina=RealmRules.MaxStamina;flightWear=0;
             if(!flight.AdvanceFlight(Kingdom.Underground,WingKind.Heavy,10,ref flightStamina,ref flightWear)||
-                flight.AdvanceFlight(Kingdom.Underground,WingKind.Heavy,6,ref flightStamina,ref flightWear)||
+                flight.AdvanceFlight(Kingdom.Underground,WingKind.Heavy,9,ref flightStamina,ref flightWear)||
                 flight.WingGear(WingKind.Heavy).Durability!=99)
                 throw new InvalidOperationException("Equipped artificial flight lost exhaustion or wear.");
             Debug.Log("Native flight smoke: innate flight lasts continuously without stamina or gear drain; equipment flight still exhausts and wears.");
@@ -661,6 +672,7 @@ namespace SealUnity.Editor
             RealmEarthNpcRosterSmoke.Verify();
             RealmSkyNpcRosterSmoke.Verify();
             VerifySaveAndCreation();
+            VerifyStaminaCapacity();
             VerifyMobileWorldAndTalents();
             RealmInventorySmoke.Verify();
             RealmProfileSmoke.Verify();

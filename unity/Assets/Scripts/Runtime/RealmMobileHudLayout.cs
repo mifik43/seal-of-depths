@@ -160,11 +160,11 @@ namespace SealUnity
         }
         public static string BatteryCaption(float level)=>level>=0f&&level<=1f?"АКБ "+Mathf.FloorToInt(level*100f+.5f)+"%":"АКБ —";
         public static bool ShowStamina(float stamina,bool running,bool guarding,bool dodging,bool flying,bool innate)
-            =>stamina<99.5f||guarding||dodging||running&&!flying||flying&&!innate;
+            =>stamina<RealmRules.MaxStamina-.5f||guarding||dodging||running&&!flying||flying&&!innate;
         // Exact per-segment fill including partial last segment; no artificial
         // timer, simply the character's existing stamina value.
         public static float StaminaSegment(float stamina,int index)
-            =>Mathf.Clamp01(Mathf.Clamp01(stamina/100f)*12-index);
+            =>Mathf.Clamp01(Mathf.Clamp01(stamina/RealmRules.MaxStamina)*12-index);
         static bool Circle(Rect r,Vector2 p)=>Vector2.Distance(p,r.center)<=r.width*.5f;
         public HudAction Hit(Vector2 p,bool hidden,bool preview,bool context,bool vertical,bool zone,bool fighting,bool magicAllowed)
         {

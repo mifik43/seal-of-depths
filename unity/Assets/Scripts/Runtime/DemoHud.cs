@@ -731,7 +731,7 @@ namespace SealUnity
             Fill(r,new Color(.03f,.055f,.08f,touch ? .26f : .57f));
             CompactBar(touch?Play.Hp:new Rect(r.x+3,r.y+2,r.width-6,14),p.Hp,p.MaxHp,new Color(.80f,.17f,.26f,.96f),"HP "+p.Hp+"/"+p.MaxHp);
             CompactBar(touch?Play.Mp:new Rect(r.x+3,r.y+17,r.width-6,14),p.Mana,p.MaxMana,new Color(.12f,.59f,.88f,.94f),"MP "+p.Mana+"/"+p.MaxMana);
-            CompactBar(touch?Play.Stamina:new Rect(r.x+3,r.y+32,r.width-6,14),Game.Hero.Stamina,100,new Color(.26f,.82f,.47f,.94f),(touch&&Play.Stamina.width*Scale<80?"В ":"Вын. ")+Mathf.RoundToInt(Game.Hero.Stamina)+"%");
+            CompactBar(touch?Play.Stamina:new Rect(r.x+3,r.y+32,r.width-6,14),Game.Hero.Stamina,RealmRules.MaxStamina,new Color(.26f,.82f,.47f,.94f),(touch&&Play.Stamina.width*Scale<80?"":"Вын. ")+Mathf.RoundToInt(Game.Hero.Stamina)+"/"+Mathf.RoundToInt(RealmRules.MaxStamina));
             CompactBar(touch?Play.Xp:new Rect(r.x+3,r.y+47,r.width-6,5),p.Xp,p.XpGoal,new Color(.98f,.66f,.22f,.96f),"");
             r=Quest;
             string area=Game.AreaName+(Game.Atmosphere?" · "+Game.Atmosphere.ClockText+(Game.Atmosphere.IsNight?" · ночь":""):"");

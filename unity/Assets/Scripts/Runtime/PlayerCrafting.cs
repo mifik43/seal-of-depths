@@ -289,7 +289,7 @@ namespace SealUnity
         {
             if(RealmRules.InnateFlight(origin)){
                 wearElapsed=0;
-                stamina=Math.Min(100f,Math.Max(0f,stamina+seconds*13f));
+                stamina=Math.Min(RealmRules.MaxStamina,Math.Max(0f,stamina+seconds*13f));
                 return true;
             }
             stamina=Math.Max(0f,stamina-seconds*(8f-.8f*(WingGear(actual)?.Upgrade??0)));

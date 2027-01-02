@@ -11,7 +11,7 @@ namespace SealUnity
         public DemoBootstrap Game {get;private set;}
         public Camera Eyes {get;private set;}
         public CharacterController Body {get;private set;}
-        public float Stamina {get;private set;}=100;
+        public float Stamina {get;private set;}=RealmRules.MaxStamina;
         public float Pitch {get;private set;}
         public bool TouchMode {get;private set;}
         public bool Running {get;private set;}
@@ -322,7 +322,7 @@ namespace SealUnity
                 bool sustained=craft.AdvanceFlight(Game.Progress.Character.Origin,w,Time.deltaTime,ref stamina,ref flightWear);
                 Stamina=stamina;
                 if(!sustained){Flying=false;vertical=0;Game.SetMessage("Крылья устали. Посадка.");}
-            }else Stamina=Mathf.Clamp(Stamina+Time.deltaTime*(Running?-19f:13f),0,100);
+            }else Stamina=RealmRules.AdvanceGroundStamina(Stamina,Time.deltaTime,Running);
             float dt=Mathf.Min(Time.deltaTime,.08f);
             if(Body.isGrounded&&vertical<0)vertical=-1.8f;
             vertical=Mathf.Max(-30,vertical-18f*Time.deltaTime);

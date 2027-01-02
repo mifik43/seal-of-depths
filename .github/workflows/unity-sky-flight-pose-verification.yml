@@ -1,7 +1,7 @@
-name: Unity native 0.59.6 phone portrait and flight evidence (test only)
+name: Unity next mechanics R1 stamina and native regression (test only)
 on:
   push:
-    branches: ['test/unity-0596-phone-portrait-native-check']
+    branches: ['test/unity-next-mechanics-r1']
     paths:
       - 'unity/**'
       - '.github/workflows/unity-sky-flight-pose-verification.yml'
@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   license-preflight:
-    if: github.ref == 'refs/heads/test/unity-0596-phone-portrait-native-check'
+    if: github.ref == 'refs/heads/test/unity-next-mechanics-r1'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -44,7 +44,7 @@ jobs:
 
   build:
     needs: license-preflight
-    if: github.ref == 'refs/heads/test/unity-0596-phone-portrait-native-check'
+    if: github.ref == 'refs/heads/test/unity-next-mechanics-r1'
     name: Native Sky flight pose evidence (no player build)
     runs-on: ubuntu-24.04
     timeout-minutes: 150
@@ -66,7 +66,7 @@ jobs:
       - name: Verify reviewed flight pose source tree
         shell: bash
         env:
-          EXPECTED_SOURCE_TREE: 85f70eaa2a237726376a8779f5619a0da647b847
+          EXPECTED_SOURCE_TREE: 3e162ee7766f3549186f7b821314bf1170433ef2
           EVENT_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
@@ -146,7 +146,7 @@ jobs:
           test "$(git rev-parse HEAD)" = "$EVENT_SHA"
           evidence=unity/Builds/Sky0596-flight-pose-draft
           test -f "$evidence/native-flight-pose-report.json"
-          grep -Fxq "portrait-neck=64;portrait-assets=pass;primitive=pass;chat=pass" "$evidence/phone-feedback-native.ok"
+          grep -Fxq "portrait-neck=64;portrait-assets=pass;primitive=pass;chat=pass;stamina=150" "$evidence/phone-feedback-native.ok"
           report_dir=sky0596-flight-verification
           mkdir -m 700 -- "$report_dir"
           test ! -e "$report_dir/comparative-bvh-report.json"

@@ -76,11 +76,11 @@ namespace SealUnity.Editor
             foreach(var dim in new[]{new Vector2(2048,942),new Vector2(844,390),new Vector2(568,320),new Vector2(320,568),new Vector2(320,844),new Vector2(390,844),new Vector2(360,640),new Vector2(344,786),new Vector2(760,352),new Vector2(400,400),new Vector2(1920,1080),new Vector2(300,568),new Vector2(600,280),new Vector2(320,320)}){
                 float scale=DemoHud.LayoutScale(dim.x,dim.y,true);Verify(dim.x/scale,dim.y/scale,scale);
             }
-            Check(!RealmMobileHudLayout.ShowStamina(100,false,false,false,true,true)&&RealmMobileHudLayout.ShowStamina(100,false,false,false,true,false)&&
-                RealmMobileHudLayout.ShowStamina(52,false,false,false,true,true)&&!RealmMobileHudLayout.ShowStamina(100,false,false,false,false,false),"stamina visibility, no natural flight timer");
-            for(int n=0;n<=100;n++){
+            Check(!RealmMobileHudLayout.ShowStamina(RealmRules.MaxStamina,false,false,false,true,true)&&RealmMobileHudLayout.ShowStamina(RealmRules.MaxStamina,false,false,false,true,false)&&
+                RealmMobileHudLayout.ShowStamina(52,false,false,false,true,true)&&RealmMobileHudLayout.ShowStamina(100,false,false,false,false,false)&&!RealmMobileHudLayout.ShowStamina(RealmRules.MaxStamina,false,false,false,false,false),"stamina visibility, no natural flight timer");
+            for(int n=0;n<=RealmRules.MaxStamina;n++){
                 float sum=0;for(int i=0;i<12;i++)sum+=RealmMobileHudLayout.StaminaSegment(n,i);
-                Check(Mathf.Abs(sum-n*.12f)<.001f,"continuous exact stamina arc fill");
+                Check(Mathf.Abs(sum-n*12f/RealmRules.MaxStamina)<.001f,"continuous exact stamina arc fill");
             }
             Debug.Log("Native compact HUD smoke: 14 safe-area sizes, 44 px controls, visible state-specific hit targets, floating joystick, reduced large-screen map and action footprint.");
         }
