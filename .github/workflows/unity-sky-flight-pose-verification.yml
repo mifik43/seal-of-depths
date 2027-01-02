@@ -66,7 +66,7 @@ jobs:
       - name: Verify reviewed flight pose source tree
         shell: bash
         env:
-          EXPECTED_SOURCE_TREE: b8e335c84617d15e1ba25c31c7b438742243ffed
+          EXPECTED_SOURCE_TREE: 85f70eaa2a237726376a8779f5619a0da647b847
           EVENT_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
