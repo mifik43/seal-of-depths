@@ -94,25 +94,61 @@ jobs:
         run: |
           set -euo pipefail
           test -z "$(git status --porcelain --untracked-files=normal)"
-          "$RUNNER_TEMP/seal-gameci/game-ci" build unity \
-            --targetPlatform=Android \
-            --customImage=unityci/editor:ubuntu-6000.3.31f1-android-4.0.0@sha256:4b3b326db52e6dd414cc81f065df9b68b2b4fe04e36d4da1e4670692456c940f \
-            --buildMethod=SealUnity.Editor.DemoCiBuilder.BuildClosedTester \
-            --buildName=SealOfDepths-Unity-0.59.6-closed-tester \
-            --buildsPath=unity/Builds/ClosedTester \
-            --versioningStrategy=None \
-            --androidExportType=androidPackage \
-            --dockerEnv=BUILD_PATH=unity/Builds/ClosedTester \
-            --dockerEnv=BUILD_FILE=SealOfDepths-Unity-0.59.6-closed-tester.apk \
-            --dockerEnv=GIT_CONFIG_EXTENSIONS=safe.directory=/github/workspace \
-            --dockerEnv=SEAL_CLOSED_TESTER_BUILD=1 \
-            --dockerEnv=SEAL_TESTER_STAGE_CONFIRMED=1 \
-            --dockerEnv=SEAL_TESTER_ORIGIN="$TEST_ORIGIN" \
-            --dockerEnv=SEAL_TESTER_BUILD_TREE="$CANDIDATE_TREE" \
-            --dockerEnv=SEAL_QA_FLIGHT_TREE="$FLIGHT_TREE" \
-            --dockerEnv=SEAL_QA_FLIGHT_REPORT_SHA256="$SEAL_QA_FLIGHT_REPORT_SHA256" \
-            --dockerEnv=SEAL_QA_FLIGHT_COMPARISON_SHA256="$SEAL_QA_FLIGHT_COMPARISON_SHA256" \
-            --dockerEnv=SEAL_QA_FLIGHT_PHASE_SHA256="$SEAL_QA_FLIGHT_PHASE_SHA256"
+          # The CLI accepted --dockerEnv but did not propagate it into Unity in R1.
+          # Reuse its exact verified archive and unmodified official container
+          # entrypoint, with explicit Docker env values and the exact output path.
+          dist="$RUNNER_TEMP/seal-gameci/dist"
+          home="$RUNNER_TEMP/seal-unity-home"
+          mkdir -m 700 "$home"
+          test -f "$dist/platforms/ubuntu/entrypoint.sh"
+          test -f "$dist/platforms/ubuntu/steps/runsteps.sh"
+          test -f "$dist/platforms/ubuntu/steps/build.sh"
+          test -d "$dist/unity-config"
+          docker run --rm --shm-size=1025m --workdir /github/workspace \
+            --env UNITY_LICENSE --env UNITY_EMAIL --env UNITY_PASSWORD \
+            --env GITHUB_WORKSPACE=/github/workspace \
+            --env PROJECT_PATH=unity \
+            --env BUILD_TARGET=Android \
+            --env BUILD_METHOD=SealUnity.Editor.DemoCiBuilder.BuildClosedTester \
+            --env BUILD_NAME=SealOfDepths-Unity-0.59.6-closed-tester \
+            --env BUILD_PATH=unity/Builds/ClosedTester \
+            --env BUILD_FILE=SealOfDepths-Unity-0.59.6-closed-tester.apk \
+            --env VERSION=0.59.6-test1 --env ANDROID_VERSION_CODE=59602 \
+            --env ANDROID_EXPORT_TYPE=androidPackage --env ANDROID_SYMBOL_TYPE=none \
+            --env UNITY_VERSION=6000.3.31f1 \
+            --env GIT_CONFIG_EXTENSIONS=safe.directory=/github/workspace \
+            --env CHOWN_FILES_TO="$(id -u):$(id -g)" \
+            --env SEAL_CLOSED_TESTER_BUILD=1 \
+            --env SEAL_TESTER_STAGE_CONFIRMED=1 \
+            --env SEAL_TESTER_ORIGIN="$TEST_ORIGIN" \
+            --env SEAL_TESTER_BUILD_TREE="$CANDIDATE_TREE" \
+            --env SEAL_QA_FLIGHT_TREE="$FLIGHT_TREE" \
+            --env SEAL_QA_FLIGHT_REPORT_SHA256 \
+            --env SEAL_QA_FLIGHT_COMPARISON_SHA256 \
+            --env SEAL_QA_FLIGHT_PHASE_SHA256 \
+            --volume "$home:/root" \
+            --volume "$GITHUB_WORKSPACE:/github/workspace" \
+            --volume "$dist/default-build-script:/UnityBuilderAction:ro" \
+            --volume "$dist/settings-applier:/GameCISettingsApplier:ro" \
+            --volume "$dist/platforms/ubuntu/steps:/steps:ro" \
+            --volume "$dist/platforms/ubuntu/entrypoint.sh:/entrypoint.sh:ro" \
+            --volume "$dist/unity-config:/usr/share/unity3d/config" \
+            --entrypoint /bin/bash \
+            unityci/editor:ubuntu-6000.3.31f1-android-4.0.0@sha256:4b3b326db52e6dd414cc81f065df9b68b2b4fe04e36d4da1e4670692456c940f \
+            -c 'set -e
+                test "$SEAL_CLOSED_TESTER_BUILD" = 1
+                test "$SEAL_TESTER_STAGE_CONFIRMED" = 1
+                test "$SEAL_TESTER_ORIGIN" = https://coop-test.sssmall75.ru
+                test "$SEAL_TESTER_BUILD_TREE" = 397a7c49451a4e3e304e1b93e1702e0dd26d7a02
+                test "$SEAL_QA_FLIGHT_TREE" = 0f11401588f31e24db10503bd16fd83fbe360d4a
+                [[ "$SEAL_QA_FLIGHT_REPORT_SHA256" =~ ^[0-9a-f]{64}$ ]]
+                [[ "$SEAL_QA_FLIGHT_COMPARISON_SHA256" =~ ^[0-9a-f]{64}$ ]]
+                [[ "$SEAL_QA_FLIGHT_PHASE_SHA256" =~ ^[0-9a-f]{64}$ ]]
+                test "$BUILD_TARGET" = Android
+                test "$BUILD_PATH" = unity/Builds/ClosedTester
+                test "$BUILD_FILE" = SealOfDepths-Unity-0.59.6-closed-tester.apk
+                echo "Closed tester environment and output path verified inside the same Android build container."
+                exec /bin/bash /entrypoint.sh'
       - name: Verify the actual Android artifact and private test identity
         shell: bash
         run: |
